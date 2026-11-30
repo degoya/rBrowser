@@ -116,7 +116,7 @@ self-update = ["dep:rb-update"]
 [target.'cfg(windows)'.dependencies]
 # Not `cef.workspace`: the workspace entry keeps the crate's default features (build-util,
 # resources), which the app does not need, and a member cannot switch them off. Same version.
-cef = { version = "156.7.0", default-features = false, features = ["sandbox"] }
+cef = { version = "158.0.0", default-features = false, features = ["sandbox"] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
