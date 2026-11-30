@@ -66,7 +66,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Install shellcheck, gitleaks and actionlint
         run: scripts/ci-tools.sh linters
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-deny@0.20.2
       # The preflight's `cargo deny --offline check` reads the advisory database fetched here.
@@ -109,7 +109,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: linux
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.151,wasm-tools@1.261.0
       - name: scripts/check.sh --rust
@@ -197,7 +197,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-xwin@0.23.1,wasm-tools@1.261.0
       - name: scripts/check.sh --windows
@@ -317,7 +317,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache-key: windows
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.151
       - name: scripts/check.sh --rust
@@ -379,7 +379,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: wasm-tools@1.261.0
       - name: The plugins, unsigned
