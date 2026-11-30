@@ -1,6 +1,7 @@
 //! Flows (RB-040-07): short Playwright scripts of the project, `.rbrowser/flows/<name>.ts`, run
 //! in every view at once - to put all breakpoints into one state (logged in, cart filled) or to
-//! check one. `page`, `view`, `expect`, `env` and `step` are injected; no import is needed.
+//! check one. A flow's default export gets `{ page, view, expect, env, step }` (RB-100-02; a file
+//! without one has them as globals); no import is needed.
 //!
 //! | Part | Where |
 //! | --- | --- |

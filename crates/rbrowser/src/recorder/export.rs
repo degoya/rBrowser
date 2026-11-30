@@ -44,7 +44,7 @@ pub const PLUGIN_ID: &str = "recorder-export";
 pub const RECORDER_EXPORT_TOOL: &str = "recorder_export";
 /// `recorder_export`'s description for the MCP tool list.
 pub const RECORDER_EXPORT_DESCRIPTION: &str = "Export a stored recording as an rBrowser flow \
-     (`format: \"flow\"`, `<name>.ts` with `page`, `view` and `expect` injected), as a \
+     (`format: \"flow\"`, `<name>.ts` whose default export gets `page`, `view` and `expect`), as a \
      Playwright test (`\"spec\"`, `<name>.spec.ts` plus `playwright.config.ts` with one project \
      per breakpoint: viewport, device scale factor, mobile, touch, user agent, locale, colour \
      scheme) or both (`\"both\"`, the default). `recordingId` names the recording \

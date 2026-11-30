@@ -16,7 +16,7 @@ that starts with Contents/ is relative to rBrowser.app.
 
 Chromium Embedded Framework (CEF)
   https://github.com/chromiumembedded/cef
-  Version: CEF 156.0.31, commit e603d97, with Chromium 156.0.8078.100
+  Version: CEF 158.0.6, commit 23f1736, with Chromium 158.0.8127.89
   Licence: BSD 3-Clause - the full text is below.
   Files: Contents/Frameworks/Chromium Embedded Framework.framework (its
   licence also as licenses/cef-license.txt)
@@ -36,10 +36,10 @@ The source code of the CEF runtime - LGPL components and the written offer
   the runtime unchanged, as a shared library: you may replace it with one you
   build from the source code below. That source code is the CEF and Chromium
   revisions this package was built from:
-    CEF 156.0.31, commit e603d97:
-      https://github.com/chromiumembedded/cef/tree/e603d97
-    Chromium 156.0.8078.100:
-      https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.100
+    CEF 158.0.6, commit 23f1736:
+      https://github.com/chromiumembedded/cef/tree/23f1736
+    Chromium 158.0.8127.89:
+      https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.89
   Written offer: for at least three years after DEGOYA.digital last
   distributes this version of rBrowser - every package, test packages
   included - Alexander Herling / DEGOYA.digital will give anyone who has

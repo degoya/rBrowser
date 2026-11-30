@@ -69,38 +69,38 @@ RB_WIX_VERSION="5.0.2"
 # own index. A new `cef` crate means a new archive: download it with a build, check it against
 # https://cef-builds.spotifycdn.com/index.json and move all four values here.
 # shellcheck disable=SC2034
-RB_CEF_VERSION="156.0.31"
+RB_CEF_VERSION="158.0.6"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE="cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_windows64_minimal.tar.bz2"
+RB_CEF_ARCHIVE="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_windows64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_SHA256="c691636862b5f6bab05e76d77bd1b57799659552a25a5bc8b7eaa365de6e63fd"
+RB_CEF_ARCHIVE_SHA256="1da0b9fe0e915bd41448939f944003d848f8d9e4d15c7d85d7a17cce656b1a9a"
 # The macOS distributions of the same build (RB-090-15): the archives the `cef` crate downloads
 # for aarch64-apple-darwin and x86_64-apple-darwin, held to our own SHA-256 the same way
-# (scripts/lib/cef.sh, rb_cef_verify_macos). Pinned 2026-11-22, each checked against the SHA-1
+# (scripts/lib/cef.sh, rb_cef_verify_macos). Pinned 2026-11-30, each checked against the SHA-1
 # of its entry under `macosarm64` and `macosx64` in the index.
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_ARM64="cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosarm64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_MACOS_ARM64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_macosarm64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_ARM64_SHA256="1bd39ff38db20baa5b52768919d6599aafb4aacbc7fd192458496749a0630ee8"
+RB_CEF_ARCHIVE_MACOS_ARM64_SHA256="53f687e1a662820c352ceb884e342ddcf5ff1610bc166c4ae09f1e0cbb278d9d"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_X64="cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosx64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_MACOS_X64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_macosx64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_X64_SHA256="58ffeec9beff9f0f57cca19fa950674f9756c1b28ba595129ba613806633b6fa"
+RB_CEF_ARCHIVE_MACOS_X64_SHA256="8452a95fd8d90fdcd70450efc10ad46a6dc34b19bbebd6f294d6a7d8c475edf6"
 # The release date of that build (RB-010-10): the `last_modified` day of the archive's entry under
 # `windows64` in https://cef-builds.spotifycdn.com/index.json (the index has no other date).
 # `crates/rbrowser/build.rs` embeds it; the shell warns once it is more than six weeks old.
 # shellcheck disable=SC2034
-RB_CEF_RELEASE_DATE="2026-11-18"
+RB_CEF_RELEASE_DATE="2026-11-25"
 # Linux x64 (RB-097-05): the distribution the `cef` crate downloads for x86_64-unknown-linux-gnu
-# (entry `linux64` of the index, its SHA-1 0adb813face4ca098f17210fe471b172c2bc1950 checked) and
-# our own SHA-256 of it, taken 2026-11-22 (scripts/lib/cef.sh, rb_cef_verify_linux); and the
+# (entry `linux64` of the index, its SHA-1 ec558d6b418d5e31c8ee630f53c3983128d1cbe0 checked) and
+# our own SHA-256 of it, taken 2026-11-30 (scripts/lib/cef.sh, rb_cef_verify_linux); and the
 # Node runtime of the Linux package, the official linux-x64 tarball of the .nvmrc version with
 # its SHA-256 from https://nodejs.org/dist/v<version>/SHASUMS256.txt. A new .nvmrc needs both
 # Node values; scripts/package-linux.sh refuses a pin for another version.
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_LINUX_X64="cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_linux64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_LINUX_X64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_linux64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_LINUX_X64_SHA256="a6c3452c47f344f9f125c71dfc9d8965149bac7c8df1e23ffd80442a28ce1b62"
+RB_CEF_ARCHIVE_LINUX_X64_SHA256="c0bac72cf0bc15e49940d5e59768c6c83f5a0b883e7ae01b025bf3bb6963db07"
 # shellcheck disable=SC2034
 RB_NODE_LINUX_X64_VERSION="26.13.1"
 # shellcheck disable=SC2034

@@ -1,4 +1,5 @@
 use super::flow;
+use crate::globals::{GLOBALS, used};
 use crate::model::parse_request;
 
 const RECORDING: &str = r##"{ "version": 1, "name": "login",
@@ -18,7 +19,9 @@ const RECORDING: &str = r##"{ "version": 1, "name": "login",
     ] }"##;
 
 #[test]
-fn the_flow_has_no_imports_and_uses_the_injected_globals() {
+fn the_flow_is_a_module_whose_default_export_takes_the_globals() {
+    // RB-100-02: the head comments above the export, the secret helper at the module's top
+    // level, the steps one level in; only the globals the steps use are destructured.
     let text = flow(&parse_request(RECORDING).expect("a recording")).expect("a flow");
     assert_eq!(
         text,
@@ -33,19 +36,63 @@ fn the_flow_has_no_imports_and_uses_the_injected_globals() {
          \x20 }\n\
          \x20 return value;\n\
          }\n\
-         // Step 1: navigate\n\
-         await step('Step 1: navigate', async () => {\n  \
-         await page.goto('http://127.0.0.1:8000/recorder.html');\n\
-         });\n\
-         // Step 2: fill\n\
-         await step('Step 2: fill', async () => {\n  \
-         await page.locator('#password').fill(rbSecret('RB_SECRET_PASSWORD'));\n\
-         });\n\
-         // Step 3: click (only in mobile)\n\
-         await step('Step 3: click', async () => {\n  \
-         if (['mobile'].includes(view.breakpoint)) {\n    \
-         await page.getByRole('button', { name: 'Menu', exact: true }).filter({ visible: true }).first().click();\n  }\n\
-         });\n"
+         export default async ({ page, view, step }) => {\n\
+         \x20 // Step 1: navigate\n\
+         \x20 await step('Step 1: navigate', async () => {\n\
+         \x20   await page.goto('http://127.0.0.1:8000/recorder.html');\n\
+         \x20 });\n\
+         \x20 // Step 2: fill\n\
+         \x20 await step('Step 2: fill', async () => {\n\
+         \x20   await page.locator('#password').fill(rbSecret('RB_SECRET_PASSWORD'));\n\
+         \x20 });\n\
+         \x20 // Step 3: click (only in mobile)\n\
+         \x20 await step('Step 3: click', async () => {\n\
+         \x20   if (['mobile'].includes(view.breakpoint)) {\n\
+         \x20     await page.getByRole('button', { name: 'Menu', exact: true }).filter({ visible: true }).first().click();\n\
+         \x20   }\n\
+         \x20 });\n\
+         };\n"
     );
     assert!(!text.contains("import "));
+}
+
+#[test]
+fn nothing_awaits_or_uses_a_global_outside_the_default_export() {
+    // RB-100-02: a linter sees no top-level `await` (`antfu/no-top-level-await`) and no
+    // undeclared `page`, `view`, `expect`, `env` or `step`.
+    let text = flow(&parse_request(RECORDING).expect("a recording")).expect("a flow");
+    let lines: Vec<&str> = text.lines().collect();
+    let export = lines
+        .iter()
+        .position(|line| line.starts_with("export default async ("))
+        .expect("a default export");
+    assert_eq!(lines.last(), Some(&"};"), "{text}");
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|line| line.starts_with("export"))
+            .count(),
+        1,
+        "{text}"
+    );
+    let outside = lines[..export].join("\n");
+    assert!(!outside.contains("await"), "{outside}");
+    assert_eq!(used(&outside, &GLOBALS), Vec::<&str>::new(), "{outside}");
+    for line in &lines[export + 1..lines.len() - 1] {
+        assert!(
+            line.is_empty() || line.starts_with("  "),
+            "not inside: {line}"
+        );
+    }
+}
+
+#[test]
+fn a_recording_without_steps_exports_a_function_without_parameters() {
+    let recording = r#"{ "version": 1, "name": "empty", "startUrl": "http://127.0.0.1:8000/",
+        "breakpoints": [], "startedAtMs": 1, "appVersion": "0.5.0", "steps": [] }"#;
+    let text = flow(&parse_request(recording).expect("a recording")).expect("a flow");
+    assert!(
+        text.ends_with("export default async () => {\n};\n"),
+        "{text}"
+    );
 }

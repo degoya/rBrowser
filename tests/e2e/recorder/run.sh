@@ -3,6 +3,9 @@
 # generated/, held to the plugin's output by `cargo test` in plugins/recorder-export - is
 # type-checked with `tsc --noEmit` (flow and spec), then the spec runs with `npx playwright test`
 # against the fixture site (tests/fixtures/site/recorder.html) in every breakpoint project.
+# The flow is a module whose parameters carry no types (RB-100-02), so the check runs without
+# `noImplicitAny`: it holds the flow to its syntax and to no free global, and the spec, made of
+# the same statements, holds them to Playwright's types.
 #
 #   tests/e2e/recorder/run.sh [--typecheck-only] [-- <playwright test args>]
 #

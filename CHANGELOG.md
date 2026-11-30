@@ -7,6 +7,18 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-11-30
+
+### Changed
+
+- A flow can be written as a module, `export default async ({ page, view, expect, env, step }) =>
+  { ... }`, so a project's ESLint or TypeScript sees no top-level `await` and no undeclared
+  globals (`antfu/no-top-level-await`); the recorder exports only this form, destructuring the
+  parameters its steps use, and flows in the earlier form keep running (RB-100-02).
+- CEF 158.0.6 (Chromium 158.0.8127.89, the `cef` crate 158.0.0) on every platform, the archive
+  pins and the licence list with it (RB-100-04, Dependabot #14).
+- taiki-e/install-action 2.90.11 in the GitHub workflows (RB-100-03, Dependabot #13).
+
 ## [0.9.9] - 2026-11-30
 
 The release of everything since 0.9.8: these changes and those of 0.9.9-pre.1 to 0.9.9-pre.7

@@ -13,7 +13,7 @@
 # updates it. The data never lives here: settings, profiles and logs are in the user's folders
 # (~/.config/rbrowser, ~/.local/state/rBrowser), which no maintainer script touches.
 #
-# Dependencies: the NEEDED entries of CEF 156's libcef.so (readelf -d) and of rbrowser, built on
+# Dependencies: the NEEDED entries of CEF 158's libcef.so (readelf -d) and of rbrowser, built on
 # Ubuntu 24.04 (glibc 2.39), each with its pre-t64 name as the alternative (Debian 12). GTK (the
 # file dialogs) and the fonts are recommended: Chromium opens GTK at run time when it is there.
 name: rbrowser

@@ -25,6 +25,7 @@
 mod guest;
 
 pub mod flow;
+pub mod globals;
 pub mod js;
 pub mod locator;
 pub mod model;

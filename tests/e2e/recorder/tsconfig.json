@@ -5,9 +5,10 @@
     "moduleResolution": "nodenext",
     "moduleDetection": "force",
     "strict": true,
+    "noImplicitAny": false,
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["flow-globals.d.ts", "generated/*.ts"]
+  "include": ["generated/*.ts"]
 }

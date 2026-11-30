@@ -2,14 +2,14 @@
   {
     "id": "cef",
     "name": "Chromium Embedded Framework (CEF)",
-    "version": "156.0.31+ge603d97",
+    "version": "158.0.6+g23f1736",
     "license": "BSD-3-Clause",
     "status": "bundled"
   },
   {
     "id": "chromium",
     "name": "Chromium (with the third-party code it credits)",
-    "version": "156.0.8078.100",
+    "version": "158.0.8127.89",
     "license": "BSD-3-Clause",
     "status": "bundled"
   },

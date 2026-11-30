@@ -36,7 +36,7 @@ pub struct FlowRunParams {
 #[tool_router(router = flows_router, vis = "pub(crate)")]
 impl RbMcpServer {
     #[tool(
-        description = "The project's flows (.rbrowser/flows/*.ts: Playwright scripts with page, view, expect, env and step injected) with description and views, whether the workspace is trusted (flows run only then), the run going on with each view's status, and the last run's result file."
+        description = "The project's flows (.rbrowser/flows/*.ts: Playwright scripts whose default export gets { page, view, expect, env, step }; a file without one has them as globals) with description and views, whether the workspace is trusted (flows run only then), the run going on with each view's status, and the last run's result file."
     )]
     pub(crate) async fn flow_list(
         &self,

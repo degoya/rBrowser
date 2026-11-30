@@ -301,6 +301,48 @@ describe('runFlow', () => {
     expect(state.max).toBe(0);
   });
 
+  // RB-100-02: the module form runs like the old one - views, steps, line, screenshot.
+  it('runs a flow in the module form like one in the old form', async () => {
+    const body = [
+      'await step("check width", async () => {',
+      '  expect(view.id === 2 ? "wide" : "ok").toBe("ok");',
+      '});',
+      'await step("done", () => page.wait(1));',
+    ];
+    const old = byView(await runFlow(job(body.join('\n')), deps().runner));
+    const module = [
+      '// @description Check the width',
+      'export default async ({ page, view, expect, step }) => {',
+      ...body.map((line) => `  ${line}`),
+      '};',
+    ].join('\n');
+    const { runner, state } = deps();
+    const results = byView(await runFlow(job(module), runner));
+    for (const id of [1, 2, 3]) {
+      expect(results.get(id)?.status).toBe(old.get(id)?.status);
+      const named = (r: ViewResult | undefined) => r?.steps.map((s) => [s.name, s.status]);
+      expect(named(results.get(id))).toEqual(named(old.get(id)));
+    }
+    expect(results.get(1)?.steps.map((s) => s.name)).toEqual(['check width', 'done']);
+    expect(results.get(2)?.error).toMatchObject({ step: 'check width', line: 4, file: FILE });
+    expect(old.get(2)?.error).toMatchObject({ step: 'check width', line: 2, file: FILE });
+    expect(state.written).toEqual(['/out/run/tablet-2.png']);
+  });
+
+  it('fails every view of a module whose default export is not a function, with its line', async () => {
+    const { runner } = deps();
+    const results = await runFlow(job('// @description x\nexport default "login";\n'), runner);
+    expect(results.every((r) => r.status === 'failed' && r.error?.line === 2 && r.error.column === 1)).toBe(true);
+    expect(results[0]?.error?.message).toContain('is not a function');
+  });
+
+  it('fails every view of a flow with a named export, with its line, and connects to none', async () => {
+    const { runner, state } = deps();
+    const results = await runFlow(job('export const a = 1;\nexport default async () => {};\n'), runner);
+    expect(results.every((r) => r.status === 'failed' && r.error?.line === 1)).toBe(true);
+    expect(state.max).toBe(0);
+  });
+
   it('keeps a failed view failed when its screenshot fails, and takes none when off', async () => {
     const broken = deps({ screenshotFails: true });
     const one = byView(await runFlow(job('throw new Error("x");\n'), broken.runner));

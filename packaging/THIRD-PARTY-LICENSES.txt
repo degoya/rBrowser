@@ -59,8 +59,8 @@ Rust crates
   byteorder-lite 0.1.0 (Unlicense OR MIT): [8], [9]
   bytes 1.12.2 (MIT): [32]
   cbc 0.1.2 (MIT OR Apache-2.0): [5], [33]
-  cef 156.7.0+156.0.31 (Apache-2.0 OR MIT): [5], [34] - ships no licence file; the standard text
-  cef-dll-sys 156.7.0+156.0.31 (Apache-2.0 OR MIT): [5], [34] - ships no licence file; the standard text
+  cef 158.0.0+158.0.6 (Apache-2.0 OR MIT): [5], [34] - ships no licence file; the standard text
+  cef-dll-sys 158.0.0+158.0.6 (Apache-2.0 OR MIT): [5], [34] - ships no licence file; the standard text
   cfg-if 1.0.5 (MIT OR Apache-2.0): [5], [35]
   chacha20 0.10.2 (MIT OR Apache-2.0): [5], [36]
   cipher 0.4.4 (MIT OR Apache-2.0): [5], [37]
@@ -1227,7 +1227,7 @@ Used by: aes 0.8.4, arbitrary 1.5.0, arrayvec 0.7.9, async-channel 2.5.0,
   atomic-waker 1.1.2, base64 0.22.1, base64 0.23.1, base64ct 1.8.3,
   bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.1,
   block-padding 0.3.3, bstr 1.14.0, bumpalo 3.20.4, bytemuck 1.25.2, cbc 0.1.2,
-  cef 156.7.0+156.0.31, cef-dll-sys 156.7.0+156.0.31, cfg-if 1.0.5,
+  cef 158.0.0+158.0.6, cef-dll-sys 158.0.0+158.0.6, cfg-if 1.0.5,
   chacha20 0.10.2, cipher 0.4.4, concurrent-queue 2.5.0, const-oid 0.10.3,
   core-foundation 0.10.1, core-foundation-sys 0.8.7, core_detect 1.0.0,
   cpufeatures 0.2.17, cpufeatures 0.3.1, cranelift-assembler-x64 0.138.0,
@@ -2459,7 +2459,7 @@ DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
 [34] The standard text of MIT
-Used by: cef 156.7.0+156.0.31, cef-dll-sys 156.7.0+156.0.31
+Used by: cef 158.0.0+158.0.6, cef-dll-sys 158.0.0+158.0.6
 -------------------------------------------------------------------------------
 
 MIT License

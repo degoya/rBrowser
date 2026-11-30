@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Changed (RB-100-02): the flow is written as a module,
+  `export default async ({ page, view, expect, step }) => { ... }` with the steps one level in,
+  so a project's linter sees no top-level `await` and no undeclared global; only the globals the
+  steps use are destructured. The head comments (`// @description`) and the secret helper stay
+  above the export. rBrowser runs flows of the earlier form as before.
 - Changed (RB-110-19): a step that cannot be exported fails with a code per case
   (`errors.step_no_selector`, `errors.step_secret_placeholder`, the step as the parameter)
   instead of `errors.step` with an English reason.

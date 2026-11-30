@@ -22,7 +22,7 @@ pub const MAX_CRX_BYTES: u64 = 64 * 1024 * 1024;
 /// The most redirects followed (the update server answers with one).
 pub const MAX_HOPS: u32 = 5;
 /// The Chromium version sent when the CEF build is unknown: the CEF the workspace pins.
-pub const FALLBACK_CHROMIUM: &str = "156.0.0.0";
+pub const FALLBACK_CHROMIUM: &str = "158.0.0.0";
 /// How long connecting may take.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the body may go without a byte.
