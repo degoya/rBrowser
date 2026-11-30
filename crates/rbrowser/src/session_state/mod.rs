@@ -100,7 +100,11 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
                 core.notify(CoreToShell::Notification(Notification {
                     level: NotificationLevel::Error,
                     message_key: "sessions.state.failed".to_owned(),
-                    args: BTreeMap::from([("error".to_owned(), error.to_string())]),
+                    args: crate::status::coded::of_error(&error)
+                        .notice_args(rb_ipc::ErrorArg::Error)
+                        .into_iter()
+                        .map(|(name, value)| (name.to_owned(), value))
+                        .collect(),
                     settings_key: None,
                 }));
             }

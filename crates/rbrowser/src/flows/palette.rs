@@ -46,10 +46,7 @@ pub fn list_off_thread(
     reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();
@@ -61,7 +58,7 @@ fn list(core: &Core) -> Result<CoreToShell, Failure> {
     let dir = core.user_settings().automation.flows.dir;
     flow_list(root.as_deref(), &dir)
         .map(CoreToShell::Flows)
-        .map_err(|error| (IpcErrorCode::Internal, error.to_string()))
+        .map_err(|error| crate::ipc::coded_failure(IpcErrorCode::Internal, &error.core_error()))
 }
 
 #[cfg(test)]

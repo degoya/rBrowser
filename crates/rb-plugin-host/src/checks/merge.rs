@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use rb_plugin_types::{
-    ElementRef, Finding, FindingMessage, MergedFinding, Severity, ViewId, fingerprint,
-    normalize_path,
+    ElementRef, Finding, FindingMessage, MergedFinding, MessageParams, Severity, ViewId,
+    fingerprint, normalize_path,
 };
 
 /// One finding as one plugin reported it in one view, after the rule overrides.
@@ -77,15 +77,29 @@ fn start(id: String, report: Report) -> MergedFinding {
     }
 }
 
+/// `params` with any page in them without its user info: a failure's parameters are kept in the
+/// run's file and its exports (RB-099-45).
+#[must_use]
+pub(super) fn without_user_info_params(params: &MessageParams) -> MessageParams {
+    params
+        .iter()
+        .map(|(key, value)| (key.clone(), rb_util::url::without_user_info(value)))
+        .collect()
+}
+
 /// Merges `reports`, given in a fixed order (plugin, view, position): the first report of a
 /// finding keeps its message, rule and details; later ones add their view, their plugin and
-/// raise the severity. The list is ordered by severity (highest first), rule id and id.
+/// raise the severity. A finding's page loses its user info first, so no password a plugin put
+/// into it is kept (RB-099-45). The list is ordered by severity (highest first), rule id and id.
 #[must_use]
 pub fn merge(reports: Vec<Report>) -> Vec<MergedFinding> {
     let mut merged: Vec<MergedFinding> = Vec::new();
     let mut seen_in: Vec<BTreeMap<ViewId, Option<String>>> = Vec::new();
     let mut by_id: HashMap<String, usize> = HashMap::new();
-    for report in reports {
+    for mut report in reports {
+        if let Some(url) = &mut report.finding.url {
+            *url = rb_util::url::without_user_info(url);
+        }
         let id = report.id();
         let view = report.view.map(|view| (view, report.breakpoint.clone()));
         let at = match by_id.get(&id) {

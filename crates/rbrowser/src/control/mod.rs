@@ -436,13 +436,13 @@ pub const COMMAND_FAILED_KEY: &str = "commands.notice.failed";
 /// The notification of a failed command named `title` (a shortcut's, the context menu's;
 /// [`command_title`]).
 pub(crate) fn failure_notification(title: &str, error: &CommandError) -> CoreToShell {
+    let mut args = std::collections::BTreeMap::from([("command".to_owned(), title.to_owned())]);
+    // The reason as its English text and its code beside it (RB-110-19).
+    rb_ipc::CoreError::from(error).put_arg(&mut args, "error");
     CoreToShell::Notification(Notification {
         level: NotificationLevel::Error,
         message_key: COMMAND_FAILED_KEY.to_owned(),
-        args: std::collections::BTreeMap::from([
-            ("command".to_owned(), title.to_owned()),
-            ("error".to_owned(), error.to_string()),
-        ]),
+        args,
         settings_key: None,
     })
 }

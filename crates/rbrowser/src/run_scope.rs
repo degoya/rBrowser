@@ -126,7 +126,10 @@ pub fn not_shown_notice(not_shown: &[String]) -> Option<CoreToShell> {
         CoreToShell::Notification(Notification {
             level: NotificationLevel::Warning,
             message_key: NOT_SHOWN_KEY.to_owned(),
-            args: BTreeMap::from([("breakpoints".to_owned(), not_shown.join(", "))]),
+            args: BTreeMap::from([(
+                "breakpoints".to_owned(),
+                rb_i18n::format_list(not_shown, rb_i18n::ListStyle::Unit),
+            )]),
             settings_key: None,
         })
     })

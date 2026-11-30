@@ -182,6 +182,13 @@ describe('the panel bridge', () => {
     expect(failureOf('weird')).toEqual({ code: 'plugins.error.host_failed', params: {} });
   });
 
+  it('keeps a parameter\'s coded form beside it, for the panel to say in its language (RB-110-19)', () => {
+    expect(failureOf(new Error('plugin.html-validate.errors.no_source reason=timed out reason@code={"code":"errors.io.timed_out"}'))).toEqual({
+      code: 'plugin.html-validate.errors.no_source',
+      params: { reason: 'timed out', 'reason@code': '{"code":"errors.io.timed_out"}' },
+    });
+  });
+
   it('logs a call the panels window gave up, once a minute per plugin and call', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     let now = 1_000_000;
@@ -237,7 +244,7 @@ describe('the panel bridge', () => {
       {
         type: 'settings',
         strings: { 'plugin.hello-panel.panels.main': 'Hello' },
-        settings: { 'hello-panel.greeting': 'Hi', 'ui.textScale': 100 },
+        settings: { 'hello-panel.greeting': 'Hi', 'ui.textScale': 100, 'ui.language': 'en' },
       },
     ]);
     await bridge.refreshSettings();

@@ -2,7 +2,9 @@
 //! of the target - at most `checks.parallel` runs at once - and the findings are held to the
 //! policy and merged. A plugin that fails is named in the run's failures - and in the log, with
 //! its reason; the run goes on. A view whose engine the plugin cannot serve is skipped, no
-//! failure (RB-080-98). Every plugin x view job's state goes to the run's sink as it
+//! failure (RB-080-98), and so is a job whose plugin cannot check the page the run asked for
+//! (`url`, RB-099-42), with the plugin's reason, or by the host before the call for a plugin not
+//! following `url` (RB-099-44). Every plugin x view job's state goes to the run's sink as it
 //! changes, with the findings so far whenever a plugin is through (RB-080-89).
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -10,7 +12,8 @@ use std::{collections::BTreeMap, time::Duration};
 
 use rb_plugin_types::{
     CheckContext, CheckFailure, CheckSkip, CheckTarget, CheckedView, FINDINGS_VERSION, Failure,
-    Finding, FindingsFile, FindingsSummary, MessageParams, RuleInfo, SKIP_ENGINE, ViewId, codes,
+    Finding, FindingsFile, FindingsSummary, MessageParams, RuleInfo, SKIP_ENGINE, SKIP_URL, ViewId,
+    codes,
 };
 use tokio::{sync::Semaphore, task::JoinSet};
 
@@ -28,8 +31,10 @@ pub struct RunView {
     pub id: ViewId,
     /// The breakpoint id it shows; `None` for a free size.
     pub breakpoint: Option<String>,
-    /// The URL it shows.
+    /// The URL it shows, when it is one to check.
     pub url: Option<String>,
+    /// The page it shows, whatever its scheme (`file:` too): the job's `$viewUrl` (RB-099-43).
+    pub page: Option<String>,
 }
 
 /// What to run.
@@ -99,7 +104,7 @@ fn failure_of(plugin: &str, view: Option<ViewId>, failure: &Failure) -> CheckFai
         plugin: plugin.to_owned(),
         view,
         code: failure.code().map(str::to_owned),
-        params: failure.params.clone(),
+        params: super::merge::without_user_info_params(&failure.params),
     }
 }
 
@@ -162,11 +167,27 @@ impl CheckRunner {
                     .clone()
                     .or_else(|| view.and_then(|view| view.url.clone())),
                 rules: plan.rules.keys().cloned().collect(),
-                args: request.args.clone(),
+                // The page asked for, marked so a plugin tells it from the view's own (RB-099-42),
+                // and the view's page beside it (RB-099-43).
+                args: CheckContext::args_asking(
+                    &request.args,
+                    request.url.as_deref(),
+                    view.and_then(|view| view.page.as_deref()),
+                ),
             };
             let source = Arc::clone(&plan.source);
             let job_ctx = ctx.clone();
-            jobs.push(Box::pin(async move { source.run(job_ctx).await }) as Job<_>);
+            // A plugin that does not follow `url` reads its view's page: for another page the
+            // host skips it as `views_page_only()` would, before it is called (RB-099-44).
+            let skip = if source.follows_url() {
+                None
+            } else {
+                ctx.views_page_only().err()
+            };
+            jobs.push(match skip {
+                Some(skip) => Box::pin(async move { Err::<Vec<Finding>, _>(skip) }) as Job<_>,
+                None => Box::pin(async move { source.run(job_ctx).await }) as Job<_>,
+            });
             table.push(JobProgress::new(
                 plan.source.plugin_id(),
                 ctx.view,
@@ -218,6 +239,24 @@ impl CheckRunner {
                         row.state = JobState::ended_by(&failure, ctx.view);
                         row.elapsed_ms = Some(millis(elapsed));
                         if let JobState::Skipped {
+                            reason: SkipReason::Url,
+                            code,
+                            ..
+                        } = &row.state
+                        {
+                            skipped.push(CheckSkip {
+                                plugin: plugin.to_owned(),
+                                view: ctx.view,
+                                reason: SKIP_URL.to_owned(),
+                                engine: None,
+                            });
+                            tracing::info!(
+                                plugin,
+                                view = ?ctx.view,
+                                code = code.as_deref().unwrap_or("-"),
+                                "a check plugin cannot check the page asked for; skipped"
+                            );
+                        } else if let JobState::Skipped {
                             engine: Some(engine),
                             ..
                         } = &row.state
@@ -356,9 +395,9 @@ impl CheckRunner {
         let rule = plan.rules.get(&finding.rule)?;
         let rule_id = qualified(&plan.source, &rule.id);
         let severity = self.policy.severity(&rule_id, finding.severity)?;
-        if finding.url.is_none() {
-            finding.url.clone_from(&ctx.url);
-        }
+        // Matched and kept without user info (RB-099-45).
+        finding.url = (finding.url.take().or_else(|| ctx.url.clone()))
+            .map(|url| rb_util::url::without_user_info(&url));
         if self.policy.ignored(
             &rule_id,
             finding.url.as_deref(),
@@ -400,7 +439,7 @@ impl Shell<'_> {
             run_id: request.run_id.clone(),
             started_at: request.started_at,
             target: request.target,
-            url: request.url.clone(),
+            url: request.url.as_deref().map(rb_util::url::without_user_info),
             plugins: self.plugins.to_vec(),
             views: request
                 .views
@@ -452,6 +491,9 @@ fn select(
         .collect()
 }
 
+#[cfg(test)]
+#[path = "runner_follows_tests.rs"]
+mod follows_tests;
 #[cfg(test)]
 #[path = "runner_tests.rs"]
 mod tests;

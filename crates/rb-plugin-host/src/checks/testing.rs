@@ -34,6 +34,8 @@ pub(crate) struct FakeSource {
     pub(crate) panic_run: bool,
     /// The views it finds anything in; every view when empty.
     pub(crate) only_views: Vec<u32>,
+    /// The manifest's `follows_url` (RB-099-44).
+    pub(crate) follows_url: bool,
     pub(crate) delay: Duration,
     pub(crate) gauge: Arc<Gauge>,
     pub(crate) seen: Mutex<Vec<CheckContext>>,
@@ -73,6 +75,7 @@ impl FakeSource {
             panic_describe: false,
             panic_run: false,
             only_views: Vec::new(),
+            follows_url: false,
             delay: Duration::ZERO,
             gauge: Arc::new(Gauge::default()),
             seen: Mutex::new(Vec::new()),
@@ -91,6 +94,10 @@ impl FakeSource {
 impl CheckSource for FakeSource {
     fn plugin_id(&self) -> &str {
         &self.id
+    }
+
+    fn follows_url(&self) -> bool {
+        self.follows_url
     }
 
     async fn describe(&self) -> Result<Vec<RuleInfo>, Failure> {

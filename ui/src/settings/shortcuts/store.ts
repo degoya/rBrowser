@@ -5,8 +5,8 @@
 
 import { computed, ref, shallowRef } from 'vue';
 import type { IpcClient } from '../../ipc/client';
+import { failureMessage } from '../../ipc/coreError';
 import type { BindingCheck, CommandInfo } from '../../ipc/protocol';
-import { IpcError } from '../../ipc/transport';
 import type { BindingStep } from './conflict';
 
 export type ShortcutsStore = ReturnType<typeof createShortcutsStore>;
@@ -27,7 +27,7 @@ export function createShortcutsStore(client: IpcClient) {
       await task();
       return true;
     } catch (failure) {
-      error.value = failure instanceof IpcError ? failure.message : String(failure);
+      error.value = failureMessage(failure);
       return false;
     }
   }
@@ -70,7 +70,7 @@ export function createShortcutsStore(client: IpcClient) {
     try {
       return (await client.expect({ type: 'exportBindings' }, 'bindingsExport')).json;
     } catch (failure) {
-      error.value = failure instanceof Error ? failure.message : String(failure);
+      error.value = failureMessage(failure);
       return null;
     }
   }

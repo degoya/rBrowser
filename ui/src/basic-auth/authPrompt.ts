@@ -6,6 +6,7 @@
 
 import type { AuthPrompt, AuthPromptSignIn, CoreToShell, ShellToCore, ViewId, ViewInfo } from '../ipc/protocol';
 import { draftProblem } from './basicAuth';
+import { formatList } from '../i18n/intl';
 
 /** The open questions after `message`, in the order asked; `null` for any other message. */
 export function nextQueue(queue: AuthPrompt[], message: CoreToShell): AuthPrompt[] | null {
@@ -41,8 +42,12 @@ export function signInProblem(signIn: AuthPromptSignIn): string | null {
 }
 
 /** The waiting views by their labels; a view the state does not know by its id. */
-export function viewNames(ids: ViewId[], views: ViewInfo[]): string {
-  return ids.map((id) => views.find((view) => view.id === id)?.label ?? String(id)).join(', ');
+export function viewNames(ids: ViewId[], views: ViewInfo[], locale = 'en'): string {
+  return formatList(
+    ids.map((id) => views.find((view) => view.id === id)?.label ?? String(id)),
+    locale,
+    'unit',
+  );
 }
 
 /** The field `problem` (an i18n key of `signInProblem`) is about, so that field is marked

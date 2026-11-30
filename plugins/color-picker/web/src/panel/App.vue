@@ -8,7 +8,7 @@
 // (`measured`) arrive as events. While picking, the button is pressed and says how to stop
 // (RB-080-64); Esc in the panel ends it too.
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
@@ -21,6 +21,7 @@ import { asMeasured, asRating, failureKey, order, SLOTS, type Measured, type Pal
 const PREFIX = 'plugin.color-picker.';
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 /** The colour texts the contrast is asked for, as typed or picked. */
 const texts = reactive<Record<Slot, string>>({ foreground: '#000000', background: '#ffffff' });
@@ -226,7 +227,7 @@ const CARD_UI = { header: 'flex items-center gap-2 px-3 py-2 sm:px-3', body: 'fl
         </div>
         <div class="flex flex-wrap items-baseline gap-2">
           <h3 class="text-sm font-semibold text-highlighted">{{ t('panel.contrast') }}</h3>
-          <span id="ratio" class="text-2xl font-semibold tabular-nums text-highlighted">{{ rating ? t('panel.ratio', { ratio: Number(rating.ratio).toFixed(2) }) : '' }}</span>
+          <span id="ratio" class="text-2xl font-semibold tabular-nums text-highlighted">{{ rating ? t('panel.ratio', { ratio: fmt.decimal(Number(rating.ratio), 2) }) : '' }}</span>
         </div>
         <UTable id="levels" :data="[...LEVELS]" :columns="levelColumns" :ui="TABLE_UI" class="text-sm">
           <template #size-cell="{ row }">{{ t(row.original.label) }}</template>

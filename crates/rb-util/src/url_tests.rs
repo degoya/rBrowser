@@ -172,3 +172,18 @@ fn the_user_info_is_dropped_from_the_address() {
     assert_eq!(without_user_info("mailto:a@b.test"), "mailto:a@b.test");
     assert_eq!(without_user_info("https://a.test/"), "https://a.test/");
 }
+
+#[test]
+fn the_user_info_is_found_where_a_browser_finds_it() {
+    use super::without_user_info;
+    // A browser skips every `/` and `\` after a web scheme's `:` and ends the authority at a
+    // `\` too, so `http:///user:pw@host/` signs in as `user` - its user info goes as well.
+    for (url, clean) in [
+        ("http:///user:pw@a.test/", "http:///a.test/"),
+        ("https:////user:pw@a.test/p", "https:////a.test/p"),
+        ("http://\\user:pw@a.test/", "http://\\a.test/"),
+        ("https://a.test\\@evil/", "https://a.test\\@evil/"),
+    ] {
+        assert_eq!(without_user_info(url), clean, "{url}");
+    }
+}

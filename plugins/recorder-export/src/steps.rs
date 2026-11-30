@@ -97,7 +97,8 @@ impl Context {
 pub struct StepError {
     /// The step's id.
     pub step: u32,
-    /// Why.
+    /// Why, as the name of its failure code `errors.step_<reason>` (RB-110-19):
+    /// `no_selector` or `secret_placeholder`.
     pub reason: String,
 }
 
@@ -373,9 +374,8 @@ fn statement(action: &Action, context: &mut Context) -> Result<String, String> {
         } => {
             let target = at(target)?;
             let value = if *secret {
-                secret_value(text, &mut context.secrets).ok_or_else(|| {
-                    "a secret fill holds no `{{secret:<name>}}` placeholder".to_owned()
-                })?
+                secret_value(text, &mut context.secrets)
+                    .ok_or_else(|| "secret_placeholder".to_owned())?
             } else {
                 string(text)
             };

@@ -43,6 +43,7 @@ fn request(plugins: Option<&[&str]>, views: &[u32], url: Option<&str>) -> RunReq
                 id: *view,
                 breakpoint: None,
                 url: Some("https://site.test/".to_owned()),
+                page: Some("https://site.test/".to_owned()),
             })
             .collect(),
         url: url.map(str::to_owned),

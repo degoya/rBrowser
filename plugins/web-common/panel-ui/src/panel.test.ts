@@ -57,6 +57,17 @@ describe('a Nuxt UI panel\'s link', () => {
     expect(panel.error(failure)).toBe('Busy. Too long.');
   });
 
+  it('says a failure\'s coded parameter in the panel\'s texts (RB-110-19)', async () => {
+    const panel = createPanel({ prefix: 'plugin.demo.', name: 'demo' });
+    panel.start();
+    const call = panel.call({ tool: 'apply' });
+    const coded = JSON.stringify({ code: 'plugins.error.not_found', params: {} });
+    fromHost({ type: 'result', id: 1, ok: false, error: 'plugin.demo.errors.unreadable', params: { reason: 'plugins.error.not_found', 'reason@code': coded } });
+    const failure = await call.catch((error: unknown) => error);
+    fromHost({ type: 'settings', strings: { 'plugin.demo.errors.unreadable': 'Not read: {reason}', 'plugins.error.not_found': 'No such file.' } });
+    expect(panel.error(failure)).toBe('Not read: No such file.');
+  });
+
   it('shows the host\'s waiting until the call answers', () => {
     const panel = createPanel({ prefix: 'plugin.demo.', name: 'demo' });
     panel.start();

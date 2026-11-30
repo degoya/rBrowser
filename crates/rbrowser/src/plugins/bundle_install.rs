@@ -420,7 +420,10 @@ pub fn install_new(core: &std::sync::Weak<Core>, ids: &Value) -> Result<Value, C
             (
                 NotificationLevel::Warning,
                 NEW_FAILED_KEY,
-                [("plugins".to_owned(), failed.join(", "))],
+                [(
+                    "plugins".to_owned(),
+                    rb_i18n::format_list(&failed, rb_i18n::ListStyle::Unit),
+                )],
             )
         };
         core.notify(CoreToShell::Notification(Notification {

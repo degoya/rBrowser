@@ -1,0 +1,100 @@
+<!doctype html>
+<!--
+  RB-099-31: the page kind whose full-page screenshots at 1920 px, lg and xl lost the images
+  above the fold while those below were there. A full-page screenshot of it at 1920 x 1080 shows
+
+  * the hero's background image (blue, "hero background"), set by a script once the page has
+    loaded and answered 1 s late (?delay=1000), as a lazy background loader does;
+  * the column image and the reveal boxes above and below the fold: an IntersectionObserver
+    with once: false shows them (a keyframe animation and a transition) each time they come
+    into view and hides them each time they leave it - the walk of the pre-pass hides the top
+    ones, its way back and the viewport grown to the page's height run them again;
+  * the <picture> (purple "landscape" in a landscape viewport): the viewport grown to the
+    page's height is portrait, so it picks the pink "portrait" source, answered 800 ms late.
+
+  None of the boxes is a flat grey: a box that is (#d1d5db) was captured before it was shown.
+  The status line at the end says what the page has shown and loaded.
+
+    python3 tests/fixtures/lazy-images/server.py [port]   # http://127.0.0.1:18768/reveal.html
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reveals and backgrounds</title>
+  <style>
+    body { margin: 0; font: 16px/1.4 sans-serif; color: #1f2937; background: #f9fafb; }
+    .hero {
+      height: 70vh; min-height: 420px; display: grid; place-items: center;
+      background: #d1d5db center / cover no-repeat;
+    }
+    .hero h1 { margin: 0; padding: 8px 16px; background: rgb(255 255 255 / 0.8); }
+    .columns {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px;
+      padding: 32px 16px; align-items: center; max-width: 1200px; margin: 0 auto;
+    }
+    .columns img, picture img { display: block; width: 100%; height: auto; background: #d1d5db; }
+    .spacer { height: 2400px; display: grid; place-items: center; background: #e5e7eb; }
+    .boxes { display: grid; gap: 48px; justify-items: center; padding: 48px 16px; }
+    .box { width: 320px; height: 200px; background: #d1d5db; }
+    .box img { display: block; width: 320px; height: 200px; }
+    /* once: false - hidden whenever out of view, shown again when it comes back. */
+    .reveal { opacity: 0; }
+    .reveal.shown { animation: fade-in 800ms ease-out both; }
+    .reveal-soft { opacity: 0; transform: translateY(40px); transition: opacity 800ms, transform 800ms; }
+    .reveal-soft.shown { opacity: 1; transform: none; }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+    #status { padding: 24px; text-align: center; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <section class="hero" id="hero" data-bg="img/hero.svg?delay=1000">
+    <h1>Reveals and backgrounds: scroll down</h1>
+  </section>
+  <section class="columns">
+    <div class="reveal" data-name="column"><img src="img/column.svg" width="640" height="400" alt="column image"></div>
+    <div class="reveal-soft" data-name="column text">
+      <h2>A column of text</h2>
+      <p>Shown by a transition when it comes into view, hidden again when it leaves it.</p>
+    </div>
+    <picture>
+      <source media="(orientation: portrait)" srcset="img/picture-portrait.svg?delay=800">
+      <img src="img/picture-landscape.svg" width="640" height="400" alt="picture by orientation">
+    </picture>
+  </section>
+  <div class="boxes">
+    <div class="box reveal" data-name="above"><img src="img/reveal-top.svg" alt="reveal above"></div>
+  </div>
+  <section class="spacer"><p>The fold is far above.</p></section>
+  <div class="boxes">
+    <div class="box reveal" data-name="below 1"><img src="img/reveal-bottom.svg" alt="reveal below 1"></div>
+    <div class="box reveal-soft" data-name="below 2"><img src="img/reveal-bottom.svg" alt="reveal below 2"></div>
+  </div>
+  <p id="status">shown: 0 of 5</p>
+  <script>
+    const status = document.getElementById('status');
+    const revealed = Array.from(document.querySelectorAll('.reveal, .reveal-soft'));
+    const count = () => {
+      const shown = revealed.filter((element) => element.classList.contains('shown')).length;
+      const hero = document.getElementById('hero').style.backgroundImage ? 'set' : 'not set';
+      const picture = document.querySelector('picture img').currentSrc.split('/').pop();
+      status.textContent = `shown: ${shown} of ${revealed.length}, hero background ${hero}, picture ${picture}`;
+    };
+    // once: false, as AOS with `once: false` or a ScrollTrigger with `toggleActions` does.
+    const reveal = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('shown', entry.isIntersecting);
+      }
+      count();
+    });
+    revealed.forEach((element) => reveal.observe(element));
+    // The hero's background set by a script after the load, like a lazy background loader.
+    window.addEventListener('load', () => {
+      const hero = document.getElementById('hero');
+      hero.style.backgroundImage = `url("${hero.dataset.bg}")`;
+      count();
+    });
+    document.querySelector('picture img').addEventListener('load', count);
+  </script>
+</body>
+</html>

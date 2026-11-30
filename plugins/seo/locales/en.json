@@ -97,6 +97,7 @@
           "redirect_location": "A redirect points to a location that cannot be followed: {location}",
           "redirect_loop": "The redirects loop or go on too long after {hops, plural, one {# hop} other {# hops}}: {chain}",
           "robots_blocked": "robots.txt ({robots}) disallows this page for search engines.",
+          "sign_in": "The page answers {status} and asks for a sign-in: what it sent is the sign-in, not the page. Store the environment's Basic auth credential to check the page behind it.",
           "status": "The page answers {status}, not 200."
         },
         "meta": {
@@ -198,7 +199,7 @@
         "no_title": "(no title)",
         "page": "Page: {url}",
         "refresh": "Refresh",
-        "source": "from {source}",
+        "with_source": "{text} (from {source})",
         "status": "The page answered {status}; the previews may be empty.",
         "title": "Social previews",
         "truncated": "Cut: the full text has {count, plural, one {# character} other {# characters}}.",

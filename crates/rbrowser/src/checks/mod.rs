@@ -254,7 +254,7 @@ fn parse(args: &Value) -> Result<(ChecksRunArgs, Option<ViewScope>), String> {
     if args.is_null() {
         return Ok((ChecksRunArgs::default(), scope));
     }
-    let args = ChecksRunArgs::parse(&args).map_err(|failure| failure.to_string())?;
+    let args = ChecksRunArgs::parse(&args).map_err(|failure| run::refusal(&failure))?;
     Ok((args, scope))
 }
 

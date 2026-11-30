@@ -18,6 +18,20 @@ fn a_value_is_in_ms_below_a_second_and_in_seconds_above() {
     assert_eq!(format_vital(VitalMetric::Cls, 0.0), "0.00");
 }
 
+/// RB-110-19: the numbers come from `rb_i18n::format_number` in the UI language, grouping
+/// included, never from `format!("{:.2}")`.
+#[test]
+fn a_value_is_written_as_the_ui_language_writes_numbers() {
+    assert_eq!(
+        format_vital(VitalMetric::Lcp, 1_234_567.0),
+        t_with(
+            "cells.info.seconds",
+            &[("value", &rb_i18n::format_number(1234.567, 2))]
+        )
+    );
+    assert_eq!(format_vital(VitalMetric::Lcp, 1_234_567.0), "1,234.57 s");
+}
+
 #[test]
 fn the_bar_names_the_core_vitals_with_their_shapes_and_the_tooltip_all_in_words() {
     let piece = bar(&metrics(json!({

@@ -7,7 +7,8 @@
 //!   stays below a panel message's 64 KiB), the first with its size and saved annotations, held
 //!   to [`ANSWER_BYTES`] as a whole; the first cuts the image once ([`crate::cache`]), so a later
 //!   chunk naming its `hash` is one small read. An image too large for a canvas comes as its
-//!   scaled preview (`scale` in the first answer, [`crate::preview`]);
+//!   scaled preview (`scale` in the first answer, [`crate::preview`]), and then `region` with the
+//!   `hash` cuts one region of it at full resolution ([`crate::region`]);
 //! - [`list`] names the images the editor can open.
 
 use std::cell::RefCell;
@@ -22,6 +23,7 @@ use crate::band::{self, Bands};
 use crate::cache::{self, Cached};
 use crate::model::{Annotation, DOCUMENT_VERSION, Document, validate};
 use crate::paths::{self, Format, Targets};
+use crate::region::{self, Region};
 use crate::rows::{PngRows, RowSource};
 use crate::stream::{OutFile, Shared};
 use crate::{PLUGIN_ID, bad_args, codec, encode, files, preview, settings};
@@ -137,6 +139,9 @@ struct LoadArgs {
     /// The first chunk's `hash`: a later chunk comes from the cut version.
     #[serde(default)]
     hash: Option<String>,
+    /// One region at full resolution (RB-099-24, [`crate::region`]), with `hash` only.
+    #[serde(default)]
+    region: Option<Region>,
     #[serde(default)]
     #[expect(dead_code, reason = "MCP adds it to every tool; an image has no view")]
     target: Option<Value>,
@@ -151,7 +156,7 @@ struct Version {
 }
 
 /// `plugin.screenshot-editor.panel.changed`: the file changed while it was read.
-fn changed() -> Failure {
+pub(crate) fn changed() -> Failure {
     Failure::coded(
         FailureKind::Other,
         &format!("plugin.{PLUGIN_ID}.panel.changed"),
@@ -202,7 +207,7 @@ fn version(
 
 /// `plugin.screenshot-editor.errors.preview_unavailable`: the scaled view of a large image could
 /// not be cut for the panel (the cache is full or not writable), naming its folder.
-fn preview_unavailable() -> Failure {
+pub(crate) fn preview_unavailable() -> Failure {
     Failure::coded(
         FailureKind::Other,
         &format!("plugin.{PLUGIN_ID}.errors.preview_unavailable"),
@@ -240,6 +245,7 @@ pub fn load(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         image,
         offset,
         hash,
+        region,
         ..
     } = parse(args)?;
     let image = match image {
@@ -253,9 +259,14 @@ pub fn load(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
     };
     let image = paths::source(&image)?;
     let offset = offset.unwrap_or(0);
+    if let Some(region) = region {
+        let hash = hash.ok_or_else(|| bad_args("hash"))?;
+        return region::load(host, &image, &hash, region, offset);
+    }
     // A call naming the first answer's `hash` asks for image data only (RB-080-63: from offset 0
     // too, when the first answer had no room for its chunk).
-    if let Some(hash) = hash.as_deref() {
+    // A version's fingerprint only: a region's cut is `region`'s (review of RB-099-24).
+    if let Some(hash) = hash.as_deref().filter(|hash| cache::hash_ok(hash)) {
         match cache::chunk(host, hash, offset) {
             Cached::Data { data, bytes } => {
                 let end = (offset + CHUNK_BYTES).min(bytes);
@@ -338,6 +349,10 @@ pub fn load(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         answer["width"] = json!(version.width);
         answer["height"] = json!(version.height);
         answer["scale"] = json!(scale);
+        if scale > 1 {
+            // The panel's tiles when zoomed in: `region` cuts it at full resolution.
+            answer["regions"] = json!(true);
+        }
     }
     if offset == 0 && !fetch {
         answer["annotations"] =

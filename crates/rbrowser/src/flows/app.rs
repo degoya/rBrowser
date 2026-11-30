@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use rb_commands::{CommandError, Handler};
 use rb_engine::{ViewHost as _, ViewId};
+use rb_i18n::{ListStyle, format_list};
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -326,7 +327,7 @@ fn finish(
                 ("passed", passed.to_string()),
                 ("failed", failed.to_string()),
                 ("skipped", skipped.to_string()),
-                ("views", failing.join(", ")),
+                ("views", format_list(&failing, ListStyle::Unit)),
                 ("dir", dir),
             ];
             if result.passed {
@@ -335,11 +336,7 @@ fn finish(
                 notification(NotificationLevel::Error, notice::FAILED, &args)
             }
         }
-        Err(error) => notification(
-            NotificationLevel::Error,
-            notice::ERROR,
-            &[flow, ("error", rb_diag::redact(&error.to_string()))],
-        ),
+        Err(error) => super::error::error_notice(notice::ERROR, flow, error),
     };
     core.notify(message);
     for skipped in outcome.iter().flat_map(super::report::skip_notices) {
@@ -427,7 +424,7 @@ fn only_flow(core: &Core) -> Result<String, FlowError> {
             core.notify(notification(
                 NotificationLevel::Info,
                 notice::PICK,
-                &[("flows", names.join(", "))],
+                &[("flows", format_list(&names, ListStyle::Unit))],
             ));
             Err(FlowError::NoName(names))
         }

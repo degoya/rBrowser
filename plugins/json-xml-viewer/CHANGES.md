@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a filter answer cut at the limit is one sentence
+  (`viewer.resultsTruncated` replaces `viewer.truncated`).
 - Removed the setting `json-xml-viewer.inFirefox` (Charge 10, core-fixes): page scripts reach
   only Chromium views, so it never had an effect. Firefox keeps its own JSON viewer; a value
   left in the user settings is ignored.

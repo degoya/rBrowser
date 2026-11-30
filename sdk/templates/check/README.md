@@ -19,6 +19,12 @@ rb-plugin-pack conformance target/example.rbplugin --trust <key_id>=<public key>
   rules (title key, severity, shared id, help page), `run` gets the view, the URL and the rules
   switched on, and every finding names its element's `path` - the stable id is made of it.
   `src/lib_tests.rs` tests it without a WebAssembly toolchain.
+- `url`: the page `checks_run` asked for, else the view's; a run that asked for a page marks it
+  as `$askedUrl` in the arguments, beside `$viewUrl`, the page the view shows. The template reads
+  the view's page, so its manifest has no `follows_url`: when the page asked for is not the
+  view's (a fragment or a trailing `/` aside), rBrowser does not call `run` and shows the job
+  skipped with the reason `url`. Put `follows_url = true` in the manifest only when the plugin
+  checks the page `url` names itself, reading `$askedUrl` from `ctx.args`.
 - `src/guest.rs` translates it into `wit/rbrowser-plugin.wit` and exists on `wasm32` only.
 - `wit/rbrowser-plugin.wit` is the contract `rbrowser:plugin@0.1.0`, byte for byte.
 - The manifest grants `views` and `evaluate`; a component that imports anything else is refused when it is

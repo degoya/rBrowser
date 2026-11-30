@@ -45,6 +45,10 @@ pub trait CheckSource: Send + Sync {
     /// The plugin's id: the first part of its qualified rule ids (`seo.images`).
     fn plugin_id(&self) -> &str;
 
+    /// Whether the plugin checks the page `url` names rather than its view's (the manifest's
+    /// `follows_url`, RB-099-44).
+    fn follows_url(&self) -> bool;
+
     /// `check.describe`.
     async fn describe(&self) -> Result<Vec<RuleInfo>, Failure>;
 
@@ -56,6 +60,10 @@ pub trait CheckSource: Send + Sync {
 impl CheckSource for LoadedPlugin {
     fn plugin_id(&self) -> &str {
         &self.manifest().id
+    }
+
+    fn follows_url(&self) -> bool {
+        self.manifest().follows_url
     }
 
     async fn describe(&self) -> Result<Vec<RuleInfo>, Failure> {

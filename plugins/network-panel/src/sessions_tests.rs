@@ -138,3 +138,27 @@ fn stamps_read_back_into_milliseconds() {
     );
     assert_eq!(time_of("nonsense"), 0.0);
 }
+
+#[test]
+fn a_file_that_is_no_har_says_why_in_a_sentence_of_its_own() {
+    // RB-110-19: the code names the case; no English reason is a parameter.
+    let mut host = host();
+    host.file(".rbrowser/sessions/text.har", "no json");
+    host.file(".rbrowser/sessions/empty.har", "{}");
+    let text =
+        open(&mut host, &json!({ "path": ".rbrowser/sessions/text.har" })).expect_err("no JSON");
+    assert_eq!(
+        text.code.as_deref(),
+        Some("plugin.network-panel.errors.har_no_json")
+    );
+    let empty = open(
+        &mut host,
+        &json!({ "path": ".rbrowser/sessions/empty.har" }),
+    )
+    .expect_err("no entries");
+    assert_eq!(
+        empty.code.as_deref(),
+        Some("plugin.network-panel.errors.har_no_entries")
+    );
+    assert!(empty.params.is_empty(), "{:?}", empty.params);
+}

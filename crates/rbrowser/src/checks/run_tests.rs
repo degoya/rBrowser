@@ -79,11 +79,30 @@ fn a_view_passes_its_breakpoint_and_only_a_web_url() {
             id: 2,
             breakpoint: Some("mobile".to_owned()),
             url: Some("https://site.test/shop".to_owned()),
+            page: Some("https://site.test/shop".to_owned()),
         }
     );
     for url in ["", "about:blank", "data:text/html,x", "javascript:alert(1)"] {
         assert_eq!(run_view(&info(2, url)).url, None, "{url}");
     }
+    // The page beside it is any the view shows, so a check bound to it knows a `file:` page as
+    // its own (RB-099-43).
+    let file = run_view(&info(2, "file:///project/index.html"));
+    assert_eq!(
+        (file.url, file.page.as_deref()),
+        (None, Some("file:///project/index.html"))
+    );
+    assert_eq!(run_view(&info(2, "")).page, None);
+}
+
+// RB-099-45: a view's page enters the run without its user info.
+#[test]
+fn a_views_page_enters_the_run_without_its_user_info() {
+    let view = run_view(&info(2, "https://user:geheim@site.test/shop?q=a@b"));
+    assert_eq!(view.url.as_deref(), Some("https://site.test/shop?q=a@b"));
+    assert_eq!(view.page.as_deref(), Some("https://site.test/shop?q=a@b"));
+    let file = run_view(&info(2, "file:///project/index.html"));
+    assert_eq!(file.page.as_deref(), Some("file:///project/index.html"));
 }
 
 #[test]
@@ -112,6 +131,10 @@ struct Fake;
 impl CheckSource for Fake {
     fn plugin_id(&self) -> &str {
         "seo"
+    }
+
+    fn follows_url(&self) -> bool {
+        true
     }
 
     async fn describe(&self) -> Result<Vec<RuleInfo>, Failure> {
@@ -354,4 +377,88 @@ fn a_plugin_reads_its_rule_levels_as_the_run_applies_them() {
         "outline",
     );
     assert_eq!(none, "{}");
+}
+
+/// A check plugin that keeps the contexts it got and reports one finding on the run's page and
+/// one on a page with user info it built itself.
+#[derive(Default)]
+struct Seeing(std::sync::Mutex<Vec<CheckContext>>);
+
+#[async_trait]
+impl CheckSource for Seeing {
+    fn plugin_id(&self) -> &str {
+        "seo"
+    }
+
+    fn follows_url(&self) -> bool {
+        true
+    }
+
+    async fn describe(&self) -> Result<Vec<RuleInfo>, Failure> {
+        Fake.describe().await
+    }
+
+    async fn run(&self, ctx: CheckContext) -> Result<Vec<Finding>, Failure> {
+        self.0.lock().expect("not poisoned").push(ctx.clone());
+        let found = |selector: &str, url: Option<&str>| Finding {
+            rule: "images".to_owned(),
+            severity: Severity::Warning,
+            message: "plugin.seo.findings.alt".to_owned(),
+            selector: Some(selector.to_owned()),
+            url: url.map(str::to_owned),
+            ..Finding::default()
+        };
+        Ok(vec![
+            found("img.hero", None),
+            found("img.logo", Some("https://user:geheim@site.test/own")),
+        ])
+    }
+}
+
+// RB-099-45: a view on a page with user info, no `url` asked for - the plugins never see the
+// password, and neither a finding, the file written nor an export carries it.
+#[tokio::test]
+async fn a_view_with_credentials_leaves_them_out_of_the_run_and_its_exports() {
+    use crate::checks::export::{self, ExportContext, ExportFormat};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seeing = Arc::new(Seeing::default());
+    let sources: Vec<Arc<dyn CheckSource>> = vec![seeing.clone()];
+    let views = vec![run_view(&info(1, "https://user:geheim@site.test/"))];
+    let asked = request(ChecksRunArgs::default(), views, UNIX_EPOCH);
+    let (outcome, not_written) = execute(
+        &sources,
+        &settings_of_nothing(),
+        asked,
+        Some(dir.path()),
+        &RunControl::default(),
+    )
+    .await;
+    assert_eq!(not_written, None);
+    let file = outcome.file;
+    assert_eq!(file.url, None);
+    assert_eq!(file.findings.len(), 2);
+    let contexts = format!("{:?}", seeing.0.lock().expect("not poisoned"));
+    assert!(contexts.contains("https://site.test/"), "{contexts}");
+    assert!(!contexts.contains("geheim"), "{contexts}");
+    let written = std::fs::read_to_string(findings_path(dir.path(), &file.run_id))
+        .expect("findings.json is there");
+    assert!(!written.contains("geheim"), "{written}");
+    let messages = BTreeMap::new();
+    let engines = BTreeMap::new();
+    let text = |key: &str, _: &[(&str, &str)]| key.to_owned();
+    let context = ExportContext {
+        messages: &messages,
+        engines: &engines,
+        text: &text,
+    };
+    for format in [
+        ExportFormat::Sarif,
+        ExportFormat::Junit,
+        ExportFormat::Html,
+        ExportFormat::Json,
+    ] {
+        let exported = export::render(&file, format, &context).expect("renders");
+        assert!(exported.contains("site.test/own"), "{format:?}: {exported}");
+        assert!(!exported.contains("geheim"), "{format:?}: {exported}");
+    }
 }

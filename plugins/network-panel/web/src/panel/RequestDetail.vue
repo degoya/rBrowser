@@ -15,6 +15,7 @@ import { useNetwork } from './store';
 
 const net = useNetwork();
 const t = net.panel.t;
+const locale = net.locale;
 const row = computed(() => net.selectedRow.value);
 
 type Line = { view: ListView; seen: Seen | undefined };
@@ -79,8 +80,8 @@ const lang = computed(() => (body.value && !body.value.base64 ? highlighter().de
           <span data-type class="text-muted">{{ [line.original.seen.mimeType ?? '-', line.original.seen.fromCache ? t('detail.fromCache') : ''].filter(Boolean).join(' · ') }}</span>
         </div>
       </template>
-      <template #size-cell="{ row: line }">{{ line.original.seen ? size(line.original.seen.size) : '' }}</template>
-      <template #time-cell="{ row: line }">{{ line.original.seen ? duration(line.original.seen.durationMs) : '' }}</template>
+      <template #size-cell="{ row: line }">{{ line.original.seen ? size(line.original.seen.size, locale) : '' }}</template>
+      <template #time-cell="{ row: line }">{{ line.original.seen ? duration(line.original.seen.durationMs, locale) : '' }}</template>
       <template #body-cell="{ row: line }">
         <UButton
           v-if="line.original.seen"

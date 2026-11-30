@@ -73,6 +73,33 @@ async fn checks_run_all_refuses_bad_arguments_and_unknown_views() {
     assert!(run_command(&core, "view.back", &Value::Null).is_none());
 }
 
+// RB-099-45: `checks_run` and the panel's `runChecks` refuse a page with user info before
+// anything runs, in words that name the environment's Basic auth - and never the password.
+#[tokio::test]
+async fn a_url_with_credentials_is_refused_before_anything_runs() {
+    let (ui, core) = setup();
+    let args = json!({ "url": "https://user:geheim@site.test/" });
+    let refused = run_command(&core, RUN_ALL_COMMAND, &args)
+        .expect("this module's command")
+        .expect_err("refused");
+    let CommandError::InvalidArgs(text) = &refused else {
+        panic!("{refused:?}");
+    };
+    assert!(text.contains("Basic auth"), "{text}");
+    assert!(text.contains("Ctrl+Shift+Space E A"), "{text}");
+    for shown in [refused.to_string(), format!("{refused:?}")] {
+        assert!(!shown.contains("geheim"), "{shown}");
+    }
+    let shell = ask(
+        &core,
+        json!({ "type": "runChecks", "target": "all", "url": "https://user:geheim@site.test/" }),
+    )
+    .expect_err("refused");
+    assert_eq!(shell.0, IpcErrorCode::BadRequest);
+    assert!(!format!("{shell:?}").contains("geheim"), "{shell:?}");
+    assert!(findings_events(&ui).is_empty(), "no run started");
+}
+
 #[tokio::test]
 async fn one_run_at_a_time() {
     let first = Running::start().expect("nothing runs");

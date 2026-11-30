@@ -200,7 +200,7 @@ pub(super) fn after_download(core: &Arc<Core>, installed: Result<PathBuf, String
             core.notify(notice(
                 NotificationLevel::Error,
                 notice::FAILED,
-                &[("error", error.to_string())],
+                &crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error),
             ));
             core.send(&CoreToShell::PortalChanged);
         }

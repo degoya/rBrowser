@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
+  the outline of the view's page under the page asked for.
+- Fixed (RB-099-30): the broken-link check goes out signed in to an environment behind Basic auth
+  (the host adds the credential stored for its exact origin; the plugin never sees it), and a link
+  that still asks for a sign-in (`401` with `WWW-Authenticate`, `407` with `Proxy-Authenticate`)
+  is `sign-in` ("not checked: asks for a sign-in"), not broken.
+- Changed (RB-110-19): the panel's lists a person reads - the views a row shows only in, the
+  views without an outline, a custom selector's counts per view, a link's marks - are one list
+  in the UI language (`ui.language`) instead of a comma join.
 - Added (RB-094-02): the outline across the breakpoints. The rule `interactive-differs` finds an
   interactive element (the focus list) some views of a page show and others lack or hide; the
   rules over the breakpoints name every view missing the element (`missing`), the same in each

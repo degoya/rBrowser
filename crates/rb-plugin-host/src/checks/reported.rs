@@ -35,12 +35,13 @@ pub fn reported_run(
             }
             let severity = policy.severity(&rule_id, finding.severity)?;
             let view = view_of(finding.view);
-            if finding.url.is_none() {
-                finding.url = request
-                    .url
-                    .clone()
-                    .or_else(|| view.and_then(|view| view.url.clone()));
-            }
+            // Matched and kept without user info (RB-099-45).
+            finding.url = finding
+                .url
+                .take()
+                .or_else(|| request.url.clone())
+                .or_else(|| view.and_then(|view| view.url.clone()))
+                .map(|url| rb_util::url::without_user_info(&url));
             if policy.ignored(
                 &rule_id,
                 finding.url.as_deref(),
@@ -66,7 +67,8 @@ pub fn reported_run(
         run_id: request.run_id,
         started_at: request.started_at,
         target: request.target,
-        url: request.url,
+        // A page with user info is never named (RB-099-45); the findings' lost theirs in `merge`.
+        url: request.url.as_deref().map(rb_util::url::without_user_info),
         plugins: vec![plugin.to_owned()],
         views: request
             .views

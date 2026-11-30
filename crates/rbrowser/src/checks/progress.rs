@@ -38,6 +38,9 @@ pub const SKIP_CANCELLED_KEY: &str = "checks.skip.cancelled";
 pub const SKIP_RULES_OFF_KEY: &str = "checks.skip.rules_off";
 /// The skip reason of a view whose engine the plugin cannot serve; `{engine}` (RB-080-98).
 pub const SKIP_ENGINE_KEY: &str = "checks.skip.engine";
+/// The skip reason of a job whose plugin cannot check the page the run asked for (RB-099-42);
+/// the plugin's own reason is in the run's jobs (MCP) and the log.
+pub const SKIP_URL_KEY: &str = "checks.skip.url";
 
 /// The cancel of the run in progress.
 static CURRENT: Mutex<Option<Arc<Cancel>>> = Mutex::new(None);
@@ -84,7 +87,7 @@ pub fn ipc_jobs(jobs: &[JobProgress], breakpoints: &BTreeMap<u32, String>) -> Ve
                 JobState::Failed { code, params } => {
                     (CheckJobState::Failed, None, code.clone(), params.clone())
                 }
-                JobState::Skipped { reason, engine } => (
+                JobState::Skipped { reason, engine, .. } => (
                     CheckJobState::Skipped,
                     None,
                     Some(skip_key(*reason).to_owned()),
@@ -113,6 +116,7 @@ fn skip_key(reason: SkipReason) -> &'static str {
         SkipReason::Cancelled => SKIP_CANCELLED_KEY,
         SkipReason::RulesOff => SKIP_RULES_OFF_KEY,
         SkipReason::Engine => SKIP_ENGINE_KEY,
+        SkipReason::Url => SKIP_URL_KEY,
     }
 }
 

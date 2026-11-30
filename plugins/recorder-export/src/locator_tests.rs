@@ -245,7 +245,11 @@ fn a_shadow_host_is_located_as_recorded_the_element_in_it_by_visibility() {
 
 #[test]
 fn a_locator_without_a_selector_cannot_be_exported() {
-    assert!(locator(&of(Vec::new()), LocatorPreference::Auto).is_err());
+    // RB-110-19: the reason is a name the failure's code is built from, no English text.
+    assert_eq!(
+        locator(&of(Vec::new()), LocatorPreference::Auto).expect_err("no selector"),
+        "no_selector"
+    );
 }
 
 #[test]

@@ -9,7 +9,7 @@
 // from the network (preview.ts).
 import { computed, ref, watch } from 'vue';
 import { answerBudget } from '../../../../web-common/panel-ui/src/limit';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
@@ -22,6 +22,7 @@ import { browserLoad, FontPreviews, type PreviewPart } from './preview';
 
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const answer = ref<Answer>();
 const loading = ref(false);
@@ -52,7 +53,7 @@ const line = computed<StatusLine | null>(() => {
   if (!now) return null;
   const parts = [t('panel.summary', { views: now.views.length, families: now.families.length })];
   const unsupported = now.views.filter((view) => view.error).map((view) => view.label);
-  if (unsupported.length) parts.push(t('panel.unsupported', { views: unsupported.join(', ') }));
+  if (unsupported.length) parts.push(t('panel.unsupported', { views: fmt.list(unsupported, 'unit') }));
   if (now.cut) parts.push(t('panel.cut'));
   return { tone: 'info', text: parts.join(' ') };
 });
@@ -104,7 +105,7 @@ function check(): void {
 function exportList(): void {
   panel
     .call({ tool: 'export' })
-    .then((reply) => say(t('panel.exported', { files: ((reply as { files?: string[] } | null)?.files ?? []).join(', ') }), 'ok'))
+    .then((reply) => say(t('panel.exported', { files: fmt.list((reply as { files?: string[] } | null)?.files ?? [], 'unit') }), 'ok'))
     .catch(failed);
 }
 

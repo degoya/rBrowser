@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): the contrast ratio is written in the UI language (`ui.language`).
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >
   Text size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with
   panel-ui's root font size from `ui.textScale`.

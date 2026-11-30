@@ -23,7 +23,7 @@
   {
     "id": "lucide",
     "name": "Lucide icons (@iconify-json/lucide)",
-    "version": "1.2.156",
+    "version": "1.2.162",
     "license": "ISC",
     "status": "bundled"
   },
@@ -44,7 +44,7 @@
   {
     "id": "puppeteer-core",
     "name": "Puppeteer (puppeteer-core)",
-    "version": "25.18.1",
+    "version": "25.19.0",
     "license": "Apache-2.0",
     "status": "bundled"
   },
@@ -65,7 +65,7 @@
   {
     "id": "html-validate",
     "name": "html-validate (the HTML validation plugin's runner, with the packages it bundles; the plugin's NOTICE)",
-    "version": "11.21.1",
+    "version": "11.24.0",
     "license": "MIT",
     "status": "bundled"
   },

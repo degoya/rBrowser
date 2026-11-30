@@ -8,7 +8,7 @@
 // (RB-096-09); opening a request list reads the saved requests again (`refresh`). The note over
 // the ceilings links to Settings > Network > Load test (RB-094-21).
 import { computed } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import SettingLink from '../../../../web-common/panel-ui/src/components/SettingLink.vue';
 import { type Limits, type SavedRequest, type Scenario, type Shape, durationOf, newStep, overLimits, shapeOf, withShape } from './model';
@@ -17,6 +17,7 @@ const props = defineProps<{ requests: SavedRequest[]; environments: string[]; li
 const scenario = defineModel<Scenario>({ required: true });
 const emit = defineEmits<{ openApiClient: []; refresh: [] }>();
 const t = usePanel().t;
+const fmt = useLocaleFormat();
 
 /** How a request names a user's value: set in as parameters, the text's own braces being its
  * placeholders' (and a template's mustaches). */
@@ -176,7 +177,7 @@ function removeStep(index: number): void {
       <p class="text-xs text-muted">{{ t('panel.editor.length', { seconds: durationOf(scenario.profile) }) }}</p>
       <div v-if="over.length > 0" id="over-limits-setting" class="flex flex-col items-start">
         <p id="over-limits" role="status" class="text-xs text-warning">
-          {{ t('panel.editor.overLimits', { what: over.map((name) => t(`panel.editor.limit.${name}`)).join(', ') }) }}
+          {{ t('panel.editor.overLimits', { what: fmt.list(over.map((name) => t(`panel.editor.limit.${name}`)), 'unit') }) }}
         </p>
         <SettingLink setting-key="load-test" :label="t('panel.setting_link')" />
       </div>

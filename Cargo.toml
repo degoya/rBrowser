@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.9-beta.1"
+version = "0.9.9"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -19,21 +19,21 @@ homepage = "https://github.com/degoya/rBrowser"
 # will share puts it here and takes it with `<name>.workspace = true`; Cargo.lock pins the exact
 # build.
 [workspace.dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 # Async methods on object-safe traits (rb-engine `ViewHost::cdp_send`).
 async-trait = "0.1.92"
 # CEF, the Chromium of the grid (RB-010-04); pinned here for that job, unused by the contracts.
 cef = "156.7.0"
-clap = { version = "4.6.8", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 # The Windows resources of the binary: version info, icon, long-path manifest (crates/rbrowser).
 embed-resource = "3.0.12"
 # Ordered maps whose order is meaning: layout presets in config order (leader L 1-9, rb-config).
 indexmap = { version = "2.14.2", features = ["serde"] }
 # The project watcher (Reload & Files): ReadDirectoryChangesW on Windows, inotify inside WSL,
 # FSEvents on macOS (RB-090-15; without the feature notify 8 does not build there).
-notify = { version = "8.2.2", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
 # The MCP server (rb-mcp): HTTP on 127.0.0.1 plus stdio forwarding from WSL.
-rmcp = { version = "3.11.0", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
+rmcp = { version = "3.12.0", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
 # The JSON Schema of the project config and the settings (rb-config).
 schemars = { version = "1.2.3", features = ["indexmap2"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -45,7 +45,7 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 # Plugin manifests: rb-plugin-host reads `manifest.toml`, the shortcut lint of rb-commands the
 # bundled ones (tests only).
-toml = "1.2.1"
+toml = "1.2.3"
 tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1.44"
 # The rotating log file of rb-diag: its non-blocking writer thread (RB-010-10).
@@ -53,21 +53,21 @@ tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 # The diagnostics ZIP of rb-diag (RB-010-10) and the `.rbplugin` package (RB-010-03): deflate
 # in pure Rust (zlib-rs), nothing else.
-zip = { version = "9.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # The plugin system (rb-plugin-host, RB-010-03; docs/plugins.md). The runtime: rCommander's
 # version and features, the newest release; `cache` keeps compiled plugins on disk between starts,
 # no WASI.
-wasmtime = { version = "50.0.2", default-features = false, features = ["anyhow", "async", "cache", "component-model", "component-model-async", "cranelift", "parallel-compilation", "runtime", "std"] }
+wasmtime = { version = "51.0.0", default-features = false, features = ["anyhow", "async", "cache", "component-model", "component-model-async", "cranelift", "parallel-compilation", "runtime", "std"] }
 # Package signatures (Ed25519 over the package digest) and the PKCS#8 PEM of a signing key.
 ed25519-dalek = { version = "3.0.0", features = ["pem", "pkcs8"] }
 base64 = "0.23.1"
-sha2 = "0.11.1"
+sha2 = "0.11.2"
 rand = "0.10.4"
 # The manifest (`manifest.toml`, toml above), its versions and the `project-read` globs.
 semver = "1.0.28"
-globset = "0.4.21"
+globset = "0.4.22"
 # The regex rules of the network interception (RB-070-02), the version the lock holds already.
-regex = "1.13.1"
+regex = "1.13.2"
 # The test components of rb-plugin-host (WebAssembly text made into components, no toolchain): the
 # versions Wasmtime 50 brings (wasmparser and wasm-encoder 0.261), so no second copy enters the lock.
 wat = "~1.263.0"
@@ -103,7 +103,7 @@ png = "0.18.1"
 # (RB-090-77).
 time = { version = "0.3.55", default-features = false, features = ["std", "formatting", "parsing", "macros"] }
 # The https-only check of an update artifact's address (RB-090-02); the version ureq brings.
-url = "2.5.8"
+url = "2.5.9"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

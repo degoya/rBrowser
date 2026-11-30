@@ -266,7 +266,11 @@ pub fn notice_missing(core: &Core) {
     let notice = Notification {
         level: NotificationLevel::Info,
         message_key: MISSING_NOTICE_KEY.to_owned(),
-        args: [("plugins".to_owned(), missing.join(", "))].into(),
+        args: [(
+            "plugins".to_owned(),
+            rb_i18n::format_list(&missing, rb_i18n::ListStyle::Unit),
+        )]
+        .into(),
         settings_key: Some(super::catalog::CATALOG_SETTING.to_owned()),
     };
     let action = StatusAction {
@@ -292,7 +296,10 @@ pub fn notice_new(core: &Core) {
         message_key: NEW_NOTICE_KEY.to_owned(),
         args: [
             ("count".to_owned(), ids.len().to_string()),
-            ("plugins".to_owned(), ids.join(", ")),
+            (
+                "plugins".to_owned(),
+                rb_i18n::format_list(&ids, rb_i18n::ListStyle::Unit),
+            ),
         ]
         .into(),
         settings_key: Some(super::catalog::CATALOG_SETTING.to_owned()),

@@ -189,3 +189,16 @@ async fn the_navigation_commands_take_a_target() {
         "{refused:?}"
     );
 }
+
+/// RB-099-33: under `--dev-mcp` the toggle is refused with its code and writes no setting.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_forced_server_refuses_the_toggle_and_writes_no_setting() {
+    let core = core();
+    let before = core.user_settings().mcp.enabled;
+    let refused = super::toggle_with(&core, true);
+    assert!(
+        matches!(&refused, Err(CommandError::Failed(key)) if key == super::notice::FORCED),
+        "{refused:?}"
+    );
+    assert_eq!(core.user_settings().mcp.enabled, before);
+}

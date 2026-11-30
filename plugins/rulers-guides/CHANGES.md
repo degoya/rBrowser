@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a guide's unit and position fields are named by one message each
+  (`panel.unit_of`, `panel.value_of`) instead of the row's name and a label put together.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >
   Text size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with
   panel-ui's root font size from `ui.textScale`.

@@ -10,6 +10,7 @@ use rb_config::ProjectConfig;
 
 use super::attempts::Attempts;
 use super::decide::{Challenge, Eligible, Refusal, eligible, environment_origin, shown_origin};
+use super::fetch::{Authorization, fetch_target};
 use super::origin::{AuthOrigin, OriginError};
 use super::store::{Credential, CredentialStore, StoreError, platform_store, target_name};
 
@@ -102,6 +103,35 @@ impl BasicAuth {
             return Err(Refusal::Refused);
         }
         Ok(credential)
+    }
+
+    /// The `Authorization` a host fetch of `url` carries in the project with key `project` and
+    /// config `config` (RB-099-30, [`super::fetch`]): the credential stored for the environment
+    /// whose exact origin `url` has, else `None` - nobody is asked, and nothing is counted (a
+    /// fetch is no view; a refused credential ends in the server's `401`, which the plugin
+    /// reports). Logged at DEBUG with the environment and origin only.
+    #[must_use]
+    pub fn for_fetch(
+        &self,
+        url: &str,
+        project: Option<&str>,
+        config: &ProjectConfig,
+    ) -> Option<Authorization> {
+        let found = fetch_target(url, config)?;
+        let project = project?;
+        let credential = self
+            .store
+            .read(&target_name(project, &found.origin))
+            .inspect_err(|error| {
+                tracing::warn!(%error, "the Basic auth credential could not be read");
+            })
+            .ok()??;
+        tracing::debug!(
+            environment = %found.environment,
+            origin = %found.origin,
+            "Basic auth: a host fetch carries the stored credential"
+        );
+        Some(Authorization::basic(found.origin, &credential))
     }
 
     /// Stores `credential` for the environment `id` of `config` in the project `project`;

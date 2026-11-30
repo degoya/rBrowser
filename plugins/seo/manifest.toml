@@ -14,6 +14,8 @@ name = "SEO"
 version = "0.1.0"
 api_version = "0.1.0"
 kinds = ["check-plugin", "feature-plugin"]
+# It checks the page checks_run's `url` names, so the host runs it for any page (RB-099-44).
+follows_url = true
 mcp_prefix = "seo"
 # rBrowser's release key (docs/plugins.md, "Signing keys"); its public half, as in
 # crates/rb-plugin-host/src/sign/roots.rs. Development builds are unsigned

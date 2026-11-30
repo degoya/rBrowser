@@ -49,7 +49,13 @@ fn it_lists_the_flow_the_spec_and_the_config_with_locale_titles() {
 fn every_error_key_has_a_text() {
     let locales: serde_json::Value =
         serde_json::from_str(include_str!("../locales/en.json")).expect("the plugin's locales");
-    for key in ["bad_recording", "version", "step", "too_large"] {
+    for key in [
+        "bad_recording",
+        "version",
+        "step_no_selector",
+        "step_secret_placeholder",
+        "too_large",
+    ] {
         assert!(
             locales
                 .pointer(&format!("/plugin/{PLUGIN_ID}/errors/{key}"))

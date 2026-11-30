@@ -78,12 +78,18 @@ pub struct Refused {
 }
 
 impl Refused {
-    /// The arguments of [`notice::QUEUE_STOPPED`]: `flow`, `error`, `flows`.
-    pub fn notice_args(&self) -> [(&'static str, String); 3] {
+    /// The arguments of [`notice::QUEUE_STOPPED`]: `flow`, `error` with its coded form
+    /// (RB-110-19), `flows` as a list in the UI language.
+    pub fn notice_args(&self) -> [(&'static str, String); 4] {
+        let [text, coded] = self.error.notice_args();
         [
             ("flow", self.flow.clone()),
-            ("error", rb_diag::redact(&self.error.to_string())),
-            ("flows", self.not_run.join(", ")),
+            text,
+            coded,
+            (
+                "flows",
+                rb_i18n::format_list(&self.not_run, rb_i18n::ListStyle::Unit),
+            ),
         ]
     }
 }
@@ -124,7 +130,10 @@ impl Tally {
                 ("count", count.to_string()),
                 ("passed", self.passed.to_string()),
                 ("failed", self.failed.len().to_string()),
-                ("flows", self.failed.join(", ")),
+                (
+                    "flows",
+                    rb_i18n::format_list(&self.failed, rb_i18n::ListStyle::Unit),
+                ),
             ],
         )
     }

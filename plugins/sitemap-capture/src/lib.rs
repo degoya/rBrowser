@@ -113,11 +113,10 @@ impl SourceArgs {
             (None, None, Some(file), None) => base64::engine::general_purpose::STANDARD
                 .decode(file.as_bytes())
                 .map(Source::File)
-                .map_err(|_| bad_args("source.file is no base64")),
+                .map_err(|_| bad_args("source.file")),
             (None, None, None, Some(urls)) => Ok(Source::List(urls.clone())),
-            _ => Err(bad_args(
-                "source needs exactly one of site, sitemap, file, urls",
-            )),
+            // Exactly one of site, sitemap, file and urls; the reason names the argument.
+            _ => Err(bad_args("source")),
         }
     }
 }

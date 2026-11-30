@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
+  `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
+  other than its view's, still runs it.
+- Changed (RB-110-19): the running line with runs waiting is one sentence
+  (`panel.running_queued` replaces `panel.queued`); a sidecar failure without a text is said
+  by its reason, never its code; the measured breakpoints are listed in the UI language; a
+  score tile's title and name are whole sentences (`panel.scoreDelta`, `panel.tileName`); the
+  compared metrics follow the UI language, not English.
 - Added (RB-099-10): a run over the views the grid shows or chosen breakpoints - the panel's
   scope pick list (remembered as the summary's `scope`), the command `run_visible`
   (`Ctrl+Shift+Space K 4`, manifest `scope = "visible"`) and `lighthouse_run`'s `target`

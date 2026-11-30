@@ -36,6 +36,18 @@ afterEach(() => {
 });
 
 describe('Settings > Automation > MCP', () => {
+  it('says that the bridge holds no program folder (RB-099-40)', async () => {
+    const fake = core((request) => plan(request.requestId, 'create'));
+    const wrapper = mount(McpSettings, {
+      props: { client: fake.client, selected: 'claudeCode' },
+      attachTo: document.body,
+      global: { plugins: [ui, createShellI18n()] },
+    });
+    await settle();
+    expect(wrapper.find('[data-testid="mcp-bridge-note"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it('shows the client the setting names and writes its ticks, the user file with a backup', async () => {
     let written = false;
     const fake = core((request) => {

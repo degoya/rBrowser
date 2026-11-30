@@ -1,6 +1,7 @@
 //! `index.*`: the page answers 200 without a detour and may be indexed - no `noindex` in a
 //! meta robots tag or the `X-Robots-Tag` header, no `Disallow` for a search engine in
-//! `robots.txt`.
+//! `robots.txt`. An answer that asks for a sign-in is said as such (`index.sign_in`), nothing
+//! more (RB-099-30).
 
 use crate::audit::Page;
 use crate::fetch::Stop;
@@ -58,6 +59,16 @@ pub fn check(page: &Page<'_>, sink: &mut Sink<'_>) {
     let Some(response) = &page.fetched.response else {
         return;
     };
+    if response.asks_sign_in() {
+        // The headers are the sign-in's: nothing more is said of the page (RB-099-30).
+        sink.emit(
+            "index.status",
+            "index.sign_in",
+            None,
+            &[("status", response.status.to_string())],
+        );
+        return;
+    }
     if response.status != 200 {
         sink.emit(
             "index.status",
@@ -102,3 +113,7 @@ pub fn check(page: &Page<'_>, sink: &mut Sink<'_>) {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "indexability_tests.rs"]
+mod tests;

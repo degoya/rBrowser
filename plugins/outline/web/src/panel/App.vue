@@ -14,11 +14,13 @@
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { answerBudget } from '../../../../web-common/panel-ui/src/limit';
+import { languageOf } from '../../../../web-common/panel-ui/src/document';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
 import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.vue';
 import { type DiffAnswer, diffItems, orderItems, showTab } from './breakpoints';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 import OutlineTree from './OutlineTree.vue';
 import {
   type Answer,
@@ -52,6 +54,8 @@ const TAB_ICON: Record<Tab, string> = {
 };
 
 const panel = usePanel();
+/** The UI language of the lists (RB-110-19). */
+const locale = computed(() => languageOf(panel.settings.value));
 const strings = panel.strings;
 const tx = (key: string, params?: Record<string, string | number>): string => text(strings.value, key, params);
 
@@ -76,9 +80,9 @@ const TOOL_OF: Partial<Record<Tab, string>> = { breakpoints: 'breakpoint_diff', 
 const EMPTY_OF: Partial<Record<Tab, string>> = { breakpoints: 'panel.noDifferences', order: 'panel.orderGood' };
 
 function itemsOf(name: Tab, value: Answer): Item[] {
-  if (name === 'breakpoints') return diffItems(strings.value, value as DiffAnswer);
+  if (name === 'breakpoints') return diffItems(strings.value, value as DiffAnswer, locale.value);
   if (name === 'order') return orderItems(strings.value, value);
-  return items(strings.value, name, value, axView.value);
+  return items(strings.value, name, value, axView.value, locale.value);
 }
 
 const all = computed<Item[]>(() => (answer.value ? itemsOf(tab.value, answer.value) : []));
@@ -103,7 +107,7 @@ const line = computed(() => {
     panel.waiting.value ? { tone: 'busy', text: strings.value['plugins.panel.waiting'] ?? '' } : null,
     progress.value ? { tone: checking.value ? 'busy' : 'info', text: tx('panel.checked', progress.value) } : null,
     marked.value ? { tone: marked.value.count > 0 ? 'ok' : 'warn', text: tx('panel.marked', marked.value) } : null,
-    without.length > 0 ? { tone: 'warn', text: tx('panel.noOutline', { views: without.join(', ') }) } : null,
+    without.length > 0 ? { tone: 'warn', text: tx('panel.noOutline', { views: formatList(without, locale.value, 'unit') }) } : null,
     current && findingsOf(current, tab.value).length > 0 ? { tone: 'info', text: tx('panel.findings', { count: distinct(findingsOf(current, tab.value)).length }) } : null,
     cut ? { tone: 'info', text: tx('panel.cut') } : null,
   ]);

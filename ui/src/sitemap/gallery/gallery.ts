@@ -3,6 +3,7 @@
 // The page (`SitemapGalleryPage.vue`) only draws what this decides.
 
 import type { GalleryBreakpoint, GalleryPage, SitemapGalleryPage } from '../../ipc/protocol';
+import { formatDecimal } from '../../i18n/intl';
 
 /** The route of the page in the shell's pages. */
 export const GALLERY_ROUTE = 'sitemap-gallery';
@@ -94,5 +95,5 @@ export function step(order: ShotRef[], current: ShotRef, delta: number): ShotRef
   return order[at + delta] ?? null;
 }
 
-/** A comparison's share of differing pixels in percent, two decimals. */
-export const percentOf = (ratio: number): string => (ratio * 100).toFixed(2);
+/** A comparison's share of differing pixels in percent, two decimals in `locale` (the UI language). */
+export const percentOf = (ratio: number, locale = 'en'): string => formatDecimal(ratio * 100, 2, locale);

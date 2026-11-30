@@ -26,6 +26,12 @@
 #
 # Takes the build lock (scripts/lib/lock.sh), except with --package - never wrap it in flock. A
 # running rbrowser.exe locks the file: close it first, or the copy fails.
+#
+# A coding agent's own instance runs from the same folder in the portable mode, with --dev-mcp
+# on a project below tests/fixtures/: scripts/agent-instance.sh (RB-099-33), whose --build
+# builds through this script's --build-only. It leaves the file `portable` in the folder, so
+# a later run here keeps the folder's own data\ too; deleting `portable` goes back to the
+# person's profile.
 set -euo pipefail
 
 TARGET="x86_64-pc-windows-msvc"

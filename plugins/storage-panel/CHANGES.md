@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a pin's switch and remove button are named by one message each
+  (`panel.enabled_of`, `panel.remove_of`) instead of a label and the key put together.
 - Fixed (RB-094-15): pins load again in a trusted workspace - the component refused the listing
   of `.rbrowser/flows` its trust check asks for (`project-read` wired without `list`), so no pin
   was read, applied or saved.

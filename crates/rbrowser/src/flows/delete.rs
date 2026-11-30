@@ -191,10 +191,12 @@ pub fn outcome_notice(name: &str, outcome: &Result<DeletedFlow, DeleteError>) ->
         Ok(_) => notification(NotificationLevel::Info, notice::DELETED, &[flow]),
         Err(error) => {
             tracing::warn!(%error, "a flow was not deleted");
+            let coded = crate::status::coded::redacted(crate::status::coded::of_error(error));
+            let [text, coded] = coded.notice_args(rb_ipc::ErrorArg::Error);
             notification(
                 NotificationLevel::Error,
                 notice::DELETE_FAILED,
-                &[flow, ("error", rb_diag::redact(&error.to_string()))],
+                &[flow, text, coded],
             )
         }
     }

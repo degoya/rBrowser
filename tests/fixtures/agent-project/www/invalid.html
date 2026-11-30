@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- RB-099-25: errors the HTML check finds - a duplicate id, an unclosed element, a stray end
+     tag, an image without alt and an unknown attribute value. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Invalid HTML</title>
+</head>
+<body>
+  <h1 id="same">Invalid HTML</h1>
+  <p id="same">The same id twice.
+  <div><span>An unclosed div and a stray end tag.</span></p>
+  <img src="missing.svg">
+  <input type="unknown-type">
+</body>
+</html>

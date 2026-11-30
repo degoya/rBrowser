@@ -2,6 +2,8 @@
 // (`list`, `compare`), run labels, the breakpoints and runs to pick from, the default pair to
 // compare, and how a metric and its change read.
 
+import { formatDecimal } from '../../../../web-common/panel-ui/src/intl';
+
 export interface HistoryBreakpoint {
   breakpoint: string;
   scores: Record<string, number | null>;
@@ -56,19 +58,17 @@ export function defaultPair(runs: HistoryRun[], breakpoint: string): [string, st
   return after && before ? [before.runId, after.runId] : null;
 }
 
-const MS = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
-const PLAIN = new Intl.NumberFormat('en', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-
-/** A metric in its unit: milliseconds whole, a unitless one (CLS) with three decimals. */
-export function formatMetric(value: number | null | undefined, unit: string): string {
+/** A metric in its unit in `locale` (RB-110-19): milliseconds whole, a unitless one (CLS) with
+ * three decimals. */
+export function formatMetric(value: number | null | undefined, unit: string, locale = 'en'): string {
   if (typeof value !== 'number') return '-';
-  return unit ? `${MS.format(value)} ${unit}` : PLAIN.format(value);
+  return unit ? `${formatDecimal(value, 0, locale)} ${unit}` : formatDecimal(value, 3, locale);
 }
 
-/** A change with its sign (`+250 ms`, `-0.010`); empty without one. */
-export function formatDelta(delta: number | null | undefined, unit: string): string {
+/** A change with its sign in `locale` (`+250 ms`, `-0.010`); empty without one. */
+export function formatDelta(delta: number | null | undefined, unit: string, locale = 'en'): string {
   if (typeof delta !== 'number') return '';
-  const text = formatMetric(Math.abs(delta), unit);
+  const text = formatMetric(Math.abs(delta), unit, locale);
   if (delta > 0) return `+${text}`;
   if (delta < 0) return `-${text}`;
   return text;

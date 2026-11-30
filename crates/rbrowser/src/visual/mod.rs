@@ -422,7 +422,7 @@ async fn lfs_setup(core: &Arc<Core>) {
         Ok(Ok(_)) => core.notify(notice(NotificationLevel::Info, LFS_DONE_KEY, &[])),
         Ok(Err(error)) => {
             tracing::warn!(%error, "the Git LFS set-up failed");
-            let args = [("error", error.to_string())];
+            let args = crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error);
             core.notify(notice(NotificationLevel::Error, LFS_FAILED_KEY, &args));
         }
         Err(error) => failed(core, &error),
@@ -431,7 +431,7 @@ async fn lfs_setup(core: &Arc<Core>) {
 
 fn failed(core: &Core, error: &VisualRunError) {
     tracing::warn!(%error, "the visual run failed");
-    let args = [("error", error.to_string())];
+    let args = crate::status::coded::of_error(error).notice_args(rb_ipc::ErrorArg::Error);
     core.notify(notice(NotificationLevel::Error, FAILED_KEY, &args));
 }
 

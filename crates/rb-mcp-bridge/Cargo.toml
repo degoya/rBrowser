@@ -1,0 +1,41 @@
+[package]
+name = "rb-mcp-bridge"
+description = "rbrowser-mcp: the stdio MCP bridge without CEF and without rbrowser.dll, run from a copy outside the program folder so an update can replace the folder while an MCP client is connected (RB-099-40)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# A leaf of the browser on purpose: neither `rbrowser` nor `cef` may enter this crate's tree
+# (`tests/no_cef.rs` walks Cargo.lock), so the copy the app makes under the local folder loads no
+# module of the program folder.
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rbrowser-mcp"
+path = "src/main.rs"
+
+[dependencies]
+# The user settings (`mcp.stdioAutoStart`), the app's folders and the project's discovery.
+rb-config = { path = "../rb-config" }
+# The forward itself (RB-030-02): the instance file, the nonce probe, the offline answers.
+rb-mcp = { path = "../rb-mcp" }
+# `keep_std_handles_to_self`, and the started window without a console or the client's pipes.
+rb-process = { path = "../rb-process" }
+rb-util = { path = "../rb-util" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true
+# `tests/no_cef.rs` reads Cargo.lock.
+toml.workspace = true
+
+[lints]
+workspace = true

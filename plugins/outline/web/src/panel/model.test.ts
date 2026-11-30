@@ -87,6 +87,17 @@ describe('the panel model', () => {
     expect(list[1]?.depth).toBe(1);
   });
 
+  it('writes its lists of views and of link marks in the UI language (RB-110-19)', () => {
+    const three: Answer = { ...answer, views: [...answer.views, { id: 3, label: 'Tablet' }] };
+    const landmarks = { rows: [{ item: { role: 'main', name: '', tag: 'main' }, views: { '1': cell('main', true) }, only: [1, 2, 3] }] };
+    expect(items(strings, 'landmarks', { ...three, sections: { landmarks } }, undefined, 'fr')[0]?.badge).toBe('only Desktop, Mobile et Tablet');
+    expect(items(strings, 'custom', answer, undefined, 'fr')[0]?.badge).toBe('Desktop 3 et Mobile 2');
+    expect(items(strings, 'custom', answer, undefined, 'en-XA')[0]?.badge).toBe('Desktop 3, Mobile 2');
+    expect(label(strings, 'links', { text: '', href: 'https://x.test/', internal: false, blankUnsafe: true }, 'fr')).toBe(
+      '(no text) -> https://x.test/ (panel.external et panel.blankUnsafe)',
+    );
+  });
+
   it('labels links, images and fields', () => {
     expect(label(strings, 'links', { text: '', href: 'https://x.test/', internal: false, blankUnsafe: true })).toBe(
       '(no text) -> https://x.test/ (panel.external, panel.blankUnsafe)',

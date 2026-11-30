@@ -20,8 +20,10 @@ const args = computed(() => ({
 }));
 const title = computed(() => {
   const left = timeLeft(status.value?.etaSeconds);
-  const line = `${t('shell.sitemap.label')}: ${t(stateKey(status.value), args.value)}`;
-  return left === null ? line : `${line}, ${t(left.key, left.args)}`;
+  const state = t(stateKey(status.value), args.value);
+  return left === null
+    ? t('shell.sitemap.title', { state })
+    : t('shell.sitemap.title_left', { state, left: t(left.key, left.args) });
 });
 
 function open(): void {

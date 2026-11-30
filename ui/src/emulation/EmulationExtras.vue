@@ -93,7 +93,7 @@ async function addPrint(paper: Paper): Promise<void> {
       square
       :disabled="disabled"
       :aria-label="t('emulation.extras.open')"
-      :title="`${t('emulation.extras.open')} - ${t('emulation.toolbar.allHint')}`"
+      :title="t('emulation.toolbar.with_all_hint', { hint: t('emulation.extras.open') })"
       data-testid="emulation-extras"
     />
     <template #content>

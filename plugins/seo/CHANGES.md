@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
+  `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
+  other than its view's, still runs it.
+- Fixed (RB-099-30): an environment behind Basic auth is checked behind it - the host signs the
+  request in with the credential stored for the environment's exact origin, which the plugin
+  never sees. A page that still asks for a sign-in (`401` with `WWW-Authenticate`, `407` with
+  `Proxy-Authenticate`) is one `index.status` finding, `index.sign_in`; the sign-in page's HTML
+  is judged by no rule.
+- Changed (RB-110-19): a preview text's tooltip with its source is one message
+  (`panel.with_source`) instead of the text and a fragment put together.
 - Changed (RB-094-10): the element path is `schema-org`'s (one Rust copy, re-exported) and, like
   the page copy in `src/collect.js`, writes camel-case SVG tags in lower case
   (`svg > defs > lineargradient`), as every other plugin does; both are held to the shared cases

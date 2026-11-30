@@ -217,10 +217,7 @@ pub fn set_setting_off_thread(
     reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            rb_ipc::IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();
@@ -241,10 +238,7 @@ pub fn change_off_thread(
     reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            rb_ipc::IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();
@@ -265,10 +259,7 @@ pub fn get_settings_off_thread(
     reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            rb_ipc::IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();

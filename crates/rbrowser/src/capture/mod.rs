@@ -16,14 +16,19 @@ pub mod cdp;
 pub mod chromium;
 pub mod clean;
 pub mod clean_defs;
+pub mod element;
+pub mod fixed_script;
 pub mod full_page;
 pub mod latest;
 pub mod lazy;
 pub mod lazy_script;
+mod page_guard;
 pub mod pick;
 pub mod run;
 #[cfg(test)]
 pub(crate) mod scripted;
+pub mod scrollbars;
+mod sections;
 pub mod tool;
 
 use std::collections::BTreeMap;
@@ -234,7 +239,7 @@ fn start(core: &Core, args: &Value, preset: &ScreenshotArgs) -> Result<Value, Co
                 core.notify(notice(
                     NotificationLevel::Error,
                     FAILED_KEY,
-                    &[("error", error.to_string())],
+                    &crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error),
                 ));
             }
         }

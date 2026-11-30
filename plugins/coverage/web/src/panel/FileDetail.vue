@@ -4,7 +4,7 @@
 // warning's colour and words -, and a style sheet's source coloured by the one highlighter with
 // the parts no view used marked (tinted and underlined, said in the legend, not by colour alone).
 import { computed } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { markedTokens } from '../../../../web-common/panel-ui/src/code/highlight';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import { type CoverageDetail, type CoverageSummary, usedAnywhere, viewName, windowRanges } from './model';
@@ -12,15 +12,16 @@ import { type CoverageDetail, type CoverageSummary, usedAnywhere, viewName, wind
 const props = defineProps<{ detail: CoverageDetail; summary: CoverageSummary | null }>();
 defineEmits<{ back: []; more: []; close: [] }>();
 const { t, settings } = usePanel();
+const fmt = useLocaleFormat();
 
 const to = computed(() => Math.min(props.detail.offset + props.detail.length, props.detail.total));
 
 /** The breakpoints of `views`, by name. */
 function names(views: number[]): string {
-  return (props.summary?.views ?? [])
+  const named = (props.summary?.views ?? [])
     .filter((view) => views.includes(view.view))
-    .map(viewName)
-    .join(', ');
+    .map(viewName);
+  return fmt.list(named, 'unit');
 }
 
 const items = computed(() => {

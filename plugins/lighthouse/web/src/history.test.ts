@@ -46,5 +46,9 @@ describe('the report history', () => {
     expect(formatDelta(-0.01, '')).toBe('-0.010');
     expect(formatDelta(0, 'ms')).toBe('0 ms');
     expect(formatDelta(null, 'ms')).toBe('');
+    // RB-110-19: in the panel's language.
+    expect(formatMetric(1234.5, 'ms', 'de')).toBe('1.235 ms');
+    expect(formatMetric(0.0213, '', 'fr')).toBe('0,021');
+    expect(formatDelta(-0.01, '', 'de')).toBe('-0,010');
   });
 });

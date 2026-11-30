@@ -7,8 +7,8 @@
 //! of its session) and says when it exists ([`RenderViews::open`]); the backend
 //! (`super::backend`) then finds its CDP target among `Target.getTargets` by that URL
 //! ([`target_showing`]), hides it at once and attaches. A render view closes through its
-//! browser's host ([`RenderViews::close`]); a full-page shot grows it to the page's height and
-//! back ([`RenderViews::resize`], `super::render_surface`). [`backend_for`] gives the host's
+//! browser's host ([`RenderViews::close`]) and can be resized ([`RenderViews::resize`]; a
+//! full-page shot keeps its size, RB-099-41). [`backend_for`] gives the host's
 //! window these browsers; the sitemap capture and the environment comparison both take it. A marker
 //! ([`next_marker`]) is a number of one counter of the process and 128 random bits, so two runs
 //! at once never share one and no page can guess one: a grid page that opens a window at a

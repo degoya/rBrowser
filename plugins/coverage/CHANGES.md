@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a check run that asks for another page (`checks_run`'s `url`) than the
+  views show is skipped with reason `url` instead of filing the views' measurement under it.
+- Changed (RB-110-19): sizes, shares and the lists of views and files in the panel follow the UI
+  language (`ui.language`).
 - Fixed (RB-094-10): a file at the page's origin with the default port written out
   (`https://a.test:443/app.js` on `https://a.test/`) is no third-party file.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >

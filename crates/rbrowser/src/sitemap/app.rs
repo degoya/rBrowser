@@ -340,7 +340,8 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
                     Err(RunError::Busy) => feedback::busy(&core),
                     Err(error) => {
                         tracing::warn!(code = error.code(), "a sitemap capture did not start");
-                        let args = [("error", error.to_string())];
+                        let args = crate::status::coded::of_error(&error)
+                            .notice_args(rb_ipc::ErrorArg::Error);
                         core.notify(notice(NotificationLevel::Error, FAILED_KEY, &args));
                     }
                 }

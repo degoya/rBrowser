@@ -54,7 +54,7 @@ const emit = defineEmits<{
   duplicate: [];
   toggle: [];
 }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const number = computed(() => props.index + 1);
 const kind = computed(() => t(`recorder.panel.kind.${stepKind(props.step.action)}`));
@@ -120,7 +120,7 @@ const numberTitle = computed(() => {
         class="shrink-0 text-xs text-muted tabular-nums"
         :title="t('recorder.panel.step.pause_hint')"
         data-testid="step-pause"
-        >{{ t('recorder.panel.step.pause', { seconds: seconds(pauseMs) }) }}</span
+        >{{ t('recorder.panel.step.pause', { seconds: seconds(pauseMs, locale) }) }}</span
       >
       <span
         v-if="pathPoints > 0"

@@ -91,10 +91,18 @@ fn only_a_har_below_the_rbrowser_folder_imports() {
         missing.code.as_deref(),
         Some("plugin.network-panel.errors.har_read")
     );
+    // RB-110-19: each case its own sentence, no English reason set into one.
     host.file(".rbrowser/har/bad.har", "{}");
     let bad = import(&mut host, ".rbrowser/har/bad.har").expect_err("no HAR");
     assert_eq!(
         bad.code.as_deref(),
-        Some("plugin.network-panel.errors.har_invalid")
+        Some("plugin.network-panel.errors.har_no_entries")
+    );
+    assert!(bad.params.is_empty(), "{:?}", bad.params);
+    host.file(".rbrowser/har/text.har", "no json");
+    let text = import(&mut host, ".rbrowser/har/text.har").expect_err("no JSON");
+    assert_eq!(
+        text.code.as_deref(),
+        Some("plugin.network-panel.errors.har_no_json")
     );
 }

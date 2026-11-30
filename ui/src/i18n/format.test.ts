@@ -11,8 +11,11 @@ type FormatCase = {
   expected: string;
 };
 
+type PluralCase = { locale: string; value: string; category: string };
+
 const cases: FormatCase[] = formatCases.cases;
 const invalid: string[] = formatCases.invalid;
+const plurals: PluralCase[] = formatCases.plurals;
 
 describe('the shared format cases (locales/tests/format-cases.json)', () => {
   it.each(cases.map((c) => [c.name, c] as const))('formats: %s', (_name, c) => {
@@ -24,6 +27,18 @@ describe('the shared format cases (locales/tests/format-cases.json)', () => {
     expect(validateMessage(message)).toEqual(expect.any(String));
     expect(formatMessage(message, { n: '1', url: 'a.test' })).toBe(message);
   });
+
+  it.each(plurals.map((c) => [`${c.locale} ${c.value}`, c] as const))('plural category: %s', (_name, c) => {
+    expect(pluralCategory(c.value, c.locale)).toBe(c.category);
+  });
+
+  it('covers 0, 1, 1.5, 2, 5 and 1000000 in every planned language', () => {
+    for (const locale of ['en', 'de', 'es', 'fr', 'en-XA']) {
+      for (const value of ['0', '1', '1.5', '2', '5', '1000000']) {
+        expect(plurals.some((c) => c.locale === locale && c.value === value)).toBe(true);
+      }
+    }
+  });
 });
 
 describe('the message format', () => {
@@ -34,6 +49,13 @@ describe('the message format', () => {
     expect(pluralCategory('1.0')).toBe('other');
     expect(pluralCategory('0')).toBe('other');
     expect(pluralCategory('')).toBe('other');
+  });
+
+  it('applies the rule of the locale given and English for a tag Intl refuses', () => {
+    expect(pluralCategory('0', 'fr')).toBe('one');
+    expect(pluralCategory('1000000', 'es')).toBe('many');
+    expect(pluralCategory('1', 'not a tag')).toBe('one');
+    expect(pluralCategory('1e6', 'fr')).toBe('other');
   });
 
   it('matches an exact selector by number, falling back to other', () => {

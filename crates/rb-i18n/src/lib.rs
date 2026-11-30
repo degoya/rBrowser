@@ -11,7 +11,9 @@
 //! **Catalogue**: `locales/en.json`, one file for core and shell, nested by segment
 //! (`{"toolbar": {"reload": "Reload"}}` holds `toolbar.reload`), compiled into the binary.
 //! Values are messages: named placeholders `{name}` and ICU plurals
-//! `{count, plural, one {# view} other {# views}}` ([`plural_category`] picks the branch).
+//! `{count, plural, one {# view} other {# views}}` ([`plural_category`] picks the branch by
+//! the CLDR rule of the UI language). [`format_number`] writes a number as that language does,
+//! [`format_list`] a list.
 //! **A missing key shows itself** (`t("toolbar.nope")` is `"toolbar.nope"`), so a missing text is
 //! visible; `scripts/check-i18n.sh` fails on it before it ships.
 //!
@@ -31,11 +33,16 @@ use std::{
 };
 
 mod catalogue;
+mod list;
 mod message;
+mod number;
+mod plural;
 mod pseudo;
 
 pub use catalogue::{Catalogue, I18nError, MAX_PLUGIN_LOCALE_BYTES, plugin_catalogue};
+pub use list::{ListStyle, format_list_in};
 pub use message::{PluralCategory, plural_category, validate as validate_message};
+pub use number::format_number_in;
 pub use pseudo::pseudo_localize;
 
 /// The English catalogue, relative to the repository root. Shared by Rust and the Vue shell.
@@ -86,7 +93,36 @@ pub fn t_with(key: &str, args: &[(&str, &str)]) -> String {
 /// Formats the message `text` (from a catalogue) with `args` in the UI language - for a text a
 /// caller already holds, such as a plugin's.
 pub fn format_message(text: &str, args: &[(&str, &str)]) -> String {
-    message::format(text, args, style())
+    message::format(text, args, locale())
+}
+
+/// [`format_message`] in `locale` - [`DEFAULT_LOCALE`] for a text that stays English whatever
+/// the UI language (an MCP answer, a log line).
+pub fn format_message_in(locale: &str, text: &str, args: &[(&str, &str)]) -> String {
+    message::format(text, args, locale)
+}
+
+/// [`t_with`] in `locale`: [`DEFAULT_LOCALE`] gives the English text (an MCP answer stays
+/// English); the key itself when it is missing.
+pub fn t_with_in(locale: &str, key: &str, args: &[(&str, &str)]) -> String {
+    match lookup(key) {
+        Some(text) => format_message_in(locale, &text, args),
+        None => key.to_owned(),
+    }
+}
+
+/// `value` rounded to `decimals` fraction digits as the UI language writes it (`1,234.50` in
+/// English, `1.234,50` in German) - for every number a person reads, instead of
+/// `format!("{value:.2}")`.
+pub fn format_number(value: f64, decimals: usize) -> String {
+    format_number_in(locale(), value, decimals)
+}
+
+/// `items` as one list of `style` in the UI language ("a, b, and c"; a unit list "a, b, c" in
+/// English, "a, b und c" in German) - for every list a person reads, instead of `.join(", ")`.
+/// Lists in logs, MCP answers, globs, ids and selectors stay joined.
+pub fn format_list<S: AsRef<str>>(items: &[S], style: ListStyle) -> String {
+    format_list_in(locale(), items, style)
 }
 
 /// The locales `ui.language` offers: one per catalogue shipped (phase 1: `en`).
@@ -194,14 +230,6 @@ fn read_state() -> std::sync::RwLockReadGuard<'static, State> {
 
 fn write_state() -> std::sync::RwLockWriteGuard<'static, State> {
     STATE.write().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn style() -> message::Style {
-    if read_state().pseudo {
-        message::Style::Pseudo
-    } else {
-        message::Style::Plain
-    }
 }
 
 /// The message of `key`: a plugin's key from that plugin's catalogue, any other from the core.

@@ -9,6 +9,7 @@
 
 import { ref, shallowRef } from 'vue';
 import type { IpcClient } from '../ipc/client';
+import { failureMessage } from '../ipc/coreError';
 import type {
   CoreToShell,
   JsonValue,
@@ -96,7 +97,7 @@ export function createSettingsStore(client: IpcClient) {
       loadError.value = null;
       void refreshSources().catch(() => undefined);
     } catch (error) {
-      loadError.value = error instanceof Error ? error.message : String(error);
+      loadError.value = failureMessage(error);
     }
   }
 

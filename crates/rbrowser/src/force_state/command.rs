@@ -335,17 +335,17 @@ pub(super) fn status_of(forced: bool) -> Option<Notification> {
     (!forced).then(|| notification(NotificationLevel::Info, CLEARED_KEY, &[]))
 }
 
-/// The views' labels, comma-separated (the id for a view that is gone).
+/// The views' labels as a list in the UI language (the id for a view that is gone).
 pub(super) fn names_of(core: &Core, views: &[ViewId]) -> String {
     let host = core.host();
-    views
+    let names: Vec<String> = views
         .iter()
         .map(|view| {
             host.view(*view)
                 .map_or_else(|| view.to_string(), |info| info.label)
         })
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect();
+    rb_i18n::format_list(&names, rb_i18n::ListStyle::Unit)
 }
 
 pub(super) fn notice(level: NotificationLevel, key: &str, args: &[(&str, String)]) -> CoreToShell {

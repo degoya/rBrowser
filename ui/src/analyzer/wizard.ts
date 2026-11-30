@@ -5,6 +5,7 @@
 
 import { computed, ref, type Ref } from 'vue';
 import type { IpcClient } from '../ipc/client';
+import { errorArgs } from '../ipc/coreError';
 import { IpcError } from '../ipc/transport';
 import type { AnalyzerHint, AnalyzerMode, BreakpointProposal, CoreToShell } from '../ipc/protocol';
 
@@ -132,7 +133,7 @@ export function createWizard(client: IpcClient) {
       phase.value = 'failed';
       message.value =
         error instanceof IpcError
-          ? { key: 'analyzer.wizard.failed', args: { message: error.message } }
+          ? { key: 'analyzer.wizard.failed', args: errorArgs('message', error) }
           : { key: 'analyzer.wizard.failed', args: { message: String(error) } };
     }
   }

@@ -177,7 +177,7 @@ export function failureParams(
 
 /** `reason` as the end of a sentence (RB-099-06): trimmed, and a period added unless it already
  *  ends with `.`, `!`, `?` or an ellipsis, also inside a closing quote or bracket - so the text it
- *  is put into (`findings.plugin_failed_reason`: `{reason} Its findings are missing.`) reads
+ *  is put into (`findings.plugin_failed_because`: `{reason} Its findings are missing.`) reads
  *  right whether a plugin's or the browser's reason ends with a period or not. */
 export function sentence(reason: string): string {
   const text = reason.trim();

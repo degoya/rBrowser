@@ -8,6 +8,7 @@
 
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import type { IpcClient } from '../../ipc/client';
+import { failureMessage } from '../../ipc/coreError';
 import type { CoreToShell } from '../../ipc/protocol';
 import { type InstalledList, parseInstalled } from './installed';
 
@@ -49,7 +50,7 @@ export function createInstalledLoader(client: IpcClient): InstalledLoader {
       next = parseInstalled(answer.message);
     } catch (error) {
       if (mine === chain) {
-        loadError.value = error instanceof Error ? error.message : String(error);
+        loadError.value = failureMessage(error);
       }
       return;
     }

@@ -11,6 +11,7 @@
 // paused after repeated failures has Resume, which runs that plugin alone again (RB-090-59).
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../../notify/errorText';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
@@ -42,6 +43,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [key: string] }>();
 const { t } = useI18n();
+const { errorText } = useErrorText();
 
 const own = props.loader === undefined;
 const loader = props.loader ?? createInstalledLoader(props.client);
@@ -158,7 +160,7 @@ function setEnabled(plugin: InstalledPlugin, enabled: boolean): void {
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p v-if="loadError" class="text-sm text-error" role="alert" data-testid="plugins-error">
-        {{ t('settings.plugins.load_failed', { reason: loadError }) }}
+        {{ t('settings.plugins.load_failed', { reason: errorText(loadError) }) }}
       </p>
       <p v-else-if="timedOut" class="text-sm text-error" role="alert" data-testid="plugins-error">
         {{ t('settings.plugins.load_timeout') }}

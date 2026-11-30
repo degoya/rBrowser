@@ -201,3 +201,31 @@ fn distinct_caps_the_list() {
         .collect();
     assert_eq!(distinct(&many).len(), MAX_LINKS);
 }
+
+/// RB-099-30: a link behind a sign-in leads somewhere; only a 401 without a challenge is broken.
+#[test]
+fn a_link_behind_a_sign_in_is_not_broken() {
+    let mut host = host();
+    host.responses.insert(
+        "HEAD https://site.test/staging".to_owned(),
+        Ok(rb_plugin_api::HttpResponse {
+            status: 401,
+            headers: vec![(
+                "WWW-Authenticate".to_owned(),
+                "Basic realm=\"Staging\"".to_owned(),
+            )],
+            body: Vec::new(),
+        }),
+    );
+    host.respond("HEAD", "https://site.test/plain-401", 401);
+    let results = check(
+        &mut host,
+        &at_host_pace(),
+        &urls(&["https://site.test/staging", "https://site.test/plain-401"]),
+        Some(1),
+    );
+    assert_eq!(results[0].state, State::SignIn);
+    assert_eq!(results[0].status, Some(401));
+    assert!(!results[0].is_broken());
+    assert_eq!(results[1].state, State::Broken);
+}

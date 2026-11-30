@@ -13,6 +13,7 @@ import { isPresenting, linkSecondsLeft } from '../portal/presentation';
 import { checkCounts, elapsedSeconds, flowCounts, runningSteps, videoSeconds, type ActivityInputs } from './activities';
 import { forcedStatesEntry } from './forcedStatesEntry';
 import { pluginsEntry } from './pluginsEntry';
+import { formatList } from '../i18n/intl';
 
 /** `t` of vue-i18n, as far as the entries need it. */
 export type Translate = (key: string, args?: Record<string, unknown>) => string;
@@ -57,6 +58,8 @@ export interface EntryData {
   nowMs: number;
   /** A view's label for its id. */
   viewLabel: (view: number) => string;
+  /** The UI language the lists are written in (English without it; RB-110-19). */
+  locale?: string;
 }
 
 function command(key: string, icon: string, label: string, id: string, extra: Partial<EntryAction> = {}): EntryAction {
@@ -75,12 +78,16 @@ export function clockStart(clock: ClockActivity): string {
 }
 
 /** The views at each rate, the rates in the order their first view has. */
-function byRate(animations: readonly ViewRate[], viewLabel: (view: number) => string): [string, string][] {
+function byRate(
+  animations: readonly ViewRate[],
+  viewLabel: (view: number) => string,
+  locale: string,
+): [string, string][] {
   const groups = new Map<number, string[]>();
   for (const { view, rate } of animations) {
     groups.set(rate, [...(groups.get(rate) ?? []), viewLabel(view)]);
   }
-  return [...groups.entries()].map(([rate, views]): [string, string] => [percent(rate), views.join(', ')]);
+  return [...groups.entries()].map(([rate, views]): [string, string] => [percent(rate), formatList(views, locale, 'unit')]);
 }
 
 /** The presentation over the internet (RB-096-05): the viewers and the link's time left, Copy
@@ -138,7 +145,7 @@ function timeEntry(data: EntryData, t: Translate, fold: string): EntryView | nul
       : clock.speed === 0
         ? t('shell.activity.time.clock_fixed', { start })
         : t('shell.activity.time.clock_running', { start, speed: clock.speed });
-  const groups = byRate(animations, data.viewLabel).map(([rate, views]) =>
+  const groups = byRate(animations, data.viewLabel, data.locale ?? 'en').map(([rate, views]) =>
     t('shell.activity.time.rate_views', { percent: rate, views }),
   );
   const animationsText = groups.length > 0 ? t('shell.activity.time.animations', { groups: groups.join('; ') }) : null;
@@ -191,7 +198,7 @@ export function entryView(activity: Activity, data: EntryData, t: Translate): En
       // RB-090-68: paused, the time stands still and the entry says so.
       const paused = video.pausedAtMs !== undefined;
       const time = clock(videoSeconds(video, data.nowMs));
-      const views = video.views.map(data.viewLabel).join(', ');
+      const views = formatList(video.views.map(data.viewLabel), data.locale ?? 'en', 'unit');
       return {
         activity,
         icon: paused ? ICONS.recordPaused : ICONS.video,
@@ -323,7 +330,7 @@ export function entryView(activity: Activity, data: EntryData, t: Translate): En
     case 'desync': {
       const desynced = state?.sync.desynced ?? [];
       if (desynced.length === 0) return null;
-      const views = desynced.map((entry) => data.viewLabel(entry.view)).join(', ');
+      const views = formatList(desynced.map((entry) => data.viewLabel(entry.view)), data.locale ?? 'en', 'unit');
       return {
         activity,
         icon: ICONS.activityDesync,
@@ -341,6 +348,6 @@ export function entryView(activity: Activity, data: EntryData, t: Translate): En
     case 'plugins':
       return pluginsEntry(state?.pluginProgress ?? [], t, fold);
     case 'forcedStates':
-      return forcedStatesEntry(state?.forcedStates ?? [], data.viewLabel, t, fold);
+      return forcedStatesEntry(state?.forcedStates ?? [], data.viewLabel, t, fold, data.locale);
   }
 }

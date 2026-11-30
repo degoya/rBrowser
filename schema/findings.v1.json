@@ -333,7 +333,7 @@
           "minimum": 0
         },
         "reason": {
-          "description": "Why: [`SKIP_ENGINE`] - the view's engine cannot serve the plugin.",
+          "description": "Why: [`SKIP_ENGINE`] - the view's engine cannot serve the plugin; [`SKIP_URL`] - the\nplugin cannot check the page the run asked for.",
           "type": "string"
         },
         "engine": {

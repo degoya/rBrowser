@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use rb_engine::ViewId;
-use rb_i18n::{t, t_with};
+use rb_i18n::{format_number, t, t_with};
 use rb_ipc::{Rating, Unavailable, ViewMetrics, VitalReading};
 use rb_sync::VitalMetric;
 
@@ -28,21 +28,24 @@ pub const SHAPE_POOR: &str = "\u{25b2}";
 const IN_BAR: [VitalMetric; 3] = [VitalMetric::Lcp, VitalMetric::Cls, VitalMetric::Inp];
 
 /// A vital's value as the bar shows it: ms below a second, seconds with two decimals above,
-/// CLS with two decimals.
+/// CLS with two decimals - each number as the UI language writes it (RB-110-19).
 pub fn format_vital(metric: VitalMetric, value: f64) -> String {
     if metric == VitalMetric::Cls {
         return if value > 0.0 && value < 0.005 {
-            "<0.01".to_owned()
+            format!("<{}", format_number(0.01, 2))
         } else {
-            format!("{value:.2}")
+            format_number(value, 2)
         };
     }
     if value < 1000.0 {
-        t_with("cells.info.ms", &[("value", &format!("{}", value.round()))])
+        t_with(
+            "cells.info.ms",
+            &[("value", &format_number(value.round(), 0))],
+        )
     } else {
         t_with(
             "cells.info.seconds",
-            &[("value", &format!("{:.2}", value / 1000.0))],
+            &[("value", &format_number(value / 1000.0, 2))],
         )
     }
 }

@@ -41,12 +41,10 @@ pub fn escape(text: &str) -> String {
 ///
 /// # Errors
 ///
-/// The text is no HAR (`log.entries`).
-pub fn rules_of(text: &[u8]) -> Result<(Vec<MockRule>, usize), String> {
-    let har: Value = serde_json::from_slice(text).map_err(|_| "no JSON".to_owned())?;
-    let entries = har["log"]["entries"]
-        .as_array()
-        .ok_or_else(|| "no log.entries".to_owned())?;
+/// The text is no HAR: the error's name, `har_no_json` or `har_no_entries` (`log.entries`).
+pub fn rules_of(text: &[u8]) -> Result<(Vec<MockRule>, usize), &'static str> {
+    let har: Value = serde_json::from_slice(text).map_err(|_| "har_no_json")?;
+    let entries = har["log"]["entries"].as_array().ok_or("har_no_entries")?;
     let mut rules = Vec::new();
     let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
     let mut skipped = 0;
@@ -150,7 +148,7 @@ pub fn rules_of(text: &[u8]) -> Result<(Vec<MockRule>, usize), String> {
 /// # Errors
 ///
 /// `plugin.network-panel.errors.har_path` for another path, `...har_read` when it cannot be read,
-/// `...har_invalid` when it is no HAR, or the write's failure.
+/// `...har_no_json` / `...har_no_entries` when it is no HAR, or the write's failure.
 pub fn import(host: &mut dyn PluginHost, path: &str) -> Result<Value, Failure> {
     let name = path
         .strip_prefix(".rbrowser/")
@@ -162,9 +160,8 @@ pub fn import(host: &mut dyn PluginHost, path: &str) -> Result<Value, Failure> {
     let text = host
         .project_read(path)
         .map_err(|_| crate::coded(FailureKind::NotFound, "errors.har_read"))?;
-    let (rules, skipped) = rules_of(&text).map_err(|reason| {
-        crate::coded(FailureKind::BadData, "errors.har_invalid").with_param("reason", reason)
-    })?;
+    let (rules, skipped) = rules_of(&text)
+        .map_err(|name| crate::coded(FailureKind::BadData, &format!("errors.{name}")))?;
     let file = format!("har-{}.json", mocks::prefix_of(name));
     host.out_write(
         &format!("{}/{file}", mocks::OWN_DIR),

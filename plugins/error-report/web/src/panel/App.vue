@@ -7,7 +7,7 @@
 // request and stack (Enter, Space or a click; the arrows, Home and End move between the rows).
 // At most LIMIT entries come per answer, so the list is drawn whole - no virtual scrolling.
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { latestRefresh } from '../../../../web-common/panel-ui/src/refresh';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
@@ -21,6 +21,7 @@ const POLL_MS = 2000;
 const LIMIT = 200;
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const answer = ref<ReportAnswer | null>(null);
 const note = ref<{ tone: Tone; text: string } | null>(null);
@@ -194,7 +195,7 @@ onBeforeUnmount(() => {
                 <ViewDots :ids="entry.views" :per-view="entry.perView" :views="answer?.views ?? []" />
                 <span data-message class="min-w-0 flex-[1_1_12em] text-sm break-words whitespace-pre-wrap text-highlighted">{{ entry.text }}</span>
                 <UBadge v-if="entry.count > 1" data-count color="neutral" variant="outline" size="sm" :label="t('panel.count', { count: entry.count })" />
-                <UBadge v-if="entry.onlyIn" data-only color="warning" variant="subtle" size="sm" :label="t('panel.onlyIn', { views: entry.onlyIn.join(', ') })" />
+                <UBadge v-if="entry.onlyIn" data-only color="warning" variant="subtle" size="sm" :label="t('panel.onlyIn', { views: fmt.list(entry.onlyIn, 'unit') })" />
                 <UIcon :name="expanded.has(entry.id) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 shrink-0 text-muted" aria-hidden="true" />
               </div>
               <EntryDetails v-if="expanded.has(entry.id)" :entry="entry" />

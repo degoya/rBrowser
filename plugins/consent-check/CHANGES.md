@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of failing; the
+  tool and the command still refuse another URL without the probe session.
+
 ## 0.1.0
 
 The first version (RB-094-05): what a page loads and stores before any consent - the requests

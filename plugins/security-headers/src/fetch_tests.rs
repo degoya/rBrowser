@@ -211,6 +211,43 @@ fn an_answer_the_host_filtered_is_not_judged() {
     );
 }
 
+/// RB-099-30: an answer that asks for a sign-in is no answer of the page - the check says so and
+/// judges none of its headers.
+#[test]
+fn an_answer_that_asks_for_a_sign_in_is_reported_as_such() {
+    for (status, challenge) in [(401, "www-authenticate"), (407, "proxy-authenticate")] {
+        let mut host = host();
+        host.responses.insert(
+            "https://example.test/".to_owned(),
+            answer(
+                status,
+                &[
+                    ("Date", "Fri, 20 Nov 2026 10:00:00 GMT"),
+                    (challenge, "Basic realm=\"Staging\""),
+                ],
+            ),
+        );
+        let failure = document(&mut host, "https://example.test/").expect_err("sign-in");
+        assert_eq!(
+            failure.code(),
+            Some("plugin.security-headers.errors.sign_in_required"),
+            "{status}"
+        );
+        assert_eq!(failure.param("status"), Some(status.to_string().as_str()));
+    }
+}
+
+#[test]
+fn a_401_without_a_challenge_is_judged_as_the_page_sent_it() {
+    let mut host = host();
+    host.responses.insert(
+        "https://example.test/".to_owned(),
+        answer(401, &[("Date", "Fri, 20 Nov 2026 10:00:00 GMT")]),
+    );
+    let fetched = document(&mut host, "https://example.test/").expect("judged");
+    assert_eq!(fetched.status, 401);
+}
+
 #[test]
 fn without_the_capability_nothing_is_fetched() {
     let failure = document(&mut MemoryHost::new(), "https://example.test/").expect_err("denied");

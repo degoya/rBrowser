@@ -8,7 +8,8 @@
 # `html-validate.nuAddress` (a user setting only, empty by default: nothing leaves the device
 # unless the person sets it). A trusted project's `.rbrowser/htmlvalidate.json` sets rule levels
 # and options (src/project.rs). The runner is embedded in the component (runner/dist/), so the
-# plugin has no page script.
+# plugin has no page script. A checks run that asks for another page than the view's (`url`)
+# fetches that page's source through `http` (RB-099-42).
 manifest_version = 1
 id = "html-validate"
 name = "HTML validation"
@@ -16,6 +17,8 @@ version = "0.1.0"
 api_version = "0.1.0"
 # `check.run` answers findings; the command and the MCP tool need the `feature` export.
 kinds = ["check-plugin", "feature-plugin"]
+# It checks the page checks_run's `url` names, so the host runs it for any page (RB-099-44).
+follows_url = true
 mcp_prefix = "html"
 # rBrowser's release key (docs/plugins.md, "Signing keys"); its public half, as in
 # crates/rb-plugin-host/src/sign/roots.rs. Development builds are unsigned
@@ -41,11 +44,15 @@ en = "locales/en.json"
 # page for its HTTP status and ready state when it has no source, and run the validation in the
 # view's isolated world; `project-read` for the project's rule file `.rbrowser/htmlvalidate.json` and the trust
 # probe on `.rbrowser/plugins/` (no globs: nothing outside `.rbrowser/`); `findings` for the
-# command, which reports into the findings panel. No `http`: the plugin itself sends nothing.
+# command, which reports into the findings panel. `http` only for the page a checks run asks for
+# (`checks_run`'s `url`) when no view shows it (RB-099-42): one `GET` per hop of its redirects, the
+# host signing an environment's origin in with its Basic auth; a view's own page is never fetched
+# again.
 [capabilities]
 views = true
 evaluate = true
 cdp = { domains = ["Page", "Network"] }
+http = { rate_limit_per_second = 4 }
 project-read = true
 findings = true
 

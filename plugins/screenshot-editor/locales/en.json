@@ -8,7 +8,7 @@
       },
       "tools": {
         "annotate": "Renders annotations (rect, arrow, line, freehand, text, marker, highlight, redact with mode pixelate|blur|black, crop) onto a PNG below .rbrowser/out/ and writes the edited image and its annotations below .rbrowser/out/screenshot-editor/ (or at `out` there). Takes every image the capture writes: at most 65535 pixels a side and 256 megapixels (268435456 pixels), rendered at full resolution. Redactions are rendered into the pixels; the export has no metadata. Answers the path.",
-        "load": "One chunk (base64, from `offset`) of a PNG below .rbrowser/out/ - at most 65535 pixels a side and 256 megapixels. The first answer also gives its width, height, `scale`, saved annotations and `hash`; when they leave no room its `data` is empty and `next` is 0, and saved annotations larger than one answer stay out (`annotations_too_large`). An image over 16384 pixels a side or 25 megapixels comes as its preview, `scale` times smaller (each pixel the average of scale x scale); annotations stay in the image's own pixels. Pass that `hash` with every later call. Without `image` the newest screenshot.",
+        "load": "One chunk (base64, from `offset`) of a PNG below .rbrowser/out/ - at most 65535 pixels a side and 256 megapixels. The first answer also gives its width, height, `scale`, saved annotations and `hash`; when they leave no room its `data` is empty and `next` is 0, and saved annotations larger than one answer stay out (`annotations_too_large`). An image over 16384 pixels a side or 25 megapixels comes as its preview, `scale` times smaller (each pixel the average of scale x scale); annotations stay in the image's own pixels; such a first answer says `regions`, and `region` (`left`, `top`, `right`, `bottom` in image pixels, at most 16384 a side and 25 megapixels) with its `hash` loads that part at full resolution, in chunks the same way. Pass that `hash` with every later call. Without `image` the newest screenshot.",
         "list": "The PNG files below .rbrowser/out/ the screenshot editor opens, the newest screenshots first."
       },
       "panels": {
@@ -61,6 +61,8 @@
         "image_too_large": "The image is {width} x {height} pixels; the editor opens every image the capture writes: at most {max_side, plural, one {# pixel} other {# pixels}} a side and {max_pixels, plural, one {# pixel} other {# pixels}} (256 megapixels) in all.",
         "interlaced_too_large": "The image is an interlaced PNG of {width} x {height} pixels; the editor reads one that large only without interlacing (at most {max_pixels, plural, one {# pixel} other {# pixels}} interlaced). Save it again without interlacing.",
         "redactions_too_large": "The redactions overlap too much for an image this wide ({width} pixels): one part of it would need {rows, plural, one {# row} other {# rows}} at once. Merge overlapping blurs or crop the image first.",
+        "region_outside": "The region {left}, {top} to {right}, {bottom} does not lie inside the image of {width} x {height} pixels or is empty.",
+        "region_too_large": "The region is {width} x {height} pixels; the editor cuts at most {max_side, plural, one {# pixel} other {# pixels}} a side and {max_pixels, plural, one {# pixel} other {# pixels}} in all at full resolution.",
         "preview_unavailable": "The preview of this large image could not be prepared for the editor; delete {folder} and open it again.",
         "encode_failed": "The edited image could not be encoded.",
         "output_too_large": "The edited image is larger than the 8 MiB a plugin may write, even compressed harder. Crop it or export it as JPEG.",
@@ -85,6 +87,7 @@
         },
         "tool_chosen": "Tool: {name}.",
         "color": "Colour",
+        "color_value": "Colour: {color}",
         "stroke": "Line width",
         "size": "Text size",
         "fill": "Filled rectangle",
@@ -107,7 +110,7 @@
         "text_cancel": "Cancel",
         "canvas": "Screenshot {image} with {count, plural, one {# annotation} other {# annotations}}",
         "canvas_empty": "No screenshot open",
-        "canvas_help": "Drag on the image to draw. By keyboard: the arrow keys move the cursor (Shift: 10 px), Enter sets a point and Enter again the second, Escape cancels. Tools: R, A, L, F, T, M, H, B, C; the chosen tool's options stand beside the tools. Crop: drag a frame, adjust it by its handles, Enter applies it, Escape cancels, Ctrl+Z takes it back. Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+C copy, + and - zoom, 0 fits, Escape discards unsaved changes.",
+        "canvas_help": "Drag on the image to draw. By keyboard: the arrow keys move the cursor (Shift: 10 px), Enter sets a point and Enter again the second, Escape cancels. Tools: R, A, L, F, T, M, H, B, C; the chosen tool's options stand beside the tools. Crop: drag a frame, adjust it by its handles, Enter applies it, Escape cancels, Ctrl+Z takes it back. Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save, Ctrl+C copy, + and - zoom (Ctrl+wheel around the pointer), 0 fits, Escape discards unsaved changes.",
         "annotations": "Annotations",
         "annotations_none": "No annotations yet.",
         "remove_named": "Remove annotation {index}: {name}",

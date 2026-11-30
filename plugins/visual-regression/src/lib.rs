@@ -247,6 +247,8 @@ impl Check for VisualRegression {
         let Some(run) = parse(&ctx.args)?.visual else {
             return Ok(Vec::new());
         };
+        // The comparisons are of the views' own pages: another page asked for is skipped.
+        ctx.views_page_only()?;
         Ok(run
             .comparisons
             .iter()

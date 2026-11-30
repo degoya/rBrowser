@@ -53,9 +53,7 @@ pub fn check(host: &mut dyn PluginHost, page: &Page<'_>, sink: &mut Sink<'_>) {
         return;
     };
     let headers = page
-        .fetched
-        .response
-        .as_ref()
+        .response()
         .map(|response| link_header_canonicals(response.header("link")))
         .unwrap_or_default();
     let element = html

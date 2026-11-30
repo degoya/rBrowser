@@ -251,3 +251,33 @@ fn the_fixture_projects_designs_go_to_their_views_and_the_tablet_takes_the_neare
     assert_eq!(tablet.path.as_str(), "designs/mobile.png");
     assert_eq!(tablet.bytes, MOBILE.len());
 }
+
+/// RB-110-19: a host failure behind `unreadable` keeps its code as `reason` and carries its coded
+/// form as `reason@code`, which the panel says in its language (panel-ui's `localParams`).
+#[test]
+fn an_unreadable_design_carries_the_hosts_failure_coded() {
+    let mut host = MemoryHost::new();
+    let path = DesignPath::parse("designs/mobile.png").expect("a design path");
+    let problem = match read_design(&mut host, &path) {
+        Err(problem) => problem,
+        Ok(_) => panic!("read without the capability"),
+    };
+    assert_eq!(problem.code, "unreadable");
+    let param = |name: &str| {
+        problem
+            .params
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+    };
+    let denied = Capability::ProjectRead.denied();
+    assert_eq!(param("reason").as_deref(), denied.code());
+    let coded: Value =
+        serde_json::from_str(&param("reason@code").expect("the coded form")).expect("JSON");
+    assert_eq!(coded["code"], json!(codes::CAPABILITY_DENIED));
+    assert_eq!(coded["params"], json!(denied.params));
+    assert_eq!(
+        problem.json()["params"]["reason@code"],
+        json!(param("reason@code"))
+    );
+}

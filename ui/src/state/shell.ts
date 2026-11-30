@@ -16,6 +16,7 @@ import {
   type ShellToCore,
   type StateSnapshot,
 } from '../ipc/protocol';
+import { errorArgs, failureMessage } from '../ipc/coreError';
 import { IpcError } from '../ipc/transport';
 import { toMessage, type ToolbarAction } from '../toolbar/actions';
 import {
@@ -62,7 +63,8 @@ function statusOf(error: unknown): ShellStatus {
     }
     return {
       key: 'shell.error.request_failed',
-      args: { code: error.code, message: error.message },
+      // The core's reason with its coded form, said in the person's language (RB-110-19).
+      args: { code: error.code, ...errorArgs('message', error) },
       level: 'error',
     };
   }
@@ -219,7 +221,7 @@ export function createShell(client: IpcClient, env: ShellEnvironment) {
       return null;
     } catch (error) {
       report(statusOf(error));
-      return error instanceof Error ? error.message : '';
+      return error instanceof Error ? failureMessage(error) : '';
     }
   }
 

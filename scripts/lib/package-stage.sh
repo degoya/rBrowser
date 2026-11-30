@@ -19,6 +19,7 @@
 #   rb_prune_sidecar_extras "$STAGE/sidecar/node_modules" # no *.map, *.d.ts, *.md, *.txt
 #   rb_stage_console "$build_dir" "$STAGE"                # rbrowser-console.exe as rbrowser.com
 #   rb_stage_updater "$build_dir" "$STAGE"                # rbrowser-updater.exe beside it
+#   rb_stage_mcp_bridge "$build_dir" "$STAGE" [.exe]      # rbrowser-mcp(.exe) beside it
 #   rb_patch_exe "$STAGE/rbrowser.exe" <ico> <version> "$cache"   # icon + version (rcedit)
 #   rb_write_crash_reporter_cfg <template> "$STAGE" <version>
 #   rb_trim_locales "$STAGE/locales"                      # only RB_PACKAGE_LOCALES stay
@@ -286,6 +287,19 @@ rb_stage_updater() {
     install -m 755 "$build/rbrowser-updater.exe" "$app/rbrowser-updater.exe"
 }
 
+# Stages the MCP bridge of build output $1 (target/<triple>/<profile>, `-p rb-mcp-bridge`) into
+# the folder $2 as rbrowser-mcp$3 ($3 is `.exe` on Windows, empty elsewhere) (RB-099-40): the
+# stdio bridge without CEF and without rbrowser.dll, which the app copies out of the program
+# folder on Windows, so an MCP client's session no longer holds the folder.
+rb_stage_mcp_bridge() {
+    local build="$1" app="$2" suffix="${3:-}"
+    if [[ ! -f "$build/rbrowser-mcp$suffix" ]]; then
+        echo "!! $build has no rbrowser-mcp$suffix: build -p rb-mcp-bridge first" >&2
+        return 1
+    fi
+    install -m 755 "$build/rbrowser-mcp$suffix" "$app/rbrowser-mcp$suffix"
+}
+
 # Writes the icon $2 and the version resource of version $3 into the executable $1 - CEF's
 # bootstrap.exe, which has neither - with rcedit, downloaded into cache $4 and held to its pin.
 # The strings are those build.rs gives rbrowser.dll.
@@ -405,11 +419,12 @@ folders = {"locales": "CEF locales", "ui": "shell UI", "node": "Node runtime",
            "plugins": "plugins", "sidecar": "sidecar", "licenses": "docs, notices, config"}
 files = {"rbrowser.exe": "rbrowser.exe", "rbrowser.com": "rbrowser.com",
          "rbrowser.dll": "rbrowser.dll", "rbrowser.pdb": "rbrowser.dll",
-         "rbrowser-wsl": "rbrowser-wsl", "rbrowser-updater.exe": "rbrowser-updater.exe"}
+         "rbrowser-wsl": "rbrowser-wsl", "rbrowser-updater.exe": "rbrowser-updater.exe",
+         "rbrowser-mcp.exe": "rbrowser-mcp", "rbrowser-mcp": "rbrowser-mcp"}
 docs = {"LICENSE", "NOTICE", "THIRD-PARTY-LICENSES.txt", "README.txt", "CHANGELOG.md", "VERSION.txt",
         "crash_reporter.cfg"}
 order = ["rbrowser.exe", "rbrowser.com", "rbrowser.dll", "rbrowser-wsl", "rbrowser-updater.exe",
-         "CEF runtime",
+         "rbrowser-mcp", "CEF runtime",
          "CEF locales", "shell UI", "Node runtime", "plugins", "sidecar", "docs, notices, config"]
 sizes = {}
 for folder, _, names in os.walk(stage):

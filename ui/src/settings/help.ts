@@ -23,5 +23,5 @@ export function defaultTextOf(schema: { default?: JsonValue }, t: Translate): st
 
 /** The help text of `def` with its default. */
 export function helpTextOf(def: SettingDef, t: Translate): string {
-  return `${t(def.helpKey)} ${t('settings.help.default', { value: defaultTextOf(def.schema, t) })}`;
+  return t('settings.help.with_default', { help: t(def.helpKey), value: defaultTextOf(def.schema, t) });
 }

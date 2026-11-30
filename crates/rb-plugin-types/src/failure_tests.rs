@@ -45,3 +45,20 @@ fn a_view_of_an_engine_that_cannot_serve_is_told_apart_from_other_failures() {
         .with_param("view", "2");
     assert_eq!(other.unserved_engine_in(2), None);
 }
+
+#[test]
+fn a_page_a_check_cannot_fetch_is_a_url_skip_with_the_plugins_own_reason() {
+    let why = Failure::coded(
+        FailureKind::AccessDenied,
+        "plugin.html-validate.errors.url_sign_in",
+    )
+    .with_param("url", "http://localhost/invalid.html");
+    let skip = Failure::url_unchecked(why.clone());
+    assert!(skip.skips_url());
+    // The plugin's code and parameters stay: they say why.
+    assert_eq!(skip.code(), why.code());
+    assert_eq!(skip.param("url"), Some("http://localhost/invalid.html"));
+    assert_eq!(skip.without_skip(), why);
+    assert!(!why.skips_url());
+    assert!(!Failure::engine_unserved("evaluate", 2, "webkit").skips_url());
+}

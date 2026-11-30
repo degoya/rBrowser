@@ -68,7 +68,7 @@
         "results": "{count} results",
         "result": "1 result",
         "noResults": "No results",
-        "truncated": "Only the first {count} are shown",
+        "resultsTruncated": "Too many results - only the first {count} are shown",
         "budget": "Only the first {count} rows were opened",
         "badQuery": "The query cannot be read at character {column}",
         "invalidJson": "Invalid JSON at line {line}, column {column}: {reason}",

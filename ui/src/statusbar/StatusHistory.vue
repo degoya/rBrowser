@@ -5,6 +5,7 @@
 // hides it (`dismissHistory`), as does a click anywhere else.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { IpcClient } from '../ipc/client';
 import type { NotificationLevel } from '../ipc/protocol';
@@ -19,6 +20,7 @@ import { PANEL_PLACES } from '../notify/toastModel';
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ client: IpcClient }>();
 const { t } = useI18n();
+const { localArgs } = useErrorText();
 const feed = createStatusFeed(props.client);
 const filter = ref<LevelFilter>('all');
 const note = ref<{ key: string; error: boolean } | null>(null);
@@ -29,7 +31,7 @@ const word = (level: NotificationLevel): string => t(levelOf(level).wordKey);
 const filterLabel = (value: LevelFilter): string => (value === 'all' ? t('status.history.all') : word(value));
 
 async function copy(): Promise<void> {
-  const text = copiedText(messages.value, word, (message) => t(message.messageKey, message.args ?? {}));
+  const text = copiedText(messages.value, word, (message) => t(message.messageKey, localArgs(message.args)));
   try {
     await navigator.clipboard.writeText(text);
     note.value = { key: 'status.history.copied', error: false };

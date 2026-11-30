@@ -3,12 +3,13 @@
 // p95. Two ticked are compared side by side, with what changed from the older to the newer.
 // Each report is also a page of its own in the project, `.rbrowser/out/load-test/<id>.html`.
 import { computed, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { type Compared, type ReportRow, millis, percent } from './model';
 
 const props = defineProps<{ reports: ReportRow[] }>();
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const picked = ref<string[]>([]);
 const compared = ref<Compared | null>(null);
@@ -37,10 +38,10 @@ async function compare(): Promise<void> {
 const ROWS = ['requests', 'rps', 'errorRate', 'p50', 'p95', 'p99'] as const;
 function shown(key: (typeof ROWS)[number], value: number | null): string {
   if (value === null) return '-';
-  if (key === 'errorRate') return percent(value);
-  if (key === 'requests') return String(value);
-  if (key === 'rps') return String(Math.round(value * 10) / 10);
-  return millis(value);
+  if (key === 'errorRate') return percent(value, fmt.locale.value);
+  if (key === 'requests') return fmt.number(value);
+  if (key === 'rps') return fmt.number(Math.round(value * 10) / 10);
+  return millis(value, fmt.locale.value);
 }
 </script>
 
@@ -52,7 +53,7 @@ function shown(key: (typeof ROWS)[number], value: number | null): string {
       <UCheckbox :model-value="picked.includes(row.id)" :aria-label="t('panel.reports.pick', { id: row.id })" @update:model-value="(on) => toggle(row.id, on)" />
       <span class="min-w-0 flex-1 truncate">{{ row.name || row.scenario }} · {{ row.startedAt }}</span>
       <span class="text-muted">{{ t(`panel.live.end.${row.end}`) }}</span>
-      <span class="font-mono">{{ t('panel.reports.row', { requests: row.requests, share: percent(row.errorRate), p95: millis(row.p95) }) }}</span>
+      <span class="font-mono">{{ t('panel.reports.row', { requests: row.requests, share: percent(row.errorRate, fmt.locale.value), p95: millis(row.p95, fmt.locale.value) }) }}</span>
     </div>
     <UButton v-if="reports.length > 1" id="compare" size="xs" color="neutral" variant="outline" icon="i-lucide-git-compare" class="self-start" :disabled="!canCompare" :label="t('panel.reports.compare')" @click="compare" />
     <p v-if="problem" role="alert" class="text-xs text-error">{{ problem }}</p>

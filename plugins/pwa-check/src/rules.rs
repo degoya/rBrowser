@@ -187,6 +187,12 @@ impl<'a> Sink<'a> {
     /// A finding of `rule` at `place` with the message `plugin.pwa-check.findings.<rule>`;
     /// dropped when the run does not want the rule or the rule is not described.
     pub fn emit(&mut self, rule: &str, place: Place, params: &[(&str, String)]) {
+        self.emit_as(rule, rule, place, params);
+    }
+
+    /// [`Sink::emit`] with the message `plugin.pwa-check.findings.<message>`: one rule, a whole
+    /// sentence per case, so no English word is set into a sentence as a parameter (RB-110-19).
+    pub fn emit_as(&mut self, rule: &str, message: &str, place: Place, params: &[(&str, String)]) {
         let Some(known) = RULES.iter().find(|known| known.id == rule) else {
             return;
         };
@@ -198,7 +204,7 @@ impl<'a> Sink<'a> {
         self.findings.push(Finding {
             rule: rule.to_owned(),
             severity: known.severity,
-            message: crate::key(&format!("findings.{rule}")),
+            message: crate::key(&format!("findings.{message}")),
             params: params
                 .iter()
                 .map(|(key, value)| ((*key).to_owned(), cut(value, MAX_PARAM_CHARS)))

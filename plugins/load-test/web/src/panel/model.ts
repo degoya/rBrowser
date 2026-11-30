@@ -2,6 +2,8 @@
 // (crates/rbrowser/src/load_test), a new scenario, the profile as the editor shows it - a
 // constant number of users for a time, or a ramp up, hold and down - and the numbers' formats.
 
+import { formatDecimal } from '../../../../web-common/panel-ui/src/intl';
+
 export const HOST_NOT_CONFIRMED = 'plugin.load-test.errors.host_not_confirmed';
 
 export type Order = 'sequence' | 'weighted';
@@ -235,17 +237,17 @@ export function cleaned(scenario: Scenario): Scenario {
   return out;
 }
 
-/** Milliseconds as text: `12 ms`, `1.25 s`; a dash without a value. */
-export function millis(value: number | null | undefined): string {
+/** Milliseconds as text in `locale` (RB-110-19): `12 ms`, `1.25 s`; a dash without a value. */
+export function millis(value: number | null | undefined, locale = 'en'): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '-';
-  if (value >= 1000) return `${(value / 1000).toFixed(2)} s`;
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
+  if (value >= 1000) return `${formatDecimal(value / 1000, 2, locale)} s`;
+  return `${formatDecimal(value, value < 10 ? 1 : 0, locale)} ms`;
 }
 
-/** A share as a percentage: `2.5 %`. */
-export function percent(value: number | null | undefined): string {
+/** A share as a percentage in `locale`: `2.5 %`. */
+export function percent(value: number | null | undefined, locale = 'en'): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '-';
-  return `${(value * 100).toFixed(value < 0.1 ? 1 : 0)} %`;
+  return `${formatDecimal(value * 100, value < 0.1 ? 1 : 0, locale)} %`;
 }
 
 /** Seconds as `m:ss`. */

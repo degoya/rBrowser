@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
+  the structured data of the view's page under the page asked for.
+
 ## 0.1.0
 
 The first version (RB-090-96): the schema.org data of the page a view shows - every JSON-LD

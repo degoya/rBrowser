@@ -3,7 +3,8 @@
 //!
 //! The component targets a world of its own that includes `check-plugin` and `feature-plugin`
 //! (`docs/plugins.md`, "Plugin kinds"). The host it hands the native traits reaches `host`,
-//! `settings`, `views`, `evaluate`, `cdp`, `project` (the rule file, RB-094-06) and `findings` -
+//! `settings`, `views`, `evaluate`, `cdp`, `http` (the page a checks run asks for, RB-099-42),
+//! `project` (the rule file, RB-094-06) and `findings` -
 //! the capabilities the manifest declares; everything else is refused here already, as the real
 //! host would refuse it, and a component that calls no other interface imports none.
 #![allow(
@@ -36,7 +37,7 @@ use crate::HtmlValidate;
 
 rb_plugin_api::guest_host! {
     /// The host as the plugin sees it.
-    struct GuestHost grants [settings, views, evaluate, cdp, project, findings]
+    struct GuestHost grants [settings, views, evaluate, cdp, http, project, findings]
 }
 
 struct Component;

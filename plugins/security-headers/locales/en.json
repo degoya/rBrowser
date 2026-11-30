@@ -10,6 +10,7 @@
         "headers_unavailable": "The answer carries none of the headers this check reads, not even Date: they could not be read.",
         "no_page": "No view shows a web page: open one or give a URL.",
         "redirect": "The page redirects too often or to an address that is no web page.",
+        "sign_in_required": "The page answers {status} and asks for a sign-in: these are the headers of the sign-in, not of the page. Store the environment's Basic auth credential to check the page behind it.",
         "unknown_environment": "The project has no environment {environment}."
       },
       "findings": {

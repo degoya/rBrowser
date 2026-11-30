@@ -3,9 +3,11 @@
 // the views it came from - a value coloured by the one highlighter (JSON or a function; a string
 // is text), a failure in words -, its stack on request, coloured as a stack.
 import { ref } from 'vue';
+import { languageOf } from '../../../../web-common/panel-ui/src/document';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import { highlighter } from '../../../../web-common/panel-ui/src/code/highlight';
 import CodeBlock from '../../../../web-common/panel-ui/src/code/CodeBlock.vue';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 import { type RunRecord, type ViewEntry, failureText } from './model';
 
 const props = defineProps<{ runs: RunRecord[]; views: ViewEntry[] }>();
@@ -15,7 +17,7 @@ const stacks = ref<Record<string, boolean>>({});
 
 function viewNames(ids: number[]): string {
   const byId = new Map(props.views.map((view) => [view.id, view.label]));
-  return ids.map((id) => byId.get(id) ?? String(id)).join(', ');
+  return formatList(ids.map((id) => byId.get(id) ?? String(id)), languageOf(panel.settings.value), 'unit');
 }
 </script>
 

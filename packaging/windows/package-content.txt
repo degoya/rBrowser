@@ -12,6 +12,8 @@ rbrowser.dll
 ? rbrowser.pdb
 rbrowser.com
 rbrowser-updater.exe
+# The MCP bridge without CEF; the app runs MCP clients from a copy of it (RB-099-40).
+rbrowser-mcp.exe
 rbrowser-wsl
 crash_reporter.cfg
 

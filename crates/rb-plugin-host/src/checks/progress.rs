@@ -22,6 +22,9 @@ pub enum SkipReason {
     /// The view's engine cannot serve the plugin: the host answered its page service with
     /// `plugins.error.not_available` naming the engine (RB-080-98).
     Engine,
+    /// The plugin cannot check the page the run asked for (`url`), only the views' own: it
+    /// answered [`Failure::url_unchecked`] with its reason (RB-099-42).
+    Url,
 }
 
 /// Where one plugin x view job is.
@@ -41,22 +44,38 @@ pub enum JobState {
         #[serde(skip_serializing_if = "MessageParams::is_empty")]
         params: MessageParams,
     },
-    /// Did not run; `engine` names the view's engine of a [`SkipReason::Engine`].
+    /// Did not run; `engine` names the view's engine of a [`SkipReason::Engine`], `code` and
+    /// `params` the plugin's reason of a [`SkipReason::Url`].
     Skipped {
         reason: SkipReason,
         #[serde(skip_serializing_if = "Option::is_none")]
         engine: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
+        #[serde(skip_serializing_if = "MessageParams::is_empty")]
+        params: MessageParams,
     },
 }
 
 impl JobState {
     /// `failure` as the end of the job in `view`: skipped when it says `view`'s own engine
-    /// cannot serve the plugin ([`Failure::engine_unserved`] naming `view`), else failed with its
-    /// code and parameters. A refusal of another view, or in a job without a view, is a failure.
+    /// cannot serve the plugin ([`Failure::engine_unserved`] naming `view`), skipped with the
+    /// plugin's reason when it cannot check the page asked for ([`Failure::url_unchecked`]), else
+    /// failed with its code and parameters. A refusal of another view, or in a job without a
+    /// view, is a failure.
     #[must_use]
     pub fn ended_by(failure: &Failure, view: Option<ViewId>) -> Self {
         match view.and_then(|view| failure.unserved_engine_in(view)) {
             Some(engine) => Self::skipped_for(engine),
+            None if failure.skips_url() => {
+                let why = failure.clone().without_skip();
+                Self::Skipped {
+                    reason: SkipReason::Url,
+                    engine: None,
+                    code: why.code,
+                    params: why.params,
+                }
+            }
             None => Self::Failed {
                 code: failure.code().map(str::to_owned),
                 params: failure.params.clone(),
@@ -79,6 +98,8 @@ impl JobState {
         Self::Skipped {
             reason,
             engine: None,
+            code: None,
+            params: MessageParams::new(),
         }
     }
 
@@ -86,6 +107,8 @@ impl JobState {
         Self::Skipped {
             reason: SkipReason::Engine,
             engine: Some(engine.to_owned()),
+            code: None,
+            params: MessageParams::new(),
         }
     }
 
@@ -193,13 +216,14 @@ pub fn timings_of(jobs: &[JobProgress]) -> BTreeMap<String, PluginTiming> {
         let entry = timings
             .entry(job.plugin.clone())
             .or_insert(Some(PluginTiming::default()));
-        // A view skipped for its engine answered too: the plugin ran and asked (RB-080-98).
+        // A view skipped for its engine, or for the page asked for, answered too: the plugin
+        // ran and asked (RB-080-98, RB-099-42).
         let answered = matches!(
             job.state,
             JobState::Done { .. }
                 | JobState::Failed { .. }
                 | JobState::Skipped {
-                    reason: SkipReason::Engine,
+                    reason: SkipReason::Engine | SkipReason::Url,
                     ..
                 }
         );

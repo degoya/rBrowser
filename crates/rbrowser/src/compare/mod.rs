@@ -18,6 +18,7 @@
 //! images beside them, `report.json`, `report.html`.
 
 pub mod app;
+mod coded;
 pub mod defs;
 pub mod html;
 pub mod live;

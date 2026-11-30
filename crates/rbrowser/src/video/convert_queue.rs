@@ -276,10 +276,12 @@ async fn work(core: Arc<Core>, dir: Option<PathBuf>) {
             }
             Err(error) => {
                 tracing::warn!(%error, result = %job.target, "video conversion failed");
+                let [text, coded] =
+                    crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error);
                 core.notify(status(
                     NotificationLevel::Error,
                     FAILED_KEY,
-                    &[("target", target), ("error", error.to_string())],
+                    &[("target", target), text, coded],
                 ));
             }
         }

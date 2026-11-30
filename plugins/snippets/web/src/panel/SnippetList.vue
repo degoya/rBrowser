@@ -62,7 +62,7 @@ function onKey(event: KeyboardEvent, index: number): void {
       <div class="flex flex-wrap items-center gap-1.5">
         <span data-name class="min-w-0 truncate text-sm font-medium text-highlighted">{{ entry.name }}</span>
         <UBadge data-source :color="entry.source === 'local' ? 'primary' : 'neutral'" variant="subtle" size="sm" :label="t('panel.source.' + entry.source)" />
-        <span data-meta class="text-xs text-muted">{{ t('panel.world.' + entry.world) }}, {{ entry.timeoutMs }} ms</span>
+        <span data-meta class="text-xs text-muted">{{ t('panel.meta', { world: t('panel.world.' + entry.world), timeout: entry.timeoutMs }) }}</span>
       </div>
       <p v-if="entry.description" data-description class="text-xs text-muted">{{ entry.description }}</p>
       <p v-if="entry.error" data-invalid class="flex items-start gap-1 text-xs text-error">

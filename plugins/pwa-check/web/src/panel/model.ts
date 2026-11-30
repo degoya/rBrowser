@@ -5,6 +5,7 @@
 
 // The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
 import '../../../../web-common/panel/texts.js';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 
 export type Strings = Record<string, string>;
 export type Severity = 'error' | 'warning' | 'info';
@@ -194,7 +195,8 @@ export function iconCard(strings: Strings, icon: IconReport, preview?: IconPrevi
     );
   }
   lines.push(text(strings, 'panel.icons.purpose', { purpose: icon.purpose.join(' ') }));
-  const state = text(strings, `panel.icons.state.${icon.state}`) + (icon.status === null ? '' : ` (${icon.status})`);
+  const stateName = text(strings, `panel.icons.state.${icon.state}`);
+  const state = icon.status === null ? stateName : text(strings, 'panel.icons.stateStatus', { state: stateName, status: icon.status });
   if (preview?.tooLarge) lines.push(text(strings, 'panel.icons.tooLarge', { bytes: preview.bytes }));
   const ok = icon.state === 'ok';
   const broken = icon.state === 'unreachable' || icon.state === 'not_image';
@@ -224,6 +226,21 @@ export function installLines(strings: Strings, page: PageReport): string[] {
   return verdict.errors.map((error) =>
     [error.id, ...error.arguments.map(([name, value]) => `${name}: ${value}`)].join(' - '),
   );
+}
+
+/** The views of a page as one list in `locale` ("1, 2, 3" in English). */
+export function viewList(views: number[], locale: string): string {
+  return formatList(views.map(String), locale, 'unit');
+}
+
+/** The code a view without the installability check (not Chromium) is skipped with. */
+const NOT_AVAILABLE = 'plugins.error.not_available';
+
+/** Why a view was not checked, in words: a view of another engine has its own sentence, any
+ * other failure its code's (RB-110-19). */
+export function skippedText(strings: Strings, skip: { view: number; reason: string }): string {
+  if (skip.reason === NOT_AVAILABLE) return text(strings, 'panel.skippedEngine', { view: skip.view });
+  return text(strings, 'panel.skipped', { view: skip.view, reason: errorText(strings, skip.reason) });
 }
 
 /** The summary line of the answer. */

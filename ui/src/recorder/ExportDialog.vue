@@ -11,6 +11,7 @@
 // closes), every control native and named.
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
 import UFormField from '@nuxt/ui/components/FormField.vue';
@@ -60,9 +61,8 @@ const saveBlocked = computed(() =>
 );
 const highlighted = computed(() => files.value.map((file) => ({ ...file, tokens: highlight(file.content) })));
 
-function reason(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}
+/** A caught failure in the person's language (RB-110-19). */
+const reason = useErrorText().errorText;
 
 /** Renders in order: an answer older than the newest request is dropped. */
 let seq = 0;

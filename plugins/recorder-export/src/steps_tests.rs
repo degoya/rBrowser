@@ -406,6 +406,7 @@ fn a_secret_fill_without_a_placeholder_is_refused() {
         .expect_err("refused");
         assert_eq!(error.step, 3);
         assert!(!error.reason.contains("hunter2"), "{}", error.reason);
+        assert_eq!(error.reason, "secret_placeholder");
     }
 }
 

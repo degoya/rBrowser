@@ -32,6 +32,16 @@ describe('the tab order differences in the panel', () => {
     expect(diffLines(t, differences)).toEqual(['nav a: only in 1', 'and 2 more', 'button.buy: view 1 #3, view 2 #5']);
   });
 
+  it('writes its lists of views and places in the UI language (RB-110-19)', () => {
+    const differences = differencesOf({
+      views: [1, 2, 3],
+      onlyIn: [{ selector: 'nav a', path: 'x', views: [1, 3], missing: [2] }],
+      moved: [{ selector: 'b', path: 'y', positions: [{ view: 1, index: 3 }, { view: 2, index: 5 }] }],
+    });
+    expect(diffLines(t, differences, 'fr')).toEqual(['nav a: only in 1 et 3', 'b: view 1 #3 et view 2 #5']);
+    expect(diffLines(t, differences, 'en-XA')).toEqual(['nav a: only in 1, 3', 'b: view 1 #3, view 2 #5']);
+  });
+
   it('says when every view agrees, and when there is nothing to compare', () => {
     expect(diffLines(t, differencesOf({ views: [1, 2], onlyIn: [], onlyInCount: 0, moved: [], movedCount: 0 }))).toEqual(['Same order everywhere.']);
     expect(diffLines(t, differencesOf({ views: [1], onlyIn: [], moved: [] }))).toEqual(['Compare needs two views.']);

@@ -72,6 +72,7 @@ describe('the screenshot editor panel', () => {
     expect([canvas().width, canvas().height]).toEqual([100, 80]);
     expect(status()).toBe(`${SHOT}: 100 x 80 px.`);
     expect(el('#color').dataset.value).toBe('#00ff00');
+    expect(el('#color').getAttribute('aria-label')).toBe('Colour: #00ff00'); // RB-110-19: one message
     expect(el('#stroke [role="slider"]').getAttribute('aria-valuenow')).toBe('6');
   });
 
@@ -246,9 +247,13 @@ describe('the screenshot editor panel', () => {
     await settle();
     expect(write).toHaveBeenCalledTimes(1);
     expect(status()).toBe('The edited image is on the clipboard.');
-    write.mockRejectedValueOnce(new Error('NotAllowedError'));
+    // RB-110-19: the browser's English message stays out of the sentence; its error name is said.
+    write.mockRejectedValueOnce(new DOMException('Document is not focused.', 'NotAllowedError'));
     await click('#copy');
     expect(status()).toBe('The clipboard did not take the image (NotAllowedError). Save it and copy the file instead.');
+    write.mockRejectedValueOnce(new Error('Write failed for an English reason'));
+    await click('#copy');
+    expect(status()).toBe('The clipboard did not take the image (Error). Save it and copy the file instead.');
   });
 
   it('zooms with + and - and fits with 0', async () => {
@@ -262,6 +267,29 @@ describe('the screenshot editor panel', () => {
     key(document.body, '0');
     await settle();
     expect(el('#zoom-value').textContent).toBe('100 %');
+  });
+
+  // RB-099-34: Ctrl+wheel over the image zooms it - never the page, whose zoom grew the shell.
+  it('zooms the image on Ctrl+wheel and scrolls with a plain wheel', async () => {
+    const turn = (deltaY: number, ctrlKey: boolean): Event => {
+      // The test DOM's WheelEvent drops the mouse fields: a mouse event of type `wheel` with the delta.
+      const event = new MouseEvent('wheel', { bubbles: true, cancelable: true, ctrlKey, clientX: 20, clientY: 20 });
+      Object.defineProperties(event, { deltaY: { value: deltaY }, deltaMode: { value: 0 } });
+      el('#stage').dispatchEvent(event);
+      return event;
+    };
+    const zoomIn = turn(-100, true);
+    await settle();
+    expect(zoomIn.defaultPrevented).toBe(true);
+    expect(el('#zoom-value').textContent).toBe('150 %');
+    turn(100, true);
+    turn(100, true);
+    await settle();
+    expect(el('#zoom-value').textContent).toBe('75 %');
+    const scroll = turn(100, false);
+    await settle();
+    expect(scroll.defaultPrevented).toBe(false);
+    expect(el('#zoom-value').textContent).toBe('75 %');
   });
 
   // Review of RB-080-59: the window keeps the editor's frame alive while it holds unsaved work.

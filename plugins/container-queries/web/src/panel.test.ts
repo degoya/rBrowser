@@ -132,11 +132,17 @@ describe('the container-queries panel', () => {
     expect(hero.textContent).toContain('400 × 300');
     expect(hero.textContent).toContain('Resized');
     expect(hero.querySelectorAll('[data-match]')).toHaveLength(1);
-    expect(hero.querySelector('[data-switches]')?.textContent).toContain('Switches between Phone and Desktop:');
-    expect(hero.querySelector('[data-switches]')?.textContent).toContain('loses card (max-width: 300px).');
+    // RB-110-19: one sentence, not fragments put together.
+    expect(hero.querySelector('[data-switches] li')?.textContent?.trim()).toBe('Switches between Phone and Desktop: loses card (max-width: 300px).');
     (hero.querySelector('[data-reset]') as HTMLElement).click();
     await settle();
     expect(calls().at(-1)).toMatchObject({ tool: 'resize', args: { reset: true, path: 'html > body > main > article', target: 2 } });
+  });
+
+  it('writes its lists in the panel\'s language (RB-110-19)', async () => {
+    await fromHost({ type: 'settings', strings: STRINGS, settings: { 'ui.language': 'fr' } });
+    await answer(ANALYSIS);
+    expect(one('#conditions')?.textContent).toContain('≥ 400px et < 900px');
   });
 
   it('tries a width typed into a row, the keyboard way to the drag handle', async () => {

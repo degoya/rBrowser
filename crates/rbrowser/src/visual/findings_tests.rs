@@ -44,3 +44,13 @@ fn the_request_names_only_the_plugin_and_carries_the_comparisons() {
     assert_eq!(args["visual"]["comparisons"][0]["status"], json!("differs"));
     assert_eq!(args["visual"]["comparisons"][0]["view"], json!(2));
 }
+
+// RB-099-45: the views' pages enter the visual comparison's run without their user info.
+#[test]
+fn the_views_pages_enter_the_run_without_user_info() {
+    let mut shown = view(2, "desktop");
+    shown.url = "https://user:geheim@site.test/".to_owned();
+    let request = request("run-6".to_owned(), 6, Target::All, &[shown], &[], false);
+    assert_eq!(request.views[0].url.as_deref(), Some("https://site.test/"));
+    assert_eq!(request.views[0].page.as_deref(), Some("https://site.test/"));
+}

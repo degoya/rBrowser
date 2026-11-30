@@ -126,7 +126,7 @@ screenshot-editor plugin
   Files: plugins/screenshot-editor-*.rbplugin (in its panel and embedded in
   its component)
 
-Lucide icons (a selection, from @iconify-json/lucide 1.2.156) - the icons of
+Lucide icons (a selection, from @iconify-json/lucide 1.2.158) - the icons of
 the first-party plugin panels
   https://lucide.dev, https://github.com/lucide-icons/lucide
   Copyright (c) 2026 Lucide Icons and Contributors; the icons derived from

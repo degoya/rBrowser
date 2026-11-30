@@ -4,13 +4,14 @@
 // breakpoint and the two runs are picked from the history; the two newest runs of the
 // breakpoint are the default. The reports themselves open in the report window.
 import { computed, ref, watch } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { breakpointsOf, defaultPair, formatDelta, formatMetric, runLabel, runsWith, type Comparison, type HistoryRun } from './history';
 import { signed } from './model';
 
 const props = defineProps<{ runs: HistoryRun[] }>();
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const breakpoint = ref<string | undefined>(undefined);
 const before = ref<string | undefined>(undefined);
@@ -112,9 +113,9 @@ const tone = (delta: number | null, higherIsBetter: boolean): string => {
           </tr>
           <tr v-for="row in metricRows" :key="'metric-' + row.metric" data-metric-row :data-metric="row.metric">
             <th scope="row" class="py-1 pe-2 text-start font-normal">{{ t('panel.metrics.' + row.metric) }}</th>
-            <td class="py-1 pe-2 text-end">{{ formatMetric(row.before, row.unit) }}</td>
-            <td class="py-1 pe-2 text-end">{{ formatMetric(row.after, row.unit) }}</td>
-            <td data-change class="py-1 text-end" :class="tone(row.delta, false)">{{ formatDelta(row.delta, row.unit) }}</td>
+            <td class="py-1 pe-2 text-end">{{ formatMetric(row.before, row.unit, fmt.locale.value) }}</td>
+            <td class="py-1 pe-2 text-end">{{ formatMetric(row.after, row.unit, fmt.locale.value) }}</td>
+            <td data-change class="py-1 text-end" :class="tone(row.delta, false)">{{ formatDelta(row.delta, row.unit, fmt.locale.value) }}</td>
           </tr>
         </tbody>
       </table>

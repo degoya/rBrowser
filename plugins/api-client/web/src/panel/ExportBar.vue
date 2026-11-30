@@ -4,7 +4,7 @@
 // .rbrowser/out/api-client/exports/ - every variable kept, no secret resolved. The side column's
 // Export tab (RB-096-11); a collection's context menu opens it with that collection chosen.
 import { computed, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { ALL, type ExportAnswer, type Format, FORMATS, foldersOf } from './code';
 import type { Listed } from './model';
 
@@ -13,6 +13,7 @@ const props = defineProps<{ requests: Listed[] }>();
 const folder = defineModel<string>('folder', { default: ALL });
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const format = ref<Format>('postman');
 const result = ref<ExportAnswer | null>(null);
@@ -54,8 +55,8 @@ async function run(): Promise<void> {
     <p v-if="failure" id="export-failure" role="alert" class="text-xs text-error">{{ failure }}</p>
     <div v-if="result" id="export-result" role="status" class="flex flex-col gap-0.5 text-xs">
       <p class="text-success">{{ t('panel.export.done', { count: result.count, path: result.path }) }}</p>
-      <p v-if="result.env.length > 0" class="text-muted">{{ t('panel.code.env', { names: result.env.join(', ') }) }}</p>
-      <p v-if="result.skipped.length > 0" class="text-warning">{{ t('panel.export.skipped', { ids: result.skipped.join(', ') }) }}</p>
+      <p v-if="result.env.length > 0" class="text-muted">{{ t('panel.code.env', { names: fmt.list(result.env, 'unit') }) }}</p>
+      <p v-if="result.skipped.length > 0" class="text-warning">{{ t('panel.export.skipped', { ids: fmt.list(result.skipped, 'unit') }) }}</p>
       <p v-for="note in result.notes" :key="note" class="text-warning">{{ t(`panel.code.notes.${note}`) }}</p>
     </div>
   </section>

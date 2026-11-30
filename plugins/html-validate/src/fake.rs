@@ -2,9 +2,9 @@
 //! `Page.getResourceContent` answered per view), their rendered DOM (the answer of
 //! `source::render_script`), what the page-state probe answers (`unserved::STATE_SCRIPT`), the
 //! bodies the view's network log holds (`Network.getResponseBody` by the document's `loaderId`),
-//! the runner's `evaluate` answers, settings, the project's rule file
-//! and workspace trust (the host's gate on `project::TRUST_PROBE`), and a record of what the
-//! plugin asked for.
+//! the runner's `evaluate` answers, the pages `http.fetch` answers by URL (RB-099-42; the
+//! capability refused for any other), settings, the project's rule file and workspace trust (the
+//! host's gate on `project::TRUST_PROBE`), and a record of what the plugin asked for.
 
 use std::collections::BTreeMap;
 
@@ -40,6 +40,10 @@ pub struct FakeHost {
     /// Per view: what `Network.getResponseBody` of the document's request answers, or its failure;
     /// not found for a view without one (the view's network log is off).
     pub bodies: BTreeMap<ViewId, Result<String, Failure>>,
+    /// What `http.fetch` answers by URL; the `http` capability refused for a URL without one.
+    pub pages: BTreeMap<String, Result<HttpResponse, Failure>>,
+    /// The URLs fetched, in order.
+    pub fetched: Vec<HttpRequest>,
     /// What `project.read` of the rule file answers; not found when `None`.
     pub project: Option<Result<Vec<u8>, Failure>>,
     /// Whether the workspace is trusted.
@@ -81,6 +85,23 @@ impl FakeHost {
                 .insert(*id, (PAGE.to_owned(), Ok(source.to_owned())));
         }
         host
+    }
+
+    /// `http.fetch` of `url` answers `status` with `headers` and `body`.
+    pub fn page(mut self, url: &str, status: u16, headers: &[(&str, &str)], body: &str) -> Self {
+        let headers = headers
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        self.pages.insert(
+            url.to_owned(),
+            Ok(HttpResponse {
+                status,
+                headers,
+                body: body.as_bytes().to_vec(),
+            }),
+        );
+        self
     }
 
     /// Sets the plugin's setting `key` to the JSON `value`.
@@ -178,8 +199,12 @@ impl PluginHost for FakeHost {
         }
     }
 
-    fn fetch(&mut self, _request: &HttpRequest) -> Result<HttpResponse, Failure> {
-        Err(Capability::Http.denied())
+    fn fetch(&mut self, request: &HttpRequest) -> Result<HttpResponse, Failure> {
+        self.fetched.push(request.clone());
+        self.pages
+            .get(&request.url)
+            .cloned()
+            .unwrap_or_else(|| Err(Capability::Http.denied()))
     }
 
     fn project_read(&mut self, path: &str) -> Result<Vec<u8>, Failure> {

@@ -9,7 +9,7 @@
 // the panels window stopped waiting; the next refresh shows it either way).
 import { computed, h, onBeforeUnmount, ref } from 'vue';
 import type { TableColumn } from '@nuxt/ui';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { latestRefresh } from '../../../../web-common/panel-ui/src/refresh';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
@@ -25,6 +25,7 @@ const POLL_MS = 3000;
 const STEP = 8000;
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const summary = ref<CoverageSummary | null>(null);
 const failure = ref<string | null>(null);
@@ -94,7 +95,7 @@ const notMeasured = computed(() => {
       ? t('panel.unavailableView', { name: view.name, engine: engineName(view.engine) })
       : t('panel.failedView', { name: view.name, error: panel.error(view.error ?? '') }),
   );
-  return t('panel.notMeasured', { views: names.join(', ') });
+  return t('panel.notMeasured', { views: fmt.list(names, 'unit') });
 });
 
 const ENGINES: Record<string, string> = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
@@ -148,7 +149,7 @@ function command(id: string, doing?: string): void {
   panel.call({ command: id }).then(
     (value) => {
       const written = (value as { written?: unknown } | null)?.written;
-      note.value = Array.isArray(written) ? { tone: 'ok', text: t('panel.exported', { files: written.join(', ') }) } : null;
+      note.value = Array.isArray(written) ? { tone: 'ok', text: t('panel.exported', { files: fmt.list(written.map(String), 'unit') }) } : null;
       void refresh();
     },
     (error: unknown) => {
@@ -177,7 +178,7 @@ function onKey(event: KeyboardEvent): void {
 const stopEvents = onPanelEvent((raw) => {
   const message = raw as { exported?: unknown; refresh?: unknown } | null;
   const exported = message?.exported;
-  if (Array.isArray(exported)) note.value = { tone: 'ok', text: t('panel.exported', { files: exported.join(', ') }) };
+  if (Array.isArray(exported)) note.value = { tone: 'ok', text: t('panel.exported', { files: fmt.list(exported.map(String), 'unit') }) };
   if (message?.refresh) void refresh();
 });
 panel.onSettings(() => void refresh());
@@ -259,7 +260,7 @@ onBeforeUnmount(() => {
                 <div v-for="value in row.original.views" :key="value.view" data-view class="grid grid-cols-[minmax(5rem,auto)_1fr_auto] items-center gap-2 text-xs">
                   <span class="truncate font-medium text-highlighted">{{ value.name }}</span>
                   <UProgress :model-value="value.percent" size="xs" color="warning" :aria-label="value.name" />
-                  <span class="tabular-nums text-muted">{{ t('panel.viewValue', { size: bytes(value.unused), total: bytes(value.total), percent: percent(value.percent) }) }}</span>
+                  <span class="tabular-nums text-muted">{{ t('panel.viewValue', { size: bytes(value.unused, fmt.locale.value), total: bytes(value.total, fmt.locale.value), percent: percent(value.percent, fmt.locale.value) }) }}</span>
                 </div>
                 <div>
                   <UButton
@@ -278,7 +279,7 @@ onBeforeUnmount(() => {
               <tr id="totals" class="border-t border-default bg-elevated/50">
                 <th scope="row" class="px-2 py-1.5 text-left text-sm font-semibold text-highlighted">{{ t('panel.total') }}</th>
                 <td class="px-2 py-1.5 text-right text-sm whitespace-nowrap tabular-nums text-highlighted">
-                  {{ t('panel.totalValue', { size: bytes(sum.unused), total: bytes(sum.total), percent: percent(sum.percent) }) }}
+                  {{ t('panel.totalValue', { size: bytes(sum.unused, fmt.locale.value), total: bytes(sum.total, fmt.locale.value), percent: percent(sum.percent, fmt.locale.value) }) }}
                 </td>
                 <td />
               </tr>

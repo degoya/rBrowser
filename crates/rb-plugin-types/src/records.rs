@@ -152,7 +152,7 @@ pub struct CheckContext {
     /// The view to check; `None` leaves the views to the plugin (one without views).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewId>,
-    /// The URL the view shows, or the one asked for.
+    /// The URL the view shows, or the one asked for ([`Self::asked_url`] tells them apart).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// The ids of the rules to run: those of `describe` the person has not switched off.
@@ -160,6 +160,61 @@ pub struct CheckContext {
     pub rules: Vec<String>,
     /// Arguments as JSON text (`{}` when none).
     pub args: String,
+}
+
+/// The argument the check runner sets to the page a run asked for (`checks_run`'s `url`,
+/// RB-099-42), so a plugin can tell it from the view's own page in [`CheckContext::url`].
+pub const ASKED_URL_ARG: &str = "$askedUrl";
+/// The argument the check runner sets to the page the job's view showed when the run started
+/// (RB-099-43), beside [`ASKED_URL_ARG`]: what [`CheckContext::views_page_only`] holds the page
+/// asked for to.
+pub const VIEW_URL_ARG: &str = "$viewUrl";
+
+impl CheckContext {
+    /// The page the run asked for (its `url`), `None` when it checks the views' own pages.
+    #[must_use]
+    pub fn asked_url(&self) -> Option<String> {
+        self.arg(ASKED_URL_ARG)
+    }
+
+    /// The page the job's view showed when the run started, `None` without a view.
+    #[must_use]
+    pub fn view_url(&self) -> Option<String> {
+        self.arg(VIEW_URL_ARG)
+    }
+
+    fn arg(&self, name: &str) -> Option<String> {
+        serde_json::from_str::<serde_json::Value>(&self.args)
+            .ok()?
+            .get(name)?
+            .as_str()
+            .map(str::to_owned)
+    }
+
+    /// `args` (JSON text) with [`ASKED_URL_ARG`] set to `asked` and [`VIEW_URL_ARG`] to `view`,
+    /// each removed without one - the check runner's, so a caller's own never stands. Arguments
+    /// that are no object stay as they are.
+    #[must_use]
+    pub fn args_asking(args: &str, asked: Option<&str>, view: Option<&str>) -> String {
+        let mut value: serde_json::Value = if args.trim().is_empty() {
+            serde_json::Value::Object(serde_json::Map::new())
+        } else {
+            match serde_json::from_str(args) {
+                Ok(value) => value,
+                Err(_) => return args.to_owned(),
+            }
+        };
+        let Some(map) = value.as_object_mut() else {
+            return args.to_owned();
+        };
+        for (name, given) in [(ASKED_URL_ARG, asked), (VIEW_URL_ARG, view)] {
+            map.remove(name);
+            if let Some(given) = given {
+                map.insert(name.to_owned(), given.into());
+            }
+        }
+        value.to_string()
+    }
 }
 
 /// One format an export plugin writes (`exporter.export-format`).
@@ -179,3 +234,7 @@ pub struct ExportOutput {
     pub file_name: String,
     pub text: String,
 }
+
+#[cfg(test)]
+#[path = "records_tests.rs"]
+mod tests;

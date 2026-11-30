@@ -28,6 +28,7 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const frame = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const cropBar = ref<HTMLElement | null>(null);
+const tiles = ref<HTMLElement | null>(null);
 const textInput = ref<{ inputRef?: HTMLInputElement | null } | null>(null);
 
 /** The status line: the session's sentence; the host's waiting unless a failure is shown. */
@@ -80,10 +81,10 @@ const onKey = keyHandler(session, () => canvas.value);
 
 // The panel renders once its texts are there (never a raw key); then the canvas is wired.
 const stopAttach = watch(
-  [canvas, frame, stage, cropBar],
-  ([drawn, holder, scroller, bar]) => {
-    if (!drawn || !holder || !scroller || !bar) return;
-    session.attach({ canvas: drawn, frame: holder, stage: scroller, cropBar: bar });
+  [canvas, frame, stage, cropBar, tiles],
+  ([drawn, holder, scroller, bar, layer]) => {
+    if (!drawn || !holder || !scroller || !bar || !layer) return;
+    session.attach({ canvas: drawn, frame: holder, stage: scroller, cropBar: bar, tiles: layer });
     stopAttach();
   },
   { flush: 'post' },
@@ -150,6 +151,7 @@ function textKey(event: KeyboardEvent): void {
 
       <div id="stage" ref="stage" class="stage relative max-h-[70vh] overflow-auto rounded-md border border-default bg-elevated p-0.5">
         <div id="frame" ref="frame" class="frame">
+          <div id="tiles" ref="tiles" class="tiles" aria-hidden="true" />
           <canvas id="canvas" ref="canvas" tabindex="0" role="img" aria-describedby="canvas-help" :aria-label="canvasLabel" width="1" height="1" />
         </div>
         <div

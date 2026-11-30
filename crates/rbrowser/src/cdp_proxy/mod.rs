@@ -257,7 +257,7 @@ fn start_locked(state: &mut State, core: &Core, port: Option<u16>) {
             core.notify(notification(
                 NotificationLevel::Error,
                 notice::FAILED,
-                &[("error", error.to_string())],
+                &crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error),
             ));
         }
     }

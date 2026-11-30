@@ -186,3 +186,37 @@ fn unknown_tools_and_commands_are_refused() {
         .expect_err("unknown");
     assert_eq!(failure.code(), Some(codes::UNKNOWN_CONTRIBUTION));
 }
+
+#[test]
+fn another_page_asked_for_is_skipped_before_any_view_is_checked() {
+    let mut host = three_views();
+    for view in [Some(1), None] {
+        let args = CheckContext::args_asking(
+            "{}",
+            Some("https://site.test/b"),
+            view.map(|_| "https://site.test/a"),
+        );
+        let skip = A11yAxe
+            .run(&mut host, &context(view, &args))
+            .expect_err("another page");
+        assert!(skip.skips_url(), "the runner shows it skipped");
+        assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+    }
+    assert!(host.evaluated.is_empty(), "no view was asked");
+    assert!(host.progress.is_empty());
+}
+
+#[test]
+fn the_views_own_page_asked_for_is_checked() {
+    let mut host = three_views();
+    let args = CheckContext::args_asking(
+        "{}",
+        Some("https://site.test/a#top"),
+        Some("https://site.test/a"),
+    );
+    let found = A11yAxe
+        .run(&mut host, &context(Some(1), &args))
+        .expect("the check runs");
+    assert!(found.iter().any(|finding| finding.rule == "image-alt"));
+    assert_eq!(host.evaluated.len(), 1);
+}

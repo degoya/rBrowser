@@ -3,7 +3,7 @@ import { defaultTextOf, helpTextOf } from './help';
 import type { SettingDef } from './schema';
 
 const t = (key: string, named?: Record<string, unknown>) =>
-  key === 'settings.help.default' ? `Default: ${String(named?.value)}` : `<${key}>`;
+  key === 'settings.help.with_default' ? `${String(named?.help)} Default: ${String(named?.value)}` : `<${key}>`;
 
 function def(schema: SettingDef['schema']): SettingDef {
   return {

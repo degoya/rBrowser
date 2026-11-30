@@ -16,6 +16,7 @@
 // `videosChanged` brings its progress and its result.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { IpcClient } from '../ipc/client';
 import { IpcErrorCode, type VideoList, type VideoTarget } from '../ipc/protocol';
@@ -36,7 +37,8 @@ const props = withDefaults(
   }>(),
   { subscribe: undefined, clipboard: undefined },
 );
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { errorText: coreText } = useErrorText();
 const channel = videosChannel(props.client, props.subscribe ?? windowEvents);
 
 const list = ref<VideoList | null>(null);
@@ -62,7 +64,7 @@ const question = computed(() => {
 });
 const total = computed(() => {
   const bytes = current.value?.files.reduce((sum, file) => sum + file.bytes, 0) ?? 0;
-  const text = sizeText(bytes);
+  const text = sizeText(bytes, locale.value);
   return t(text.key, text.args);
 });
 
@@ -159,7 +161,7 @@ async function convert(file: string, to: VideoTarget): Promise<void> {
     seq += 1;
     take(await channel.convert(current.value.id, file, to));
   } catch (error) {
-    const reason = error instanceof Error ? error.message : '';
+    const reason = error instanceof Error ? coreText(error) : '';
     actionError.value = t('videos.convert.failed', { name: file, reason });
   }
 }
@@ -207,7 +209,7 @@ onBeforeUnmount(() => {
       class="m-3 flex flex-wrap items-center gap-2 rounded-md border border-error/40 p-3 text-sm text-error"
       data-testid="videos-failed"
     >
-      <span>{{ list === null ? failure : t('videos.error.folder', { reason: list.error ?? '' }) }}</span>
+      <span>{{ list === null ? failure : t('videos.error.folder', { reason: coreText(list.error ?? '') }) }}</span>
       <UButton variant="link" size="xs" data-testid="videos-retry" @click="load">{{ t('videos.retry') }}</UButton>
     </div>
     <p

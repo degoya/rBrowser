@@ -10,4 +10,4 @@ import { IpcClient } from './ipc/client';
 import PagesApp from './settings/PagesApp.vue';
 
 const client = new IpcClient(createTransport());
-mountShell({ render: () => h(PagesApp, { client }) }, '#app', [PAGES_CATALOGUE]);
+mountShell({ render: () => h(PagesApp, { client }) }, '#app', [PAGES_CATALOGUE], 'shell.document.title.settings');

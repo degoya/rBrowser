@@ -302,7 +302,8 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
                         code = error.code(),
                         "an environment comparison did not start"
                     );
-                    let args = [("error", rb_diag::redact::redact_text(&error.to_string()))];
+                    let coded = crate::status::coded::redacted(error.core_error());
+                    let args = coded.notice_args(rb_ipc::ErrorArg::Error);
                     core.notify(notice(NotificationLevel::Error, FAILED_KEY, &args));
                 }
             });
@@ -317,7 +318,9 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
             runtime.spawn(async move {
                 if let Err(error) = open_report(&core, args).await {
                     tracing::warn!("the environment comparison report was not opened");
-                    let args = [("error", rb_diag::redact::redact_text(&error))];
+                    let coded =
+                        crate::status::coded::redacted(crate::status::coded::of_text(&error));
+                    let args = coded.notice_args(rb_ipc::ErrorArg::Error);
                     core.notify(notice(NotificationLevel::Error, REPORT_FAILED_KEY, &args));
                 }
             });

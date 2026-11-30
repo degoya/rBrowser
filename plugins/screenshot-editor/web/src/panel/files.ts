@@ -2,7 +2,7 @@
 // put together, the edited image with the crop applied for the clipboard, and the image list as
 // the file select's groups (RB-080-86: one group per folder, so a long list stays scannable).
 import { clip, cropOf, render } from './draw';
-import type { ShotAnnotation, ShotImage } from './types';
+import type { ShotAnnotation, ShotImage, ShotRegion } from './types';
 
 /** The largest image the panel loads (src/cache.rs `MAX_BYTES`, RB-099-24): an image too large
  * for a canvas comes as its scaled preview, so this bounds a preview or an image of at most 25
@@ -24,6 +24,8 @@ export interface LoadAnswer {
   annotations_too_large?: unknown;
   /** Image pixels per pixel of `data`: more than 1 for a large image's preview. */
   scale?: unknown;
+  /** True when the tool cuts a region of the image at full resolution (`region`, RB-099-24). */
+  regions?: unknown;
   bytes?: unknown;
 }
 
@@ -46,6 +48,31 @@ export async function fetchImage(call: (name: string, args: Record<string, unkno
     if (answer.hash !== hash) throw new Error('plugin.screenshot-editor.panel.changed');
   }
   return { first, blob: new Blob(parts, { type: 'image/png' }) };
+}
+
+/**
+ * The pixels of `region` of `image` at full resolution, as a PNG (RB-099-24): the tool `load`
+ * with the first answer's `hash` and the region, in chunks as `fetchImage` takes them; every
+ * answer names that version, or the file changed under the editor.
+ */
+export async function fetchRegion(
+  call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+  image: string,
+  hash: string,
+  region: ShotRegion,
+): Promise<Blob> {
+  const ask = { image, hash, region: { left: region.left, top: region.top, right: region.right, bottom: region.bottom } };
+  const parts: BlobPart[] = [];
+  let answer = ((await call('load', ask)) ?? {}) as LoadAnswer;
+  if (Number(answer.bytes ?? 0) > MAX_BYTES) throw new Error('plugin.screenshot-editor.panel.too_many_chunks');
+  for (let count = 0; ; count += 1) {
+    if (answer.hash !== hash) throw new Error('plugin.screenshot-editor.panel.changed');
+    parts.push(Uint8Array.from(atob(String(answer.data ?? '')), (c) => c.charCodeAt(0)));
+    if (answer.next === null || answer.next === undefined) break;
+    if (count >= MAX_CHUNKS) throw new Error('plugin.screenshot-editor.panel.too_many_chunks');
+    answer = ((await call('load', { ...ask, offset: answer.next })) ?? {}) as LoadAnswer;
+  }
+  return new Blob(parts, { type: 'image/png' });
 }
 
 /** The open image as `finished` and `copy` need it; `scale` 1 when not named. */
@@ -73,7 +100,11 @@ export function finished(image: Shown, items: readonly ShotAnnotation[]): HTMLCa
 
 /** The edited image on the system clipboard, as a PNG. */
 export async function copy(image: Shown, items: readonly ShotAnnotation[]): Promise<void> {
-  const done = finished(image, items);
+  await toClipboard(finished(image, items));
+}
+
+/** `done` on the system clipboard, as a PNG. */
+export async function toClipboard(done: HTMLCanvasElement | null): Promise<void> {
   if (!done) throw new Error('canvas');
   const blob = await new Promise<Blob>((resolve, reject) => done.toBlob((made) => (made ? resolve(made) : reject(new Error('png'))), 'image/png'));
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);

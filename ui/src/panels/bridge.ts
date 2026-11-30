@@ -28,6 +28,7 @@
 //                  { type: 'settings', strings, settings }  on request and when settings change
 //                                             or the text size does: `settings` carries the
 //                                             shell's text size as `ui.textScale` (RB-090-39)
+//                                             and its UI language as `ui.language` (RB-110-19)
 //
 // A message counts only from a frame the bridge attached (`event.source`), with the opaque
 // origin `"null"`; anything else, any other type, a malformed or oversized message is dropped.
@@ -42,6 +43,8 @@ import type { PanelEvent, PanelMessage, PanelRequest } from './protocol';
 /** The key of the shell's text size in a panel's settings, in percent (RB-090-39): a panel's
  * frame is a document of its own, so it draws its root font size from it (panel-ui). */
 export const TEXT_SCALE_KEY = 'ui.textScale';
+/** The key of the UI language in a panel's settings (RB-110-19): its frame sets `<html lang>`. */
+export const LANGUAGE_KEY = 'ui.language';
 /** The setting that holds the largest message, as JSON text in bytes, in either direction. */
 export const MESSAGE_LIMIT_KEY = 'plugins.panelMessageMaxBytes';
 /** Its default until the core sent it (`PluginSettings` of rb-config): 4 MiB. */
@@ -204,7 +207,9 @@ export function codeOf(error: unknown): string {
   return CODE.test(first) ? first : 'plugins.error.host_failed';
 }
 
-const PARAM = / ([A-Za-z_][A-Za-z0-9_]*)=/g;
+/** ` <name>=` or ` <name>@code=`: a parameter, or the coded form beside it (RB-110-19), which the
+ * panel says in its language (panel-ui), the plain value its fallback. */
+const PARAM = / ([A-Za-z_][A-Za-z0-9_]*(?:@code)?)=/g;
 const NO_ANSWER = /^no answer to \S+ in \d+ ms$/;
 
 /** A failed call as the panel gets it: the code and its parameters. The core writes a failure
@@ -238,6 +243,7 @@ export class PanelBridge {
   private readonly links: PanelLinks;
   private limit = DEFAULT_MESSAGE_BYTES;
   private textScale = parseTextScale(undefined);
+  private language = 'en';
 
   constructor(
     private readonly ask: Ask,
@@ -314,6 +320,15 @@ export class PanelBridge {
       return;
     }
     this.textScale = next;
+    await this.refreshSettings();
+  }
+
+  /** Takes the UI language (vue-i18n's locale); a new one sends every panel its settings again. */
+  async setLanguage(locale: string): Promise<void> {
+    if (locale === this.language) {
+      return;
+    }
+    this.language = locale;
     await this.refreshSettings();
   }
 
@@ -423,7 +438,7 @@ export class PanelBridge {
       const answer = await this.ask({ op: 'settings', plugin });
       if ('strings' in answer) {
         this.limit = messageLimitOf(answer.settings) ?? this.limit;
-        const settings = { ...answer.settings, [TEXT_SCALE_KEY]: this.textScale };
+        const settings = { ...answer.settings, [TEXT_SCALE_KEY]: this.textScale, [LANGUAGE_KEY]: this.language };
         this.post(target, { type: 'settings', strings: answer.strings, settings });
       }
     } catch (error) {

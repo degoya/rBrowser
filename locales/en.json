@@ -258,7 +258,8 @@
     "skip": {
       "cancelled": "Cancelled",
       "engine": "This check needs a Chromium view; this view is {engine}.",
-      "rules_off": "All its rules are off"
+      "rules_off": "All its rules are off",
+      "url": "This check could not read the page asked for, so it was not checked."
     }
   },
   "commands": {
@@ -956,10 +957,22 @@
       "pageDarkHint": "Page colour scheme: dark - emulated for the pages in the active view, not rBrowser's own theme. Shift-click applies it to every view.",
       "pageLightHint": "Page colour scheme: light - emulated for the pages in the active view, not rBrowser's own theme. Shift-click applies it to every view.",
       "reducedMotion": "Reduced motion",
-      "reset": "Reset the emulation to the breakpoint"
+      "reset": "Reset the emulation to the breakpoint",
+      "with_all_hint": "{hint} - Shift-click applies it to every view"
     }
   },
   "enginecompare": {
+    "error": {
+      "bad_url": "{url} is no http, https or file URL.",
+      "busy": "An engine comparison is running.",
+      "emulation": "The emulation could not be set: {detail}",
+      "failed": "The engine comparison failed: {detail}",
+      "no_breakpoint": "No breakpoint is named and no view shows one.",
+      "no_project": "No project is open.",
+      "unknown_breakpoint": "No breakpoint has the id {id}.",
+      "unknown_engine": "{engine} is no engine (chromium, firefox, webkit).",
+      "url_refused": "The address is refused: {detail}"
+    },
     "not_started": "{engine} is not started in this window",
     "notice": {
       "failed": "The engine comparison did not complete: {error}",
@@ -1116,6 +1129,18 @@
     }
   },
   "envcompare": {
+    "error": {
+      "bad_path": "{path} is no path (/…) and no URL of an environment.",
+      "breakpoints": "The breakpoints cannot be compared: {detail}",
+      "busy": "Another comparison is running.",
+      "environment_url": "The environment {id} has no http or https URL.",
+      "failed": "The comparison failed: {detail}",
+      "foreign_host": "{url} lies under none of the environments.",
+      "no_project": "No project is open.",
+      "not_found": "There is no comparison {id}.",
+      "too_few_environments": "At least two environments are compared.",
+      "unknown_environment": "No environment has the id {id}."
+    },
     "notice": {
       "cancelled": "Environment comparison cancelled after {done} of {shots, plural, one {# shot} other {# shots}}. What was taken is in {folder}.",
       "failed": "The environment comparison did not start: {error}",
@@ -1137,6 +1162,77 @@
       "size_mismatch": "different size",
       "slider": "Slider",
       "title": "Environment comparison"
+    }
+  },
+  "errors": {
+    "command": {
+      "conflict": "{binding} is bound to {other} already.",
+      "duplicate": "The command {id} is registered twice.",
+      "failed": "The command failed: {detail}",
+      "invalid_args": "The command's arguments do not fit: {detail}",
+      "invalid_binding": "{binding} is not a valid shortcut.",
+      "invalid_id": "{id} is not a valid command id.",
+      "reserved": "This shortcut is reserved.",
+      "reserved_list": "The list of reserved shortcuts does not parse: {detail}",
+      "unknown": "There is no command {id}."
+    },
+    "detail": "{detail}",
+    "engine": {
+      "cdp": "The browser refused {method}: {detail}",
+      "closed": "The browser is not available.",
+      "invalid": "The request is invalid: {detail}",
+      "no_active_view": "There is no active view.",
+      "no_view": "There is no view.",
+      "unavailable": "{engine} is not available: {detail}",
+      "unknown_view": "There is no view {view}.",
+      "unsupported": "{feature} is not available in {engine}."
+    },
+    "flows": {
+      "bad_dir": "The flows folder {dir} must be .rbrowser/flows or a folder inside it; workspace trust covers only that folder.",
+      "bad_name": "\"{name}\" is no flow name: letters, digits, -, _ and . only.",
+      "busy": "The flow \"{name}\" is running; wait for it or cancel it.",
+      "no_name": "Name the flow to run; the project has: {known}.",
+      "no_name_none": "The project has no flow to run.",
+      "no_views": "No view to run the flow in: {detail}",
+      "not_found": "There is no flow \"{name}\"; the project has: {known}.",
+      "not_found_none": "There is no flow \"{name}\"; the project has none.",
+      "nothing_yet": "No flow ran yet.",
+      "proxy": "The views could not be reached: {detail}",
+      "recording": "The recording \"{name}\" is running: stop or pause it before a flow runs, or it records the flow's navigations as its own steps.",
+      "sidecar": "The Node sidecar failed: {detail}",
+      "untrusted": "The flows of this project are blocked until its workspace is trusted: open Workspace trust and trust the project."
+    },
+    "io": {
+      "address_in_use": "The address is in use by another program.",
+      "denied": "Access was denied.",
+      "disk_full": "The disk is full.",
+      "exists": "The file or folder exists already.",
+      "failed": "Reading or writing failed: {detail}",
+      "not_found": "The file or folder does not exist.",
+      "timed_out": "The operation timed out."
+    },
+    "ipc": {
+      "bad_request": "The core did not understand the request: {detail}",
+      "invalid_answer": "The core answered with something that is not a message.",
+      "not_handled": "The core does not answer {request} yet.",
+      "not_ready": "rBrowser is not ready yet.",
+      "refused_origin": "Only rBrowser's own pages may ask the core.",
+      "timeout": "The core did not answer {request} within {ms} ms.",
+      "window_closed": "The window is closed."
+    },
+    "no_project": "No project is open.",
+    "not_implemented": "This is not implemented yet.",
+    "recorder": {
+      "bad_dir": "The recordings folder {dir} must lie inside .rbrowser/, outside its protected folders.",
+      "bad_name": "\"{name}\" is not a valid recording name: letters, digits, - and _ only.",
+      "exists": "A recording named \"{name}\" exists already.",
+      "invalid": "The file is not a recording: {detail}",
+      "not_found": "There is no recording named \"{name}\".",
+      "unsupported_step": "Step {step} cannot be exported: {detail}",
+      "version": "The recording has format version {version}; this rBrowser reads version {expected}."
+    },
+    "sync": {
+      "not_started": "Sync is not started."
     }
   },
   "extensions": {
@@ -1215,8 +1311,8 @@
     "none": "Nothing found with these filters.",
     "only_in": "Only in {breakpoints}",
     "plugin_failed": "The check plugin {plugin} failed; its findings are missing.",
-    "plugin_failed_reason": "The check plugin {plugin} failed{where}: {reason} Its findings are missing.",
-    "plugin_failed_view": " in {view}",
+    "plugin_failed_because": "The check plugin {plugin} failed: {reason} Its findings are missing.",
+    "plugin_failed_in_view": "The check plugin {plugin} failed in {view}: {reason} Its findings are missing.",
     "progress": {
       "all_views": "every view",
       "badge": "{state}: {views}",
@@ -1409,7 +1505,7 @@
         "installing": "Installing…"
       },
       "total": "{count, plural, one {# plugin to install} other {# plugins to install}}, {mb} MB.",
-      "total_remove": " {count, plural, one {# installed plugin to remove.} other {# installed plugins to remove.}}",
+      "total_with_remove": "{count, plural, one {# plugin to install} other {# plugins to install}}, {mb} MB. {remove, plural, one {# installed plugin to remove.} other {# installed plugins to remove.}}",
       "without_next": "Continue without plugins"
     },
     "project": {
@@ -1635,6 +1731,7 @@
       "config": "Add rBrowser to Claude Code with: {snippet}",
       "config_wsl": "Add rBrowser to Claude Code with: {snippet} From WSL: {wsl}",
       "failed": "The MCP server did not start: {error}",
+      "forced": "The MCP server stays on for this run: rBrowser was started with --dev-mcp (an agent's own instance). The setting was not changed.",
       "setting_changed": "An MCP agent changed the setting {key}.",
       "started": "The MCP server listens on 127.0.0.1:{port}. Ctrl+Shift+Space , C shows the line for Claude Code.",
       "stopped": "The MCP server stopped."
@@ -1671,6 +1768,7 @@
     "setup": {
       "apply": "{count, plural, =0 {Write} one {Write # file} other {Write # files}}",
       "backup": "The old file is kept as {path}",
+      "bridge": "Where the command is rbrowser-mcp, rBrowser's MCP bridge, it loads none of the browser: rBrowser can be updated while a client is connected.",
       "check": {
         "button": "Check connection",
         "connected": "{calls, plural, one {A client reached rBrowser {seconds} s ago (# request since the start).} other {A client reached rBrowser {seconds} s ago (# requests since the start).}}",
@@ -1974,6 +2072,8 @@
       "unknown_contribution": "The plugin offers no command or tool named {name}.",
       "unsigned": "The plugin package is not signed. Unsigned plugins load only in development mode.",
       "untrusted_workspace": "Project plugins load only after you trust this project.",
+      "url_credentials": "A check run takes no address with a user name or password in it: they would end up in the findings and their exports. Set the environment's Basic auth credentials instead (Ctrl+Shift+Space E A); rBrowser then signs the views in.",
+      "url_view_only": "This check reads only the page its view shows, not {url}.",
       "view_leased": "Another plugin has view {view} at a width of its own; try again when it is done.",
       "world_missing": "The plugin does not provide what a {kind} must.",
       "write_conflict": "{path} changed on disk since the plugin read it; nothing was written."
@@ -2569,6 +2669,7 @@
           "rust": "Rust crate"
         },
         "kind_label": "Kind",
+        "kind_status": "{kind}, {status}",
         "license": "Licence",
         "name": "Name",
         "own": "rBrowser is free software under {license}.",
@@ -2655,7 +2756,8 @@
     },
     "help": {
       "default": "Default: {value}",
-      "show": "Help for {label}"
+      "show": "Help for {label}",
+      "with_default": "{help} Default: {value}"
     },
     "json": {
       "copied": "Copied",
@@ -5812,6 +5914,14 @@
       },
       "title": "DevTools inspect {view}, {mode}. Click to close them."
     },
+    "document": {
+      "title": {
+        "canvas": "rBrowser canvas",
+        "main": "rBrowser",
+        "settings": "rBrowser settings",
+        "status_bar": "rBrowser status bar"
+      }
+    },
     "error": {
       "no_answer": "The rBrowser core did not answer.",
       "not_implemented": "Not available yet.",
@@ -5913,7 +6023,10 @@
         "finished": "Done: {done} of {total, plural, one {# shot} other {# shots}}, {failed} failed.",
         "none": "No sitemap capture yet: start one for the project's start URL in every breakpoint.",
         "running": "{done} of {total, plural, one {# shot} other {# shots}}, {failed} failed"
-      }
+      },
+      "title": "Sitemap capture: {state}",
+      "title_left": "Sitemap capture: {state}, {left}",
+      "with_left": "{state}, {left}"
     },
     "status": {
       "open_setting": "Setting",
@@ -5935,7 +6048,7 @@
       "address_unsupported": "This kind of address is not opened in the views.",
       "back": "Back in all views",
       "environment": "Environment",
-      "environment_color": "Environment colour",
+      "environment_color_named": "Environment colour {color}",
       "environment_none": "No environments",
       "environment_unset": "No environment",
       "focus_current": "Showing {label}",
@@ -6275,6 +6388,20 @@
     }
   },
   "sitemap": {
+    "error": {
+      "bad_file": "The sitemap file cannot be read: {detail}",
+      "busy": "A sitemap capture is already running.",
+      "discover": "The pages could not be discovered: {detail}",
+      "emulation": "The emulation could not be set: {detail}",
+      "failed": "The sitemap capture failed: {detail}",
+      "no_pages": "The sitemap gave no page to capture.",
+      "no_project": "Open a project to capture its sitemap.",
+      "no_source": "There is no URL, no bookmark and no start URL to begin with.",
+      "store": "The sitemap capture could not be saved: {detail}",
+      "unknown_breakpoint": "There is no breakpoint {detail}.",
+      "unknown_env": "There is no environment {detail}.",
+      "unknown_session": "There is no session {detail}."
+    },
     "gallery": {
       "title": "Sitemap gallery - {runId}"
     },

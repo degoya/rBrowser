@@ -37,11 +37,11 @@ function text(pin: StoragePin): string {
           :model-value="pin.enabled"
           :data-id="pin.id"
           size="sm"
-          :aria-label="t('panel.enabled') + ': ' + pin.key"
+          :aria-label="t('panel.enabled_of', { key: pin.key })"
           @update:model-value="(on: boolean) => emit('enable', pin.id, on)"
         />
         <span data-text class="min-w-0 flex-1 break-all font-mono text-xs">{{ text(pin) }}</span>
-        <IconAction :data-id="pin.id" icon="i-lucide-trash-2" :label="t('panel.remove') + ': ' + pin.key" @click="emit('remove', pin.id)" />
+        <IconAction :data-id="pin.id" icon="i-lucide-trash-2" :label="t('panel.remove_of', { key: pin.key })" @click="emit('remove', pin.id)" />
       </li>
     </ul>
   </section>

@@ -2,6 +2,8 @@
 // has them (crates/rb-api-model/src/checks.rs, crates/rbrowser/src/api_client/collection.rs and
 // bench.rs; JSON in camelCase), and the panel's small decisions about them.
 
+import { formatDecimal, formatList, formatNumber } from '../../../../web-common/panel-ui/src/intl';
+
 export type Compare = 'equals' | 'contains';
 
 export type Check =
@@ -141,16 +143,16 @@ export function failedRuns(report: Report): Ran[] {
   return report.requests.filter((ran) => !ran.passed);
 }
 
-/** Counts by key as `200: 5, 503: 1`, the largest count first. */
-export function counted(counts: Record<string, number>): string {
-  return Object.entries(counts)
+/** Counts by key as `200: 5, 503: 1` in `locale`, the largest count first. */
+export function counted(counts: Record<string, number>, locale = 'en'): string {
+  const entries = Object.entries(counts)
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-    .map(([key, count]) => `${key}: ${count}`)
-    .join(', ');
+    .map(([key, count]) => `${key}: ${formatNumber(count, locale)}`);
+  return formatList(entries, locale, 'unit');
 }
 
-/** A signed difference in milliseconds: `+12 ms`, `-3.5 ms`. */
-export function delta(ms: number): string {
-  const size = Math.abs(ms) < 10 ? Math.abs(ms).toFixed(1) : String(Math.round(Math.abs(ms)));
-  return `${ms < 0 ? '-' : '+'}${size} ms`;
+/** A signed difference in milliseconds in `locale`: `+12 ms`, `-3.5 ms`. */
+export function delta(ms: number, locale = 'en'): string {
+  const size = Math.abs(ms);
+  return `${ms < 0 ? '-' : '+'}${formatDecimal(size, size < 10 ? 1 : 0, locale)} ms`;
 }

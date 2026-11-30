@@ -57,7 +57,7 @@
         "next": "Next match",
         "views": "Views",
         "empty": "No view has reported yet.",
-        "view": "View {view}",
+        "view_line": "View {view}: {details}",
         "matches": "match {current} of {count}",
         "invalid": "not a valid selector",
         "scroll": "scrolls {px} px sideways, caused by {causes}",

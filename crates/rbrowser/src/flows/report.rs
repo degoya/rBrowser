@@ -162,7 +162,10 @@ pub fn skip_notices(result: &RunResult) -> Vec<CoreToShell> {
             message_key: key.to_owned(),
             args: [
                 ("flow".to_owned(), result.flow.clone()),
-                ("breakpoints".to_owned(), names.join(", ")),
+                (
+                    "breakpoints".to_owned(),
+                    rb_i18n::format_list(names, rb_i18n::ListStyle::Unit),
+                ),
             ]
             .into_iter()
             .collect(),

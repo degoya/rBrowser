@@ -88,13 +88,13 @@ export function rows(inspection: Inspection): Row[] {
   }
   list.push({
     label: t('tooltip.contrast'),
-    value: contrast ? `${contrast.ratio.toFixed(2)}:1 · ${t(`level.${contrast.level}`)}` : t('tooltip.notAvailable'),
+    value: contrast ? t('tooltip.contrastValue', { ratio: contrast.ratio.toFixed(2), level: t(`level.${contrast.level}`) }) : t('tooltip.notAvailable'),
   });
   const rendered = font.rendered?.map((entry) => entry.family).filter(Boolean) ?? [];
   list.push({
     label: t('tooltip.font'),
     value: `${num(font.size)}px · ${font.weight} · ${cut(font.declared)}`,
-    note: `${t('tooltip.lineHeight')} ${font.lineHeight} · ${t('tooltip.letterSpacing')} ${font.letterSpacing}`,
+    note: t('tooltip.spacing', { lineHeight: font.lineHeight, letterSpacing: font.letterSpacing }),
   });
   list.push({
     label: t('tooltip.rendered'),
@@ -103,8 +103,8 @@ export function rows(inspection: Inspection): Row[] {
   });
   list.push({
     label: t('tooltip.box'),
-    value: `${t('tooltip.margin')} ${sides(box.margin)} · ${t('tooltip.border')} ${sides(box.border)} · ${t('tooltip.padding')} ${sides(box.padding)}`,
-    note: `${t('tooltip.content')} ${num(box.content.width)} × ${num(box.content.height)}`,
+    value: t('tooltip.boxSides', { margin: sides(box.margin), border: sides(box.border), padding: sides(box.padding) }),
+    note: t('tooltip.contentSize', { width: num(box.content.width), height: num(box.content.height) }),
   });
   list.push({ label: t('tooltip.role'), value: inspection.role || t('tooltip.none') });
   list.push({ label: t('tooltip.name'), value: inspection.name ? `"${cut(inspection.name)}"` : t('tooltip.none') });

@@ -46,7 +46,7 @@ const color = computed(() => {
     <span
       v-if="color !== null"
       role="img"
-      :aria-label="`${t('shell.toolbar.environment_color')} ${color}`"
+      :aria-label="t('shell.toolbar.environment_color_named', { color })"
       :title="color"
       class="size-3 shrink-0 rounded-full ring ring-inset ring-accented"
       :style="{ backgroundColor: color }"

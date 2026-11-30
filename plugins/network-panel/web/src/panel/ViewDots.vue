@@ -9,13 +9,13 @@ import type { ListRow, ListView } from './types';
 import { useNetwork } from './store';
 
 defineProps<{ row: ListRow; views: ListView[] }>();
-const { panel } = useNetwork();
+const { panel, locale } = useNetwork();
 const t = panel.t;
 
 function label(row: ListRow, view: ListView): string {
   const seen = row.views[String(view.id)];
   return seen
-    ? t('list.viewSeen', { label: view.label, status: seen.status ?? seen.failed ?? '-', size: size(seen.size) })
+    ? t('list.viewSeen', { label: view.label, status: seen.status ?? seen.failed ?? '-', size: size(seen.size, locale.value) })
     : t('list.viewMissing', { label: view.label });
 }
 

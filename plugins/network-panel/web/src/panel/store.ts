@@ -4,6 +4,7 @@
 // the endpoints' parts (RB-096-06) and the way into the API client (RB-096-08). Provided to every
 // component of the panel (`useNetwork()`).
 import { computed, inject, reactive, ref, type InjectionKey } from 'vue';
+import { languageOf } from '../../../../web-common/panel-ui/src/document';
 import type { Panel } from '../../../../web-common/panel-ui/src/panel';
 import { latestRefresh } from '../../../../web-common/panel-ui/src/refresh';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
@@ -43,6 +44,8 @@ export function createNetwork(panel: Panel) {
 
   /** The rows and views shown: the open session's, else the live list's. */
   const shown = computed(() => session.value ?? answer.value);
+  /** The UI language, for numbers and lists (RB-110-19). */
+  const locale = computed(() => languageOf(panel.settings.value));
   const views = () => shown.value?.views ?? [];
 
   const debug = createDebug(panel, () => answer.value?.views ?? []);
@@ -156,6 +159,7 @@ export function createNetwork(panel: Panel) {
 
   return {
     panel,
+    locale,
     answer,
     session,
     shown,

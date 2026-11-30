@@ -44,7 +44,7 @@ const line = computed(() => {
   };
   const text = t(stateKey(status.value), args);
   const left = running.value ? timeLeft(status.value?.etaSeconds) : null;
-  return left === null ? text : `${text}, ${t(left.key, left.args)}`;
+  return left === null ? text : t('shell.sitemap.with_left', { state: text, left: t(left.key, left.args) });
 });
 
 const stop = (props.subscribe ?? windowEvents)((message) => {

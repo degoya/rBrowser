@@ -144,6 +144,8 @@ impl Check for A11yAxe {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // The view's page only: another page asked for is skipped (RB-099-43).
+        ctx.views_page_only()?;
         let settings = Settings::read(host)?;
         let tags = check_tags(&ctx.args)?;
         let plan = Plan::new(&settings, tags.as_deref(), &ctx.rules);

@@ -6,7 +6,8 @@
 //!   ([`target`]). [`init`] also installs the panic hook ([`panic`]).
 //! - [`redact`]: masks tokens, cookies, `Authorization` and config header values (`***`);
 //!   [`page_text`]: the same for what a web page writes, credential URL parameters included.
-//! - [`bundle`]: the diagnostics ZIP; [`command`]: `diagnostics.create`, the CLI arguments.
+//! - [`bundle`]: the diagnostics ZIP; [`command`]: `diagnostics.create`, the CLI arguments;
+//!   [`processes`]: what runs from the program folder, by role (RB-099-32).
 //! - [`cef`]: the CEF age notice, `crash_reporter.cfg` (local Crashpad, no upload) and CEF's log
 //!   severity - data the CEF app (RB-010-04) applies; [`cef_log`]: `cef.log` held to the core
 //!   log's size, trimmed at the start and while the app runs (RB-099-07).
@@ -23,6 +24,7 @@ pub mod logging;
 pub mod page_text;
 pub mod panic;
 pub mod paths;
+pub mod processes;
 pub mod redact;
 mod reveal;
 pub mod rotate;

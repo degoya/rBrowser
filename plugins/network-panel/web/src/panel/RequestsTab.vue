@@ -7,6 +7,7 @@
 // tab's jump filters the list by an endpoint (RB-096-06), shown above it with the way back. Save
 // shown as requests takes the live list as filtered into the API client (RB-096-08).
 import { computed, watch } from 'vue';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 import { STATUSES, TYPES } from './model';
 import RequestDetail from './RequestDetail.vue';
 import RequestTable from './RequestTable.vue';
@@ -42,7 +43,7 @@ const notes = computed(() => {
   if (!answer.rulesRunning) out.push({ key: 'rules', tone: 'warning', text: t('status.noRules') });
   if (!answer.trusted) out.push({ key: 'trust', tone: 'warning', text: t('status.untrusted') });
   const unsupported = answer.views.filter((view) => view.supported === false).map((view) => view.label);
-  if (unsupported.length) out.push({ key: 'unsupported', tone: 'info', text: t('status.unsupported', { views: unsupported.join(', ') }) });
+  if (unsupported.length) out.push({ key: 'unsupported', tone: 'info', text: t('status.unsupported', { views: formatList(unsupported, net.locale.value, 'unit') }) });
   if (answer.total > answer.rows.length) out.push({ key: 'truncated', tone: 'info', text: t('status.truncated', { shown: answer.rows.length, total: answer.total }) });
   return out;
 });

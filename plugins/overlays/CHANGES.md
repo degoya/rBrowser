@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): the tab order comparison writes its lists of views and of places in the
+  UI language (`ui.language`), and a view's line is one message (`panel.view_line`, "View {view}:
+  {details}") instead of a label and a colon put together.
 - Changed (RB-094-10): the paths of the scan and the tab order are the element path every check
   plugin shares (`web-common/src/element-path.ts`), its end kept past 300 characters as before:
   camel-case SVG tags are written in lower case and the top-level children of a shadow root are

@@ -117,9 +117,11 @@ pub fn render(format: &str, input: &str) -> Result<ExportOutput, Failure> {
         _ => (CONFIG_FILE.to_owned(), Ok(spec::config(&request))),
     };
     let text = text.map_err(|error| {
-        Failure::coded(FailureKind::BadData, &error_key("step"))
-            .with_param("step", error.step)
-            .with_param("reason", cut(&error.reason))
+        Failure::coded(
+            FailureKind::BadData,
+            &error_key(&format!("step_{}", error.reason)),
+        )
+        .with_param("step", error.step)
     })?;
     if text.len() > MAX_EXPORT_BYTES {
         return Err(Failure::coded(FailureKind::Limit, &error_key("too_large")));

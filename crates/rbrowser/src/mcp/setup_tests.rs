@@ -151,3 +151,11 @@ fn only_mcp_setup_messages_are_its_requests() {
     ));
     assert!(!is_request(r#"{"type":"getAbout"}"#));
 }
+
+/// RB-099-33: an agent instance's `--dev-mcp` shows the server on; the setting alone as before.
+#[test]
+fn the_server_is_on_by_the_setting_or_an_agent_instances_flag() {
+    assert!(!super::effective(false, false));
+    assert!(super::effective(true, false));
+    assert!(super::effective(false, true));
+}

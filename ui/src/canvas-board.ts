@@ -5,4 +5,4 @@ import { h } from 'vue';
 import CanvasBoard from './canvas/CanvasBoard.vue';
 import { mountShell } from './bootstrap';
 
-mountShell({ render: () => h(CanvasBoard) });
+mountShell({ render: () => h(CanvasBoard) }, '#app', [], 'shell.document.title.canvas');

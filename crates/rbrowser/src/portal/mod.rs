@@ -260,6 +260,14 @@ fn show_pairing(core: &Arc<Core>) -> Result<Value, CommandError> {
             if let Some(address) = address {
                 args.insert("address".to_owned(), address.to_string());
             }
+            // The system's reason in the person's language (a port in use), RB-110-19.
+            if let app::StartError::Io(io) = &error {
+                let coded = rb_ipc::CoreError {
+                    message: error.to_string(),
+                    ..rb_ipc::CoreError::from(io)
+                };
+                coded.put_arg(&mut args, "error");
+            }
             core.notify(CoreToShell::Notification(Notification {
                 level: NotificationLevel::Warning,
                 message_key: key.to_owned(),

@@ -4,6 +4,7 @@
 // asks first while `automation.recorder.confirmDelete` is on and waits while the recording is
 // being recorded or plays. Split out of `RecorderPage.vue`, which keeps the state.
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UButton from '@nuxt/ui/components/Button.vue';
 import DeleteEntry from '../flows/DeleteEntry.vue';
 import type { RecordingList } from '../ipc/protocol';
@@ -20,7 +21,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ choose: [name: string]; delete: [name: string] }>();
 const { t } = useI18n();
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** When a recording changed, in the UI language (RB-110-19). */
+const format = useLocaleFormat();
+const WHEN = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
 /** Why "Delete" of `name` waits, or null. */
 function blocked(name: string): string | null {
@@ -57,7 +60,7 @@ function blocked(name: string): string | null {
           <span class="flex min-w-0 flex-col">
             <span class="truncate font-medium">{{ entry.name }}</span>
             <span class="text-xs text-muted">
-              {{ t('recorder.panel.entry', { steps: entry.steps, when: when.format(entry.modifiedMs) }) }}
+              {{ t('recorder.panel.entry', { steps: entry.steps, when: format.date(entry.modifiedMs, WHEN) }) }}
             </span>
           </span>
         </UButton>

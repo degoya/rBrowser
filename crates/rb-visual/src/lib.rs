@@ -45,7 +45,7 @@ pub use delay::Delay;
 pub use diff::{DiffOptions, DiffOutcome, PixelDiff, Size, diff};
 pub use meta::{BaselineMeta, MetaMismatch, Viewport};
 pub use naming::{PathVars, Stamp, expand, size_text};
-pub use note::images_pending;
+pub use note::{images_pending, page_height};
 pub use overview::{OverviewOptions, Tile, compose};
 pub use prepare::{CleanOverrides, CleanPlan, CleanSettings};
 pub use raster::{Rgba, decode_png, encode_png, png_size};

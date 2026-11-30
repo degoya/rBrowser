@@ -8,9 +8,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rb_engine::{Target, ViewHost};
+use rb_ipc::core_error_codes::{IPC_BAD_REQUEST, IPC_NOT_HANDLED, IPC_WINDOW_CLOSED};
 use rb_ipc::{
-    BreakpointSummary, CoreToShell, IpcErrorCode, LayoutState, ProjectInfo, ShellToCore,
-    StateSnapshot, SyncState, encode_response, event_script, parse_request,
+    BreakpointSummary, CoreError, CoreToShell, IpcError, IpcErrorCode, LayoutState, ProjectInfo,
+    ShellToCore, StateSnapshot, SyncState, encode_response, event_script, parse_request,
 };
 
 use crate::control::Core;
@@ -21,6 +22,31 @@ pub(crate) mod push;
 
 /// A failed query: the code and message for `onFailure`.
 pub type Failure = (IpcErrorCode, String);
+
+/// A failure the shell shows in the person's language (RB-110-19): `error`'s code, parameters
+/// and English text as the message ([`CoreError::failure_message`]).
+pub fn coded_failure(code: IpcErrorCode, error: &CoreError) -> Failure {
+    (code, error.failure_message())
+}
+
+/// The answer to a query whose window closed before it was answered.
+pub fn window_closed() -> Failure {
+    coded_failure(
+        IpcErrorCode::Internal,
+        &CoreError::new(IPC_WINDOW_CLOSED, "the window is closed"),
+    )
+}
+
+/// A request that does not parse.
+fn bad_request(error: &IpcError) -> Failure {
+    let detail = match error {
+        IpcError::BadRequest(detail) | IpcError::Encode(detail) => detail.as_str(),
+    };
+    coded_failure(
+        error.code(),
+        &CoreError::new(IPC_BAD_REQUEST, error.to_string()).with("detail", detail),
+    )
+}
 
 /// Answers one query of the shell through `reply`: `runCommand`, `setSetting`, `getSettings`,
 /// the shortcut editor's changes and `listFlows` off the calling thread (the CEF UI thread; a
@@ -109,13 +135,13 @@ pub fn dispatch_to(
             });
         }
         Ok(message) => reply(answer(core, message)),
-        Err(error) => reply(Err((error.code(), error.to_string()))),
+        Err(error) => reply(Err(bad_request(&error))),
     }
 }
 
 /// Answers one query of the shell on this thread (a `runCommand` included).
 pub fn dispatch(core: &Core, request: &str) -> Result<String, Failure> {
-    let message = parse_request(request).map_err(|error| (error.code(), error.to_string()))?;
+    let message = parse_request(request).map_err(|error| bad_request(&error))?;
     answer(core, message)
 }
 
@@ -128,7 +154,7 @@ fn answer(core: &Core, message: ShellToCore) -> Result<String, Failure> {
             rb_engine::EngineError::NotImplemented => IpcErrorCode::NotImplemented,
             _ => IpcErrorCode::Internal,
         };
-        (code, error.to_string())
+        coded_failure(code, &CoreError::from(&error))
     };
     let answer = match message {
         ShellToCore::GetState => CoreToShell::State(Box::new(snapshot(host))),
@@ -179,9 +205,10 @@ fn answer(core: &Core, message: ShellToCore) -> Result<String, Failure> {
         other => match crate::features::ipc(core, &other) {
             Some(answer) => answer?,
             None => {
-                return Err((
+                return Err(coded_failure(
                     IpcErrorCode::NotImplemented,
-                    format!("{other:?} is not handled yet"),
+                    &CoreError::new(IPC_NOT_HANDLED, format!("{other:?} is not handled yet"))
+                        .with("request", request_type(&other)),
                 ));
             }
         },
@@ -213,7 +240,15 @@ fn command_failure(error: rb_commands::CommandError) -> Failure {
         rb_commands::CommandError::NotImplemented => IpcErrorCode::NotImplemented,
         _ => IpcErrorCode::Internal,
     };
-    (code, error.to_string())
+    coded_failure(code, &CoreError::from(&error))
+}
+
+/// The `type` of a shell message as the wire names it (`getState`), for a sentence.
+pub(crate) fn request_type(message: &ShellToCore) -> String {
+    serde_json::to_value(message)
+        .ok()
+        .and_then(|value| value.get("type")?.as_str().map(str::to_owned))
+        .unwrap_or_default()
 }
 
 /// The whole state the toolbar and the cell labels show; the config and the shell state are read

@@ -7,6 +7,7 @@
 
 import type { VideoConversion, VideoFile, VideoRecording } from '../ipc/protocol';
 import type { MediaFailure } from './memory';
+import { formatDecimal } from '../i18n/intl';
 
 /** A message key with its arguments, for `t()`. */
 export interface Text {
@@ -46,8 +47,8 @@ export function recordingTime(id: string): string {
   return match === null ? id : `${match[2]}:${match[3]}:${match[4]}`;
 }
 
-/** A size in bytes, KB, MB or GB. */
-export function sizeText(bytes: number): Text {
+/** A size in bytes, KB, MB or GB, the number in `locale` (the UI language). */
+export function sizeText(bytes: number, locale = 'en'): Text {
   const units: [string, number][] = [
     ['videos.size.gb', 1024 ** 3],
     ['videos.size.mb', 1024 ** 2],
@@ -55,7 +56,7 @@ export function sizeText(bytes: number): Text {
   ];
   for (const [key, unit] of units) {
     if (bytes >= unit) {
-      return { key, args: { size: (bytes / unit).toFixed(1) } };
+      return { key, args: { size: formatDecimal(bytes / unit, 1, locale) } };
     }
   }
   return { key: 'videos.size.bytes', args: { size: bytes } };

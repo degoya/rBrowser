@@ -14,7 +14,9 @@ It fails (exit 1, one line per problem) when
   nor written as a literal in a source or data file, nor below a family looked up by a computed
   key - DYNAMIC_PREFIXES, plus every `t(`prefix.${x}`)` / `t(&format!("prefix.{x}"))` found;
 * a `.vue` template in ui/src writes visible text raw (`<button>Save</button>`, `title="Save"`)
-  instead of through a key;
+  instead of through a key; so does a plugin panel's template (`plugins/*/web/src`,
+  `plugins/web-common`), or a string a person reads given to `label:`, `title:`, ... in the
+  TypeScript of either (i18n_raw.py, RB-110-19; what is raw on purpose is in its allow list);
 * a text of any catalogue, a plugin's included, sets an error code in (`{code}`) or writes a
   count without its plural form (`{n} views`) - i18n_texts.py (RB-080-90).
 * a plugin command has no title text in its plugin's catalogue (i18n_plugin_commands.py,
@@ -35,6 +37,7 @@ from i18n_catalogue import dump, flatten, nest  # noqa: E402
 from i18n_sources import raw_texts, scan  # noqa: E402
 from i18n_texts import problems as text_problems  # noqa: E402
 import i18n_plugin_commands  # noqa: E402
+import i18n_raw  # noqa: E402
 import i18n_style  # noqa: E402
 
 # Families looked up by a key computed from an id at run time and held complete by their own
@@ -139,6 +142,7 @@ def main(argv):
     unused = sorted(key for key in catalogue
                     if key not in used and not key.startswith(tuple(dynamic)))
     problems += [f"locales/en.json: `{key}` is used nowhere" for key in unused]
+    i18n_raw.check(root, problems)
     i18n_plugin_commands.check(root, problems)
     i18n_style.check_titles(root, catalogue, problems)
     for problem in problems:

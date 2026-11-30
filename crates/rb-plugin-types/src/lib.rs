@@ -12,6 +12,7 @@
 
 #![warn(unreachable_pub)]
 
+mod asked;
 mod capability;
 pub mod codes;
 mod failure;
@@ -24,16 +25,16 @@ pub mod rules;
 mod view_engine;
 
 pub use capability::{Capability, UnknownCapability};
-pub use failure::{Failure, FailureKind, MessageParams};
+pub use failure::{Failure, FailureKind, MessageParams, URL_SKIP_PARAM};
 #[cfg(feature = "schema")]
 pub use finding::findings_schema_text;
 pub use finding::{
     CheckFailure, CheckSkip, CheckTarget, CheckedView, ElementRef, FINDINGS_SCHEMA_FILE,
     FINDINGS_VERSION, FailOn, FindingMessage, FindingsFile, FindingsSummary, MergedFinding,
-    SKIP_ENGINE, fingerprint, normalize_path, normalize_url,
+    SKIP_ENGINE, SKIP_URL, fingerprint, normalize_path, normalize_url,
 };
 pub use kind::{PluginKind, UnknownKind};
 pub use records::{
-    CheckContext, ExportFormat, ExportOutput, Finding, HttpRequest, HttpResponse, Proposal,
-    RULE_LEVELS_SETTING, RuleInfo, Severity, ViewId, ViewInfo,
+    ASKED_URL_ARG, CheckContext, ExportFormat, ExportOutput, Finding, HttpRequest, HttpResponse,
+    Proposal, RULE_LEVELS_SETTING, RuleInfo, Severity, VIEW_URL_ARG, ViewId, ViewInfo,
 };

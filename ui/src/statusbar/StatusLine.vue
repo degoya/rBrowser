@@ -4,16 +4,18 @@
 // (the whole of it in the tooltip and in the history); in the history it wraps.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import type { StatusMessage } from '../ipc/protocol';
 import { formatTime, levelOf } from './level';
 
 const props = defineProps<{ message: StatusMessage; wrap?: boolean }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { localArgs } = useErrorText();
 
 const look = computed(() => levelOf(props.message.level));
-const text = computed(() => t(props.message.messageKey, props.message.args ?? {}));
-const time = computed(() => formatTime(props.message.at));
+const text = computed(() => t(props.message.messageKey, localArgs(props.message.args)));
+const time = computed(() => formatTime(props.message.at, locale.value));
 const iso = computed(() => new Date(props.message.at).toISOString());
 </script>
 

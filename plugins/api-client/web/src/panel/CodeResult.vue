@@ -5,7 +5,7 @@
 // header starts it (`RequestHeader.vue`); here, below the tabs, the code is shown and said
 // copied - when the frame may not reach the clipboard, it stays on screen to select.
 import { computed } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import CodeBlock from '../../../../web-common/panel-ui/src/code/CodeBlock.vue';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import { highlightOf } from './code';
@@ -13,6 +13,7 @@ import type { CodeRun } from './runs';
 
 const props = defineProps<{ run: CodeRun }>();
 const t = usePanel().t;
+const fmt = useLocaleFormat();
 
 const languageName = computed(() => (props.run.snippet ? t(`panel.code.languages.${props.run.snippet.language}`) : ''));
 </script>
@@ -26,7 +27,7 @@ const languageName = computed(() => (props.run.snippet ? t(`panel.code.languages
       </p>
       <IconAction id="close-code" icon="i-lucide-x" :label="t('panel.code.close')" @click="run.snippet = null" />
     </div>
-    <p v-if="run.snippet.env.length > 0" id="code-env" class="text-xs text-muted">{{ t('panel.code.env', { names: run.snippet.env.join(', ') }) }}</p>
+    <p v-if="run.snippet.env.length > 0" id="code-env" class="text-xs text-muted">{{ t('panel.code.env', { names: fmt.list(run.snippet.env, 'unit') }) }}</p>
     <ul v-if="run.snippet.notes.length > 0" id="code-notes" class="list-disc ps-4 text-xs text-warning">
       <li v-for="note in run.snippet.notes" :key="note">{{ t(`panel.code.notes.${note}`) }}</li>
     </ul>

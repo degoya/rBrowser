@@ -51,7 +51,11 @@ pub fn notice(resumed: &[String]) -> Notification {
     } else {
         (
             RESUMED_KEY,
-            [("plugins".to_owned(), resumed.join(", "))].into(),
+            [(
+                "plugins".to_owned(),
+                rb_i18n::format_list(resumed, rb_i18n::ListStyle::Unit),
+            )]
+            .into(),
         )
     };
     Notification {

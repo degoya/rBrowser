@@ -277,6 +277,8 @@ pub fn before_ui(cli: &Cli, user: &UserSettings) -> Result<Option<Plan>, i32> {
             return Err(code);
         }
     };
+    // `--dev-mcp` (RB-099-33) is checked before a hand-over, so a refusal is never silent.
+    super::dev_mcp::apply(cli.dev_mcp, plan.root.as_deref())?;
     if let [first, _, ..] = plan.urls.as_slice() {
         eprintln!("rbrowser: every view shows one page; only {first} is loaded");
     }

@@ -81,4 +81,15 @@ describe('the forced states entry (RB-094-16)', () => {
     expect(barEntries(['forcedStates', 'time'], settings, [])).toEqual(['time']);
     expect(barSettings({}).show.forcedStates).toBe(true);
   });
+
+  // RB-110-19: the views are listed in the UI language the entry data carries.
+  it('lists the views in the UI language', () => {
+    const forced = [
+      { view: 1, states: ['hover'] },
+      { view: 2, states: ['hover'] },
+      { view: 3, states: ['hover'] },
+    ];
+    const view = entryView('forcedStates', { ...data(forced), locale: 'de' }, t);
+    expect(view?.text).toContain('Mobile, Tablet und Desktop');
+  });
 });

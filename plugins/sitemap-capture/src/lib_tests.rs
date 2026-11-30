@@ -90,9 +90,12 @@ fn discover_refuses_bad_arguments_with_the_plugins_codes() {
     let mut host = fixture_host();
     let code = |result: Result<Value, Failure>| result.expect_err("refused").code;
     let two = json!({ "source": { "site": SITE, "sitemap": SITE } });
+    let failure = call(&mut host, DISCOVER, &two).expect_err("refused");
+    assert_eq!(failure.code, Some(error_key("bad_args")));
+    // RB-110-19: the reason names the argument, no English sentence.
     assert_eq!(
-        code(call(&mut host, DISCOVER, &two)),
-        Some(error_key("bad_args"))
+        failure.params.get("reason").map(String::as_str),
+        Some("source")
     );
     let none = json!({});
     assert_eq!(
@@ -110,9 +113,11 @@ fn discover_refuses_bad_arguments_with_the_plugins_codes() {
         Some(error_key("bad_pattern"))
     );
     let file = json!({ "source": { "file": "not base64!" } });
+    let failure = call(&mut host, DISCOVER, &file).expect_err("refused");
+    assert_eq!(failure.code, Some(error_key("bad_args")));
     assert_eq!(
-        code(call(&mut host, DISCOVER, &file)),
-        Some(error_key("bad_args"))
+        failure.params.get("reason").map(String::as_str),
+        Some("source.file")
     );
     let unknown = json!({ "source": { "site": SITE, "extra": 1 } });
     assert_eq!(

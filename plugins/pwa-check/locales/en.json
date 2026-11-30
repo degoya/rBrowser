@@ -60,10 +60,13 @@
         "manifest": {
           "missing": "The page links no web app manifest (<link rel=\"manifest\">), so it cannot be installed.",
           "unreachable": "The manifest {url} did not load ({status}).",
+          "sign_in": "The manifest {url} asks for a sign-in ({status}): store the environment's Basic auth credential to check the app behind it.",
           "content_type": "The manifest is served as {type}; serve it as application/manifest+json.",
           "invalid": "The manifest is no valid JSON object: {error}",
+          "not_object": "The manifest is JSON, but no object.",
           "name": "The manifest has neither a name nor a short_name.",
-          "start_url": "The manifest has no usable start_url ({reason}), so the app starts at whatever page was installed.",
+          "start_url": "The manifest has no start_url, so the app starts at whatever page was installed.",
+          "start_url_ignored": "The manifest's start_url is no URL of the page's origin and is ignored, so the app starts at whatever page was installed.",
           "display": "The manifest's display is {display}: use standalone, fullscreen or minimal-ui so the app opens in a window of its own.",
           "icon_size": "The manifest declares no icon of {size}x{size} px.",
           "recommended": "The manifest has no {field} (recommended)."
@@ -123,6 +126,7 @@
         "views": "Views: {views}",
         "cut": "The answer was shortened; MCP pwa_check gives all of it.",
         "skipped": "Not checked in view {view}: {reason}",
+        "skippedEngine": "Not checked in view {view}: this check needs a Chromium view.",
         "yes": "yes",
         "no": "no",
         "unknown": "unknown",
@@ -166,6 +170,7 @@
             "other_origin": "Other origin, not checked",
             "skipped": "Not checked"
           },
+          "stateStatus": "{state} ({status})",
           "tooLarge": "Larger than the panel can show ({bytes, plural, one {# byte} other {# bytes}}).",
           "noPreview": "No preview"
         },

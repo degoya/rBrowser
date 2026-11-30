@@ -168,7 +168,7 @@ describe('rerunScope', () => {
   });
 });
 
-// RB-099-06: a failure's reason continues the sentence of `findings.plugin_failed_reason`.
+// RB-099-06: a failure's reason continues the sentence of `findings.plugin_failed_because`.
 describe('sentence', () => {
   it('ends a reason without closing punctuation with a period', () => {
     expect(sentence('Content unavailable. Resource was not cached')).toBe(

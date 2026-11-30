@@ -100,6 +100,30 @@ fn a_webkit_view_named_alone_is_skipped_for_its_engine_once_something_was_measur
 }
 
 #[test]
+fn the_check_run_skips_another_page_asked_for_and_reads_its_own() {
+    let mut host = host();
+    Coverage
+        .call_tool(&mut host, "get", r#"{"mode":"load"}"#)
+        .expect("measured");
+    let ctx = |asked: &str| CheckContext {
+        view: Some(1),
+        url: Some(asked.to_owned()),
+        rules: Vec::new(),
+        args: CheckContext::args_asking("{}", Some(asked), Some("https://site.test/a")),
+    };
+    let skip = Coverage
+        .run(&mut host, &ctx("https://site.test/b"))
+        .expect_err("another page");
+    assert!(skip.skips_url(), "the runner shows it skipped");
+    assert_eq!(skip.code(), Some(rb_plugin_api::codes::URL_VIEW_ONLY));
+    let own = Coverage
+        .run(&mut host, &ctx("https://site.test/a#top"))
+        .expect("findings");
+    assert_eq!(own.len(), 1);
+    assert_eq!(own[0].view, Some(1));
+}
+
+#[test]
 fn start_stop_and_export_are_commands_too() {
     let mut host = host();
     let started = json(

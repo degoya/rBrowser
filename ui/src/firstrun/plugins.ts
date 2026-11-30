@@ -7,6 +7,7 @@
 // install the core keeps the choice pending - and the one load of the plugins waits - until the
 // step answers (or `applyRecommended` when the whole setup is skipped).
 import { isObject } from '../../../plugins/web-common/src/is-object';
+import { formatDecimal } from '../i18n/intl';
 
 export type PluginCategory = 'checks' | 'devtools' | 'overlays' | 'capture' | 'tools';
 export type CategoryFilter = PluginCategory | 'all';
@@ -220,9 +221,9 @@ export function grantsOf(plugins: readonly AvailablePlugin[], chosen: readonly s
   return [...grants].sort();
 }
 
-/** Megabytes with one decimal, for `firstrun.plugins.size`. */
-export function megabytes(bytes: number): string {
-  return (bytes / 1_000_000).toFixed(1);
+/** Megabytes with one decimal in `locale` (the UI language), for `firstrun.plugins.size`. */
+export function megabytes(bytes: number, locale = 'en'): string {
+  return formatDecimal(bytes / 1_000_000, 1, locale);
 }
 
 /** The install's progress from a `pluginPanel` event's message; `null` for any other. */

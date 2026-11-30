@@ -222,6 +222,11 @@ wrap_client! {
             Some(PagesRequests::new())
         }
 
+        // A page window's zoom is held at none (RB-099-34).
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(super::zoom::PagesLoad::new())
+        }
+
         fn on_process_message_received(
             &self,
             browser: Option<&mut Browser>,

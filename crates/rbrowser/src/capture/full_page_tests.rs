@@ -31,9 +31,10 @@ fn assert_sound(plan: &FullPagePlan, width: f64, ratio: f64) {
         y += section.height;
     }
     assert_eq!(y, plan.height, "{plan:?}");
-    assert_eq!(
-        plan.viewport, plan.sections[0].height,
-        "one viewport, one section's"
+    let first = plan.sections[0].height;
+    assert!(
+        plan.sections.iter().all(|section| section.height <= first),
+        "every section at most the first's: {plan:?}"
     );
     assert!(f64::from(plan.rows()) <= MAX_IMAGE_ROWS);
 }
@@ -80,9 +81,8 @@ fn a_measured_ratio_is_rounded_to_what_it_is_meant_to_be() {
 
 #[test]
 fn a_page_within_one_texture_is_one_shot_at_the_pages_height() {
-    let plan = plan(4000.5, 852.0, 393.0, 3.0, 1.0).expect("a plan");
+    let plan = plan(4000.5, 852.0, 393.0, 3.0, 1.0, Sections::Beyond).expect("a plan");
     assert_eq!(plan.height, 4001.0);
-    assert_eq!(plan.viewport, 4001.0, "the viewport as tall as the page");
     assert_eq!(plan.sections.len(), 1);
     assert_eq!(plan.rows(), 12_003);
     assert!(!plan.truncated);
@@ -92,7 +92,12 @@ fn a_page_within_one_texture_is_one_shot_at_the_pages_height() {
 }
 
 fn plan_of(content: f64, viewport: f64, width: f64, ratio: f64) -> FullPagePlan {
-    plan(content, viewport, width, ratio, 1.0).expect("a plan")
+    plan(content, viewport, width, ratio, 1.0, Sections::Beyond).expect("a plan")
+}
+
+/// The plan of a page scrolled section by section through a `viewport` (RB-099-41).
+fn scrolled(content: f64, viewport: f64, width: f64, ratio: f64) -> FullPagePlan {
+    plan(content, viewport, width, ratio, 1.0, Sections::Scrolled).expect("a plan")
 }
 
 #[test]
@@ -122,8 +127,6 @@ fn the_owners_long_page_is_four_sections_and_ends_where_the_page_ends() {
     let rows: Vec<u32> = plan.sections.iter().map(|s| s.rows).collect();
     assert_eq!(rows, [15_999, 15_999, 15_999, 12_003]);
     assert_eq!(plan.rows(), 60_000);
-    // One viewport for every section: a section's height, never the whole page's.
-    assert_eq!(plan.viewport, 10_666.0);
 }
 
 #[test]
@@ -176,14 +179,16 @@ fn a_ratio_below_1_or_none_never_raises_the_limits() {
 
 #[test]
 fn a_view_too_wide_for_one_row_has_no_plan() {
-    assert_eq!(plan(5000.0, 852.0, 393.0, 1e6, 1.0), None);
-    assert_eq!(plan(5000.0, 852.0, f64::INFINITY, 1.0, 1.0), None);
+    for sections in [Sections::Beyond, Sections::Scrolled] {
+        assert_eq!(plan(5000.0, 852.0, 393.0, 1e6, 1.0, sections), None);
+        assert_eq!(plan(5000.0, 852.0, f64::INFINITY, 1.0, 1.0, sections), None);
+    }
 }
 
 #[test]
 fn a_shot_scaled_down_to_css_px_keeps_each_section_within_a_texture() {
     // The overview's scale 1 / dpr: painted at the ratio first, then scaled down.
-    let plan = plan(40_000.0, 852.0, 393.0, 3.0, 1.0 / 3.0).expect("a plan");
+    let plan = plan(40_000.0, 852.0, 393.0, 3.0, 1.0 / 3.0, Sections::Beyond).expect("a plan");
     for section in &plan.sections {
         assert!(section.height * 3.0 <= MAX_DEVICE_PX, "{section:?}");
     }
@@ -228,4 +233,147 @@ fn every_ratio_keeps_the_image_and_each_section_within_their_limits() {
         }
         ratio += 0.0137;
     }
+}
+
+#[test]
+fn a_scrolled_page_is_cut_at_the_viewports_height_and_ends_with_the_rest() {
+    // RB-099-41: the viewport stays the breakpoint's, so `vh` does; each section is one
+    // viewport at its scroll offset, the last only the rows that are left.
+    let plan = scrolled(2000.0, 852.0, 393.0, 1.0);
+    assert!(!plan.truncated);
+    assert_eq!((plan.page, plan.height), (2000.0, 2000.0));
+    let cuts: Vec<(f64, f64, u32)> = plan
+        .sections
+        .iter()
+        .map(|section| (section.y, section.height, section.rows))
+        .collect();
+    assert_eq!(
+        cuts,
+        [(0.0, 852.0, 852), (852.0, 852.0, 852), (1704.0, 296.0, 296)]
+    );
+    // At 3 the rows triple, the cuts stay.
+    let dense = scrolled(2000.0, 852.0, 393.0, 3.0);
+    let heights: Vec<f64> = dense.sections.iter().map(|s| s.height).collect();
+    assert_eq!(heights, [852.0, 852.0, 296.0]);
+    assert_eq!(dense.rows(), 6000);
+    // A page within its viewport is one shot of the viewport.
+    let short = scrolled(100.0, 852.0, 393.0, 1.0);
+    assert_eq!(short.sections.len(), 1);
+    assert_eq!(
+        (short.sections[0].y, short.sections[0].height),
+        (0.0, 852.0)
+    );
+}
+
+#[test]
+fn a_scrolled_section_at_a_fractional_ratio_is_whole_rows_within_the_viewport() {
+    // At 1.5 a section of 667 CSS px is 1000.5 rows: it is 666, the seams stay whole.
+    let plan = scrolled(2000.0, 667.0, 393.0, 1.5);
+    let heights: Vec<f64> = plan.sections.iter().map(|s| s.height).collect();
+    assert_eq!(heights, [666.0, 666.0, 666.0, 2.0]);
+    let rows: Vec<u32> = plan.sections.iter().map(|s| s.rows).collect();
+    assert_eq!(rows, [999, 999, 999, 3]);
+    for ratio in [1.25, 1.5, 1.75, 2.625] {
+        let plan = scrolled(20_001.0, 667.0, 393.0, ratio);
+        assert_sound(&plan, 393.0, ratio);
+        for section in &plan.sections {
+            assert!(section.height <= 667.0, "ratio {ratio}: {section:?}");
+            let top = section.y * ratio;
+            assert_eq!(top, top.round(), "ratio {ratio}: {section:?}");
+        }
+    }
+}
+
+#[test]
+fn a_scrolled_page_keeps_the_images_limits_and_says_when_it_is_cut() {
+    // The height: 65535 rows at most, as for a page taken beyond the viewport.
+    let plan = scrolled(100_000.0, 812.0, 375.0, 1.5);
+    assert_sound(&plan, 375.0, 1.5);
+    assert!(plan.truncated);
+    assert_eq!(plan.page, 100_000.0);
+    assert_eq!(plan.height, 43_690.0);
+    assert_eq!(plan.rows(), 65_535);
+    // The sections: at most MAX_SCROLLED_SECTIONS, a tiny viewport is cut there.
+    let tiny = scrolled(1e6, 100.0, 375.0, 1.0);
+    assert!(tiny.truncated);
+    assert_eq!(tiny.sections.len(), MAX_SCROLLED_SECTIONS);
+    assert_eq!(tiny.height, 100.0 * MAX_SCROLLED_SECTIONS as f64);
+    // The area: 256 megapixels at most.
+    let wide = scrolled(20_000.0, 2160.0, 3840.0, 3.0);
+    assert_sound(&wide, 3840.0, 3.0);
+    assert!(wide.truncated);
+    assert!(f64::from(wide.rows()) * 11_520.0 <= MAX_IMAGE_PIXELS);
+}
+
+#[test]
+fn every_ratio_keeps_a_scrolled_section_within_the_viewport() {
+    let mut ratio = 1.0;
+    while ratio <= 4.0 {
+        for (width, viewport) in [(375.0, 667.0), (1920.0, 1080.0), (393.0, 852.0)] {
+            for content in [500.0, 9_999.0, 1e6] {
+                let plan = scrolled(content, viewport, width, ratio);
+                assert_sound(&plan, width, ratio);
+                let rows = f64::from(plan.rows());
+                assert!(rows <= MAX_IMAGE_ROWS, "{ratio} {width} {content}: {rows}");
+                assert!(rows * (width * ratio).ceil() <= MAX_IMAGE_PIXELS);
+                for section in &plan.sections {
+                    assert!(section.height <= viewport, "{ratio} {width}: {section:?}");
+                }
+            }
+        }
+        ratio += 0.0137;
+    }
+}
+
+#[test]
+fn a_scrolled_page_ends_where_it_can_be_scrolled_to_at_every_ratio() {
+    // Code review, wave 099-w45: rounded up to whole rows (8 CSS px at 2.625) the last section
+    // reached below the page's end, which no scroll shows - it fell back beyond the viewport.
+    let plain = scrolled(2000.4, 852.0, 393.0, 1.0);
+    assert_eq!((plain.page, plain.height), (2000.0, 2000.0));
+    let last = plain.sections.last().expect("a section");
+    assert_eq!((last.y, last.height, last.rows), (1704.0, 296.0, 296));
+    let dense = scrolled(2000.4, 852.0, 393.0, 2.625);
+    assert_sound(&dense, 393.0, 2.625);
+    assert_eq!(dense.height, 2000.0);
+    let cuts: Vec<(f64, f64)> = dense.sections.iter().map(|s| (s.y, s.height)).collect();
+    assert_eq!(cuts, [(0.0, 848.0), (848.0, 848.0), (1696.0, 304.0)]);
+    // Every seam on a whole row, the end rounded: 5250 rows.
+    assert_eq!(dense.rows(), 5250);
+    // A clip beyond the viewport still takes the page rounded up.
+    let beyond = plan_of(2000.4, 852.0, 393.0, 2.625);
+    assert_eq!(beyond.height, 2008.0);
+}
+
+#[test]
+fn a_shot_painted_at_another_ratio_than_planned_says_which() {
+    // RB-099-41, the agent acceptance with 0.9.9-pre.6: the grid's mobile view (393 CSS px at
+    // `dpr` 3) measured the window's 1.5, its shots were 1179 px wide.
+    assert_eq!(painted_ratio(1179, 393.0, 1.0, 1.5), Some(3.0));
+    // Within a pixel across it agrees: no other ratio.
+    assert_eq!(painted_ratio(1179, 393.0, 1.0, 3.0), None);
+    assert_eq!(painted_ratio(2880, 1920.0, 1.0, 1.5), None);
+    assert_eq!(painted_ratio(1032, 393.0, 1.0, 2.625), None);
+    // Rounded to whole pixels, snapped to the eighth it is meant to be.
+    assert_eq!(painted_ratio(1032, 393.0, 1.0, 1.0), Some(2.625));
+    // The overview's CSS px: the output scale counts.
+    assert_eq!(painted_ratio(393, 393.0, 1.0 / 3.0, 1.5), Some(3.0));
+    // Nothing believable: a 1 px wide fake, no width.
+    assert_eq!(painted_ratio(1, 393.0, 1.0, 3.0), None);
+    assert_eq!(painted_ratio(1179, 0.0, 1.0, 1.5), None);
+}
+
+#[test]
+fn a_plan_is_made_again_at_the_ratio_a_shot_was_painted_at() {
+    let half = scrolled(2000.0, 852.0, 393.0, 1.5);
+    assert_eq!(half.ratio, 1.5);
+    assert_eq!(half.rows(), 3000);
+    let whole = half.at_ratio(3.0).expect("a plan");
+    assert_eq!(whole.ratio, 3.0);
+    assert_eq!(whole.rows(), 6000);
+    assert_eq!(whole, scrolled(2000.0, 852.0, 393.0, 3.0));
+    let cuts = |plan: &FullPagePlan| -> Vec<(f64, f64)> {
+        plan.sections.iter().map(|s| (s.y, s.height)).collect()
+    };
+    assert_eq!(cuts(&half), cuts(&whole), "the same cuts, other rows");
 }

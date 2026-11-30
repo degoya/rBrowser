@@ -4,7 +4,7 @@
 //! cannot be written, and an apostrophe is just an apostrophe. A message that does not parse is
 //! shown as written (the lint and the catalogue loader refuse it long before).
 
-use crate::pseudo;
+use crate::{PSEUDO_LOCALE, plural, pseudo};
 
 /// The CLDR plural categories a branch may name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,9 +33,16 @@ impl PluralCategory {
 
 /// How the literal text of a message is written: as it is, or pseudo-localized (`en-XA`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Style {
+enum Style {
     Plain,
     Pseudo,
+}
+
+/// The style of the literal text and the locale whose plural rule picks a branch.
+#[derive(Clone, Copy)]
+struct Rendering<'l> {
+    style: Style,
+    locale: &'l str,
 }
 
 #[derive(Debug)]
@@ -60,18 +67,12 @@ enum Selector {
     Category(PluralCategory),
 }
 
-/// The plural category of `value` in English (phase 1 has no other language): `one` for the
-/// integer 1 (also `-1`, `01`), `other` for everything else, `1.0` included - CLDR counts the
-/// visible fraction digits. The shell applies the same rule to `String(value)`.
-pub fn plural_category(value: &str) -> PluralCategory {
-    let digits = value.trim();
-    let digits = digits.strip_prefix('-').unwrap_or(digits);
-    let integer = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
-    if integer && digits.parse::<u64>() == Ok(1) {
-        PluralCategory::One
-    } else {
-        PluralCategory::Other
-    }
+/// The plural category of `value` (the argument as text) in `locale`: CLDR's rule for `en`,
+/// `de`, `es` and `fr` (`crate::plural`), English for any other language and the pseudo-locale.
+/// The visible fraction digits count (`1.0` is `other` in English). The shell's
+/// `Intl.PluralRules` gives the same categories.
+pub fn plural_category(locale: &str, value: &str) -> PluralCategory {
+    plural::category(locale, value)
 }
 
 /// Whether `message` is well-formed; the reason when it is not.
@@ -79,14 +80,20 @@ pub fn validate(message: &str) -> Result<(), String> {
     parse(message).map(|_| ())
 }
 
-/// `message` with its placeholders and plurals filled from `args`, in `style`. A missing
-/// argument keeps its placeholder as written; a message that does not parse is returned as it is.
-pub(crate) fn format(message: &str, args: &[(&str, &str)], style: Style) -> String {
+/// `message` with its placeholders and plurals filled from `args`, in `locale` (its plural rule;
+/// `en-XA` also pseudo-localizes). A missing argument keeps its placeholder as written; a message
+/// that does not parse is returned as it is.
+pub(crate) fn format(message: &str, args: &[(&str, &str)], locale: &str) -> String {
     let Ok(parts) = parse(message) else {
         return message.to_owned();
     };
+    let style = if locale == PSEUDO_LOCALE {
+        Style::Pseudo
+    } else {
+        Style::Plain
+    };
     let mut out = String::with_capacity(message.len());
-    render(&parts, args, style, None, &mut out);
+    render(&parts, args, Rendering { style, locale }, None, &mut out);
     match style {
         Style::Plain => out,
         Style::Pseudo => pseudo::pad(&out),
@@ -102,17 +109,20 @@ fn argument<'a>(args: &[(&str, &'a str)], name: &str) -> Option<&'a str> {
 fn render(
     parts: &[Part<'_>],
     args: &[(&str, &str)],
-    style: Style,
+    how: Rendering<'_>,
     hash: Option<&str>,
     out: &mut String,
 ) {
     for part in parts {
         match part {
-            Part::Text(text) => match style {
+            Part::Text(text) => match how.style {
                 Style::Plain => out.push_str(text),
                 Style::Pseudo => pseudo::accent(text, out),
             },
-            Part::Hash => out.push_str(hash.unwrap_or("#")),
+            Part::Hash => match hash {
+                Some(value) => out.push_str(&hash_text(value, how.locale)),
+                None => out.push('#'),
+            },
             Part::Arg { name, source } => out.push_str(argument(args, name).unwrap_or(source)),
             Part::Plural {
                 name,
@@ -120,8 +130,8 @@ fn render(
                 branches,
             } => match argument(args, name) {
                 Some(value) => {
-                    if let Some(branch) = select(branches, value) {
-                        render(branch, args, style, Some(value), out);
+                    if let Some(branch) = select(branches, value, how.locale) {
+                        render(branch, args, how, Some(value), out);
                     }
                 }
                 None => out.push_str(source),
@@ -130,17 +140,33 @@ fn render(
     }
 }
 
-/// The branch for `value`: an exact `=n` first, then its category, then `other`.
+/// A plural's `#`: the argument as `locale` writes the number (`1,234`, `1.234`), its visible
+/// fraction digits kept; anything but a decimal number (`-?digits[.digits]`) as given. The
+/// shell's `hashText` (`ui/src/i18n/format.ts`) writes the same.
+fn hash_text(value: &str, locale: &str) -> String {
+    let trimmed = value.trim();
+    let unsigned = trimmed.strip_prefix('-').unwrap_or(trimmed);
+    let (integer, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let decimal = digits(integer) && (!unsigned.contains('.') || digits(fraction));
+    match trimmed.parse::<f64>() {
+        Ok(number) if decimal => crate::number::format_number_in(locale, number, fraction.len()),
+        _ => value.to_owned(),
+    }
+}
+
+/// The branch for `value`: an exact `=n` first, then its category in `locale`, then `other`.
 fn select<'p, 'a>(
     branches: &'p [(Selector, Vec<Part<'a>>)],
     value: &str,
+    locale: &str,
 ) -> Option<&'p [Part<'a>]> {
     let number = value.trim().parse::<f64>().ok();
     let exact = branches.iter().find(|(selector, _)| match selector {
         Selector::Exact(n) => number == Some(*n as f64),
         Selector::Category(_) => false,
     });
-    let category = plural_category(value);
+    let category = plural_category(locale, value);
     let by = |wanted: PluralCategory| {
         branches
             .iter()

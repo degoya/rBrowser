@@ -75,15 +75,21 @@ async fn viewport_at_the_cell_height_sends_no_override() {
 }
 
 #[tokio::test]
-async fn full_page_grows_to_the_content_and_restores_afterwards() {
+async fn full_page_keeps_the_breakpoints_height_and_restores_afterwards() {
+    // RB-099-41: the viewport is never stretched to the page (every `vh` grew with it). This
+    // fake page runs no scripts, so its one section is a clip beyond the viewport.
     let (script, router) = browser();
     capture(&router, &target(852), &Shot::FullPage, 1.0, &host_metrics)
         .await
         .expect("captured");
     let overrides = script.params("Emulation.setDeviceMetricsOverride");
-    assert_eq!(overrides.len(), 3);
-    assert_eq!(overrides[1]["height"], 4001.0);
-    assert_eq!(overrides[2], target(852).metrics);
+    assert_eq!(
+        overrides.len(),
+        2,
+        "the breakpoint's height, then the restore"
+    );
+    assert_eq!(overrides[0]["height"], 852.0);
+    assert_eq!(overrides[1], target(852).metrics);
     let methods = script.methods();
     let shot_at = methods.iter().position(|m| m == "Page.captureScreenshot");
     let last_override = methods
@@ -231,14 +237,12 @@ async fn a_long_page_without_dpr_is_taken_in_sections_at_the_screens_ratio() {
     )
     .await
     .expect("captured");
-    let overrides = script.params("Emulation.setDeviceMetricsOverride");
-    assert_eq!(
-        overrides.len(),
-        2,
-        "one viewport for every section, then the restore"
+    assert!(
+        script
+            .params("Emulation.setDeviceMetricsOverride")
+            .is_empty(),
+        "the cell's height is the view's: never an override"
     );
-    assert_eq!(overrides[0]["height"], 10_666.0, "one section's height");
-    assert_eq!(overrides[1], screen_target(1920).metrics);
     assert_eq!(
         clips(&script),
         [
@@ -255,6 +259,7 @@ async fn a_long_page_without_dpr_is_taken_in_sections_at_the_screens_ratio() {
     // 15999 rows three times, the last section cut to its 12003.
     assert_eq!(rb_visual::png_size(&png), Some((1, 60_000)));
     assert_eq!(rb_visual::truncation(&png), None);
+    assert_eq!(rb_visual::page_height(&png), Some(40_000));
 }
 
 #[tokio::test]
@@ -280,8 +285,7 @@ async fn a_page_beyond_the_image_is_cut_and_its_png_says_how_tall_it_was() {
 async fn a_failed_full_page_override_is_still_restored() {
     let (script, router) = browser();
     script.fail("Emulation.setDeviceMetricsOverride", "boom");
-    // At the cell height: only the full-page override changes the metrics.
-    let result = capture(&router, &target(600), &Shot::FullPage, 1.0, &host_metrics).await;
+    let result = capture(&router, &target(852), &Shot::FullPage, 1.0, &host_metrics).await;
     assert!(result.is_err());
     let overrides = script.params("Emulation.setDeviceMetricsOverride");
     assert_eq!(overrides.len(), 2, "the override, then the restore");
@@ -298,159 +302,4 @@ async fn a_failed_viewport_override_is_still_restored() {
     let overrides = script.params("Emulation.setDeviceMetricsOverride");
     assert_eq!(overrides.len(), 2, "the override, then the restore");
     assert_eq!(overrides[1], target(852).metrics);
-}
-
-/// A windowless view's surface that records each call with the number of CDP messages sent by
-/// then, so a test sees where it came among them (RB-090-88).
-struct Recording {
-    script: Arc<Scripted>,
-    calls: std::sync::Mutex<Vec<(String, usize)>>,
-    fail_fit: bool,
-}
-
-impl Recording {
-    fn new(script: &Arc<Scripted>) -> Self {
-        Self {
-            script: script.clone(),
-            calls: std::sync::Mutex::new(Vec::new()),
-            fail_fit: false,
-        }
-    }
-
-    fn calls(&self) -> Vec<(String, usize)> {
-        crate::cdp::lock(&self.calls).clone()
-    }
-}
-
-#[async_trait::async_trait]
-impl Surface for Recording {
-    async fn fit(&self, height: f64) -> Result<(), EngineError> {
-        let at = self.script.methods().len();
-        crate::cdp::lock(&self.calls).push((format!("fit {height}"), at));
-        if self.fail_fit {
-            return Err(EngineError::Invalid("the view is gone".to_owned()));
-        }
-        Ok(())
-    }
-
-    async fn restore(&self) {
-        let at = self.script.methods().len();
-        crate::cdp::lock(&self.calls).push(("restore".to_owned(), at));
-    }
-}
-
-#[tokio::test]
-async fn full_page_grows_the_views_surface_before_the_shot_and_shrinks_it_after() {
-    // A windowless render view paints only its own rectangle: the page height in the emulation
-    // alone gave the top viewport repeated down the image (RB-090-88).
-    let (script, router) = browser();
-    let surface = Recording::new(&script);
-    capture_on(
-        &router,
-        &target(852),
-        &Shot::FullPage,
-        1.0,
-        &host_metrics,
-        &surface,
-    )
-    .await
-    .expect("captured");
-    let methods = script.methods();
-    let grown = methods
-        .iter()
-        .enumerate()
-        .filter(|(_, method)| *method == "Emulation.setDeviceMetricsOverride")
-        .nth(1)
-        .map(|(at, _)| at + 1)
-        .expect("the full-page override");
-    let shot = methods
-        .iter()
-        .position(|method| method == "Page.captureScreenshot")
-        .expect("a shot");
-    let restored = methods
-        .iter()
-        .rposition(|method| method == "Emulation.setDeviceMetricsOverride")
-        .expect("the restore");
-    let calls = surface.calls();
-    assert_eq!(calls.len(), 2, "{calls:?}");
-    // Grown to the page's height after its override and before the shot...
-    assert_eq!(calls[0].0, "fit 4001");
-    assert_eq!(calls[0].1, grown, "{methods:?}");
-    assert!(calls[0].1 <= shot);
-    // ...and back to its own size once the metrics are the host's again.
-    assert_eq!(calls[1], ("restore".to_owned(), restored + 1));
-}
-
-#[tokio::test]
-async fn a_viewport_or_element_shot_leaves_the_surface_alone() {
-    let (script, router) = browser();
-    script.answer("DOM.getDocument", json!({ "root": { "nodeId": 1 } }));
-    script.answer("DOM.querySelector", json!({ "nodeId": 7 }));
-    script.answer(
-        "DOM.getBoxModel",
-        json!({ "model": { "border": [0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0] } }),
-    );
-    let surface = Recording::new(&script);
-    let element = Shot::Element {
-        selector: "#a".to_owned(),
-        padding: 0,
-    };
-    for shot in [Shot::Viewport, element] {
-        capture_on(&router, &target(852), &shot, 1.0, &host_metrics, &surface)
-            .await
-            .expect("captured");
-    }
-    assert!(surface.calls().is_empty());
-}
-
-#[tokio::test]
-async fn a_failed_full_page_shot_still_shrinks_the_surface() {
-    let (script, router) = browser();
-    script.fail("Page.captureScreenshot", "boom");
-    let surface = Recording::new(&script);
-    let result = capture_on(
-        &router,
-        &target(852),
-        &Shot::FullPage,
-        1.0,
-        &host_metrics,
-        &surface,
-    )
-    .await;
-    assert!(result.is_err());
-    let calls = surface.calls();
-    assert_eq!(calls.last().map(|call| call.0.as_str()), Some("restore"));
-    let overrides = script.params("Emulation.setDeviceMetricsOverride");
-    assert_eq!(overrides.last(), Some(&target(852).metrics));
-}
-
-#[tokio::test]
-async fn a_surface_that_cannot_grow_fails_the_shot_and_is_put_back() {
-    let (script, router) = browser();
-    let mut surface = Recording::new(&script);
-    surface.fail_fit = true;
-    let error = capture_on(
-        &router,
-        &target(852),
-        &Shot::FullPage,
-        1.0,
-        &host_metrics,
-        &surface,
-    )
-    .await
-    .expect_err("no surface");
-    assert!(error.to_string().contains("the view is gone"), "{error}");
-    assert!(script.params("Page.captureScreenshot").is_empty());
-    let calls: Vec<String> = surface.calls().into_iter().map(|call| call.0).collect();
-    assert_eq!(calls, ["fit 4001", "restore"]);
-    let overrides = script.params("Emulation.setDeviceMetricsOverride");
-    assert_eq!(overrides.last(), Some(&target(852).metrics));
-}
-
-#[tokio::test]
-async fn a_grid_views_capture_has_a_fixed_surface() {
-    // A grid view is a window: it paints the whole emulated page, nothing is resized.
-    let surface = FixedSurface;
-    surface.fit(4001.0).await.expect("nothing to do");
-    surface.restore().await;
 }

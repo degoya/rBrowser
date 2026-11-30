@@ -11,6 +11,7 @@ import { useNetwork } from './store';
 const net = useNetwork();
 const ep = net.endpoints;
 const t = net.panel.t;
+const locale = net.locale;
 
 const endpoint = computed(() => ep.endpoint.value);
 const findings = computed(() => (endpoint.value ? ep.findingsOf(endpoint.value.key) : []));
@@ -61,9 +62,9 @@ const SEVERITY = { info: 'info', warning: 'warning', error: 'error' } as const;
       >
         <template #view-cell="{ row }">{{ ep.label(row.original.view) }}</template>
         <template #calls-cell="{ row }">{{ row.original.calls }}</template>
-        <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median) }}</template>
-        <template #p95-cell="{ row }">{{ duration(row.original.durationMs?.p95) }}</template>
-        <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95) }}</template>
+        <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median, locale) }}</template>
+        <template #p95-cell="{ row }">{{ duration(row.original.durationMs?.p95, locale) }}</template>
+        <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95, locale) }}</template>
       </UTable>
     </section>
 
@@ -72,11 +73,11 @@ const SEVERITY = { info: 'info', warning: 'warning', error: 'error' } as const;
       <dd id="endpoint-statuses" class="tabular-nums">{{ statusMix(endpoint.statuses, t('endpoints.failed')) }}</dd>
       <template v-if="endpoint.transferred">
         <dt class="text-muted">{{ t('endpoints.transferred') }}</dt>
-        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.transferred.total), median: size(endpoint.transferred.median) }) }}</dd>
+        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.transferred.total, locale), median: size(endpoint.transferred.median, locale) }) }}</dd>
       </template>
       <template v-if="endpoint.decoded">
         <dt class="text-muted">{{ t('endpoints.decoded') }}</dt>
-        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.decoded.total), median: size(endpoint.decoded.median) }) }}</dd>
+        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.decoded.total, locale), median: size(endpoint.decoded.median, locale) }) }}</dd>
       </template>
       <dt class="text-muted">{{ t('endpoints.caching') }}</dt>
       <dd id="endpoint-caching" class="flex flex-col">

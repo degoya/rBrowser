@@ -5,6 +5,7 @@
 
 import type { NotificationLevel } from '../ipc/protocol';
 import { STATUS_ICONS } from './icons';
+import { formatDate } from '../i18n/intl';
 
 /** Every level, the most urgent first (the history's filter). */
 export const LEVELS: readonly NotificationLevel[] = ['error', 'warning', 'info', 'success'];
@@ -44,16 +45,11 @@ export function fades(level: NotificationLevel): boolean {
   return level === 'info' || level === 'success';
 }
 
-const TIME = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-});
+const TIME: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
 
-/** `at` (ms since the Unix epoch) as the local time of day, `09:05:07`. */
-export function formatTime(at: number): string {
-  return TIME.format(new Date(at));
+/** `at` (ms since the Unix epoch) as the local time of day in `locale` (the UI language), `09:05:07`. */
+export function formatTime(at: number, locale = 'en'): string {
+  return formatDate(at, locale, TIME);
 }
 
 /** One message as a copied line: time, level word and text, tab-separated. */

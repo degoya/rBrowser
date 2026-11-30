@@ -173,14 +173,20 @@ pub async fn compare(
         core.notify(notice(
             NotificationLevel::Warning,
             SKIPPED_KEY,
-            &[("engines", names.join(", "))],
+            &[(
+                "engines",
+                rb_i18n::format_list(&names, rb_i18n::ListStyle::Unit),
+            )],
         ));
     }
     let names: Vec<&str> = engines.iter().map(|kind| engine_name(*kind)).collect();
     core.notify(notice(
         NotificationLevel::Info,
         STARTED_KEY,
-        &[("engines", names.join(", "))],
+        &[(
+            "engines",
+            rb_i18n::format_list(&names, rb_i18n::ListStyle::Unit),
+        )],
     ));
     let effective = plan::effective(
         &config.engine_compare,
@@ -242,18 +248,23 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
         let open = args.open.unwrap_or(true);
         let outcome = compare(&core, args, Caller::Person)
             .await
-            .map_err(|error| (error.code(), error.to_string()))
+            .map_err(|error| (error.code(), error.core_error()))
             .and_then(|summary| {
                 if open {
-                    open_report(&core, &summary)
-                        .map_err(|error| ("engine_compare.error.report", error))
+                    open_report(&core, &summary).map_err(|error| {
+                        (
+                            "engine_compare.error.report",
+                            crate::status::coded::of_text(&error),
+                        )
+                    })
                 } else {
                     Ok(())
                 }
             });
         if let Err((code, error)) = outcome {
             tracing::warn!(code, "an engine comparison did not complete");
-            let args = [("error", rb_diag::redact::redact_text(&error))];
+            let coded = crate::status::coded::redacted(error);
+            let args = coded.notice_args(rb_ipc::ErrorArg::Error);
             core.notify(notice(NotificationLevel::Error, FAILED_KEY, &args));
         }
     });

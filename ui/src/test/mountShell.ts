@@ -6,13 +6,18 @@ import { mount, type ComponentMountingOptions } from '@vue/test-utils';
 import type { Component } from 'vue';
 import { IpcClient } from '../ipc/client';
 import { createMockTransport, type MockOptions } from '../ipc/mockTransport';
-import { createShellI18n } from '../i18n';
+import { createShellI18n, setShellLocale } from '../i18n';
 import { createShell, SHELL_KEY } from '../state/shell';
 import { createTrust, TRUST_KEY } from '../trust/trust';
 
 export async function mountWithShell<C extends Component>(
   component: C,
-  options: { mock?: MockOptions; mount?: ComponentMountingOptions<C> } = {},
+  options: {
+    mock?: MockOptions;
+    mount?: ComponentMountingOptions<C>;
+    /** The UI language vue-i18n holds (`ui.language`); English when absent. */
+    locale?: string;
+  } = {},
 ) {
   const mock = createMockTransport(options.mock);
   const client = new IpcClient(mock);
@@ -25,11 +30,15 @@ export async function mountWithShell<C extends Component>(
     }),
   });
   await shell.start();
+  const i18n = createShellI18n();
+  if (options.locale !== undefined) {
+    setShellLocale(i18n.global, options.locale);
+  }
   const wrapper = mount(component, {
     ...options.mount,
     attachTo: document.body,
     global: {
-      plugins: [ui, createShellI18n()],
+      plugins: [ui, i18n],
       provide: { [SHELL_KEY]: shell, [TRUST_KEY]: createTrust(client) },
     },
   } as ComponentMountingOptions<C>);

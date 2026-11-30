@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): the tooltip's contrast, spacing, box and content lines are whole messages
+  with placeholders (`tooltip.contrastValue`, `tooltip.spacing`, `tooltip.boxSides`,
+  `tooltip.contentSize`) instead of labels put together with values.
 - Fixed (RB-090-64): the locked tooltip's copy button took the focus under rBrowser's
   aria-hidden layer host, and Chrome warned "Blocked aria-hidden" in the page's console. The
   tooltip's layer is now interactive, a `dialog` named "Peek".

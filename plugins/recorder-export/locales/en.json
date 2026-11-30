@@ -3,7 +3,8 @@
     "recorder-export": {
       "errors": {
         "bad_recording": "This is not a recording the exporter can read: {reason}",
-        "step": "Step {step} cannot be exported: {reason}",
+        "step_no_selector": "Step {step} cannot be exported: its element has no selector Playwright can use.",
+        "step_secret_placeholder": "Step {step} cannot be exported: its secret fill names no secret placeholder.",
         "too_large": "The exported file would be larger than 8 MiB.",
         "version": "Recordings of format version {version} cannot be exported; this exporter reads version 1."
       },

@@ -10,6 +10,7 @@ import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import USelect from '@nuxt/ui/components/Select.vue';
 import type { IpcClient } from '../ipc/client';
+import { errorArgs } from '../ipc/coreError';
 import { commandFailureKey } from './wizard';
 
 const props = defineProps<{ client: IpcClient }>();
@@ -42,7 +43,7 @@ async function open(): Promise<void> {
     const report =
       key !== null && te(key)
         ? { messageKey: key }
-        : { messageKey: 'analyzer.wizard.no_project.failed', args: { message } };
+        : { messageKey: 'analyzer.wizard.no_project.failed', args: errorArgs('message', error) };
     await props.client.request({ type: 'reportStatus', level: 'error', ...report }).catch(() => undefined);
   }
 }

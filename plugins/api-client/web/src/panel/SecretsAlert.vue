@@ -5,13 +5,14 @@
 // RB_SECRET_<NAME> variable of the machine is the other way; a private value comes first. Save and
 // Enter keep it - no form element, which the frame's sandbox blocks (RB-096-13).
 import { computed, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import PanelForm from '../../../../web-common/panel-ui/src/components/PanelForm.vue';
 import VariablesText from './VariablesText.vue';
 
 const props = defineProps<{ missing: string[]; environment: string | undefined }>();
 const emit = defineEmits<{ set: [name: string, value: string, environment: string | null] }>();
 const t = usePanel().t;
+const fmt = useLocaleFormat();
 
 /** Every environment as a select item: an item's value cannot be empty. */
 const EVERY = '/';
@@ -38,7 +39,7 @@ function save(): void {
 </script>
 
 <template>
-  <UAlert v-if="missing.length > 0" id="secrets-missing" color="warning" variant="subtle" icon="i-lucide-lock-open" :title="t('panel.secretValue.title', { names: missing.join(', ') })">
+  <UAlert v-if="missing.length > 0" id="secrets-missing" color="warning" variant="subtle" icon="i-lucide-lock-open" :title="t('panel.secretValue.title', { names: fmt.list(missing, 'unit') })">
     <template #description>
       <div class="flex flex-col gap-1.5">
         <p class="text-xs">

@@ -12,6 +12,9 @@
 #     terminal finds it before the GUI rbrowser.exe, waits for a command and shows its output;
 #   - rbrowser-updater.exe (crates/rb-update, RB-090-14): the app starts a copy of it to switch
 #     the program folder to a verified update;
+#   - rbrowser-mcp.exe (crates/rb-mcp-bridge, RB-099-40): the stdio MCP bridge without CEF; the
+#     app copies it to the local folder, and MCP clients start that copy, so a client's session
+#     never holds the program folder;
 #   - crash_reporter.cfg (Crashpad keeps dumps local, no upload; rb_diag::crash_reporter_cfg);
 #   - node\node.exe and node\LICENSE: the Node runtime of .nvmrc, its ZIP held to its SHA-256 pin;
 #   - sidecar\ (RB-040-03): dist\main.js and dist\flow-worker.js built from sidecar/, its
@@ -168,7 +171,7 @@ export CEF_PATH
 rb_cef_verify "$CEF_PATH" --if-present
 echo "==> building rBrowser (cargo ${build[*]}, CEF in $CEF_PATH)"
 CARGO_BUILD_JOBS="$JOBS" cargo "${build[@]}" --locked --profile "$profile" --target "$TARGET" \
-    -j "$JOBS" -p rbrowser -p rbrowser-cli -p rb-update
+    -j "$JOBS" -p rbrowser -p rbrowser-cli -p rb-update -p rb-mcp-bridge
 rb_cef_verify "$CEF_PATH"
 echo "==> building rbrowser-wsl ($RB_WSL_TARGET, static)"
 wsl_helper="$(rb_wsl_helper_build "$profile" "$JOBS")"
@@ -184,6 +187,9 @@ rb_trim_locales "$STAGE/locales"
 rb_stage_console "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$STAGE"
 # The updater beside rbrowser.exe: the app starts a copy of it to install an update (RB-090-14).
 rb_stage_updater "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$STAGE"
+# The MCP bridge without CEF beside rbrowser.exe: the app copies it out of the program folder
+# (RB-099-40).
+rb_stage_mcp_bridge "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$STAGE" .exe
 # The WSL helper beside rbrowser.exe: the app starts it from there through /mnt/<drive>/.
 rb_stage_wsl_helper "$wsl_helper" "$STAGE"
 # A test package's line tables are in the PDB (Cargo.toml, [profile.release-test]); beside the DLL

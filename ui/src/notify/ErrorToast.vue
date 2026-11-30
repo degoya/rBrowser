@@ -8,6 +8,7 @@
 // floats its toasts in a viewport of their own, which a 44 px strip would cut off.
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from './errorText';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import { useShell } from '../state/shell';
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<{ subscribe?: Subscribe; now?: () => numb
 });
 const shell = useShell();
 const { t } = useI18n();
+const { localArgs } = useErrorText();
 
 // Shallow: a button's message holds JSON, too deep for Vue's type unwrapping (TS2589).
 const toast = shallowRef<ToastModel | null>(null);
@@ -33,7 +35,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let held = false;
 
 const look = levelOf('error');
-const text = computed(() => (toast.value === null ? '' : t(toast.value.messageKey, toast.value.args)));
+const text = computed(() => (toast.value === null ? '' : t(toast.value.messageKey, localArgs(toast.value.args))));
 
 function stopTimer(): void {
   if (timer !== undefined) {

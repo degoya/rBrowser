@@ -11,6 +11,7 @@
 // a tooltip names the command's shortcut.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UIcon from '@nuxt/ui/components/Icon.vue';
 import type { ActivityBarPosition } from '../ipc/activity';
@@ -22,14 +23,16 @@ import { useActivities } from './store';
 const props = defineProps<{ place: ActivityBarPosition }>();
 const shell = useShell();
 const store = useActivities();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
 onMounted(() => shell.loadCommands());
 
 const views = computed(() =>
   store
     .drawn(props.place)
-    .map((activity) => entryView(activity, store.data(), t))
+    .map((activity) => entryView(activity, { ...store.data(), locale: locale.value }, t))
     .filter((view): view is EntryView => view !== null),
 );
 
@@ -38,7 +41,7 @@ const views = computed(() =>
 // page the bar is granted to speaks (`null` elsewhere), and it says idle only after something ran.
 const names = computed(() =>
   store.granted.value === props.place
-    ? views.value.map((view) => t(`shell.activity.name.${view.activity}`)).join(', ')
+    ? joinList(views.value.map((view) => t(`shell.activity.name.${view.activity}`)))
     : null,
 );
 const announcement = ref('');

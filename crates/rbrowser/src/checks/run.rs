@@ -66,13 +66,27 @@ pub fn engine_target(target: CheckTarget) -> Target {
 }
 
 /// What the runner knows of a view: its id, its breakpoint and its page - an `http(s)` one
-/// only, so a blank or internal page is no URL to check.
+/// only, so a blank or internal page is no URL to check -, without the user info of its
+/// address, which would reach every finding, the run's file and its exports (RB-099-45).
 pub fn run_view(info: &ViewInfo) -> RunView {
-    let web = info.url.starts_with("https://") || info.url.starts_with("http://");
+    let page = rb_util::url::without_user_info(&info.url);
+    let web = page.starts_with("https://") || page.starts_with("http://");
     RunView {
         id: info.id.0,
         breakpoint: info.breakpoint.clone(),
-        url: web.then(|| info.url.clone()),
+        url: web.then(|| page.clone()),
+        page: (!page.is_empty()).then_some(page),
+    }
+}
+
+/// Why `checks_run`'s arguments were refused, for the person or the agent that sent them: a
+/// page with user info in words that name the environment's Basic auth, never the address
+/// (RB-099-45); every other refusal as its code.
+pub fn refusal(failure: &Failure) -> String {
+    if failure.code() == Some(rb_plugin_types::codes::URL_CREDENTIALS) {
+        crate::plugins::commands::host_failure_message(failure)
+    } else {
+        failure.to_string()
     }
 }
 
@@ -114,6 +128,10 @@ struct Fed(LoadedPlugin);
 impl CheckSource for Fed {
     fn plugin_id(&self) -> &str {
         &self.0.manifest().id
+    }
+
+    fn follows_url(&self) -> bool {
+        self.0.manifest().follows_url
     }
 
     async fn describe(&self) -> Result<Vec<RuleInfo>, Failure> {

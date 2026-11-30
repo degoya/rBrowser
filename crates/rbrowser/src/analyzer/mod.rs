@@ -147,9 +147,7 @@ pub fn ipc(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Fai
 
 /// Runs `work` off the UI thread; a failure becomes a notification.
 fn in_background(core: &Core, work: Work) -> Result<(), Failure> {
-    let core = core
-        .arc()
-        .ok_or_else(|| (IpcErrorCode::Internal, "the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::ipc::window_closed)?;
     let runtime = core.runtime().clone();
     std::thread::Builder::new()
         .name("rb-analyzer".to_owned())

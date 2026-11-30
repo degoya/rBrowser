@@ -56,6 +56,12 @@ pub const PROBE_URL_DENIED: &str = "plugins.error.probe_url_denied";
 pub const HTTP_FAILED: &str = "plugins.error.http_failed";
 /// No backend is wired for the service (views, CDP, sidecar) in this process.
 pub const NOT_AVAILABLE: &str = "plugins.error.not_available";
+/// A check that reads only the pages the views show, asked for another page (`checks_run`'s
+/// `url`, RB-099-43); `url` names it. A [`crate::Failure::url_unchecked`] reason.
+pub const URL_VIEW_ONLY: &str = "plugins.error.url_view_only";
+/// `checks_run`'s `url` with user info (`https://user:password@host/`): refused, the environment's
+/// Basic auth is the way (RB-099-45). No parameter - the address is never named.
+pub const URL_CREDENTIALS: &str = "plugins.error.url_credentials";
 /// A command or tool the plugin does not declare; `name` names it.
 pub const UNKNOWN_CONTRIBUTION: &str = "plugins.error.unknown_contribution";
 
@@ -122,6 +128,7 @@ pub const ALL: &[&str] = &[
     PROBE_URL_DENIED,
     HTTP_FAILED,
     NOT_AVAILABLE,
+    URL_CREDENTIALS,
     UNKNOWN_CONTRIBUTION,
     INVALID,
     UNSIGNED,

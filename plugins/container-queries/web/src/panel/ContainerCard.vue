@@ -4,12 +4,22 @@
 // there, a width to try (the keyboard's way to the overlay's drag handle) and the reset of a
 // width rBrowser set - and the breakpoints that switch it.
 import { computed } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { type Analysis, type Container, type ContainerView, conditionText, nextText, sizeText, switchRows } from './model';
 
 const props = defineProps<{ container: Container; analysis: Analysis; busy: boolean }>();
 const emit = defineEmits<{ reset: [view: number]; resize: [view: number, width: number] }>();
 const { t } = usePanel();
+const fmt = useLocaleFormat();
+
+/** A switch between two views as one sentence (RB-110-19): what it gains, loses, or both. */
+function switchText(entry: { from: string; to: string; gained: string[]; lost: string[] }): string {
+  const gained = fmt.list(entry.gained, 'unit');
+  const lost = fmt.list(entry.lost, 'unit');
+  if (entry.gained.length > 0 && entry.lost.length > 0) return t('panel.switch_both', { from: entry.from, to: entry.to, gained, lost });
+  if (entry.gained.length > 0) return t('panel.switch_gains', { from: entry.from, to: entry.to, conditions: gained });
+  return t('panel.switch_loses', { from: entry.from, to: entry.to, conditions: lost });
+}
 
 const rows = computed(() => props.container.views);
 const hasNext = computed(() => rows.value.some((view) => nextText(view.inline) || nextText(view.block)));
@@ -85,9 +95,7 @@ const next = (view: ContainerView): string =>
     </UTable>
     <ul v-if="switches.length > 0" class="flex flex-col gap-0.5 text-xs text-muted" data-switches>
       <li v-for="entry in switches" :key="`${entry.from}-${entry.to}`">
-        {{ t('panel.switch', { from: entry.from, to: entry.to }) }}
-        <span v-if="entry.gained.length > 0">{{ t('panel.gains', { conditions: entry.gained.join(', ') }) }}</span>
-        <span v-if="entry.lost.length > 0">{{ t('panel.loses', { conditions: entry.lost.join(', ') }) }}</span>
+        {{ switchText(entry) }}
       </li>
     </ul>
   </section>

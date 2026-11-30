@@ -2,6 +2,7 @@
 // section 5): shell -> core through CEF's message router (`window.cefQuery`), core -> shell as the
 // `rb-ipc` CustomEvent on `window`.
 
+import { parseCoreError, type CoreErrorInfo } from './coreError';
 import { EVENT_NAME, IpcErrorCode, type CoreToShell, type ShellToCore } from './protocol';
 
 /** What `window.cefQuery` takes (CEF's message router, `CefMessageRouterRendererSide`). */
@@ -32,14 +33,19 @@ export interface Transport {
   subscribe(listener: (message: CoreToShell) => void): () => void;
 }
 
-/** A request the core refused or did not answer; `code` is an `IpcErrorCode`. */
+/** A request the core refused or did not answer; `code` is an `IpcErrorCode`. `message` is the
+ * English text; `coded` the sentence's key and parameters when the core sent them (RB-110-19), a
+ * coded failure message taken apart. */
 export class IpcError extends Error {
   readonly code: number;
+  readonly coded: CoreErrorInfo | null;
 
-  constructor(code: number, message: string) {
-    super(message);
+  constructor(code: number, message: string, coded?: Omit<CoreErrorInfo, 'message'>) {
+    const parsed = coded === undefined ? parseCoreError(message) : { ...coded, message };
+    super(parsed?.message ?? message);
     this.name = 'IpcError';
     this.code = code;
+    this.coded = parsed;
   }
 }
 
@@ -49,6 +55,10 @@ export interface CefTransportOptions {
 }
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
+
+/** The codes of the transport's own failures (`locales/en.json`, `errors.ipc.*`). */
+const TIMEOUT = 'errors.ipc.timeout';
+const INVALID_ANSWER = 'errors.ipc.invalid_answer';
 
 export function hasCefQuery(target: EventTarget): target is CefWindow {
   return typeof (target as Partial<CefWindow>).cefQuery === 'function';
@@ -72,10 +82,13 @@ export function parseResponse(response: string): CoreToShell {
   try {
     value = JSON.parse(response);
   } catch {
-    throw new IpcError(IpcErrorCode.Internal, 'the core answered with invalid JSON');
+    throw new IpcError(IpcErrorCode.Internal, 'the core answered with invalid JSON', { code: INVALID_ANSWER, params: {} });
   }
   if (!isCoreMessage(value)) {
-    throw new IpcError(IpcErrorCode.Internal, 'the core answered with something not a message');
+    throw new IpcError(IpcErrorCode.Internal, 'the core answered with something not a message', {
+      code: INVALID_ANSWER,
+      params: {},
+    });
   }
   return value;
 }
@@ -112,7 +125,12 @@ export function createCefTransport(win: CefWindow, options: CefTransportOptions 
         const timer = setTimeout(() => {
           settle(() => {
             win.cefQueryCancel?.(id);
-            reject(new IpcError(IpcErrorCode.Internal, `no answer to ${message.type} in ${timeoutMs} ms`));
+            reject(
+              new IpcError(IpcErrorCode.Internal, `no answer to ${message.type} in ${timeoutMs} ms`, {
+                code: TIMEOUT,
+                params: { request: message.type, ms: String(timeoutMs) },
+              }),
+            );
           });
         }, timeoutMs);
         const id = win.cefQuery({

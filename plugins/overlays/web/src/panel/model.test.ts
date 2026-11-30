@@ -3,7 +3,7 @@ import { format } from '../../../../web-common/panel-ui/src/format';
 import { GROUPS, isOn, selectorOf, setArgs, type Text, toggleKey, TOGGLES, Views } from './model';
 
 const strings: Record<string, string> = {
-  'plugin.overlays.panel.view': 'View {view}',
+  'plugin.overlays.panel.view_line': 'View {view}: {details}',
   'plugin.overlays.panel.matches': '{current} of {count} matches',
   'plugin.overlays.panel.invalid': 'Not a valid selector',
   'plugin.overlays.panel.scroll': 'scrolls {px} px: {causes}',

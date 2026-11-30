@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
 import type { NativeMenuRow, ShellToCore } from '../ipc/protocol';
 import { sampleState } from '../ipc/mockState';
+import { PSEUDO_LOCALE } from '../i18n/format';
 import { ADDRESS_MIN, GAP, ICON_WIDTH, PADDING } from '../toolbar/fit';
 import ShellToolbar from '../toolbar/ShellToolbar.vue';
 import { mountWithShell, settle } from './mountShell';
@@ -34,6 +35,17 @@ const WIDTHS: Record<string, number> = {
   portal: 32,
 };
 let windowWidth = 0;
+/**
+ * How much longer a group's text is than in English: 1, or the pseudo-locale's 40 % (RB-110-19)
+ * for a group that shows text - its icons stay as wide.
+ */
+let textGrowth = 1;
+/** The pseudo-locale's texts are at least 40 % longer (`docs/i18n.md`). */
+export const PSEUDO_GROWTH = 1.4;
+
+function grown(element: HTMLElement, width: number): number {
+  return (element.textContent ?? '').trim() === '' ? width : Math.ceil(width * textGrowth);
+}
 
 const original = {
   offsetWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'),
@@ -51,14 +63,14 @@ export function useToolbarLayout(): void {
       configurable: true,
       get(this: HTMLElement) {
         if (this.dataset.pulldown !== undefined) {
-          return this.closest('[data-state="compact"]') === null ? PULLDOWN : ICON_WIDTH;
+          return this.closest('[data-state="compact"]') === null ? grown(this, PULLDOWN) : ICON_WIDTH;
         }
         const id = this.dataset.toolbarGroup;
         if (id === undefined || this.childElementCount === 0) {
           return 0;
         }
         const full = WIDTHS[id] ?? 0;
-        return this.dataset.state === 'compact' ? full - (PULLDOWN - ICON_WIDTH) : full;
+        return this.dataset.state === 'compact' ? full - (PULLDOWN - ICON_WIDTH) : grown(this, full);
       },
     });
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
@@ -90,15 +102,21 @@ export async function setup(
   width: number,
   settings: Record<string, unknown> = {},
   change: (state: ReturnType<typeof sampleState>) => void = () => undefined,
+  /** The UI language; under the pseudo-locale every group with text is 40 % wider. */
+  locale?: string,
 ) {
   windowWidth = width;
+  textGrowth = locale === PSEUDO_LOCALE ? PSEUDO_GROWTH : 1;
   const state = sampleState();
   change(state);
   // The canvas minimap at the toolbar's end.
   state.layout.modes = {
     canvas: { position: 'end', items: [], viewport: { x: 0, y: 0, width: 1000, height: 800 } },
   };
-  const mounted = await mountWithShell(ShellToolbar, { mock: { state, settings } });
+  const mounted = await mountWithShell(ShellToolbar, {
+    mock: { state, settings },
+    ...(locale === undefined ? {} : { locale }),
+  });
   current = mounted.wrapper;
   sent = mounted.mock.sent;
   await settle();

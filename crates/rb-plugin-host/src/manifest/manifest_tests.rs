@@ -243,3 +243,22 @@ fn a_panel_icon_is_an_optional_lucide_name_never_a_url_or_markup() {
         assert!(error.starts_with("panels.main.icon"), "{bad}: {error}");
     }
 }
+
+#[test]
+fn only_a_check_plugin_declares_that_it_follows_url() {
+    // RB-099-44: without the key the runner skips a job asking for another page than the view's.
+    let check = ManifestBuilder::default().kinds(&["check-plugin"]);
+    let plain = parse_manifest(text(&check).as_bytes()).expect("valid");
+    assert!(!plain.follows_url, "off unless declared");
+    let follows =
+        parse_manifest(with_top_level(&check, "follows_url = true").as_bytes()).expect("valid");
+    assert!(follows.follows_url);
+    let feature = ManifestBuilder::default();
+    assert!(parse_manifest(with_top_level(&feature, "follows_url = false").as_bytes()).is_ok());
+    let error = parse_manifest(with_top_level(&feature, "follows_url = true").as_bytes())
+        .expect_err("a feature plugin runs no checks")
+        .to_string();
+    assert!(error.starts_with("follows_url"), "{error}");
+    let both = ManifestBuilder::default().kinds(&["feature-plugin", "check-plugin"]);
+    assert!(parse_manifest(with_top_level(&both, "follows_url = true").as_bytes()).is_ok());
+}

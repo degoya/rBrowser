@@ -261,34 +261,50 @@ pub fn failure_text(failure: &Failure) -> String {
     text
 }
 
-/// The failure of plugin `plugin` as a sentence for the status bar, the log and an MCP answer
-/// (RB-080-58): a `plugin.<plugin>.` code from that plugin's own catalogue, a host code
-/// ([`rb_plugin_types::codes::ALL`]) from the core's, its parameters filled in. Any other code -
-/// another plugin's, a core text that is no failure - is shown as [`failure_text`], so a plugin
-/// never speaks with another's voice; a code without a text is logged once.
+/// The failure of plugin `plugin` as an English sentence for the log, a command's error and an
+/// MCP answer (RB-080-58; MCP answers stay English, RB-110-19): a `plugin.<plugin>.` code from
+/// that plugin's own catalogue, a host code ([`rb_plugin_types::codes::ALL`]) from the core's,
+/// its parameters filled in. Any other code - another plugin's, a core text that is no failure -
+/// is shown as [`failure_text`], so a plugin never speaks with another's voice; a code without a
+/// text is logged once.
 #[must_use]
 pub fn failure_message(plugin: &str, failure: &Failure) -> String {
+    failure_message_in(rb_i18n::DEFAULT_LOCALE, plugin, failure)
+}
+
+/// [`failure_message`] in the UI language - for a text only a person reads (a notice).
+#[must_use]
+pub fn local_failure_message(plugin: &str, failure: &Failure) -> String {
+    failure_message_in(rb_i18n::locale(), plugin, failure)
+}
+
+fn failure_message_in(locale: &str, plugin: &str, failure: &Failure) -> String {
     let code = failure.code().unwrap_or(codes::HOST_FAILED);
     let own = code
         .strip_prefix("plugin.")
         .and_then(|rest| rest.strip_prefix(plugin))
         .is_some_and(|rest| rest.starts_with('.'));
     if own && let Some(text) = rb_i18n::plugin_text(plugin, code) {
-        return rb_i18n::format_message(&text, &params(failure));
+        return rb_i18n::format_message_in(locale, &text, &pairs(&params(locale, failure)));
     }
     if !own {
-        return host_failure_message(failure);
+        return host_failure_message_in(locale, failure);
     }
     no_text(failure)
 }
 
-/// A failure of the host itself (a plugin's load, a host service) as a sentence: only the host
-/// codes ([`rb_plugin_types::codes::ALL`]) read from the core catalogue.
+/// A failure of the host itself (a plugin's load, a host service) as an English sentence (the
+/// plugin list is also MCP's): only the host codes ([`rb_plugin_types::codes::ALL`]) read from
+/// the core catalogue.
 #[must_use]
 pub fn host_failure_message(failure: &Failure) -> String {
+    host_failure_message_in(rb_i18n::DEFAULT_LOCALE, failure)
+}
+
+fn host_failure_message_in(locale: &str, failure: &Failure) -> String {
     let code = failure.code().unwrap_or(codes::HOST_FAILED);
     if codes::ALL.contains(&code) {
-        let text = rb_i18n::t_with(code, &params(failure));
+        let text = rb_i18n::t_with_in(locale, code, &pairs(&params(locale, failure)));
         if text != code {
             return text;
         }
@@ -296,11 +312,33 @@ pub fn host_failure_message(failure: &Failure) -> String {
     no_text(failure)
 }
 
-fn params(failure: &Failure) -> Vec<(&str, &str)> {
+/// The failure's parameters for its sentence in `locale`. A `<name>@code` beside `<name>`
+/// (RB-110-19) makes `<name>` that code's sentence - only a failure's code (`errors.*`, a host
+/// code), so a plugin borrows no other core text - the plain value staying the fallback; the
+/// coded forms themselves are dropped.
+fn params(locale: &str, failure: &Failure) -> Vec<(String, String)> {
     failure
         .params
         .iter()
-        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .filter(|(name, _)| !name.ends_with(rb_ipc::CODED_ARG_SUFFIX))
+        .map(|(name, value)| {
+            let text = rb_ipc::coded_arg(&failure.params, name)
+                .filter(|coded| {
+                    coded.code.starts_with("errors.") || codes::ALL.contains(&coded.code.as_str())
+                })
+                .map_or_else(
+                    || value.clone(),
+                    |coded| crate::status::coded::text_in(locale, &coded),
+                );
+            (name.clone(), text)
+        })
+        .collect()
+}
+
+fn pairs(params: &[(String, String)]) -> Vec<(&str, &str)> {
+    params
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect()
 }
 

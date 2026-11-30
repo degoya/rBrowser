@@ -13,7 +13,7 @@ import { labelOf, percentOf, problemsOf, shownBreakpoints, shownPages, type Gall
 
 const props = defineProps<{ run: SitemapGalleryPage; filter: GalleryFilter }>();
 const emit = defineEmits<{ open: [shot: ShotRef] }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const breakpoints = computed(() => shownBreakpoints(props.run, props.filter));
 const rows = computed(() => shownPages(props.run, props.filter));
@@ -75,7 +75,7 @@ function shotOf(shots: Record<string, GalleryShot>, name: string): GalleryShot |
                 {{
                   t('sitemap.galleryPage.compare', {
                     status: shotOf(page.shots, bp.name)?.compare?.status ?? '',
-                    percent: percentOf(shotOf(page.shots, bp.name)?.compare?.ratio ?? 0),
+                    percent: percentOf(shotOf(page.shots, bp.name)?.compare?.ratio ?? 0, locale),
                   })
                 }}
               </UBadge>

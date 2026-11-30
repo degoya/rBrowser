@@ -244,3 +244,33 @@ fn the_check_reports_js_errors_with_the_right_views() {
     };
     assert!(Console.run(&mut host, &empty).expect("runs").is_empty());
 }
+
+fn asking(asked: &str) -> CheckContext {
+    CheckContext {
+        view: Some(1),
+        url: Some(asked.to_owned()),
+        rules: vec![findings::JS_ERROR.to_owned()],
+        args: CheckContext::args_asking(
+            &fixture_args(json!({})).to_string(),
+            Some(asked),
+            Some("https://site.test/a"),
+        ),
+    }
+}
+
+#[test]
+fn the_check_skips_another_page_asked_for() {
+    let skip = Console
+        .run(&mut host(), &asking("https://site.test/b"))
+        .expect_err("another page");
+    assert!(skip.skips_url(), "the runner shows it skipped");
+    assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+}
+
+#[test]
+fn the_check_reads_the_views_own_page_asked_for() {
+    let found = Console
+        .run(&mut host(), &asking("https://site.test/a#top"))
+        .expect("runs");
+    assert_eq!(found.iter().map(|f| f.view).collect::<Vec<_>>(), [Some(1)]);
+}

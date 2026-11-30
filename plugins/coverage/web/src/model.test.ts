@@ -2,7 +2,7 @@
 // the views not measured, once; the type by content; the used parts over the views and the source
 // cut into used and unused pieces.
 import { describe, expect, it } from 'vitest';
-import { type CoverageSummary, bytes, contentKind, differs, filterRows, pieces, rows, shortName, totals, unmeasured, usedAnywhere, windowRanges } from './panel/model';
+import { type CoverageSummary, bytes, contentKind, differs, filterRows, percent, pieces, rows, shortName, totals, unmeasured, usedAnywhere, windowRanges } from './panel/model';
 
 const SUMMARY: CoverageSummary = {
   mode: 'load',
@@ -63,6 +63,12 @@ describe('the coverage model', () => {
     expect(totals(filterRows(all, 'js', ''))).toEqual({ unused: 10, total: 100, percent: 10 });
     expect(bytes(512)).toBe('512 B');
     expect(bytes(3000)).toBe('2.9 KB');
+    // RB-110-19: in the panel's language.
+    expect(bytes(3000, 'de')).toBe('2,9 KB');
+    expect(bytes(1536 * 1024, 'fr')).toBe('1,5 MB');
+    expect(percent(4.25)).toBe('4.3');
+    expect(percent(4.25, 'de')).toBe('4,3');
+    expect(percent(42.4, 'de')).toBe('42');
   });
 
   it('merges the used segments of every view', () => {

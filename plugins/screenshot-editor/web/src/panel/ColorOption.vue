@@ -17,7 +17,7 @@ function pick(value: string | undefined): void {
 
 <template>
   <UPopover :content="{ side: 'bottom', align: 'start' }">
-    <UButton id="color" color="neutral" variant="outline" size="sm" :aria-label="`${t('panel.color')}: ${color}`" :data-value="color">
+    <UButton id="color" color="neutral" variant="outline" size="sm" :aria-label="t('panel.color_value', { color })" :data-value="color">
       <span class="size-4 rounded-sm border border-default" :style="{ backgroundColor: color }" />
     </UButton>
     <template #content>

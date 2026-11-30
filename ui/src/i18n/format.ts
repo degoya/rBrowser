@@ -7,6 +7,9 @@
 // the loader refuse it long before it ships.
 
 import type { MessageCompiler, MessageContext } from 'vue-i18n';
+import { PSEUDO_LOCALE, formatDecimal, pluralRules } from './intl';
+
+export { PSEUDO_LOCALE } from './intl';
 
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 
@@ -215,15 +218,23 @@ export function validateMessage(message: string): string | null {
   }
 }
 
+/** A decimal number as text: an optional minus, digits, optional visible fraction digits. */
+const DECIMAL = /^-?[0-9]+(?:\.([0-9]+))?$/;
+
 /**
- * The plural category of `value` in English (phase 1 has no other language): `one` for the
- * integer 1 (also `-1`, `01`), `other` for everything else, `1.0` included - CLDR counts the
- * visible fraction digits.
+ * The plural category of `value` (the argument as text) in `locale`, by CLDR through
+ * `Intl.PluralRules` - French `one` for 0 and 1.5, French and Spanish `many` for a million. The
+ * visible fraction digits count (`1.0` is `other` in English); anything but a decimal number is
+ * `other`; the pseudo-locale counts as English. rb-i18n's table gives the same categories.
  */
-export function pluralCategory(value: string): PluralCategory {
+export function pluralCategory(value: string, locale = 'en'): PluralCategory {
   const trimmed = value.trim();
-  const digits = trimmed.startsWith('-') ? trimmed.slice(1) : trimmed;
-  return /^[0-9]+$/.test(digits) && /^0*1$/.test(digits) ? 'one' : 'other';
+  const decimal = DECIMAL.exec(trimmed);
+  if (decimal === null) {
+    return 'other';
+  }
+  const fractionDigits = decimal[1]?.length ?? 0;
+  return pluralRules(locale, fractionDigits).select(Math.abs(Number(trimmed))) as PluralCategory;
 }
 
 /** `value` as a number the way Rust's `str::parse::<f64>` reads it, or `null`. */
@@ -234,15 +245,15 @@ function parseNumber(value: string): number | null {
     : null;
 }
 
-/** The branch for `value`: an exact `=n` first, then its category, then `other`. */
-function select(branches: Branch[], value: string): Part[] | undefined {
+/** The branch for `value`: an exact `=n` first, then its category in `locale`, then `other`. */
+function select(branches: Branch[], value: string, locale: string): Part[] | undefined {
   const number = parseNumber(value);
   const exact = branches.find(
     (b) => b.selector.kind === 'exact' && number !== null && Number(b.selector.value) === number,
   );
   const by = (wanted: PluralCategory) =>
     branches.find((b) => b.selector.kind === 'category' && b.selector.value === wanted);
-  return (exact ?? by(pluralCategory(value)) ?? by('other'))?.parts;
+  return (exact ?? by(pluralCategory(value, locale)) ?? by('other'))?.parts;
 }
 
 /** The accented look-alikes of the pseudo-locale `en-XA`. */
@@ -284,13 +295,19 @@ export function pseudoLocalize(text: string): string {
   return pad(accent(text));
 }
 
-/** The pseudo-locale for layout tests. */
-export const PSEUDO_LOCALE = 'en-XA';
-
 /** An argument value as text, or `undefined` when it is missing. */
 export type ArgLookup = (name: string) => string | undefined;
 
-function render(parts: Part[], arg: ArgLookup, pseudo: boolean, hash: string | null): string {
+/** A plural's `#`: the argument as `locale` writes the number (`1,234`, `1.234`), its visible
+ * fraction digits kept; anything but a decimal number as given. rb-i18n writes the same. */
+function hashText(value: string, locale: string): string {
+  const trimmed = value.trim();
+  const decimal = DECIMAL.exec(trimmed);
+  return decimal === null ? value : formatDecimal(Number(trimmed), decimal[1]?.length ?? 0, locale);
+}
+
+function render(parts: Part[], arg: ArgLookup, locale: string, hash: string | null): string {
+  const pseudo = locale === PSEUDO_LOCALE;
   let out = '';
   for (const part of parts) {
     switch (part.kind) {
@@ -298,7 +315,7 @@ function render(parts: Part[], arg: ArgLookup, pseudo: boolean, hash: string | n
         out += pseudo ? accent(part.text) : part.text;
         break;
       case 'hash':
-        out += hash ?? '#';
+        out += hash === null ? '#' : hashText(hash, locale);
         break;
       case 'arg':
         out += arg(part.name) ?? part.source;
@@ -308,9 +325,9 @@ function render(parts: Part[], arg: ArgLookup, pseudo: boolean, hash: string | n
         if (value === undefined) {
           out += part.source;
         } else {
-          const branch = select(part.branches, value);
+          const branch = select(part.branches, value, locale);
           if (branch !== undefined) {
-            out += render(branch, arg, pseudo, value);
+            out += render(branch, arg, locale, value);
           }
         }
         break;
@@ -344,9 +361,8 @@ function formatWith(message: string, arg: ArgLookup, locale: string): string {
   if (parts === null) {
     return message;
   }
-  const pseudo = locale === PSEUDO_LOCALE;
-  const out = render(parts, arg, pseudo, null);
-  return pseudo ? pad(out) : out;
+  const out = render(parts, arg, locale, null);
+  return locale === PSEUDO_LOCALE ? pad(out) : out;
 }
 
 /** An argument as text (`String(value)`); `undefined` and `null` count as missing. */

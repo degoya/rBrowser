@@ -2,21 +2,24 @@
 //! load lazily (`loading="lazy"`, an `IntersectionObserver` or scroll-driven loader) are not
 //! there until the page has been scrolled to them, so a full page taken at once missed them.
 //! Before the shots, [`prepass`] walks the page to its end one viewport at a time ([`next_stop`]),
-//! so the page sees real scroll positions, goes back to where it was, and waits for the images
-//! still loading - all within [`DEADLINE`]. The capture measures the page again afterwards
-//! (content loaded on the way lengthens it) and plans its sections as before (RB-099-11). A
-//! deadline that runs out costs no screenshot: the capture is taken as it is and its PNG says so
-//! ([`Prepass::mark`], `imagesPending` in the answer).
+//! so the page sees real scroll positions, goes back to where it was, and lets it settle - a
+//! quiet page, its finite animations at their final look, the images and background images
+//! still loading waited for (RB-099-31) - all within [`DEADLINE`]. The capture measures the page
+//! afterwards, at the breakpoint's height (content loaded on the way lengthens it), and takes it
+//! section by section (`super::sections`, RB-099-41). A deadline that runs out costs no
+//! screenshot: the capture is taken as it is and its PNG says so ([`Prepass::mark`],
+//! `imagesPending` in the answer).
 //!
 //! The walk is no input for the sync: every scroll of the pre-pass sets the sync agent's echo
-//! marker first ([`super::lazy_script::step`]), the way back one that holds over the shot
-//! ([`SHOT_MARKER_MS`]), so no other view follows. After the capture [`put_back`] scrolls the
-//! view to where it was once more (a viewport grown to the page's height leaves it at the top)
-//! with a short marker. The scripts run in the sync agent's world of the view when it has one,
-//! else - and when that world gives no position (its context went with a navigation) - in
+//! marker first ([`super::lazy_script::step`]), the way back and each section's scroll one that
+//! holds over the shot ([`SHOT_MARKER_MS`]), so no other view follows. After the capture
+//! [`put_back`] scrolls the view to where it was once more (the sections leave it at the page's
+//! end) with a short marker. The scripts run in the sync agent's world of the view when it has
+//! one, else - and when that world gives no position (its context went with a navigation) - in
 //! rBrowser's capture world ([`run`]); a pre-pass that cannot run at all marks the capture as
 //! well: its lazy images may be missing.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -25,10 +28,10 @@ use serde_json::{Value, json};
 use tokio::time::{Instant, timeout, timeout_at};
 
 use super::full_page::MAX_IMAGE_ROWS;
-use super::lazy_script;
+use super::{fixed_script, lazy_script};
 use crate::cdp::CdpRouter;
 
-/// The longest the pre-pass of one capture may take: the walk and the wait for the images.
+/// The longest the pre-pass of one capture may take: the walk and both settles (RB-099-31).
 pub const DEADLINE: Duration = Duration::from_secs(4);
 /// The most scroll stops of one walk.
 pub const MAX_STOPS: usize = 256;
@@ -36,8 +39,8 @@ pub const MAX_STOPS: usize = 256;
 pub const WALK_LIMIT: f64 = MAX_IMAGE_ROWS;
 /// The echo marker of one scroll of the walk, in ms.
 pub const STEP_MARKER_MS: u32 = 1000;
-/// The echo marker of the way back before the shot, in ms: it holds while the viewport grows to
-/// the page's height and back (the sync agent's longest).
+/// The echo marker of the way back before the shots and of each section's scroll, in ms: it
+/// holds over the shot and the metrics sent back after the last (the sync agent's longest).
 pub const SHOT_MARKER_MS: u32 = 10_000;
 /// The longest the way back may take, also past the deadline.
 const RETURN_TIMEOUT: Duration = Duration::from_secs(2);
@@ -68,8 +71,16 @@ pub trait LazyPage: Send + Sync {
     /// Sets the echo marker for `marker_ms`, scrolls to `to` (none: stays) and waits for the
     /// frames that follow; where the page is then.
     async fn step(&self, to: Option<Scroll>, marker_ms: u32) -> Result<Seen, EngineError>;
-    /// Waits at most `wait` for the images still loading; how many still are.
-    async fn images(&self, wait: Duration) -> Result<u32, EngineError>;
+    /// Within `wait`: waits for a quiet page, puts its finite animations at their final look
+    /// and waits for the images and background images still loading; how many still are
+    /// ([`lazy_script::settle`]).
+    async fn settle(&self, wait: Duration) -> Result<u32, EngineError>;
+    /// Hides the page's fixed and sticky elements for the sections after the first and keeps
+    /// what it changed (RB-099-41); how many ([`fixed_script::hide`]).
+    async fn hide_fixed(&self) -> Result<u32, EngineError>;
+    /// Puts back exactly what [`LazyPage::hide_fixed`] changed; how many
+    /// ([`fixed_script::show`]).
+    async fn show_fixed(&self) -> Result<u32, EngineError>;
 }
 
 /// What a pre-pass did.
@@ -114,7 +125,7 @@ pub fn next_stop(previous: Option<f64>, viewport: f64, height: f64) -> Option<f6
     }
 }
 
-/// Walks `page` to its end, back to where it was and waits for its images, within `deadline`.
+/// Walks `page` to its end, back to where it was and lets it settle, within `deadline`.
 pub async fn prepass(page: &dyn LazyPage, deadline: Duration) -> Prepass {
     let until = Instant::now() + deadline;
     let first = match timeout_at(until, page.step(None, STEP_MARKER_MS)).await {
@@ -164,15 +175,7 @@ pub async fn prepass(page: &dyn LazyPage, deadline: Duration) -> Prepass {
     // Back where it was, whatever the walk gave, with the marker held over the shot.
     back(page, start, SHOT_MARKER_MS).await;
     if !timed_out {
-        let wait = until.saturating_duration_since(Instant::now());
-        timed_out = match timeout(wait + RETURN_TIMEOUT, page.images(wait)).await {
-            Ok(Ok(pending)) => pending > 0,
-            Ok(Err(error)) => {
-                tracing::debug!(%error, "the images of the page were not waited for");
-                false
-            }
-            Err(_) => true,
-        };
+        timed_out = settle_again(page, until).await;
     }
     Prepass {
         start: Some(start),
@@ -180,19 +183,35 @@ pub async fn prepass(page: &dyn LazyPage, deadline: Duration) -> Prepass {
     }
 }
 
+/// Settles `page` after the walk's way back within what is left until `until` (none left: without
+/// a wait, so its animations still go to their final look; RB-099-31). True when images were
+/// still loading at the end, or the page did not answer in time; a page that cannot run the
+/// script is left as it is.
+pub async fn settle_again(page: &dyn LazyPage, until: Instant) -> bool {
+    let wait = until.saturating_duration_since(Instant::now());
+    match timeout(wait + RETURN_TIMEOUT, page.settle(wait)).await {
+        Ok(Ok(pending)) => pending > 0,
+        Ok(Err(error)) => {
+            tracing::debug!(%error, "the page was not settled");
+            false
+        }
+        Err(_) => true,
+    }
+}
+
 /// The pre-pass of the page of `session` within [`DEADLINE`]: in `agent`, the sync agent's world
 /// of the view (its session and context), else - or when that world gives no position, a stale
 /// context - in rBrowser's capture world. A pre-pass that ran in neither counts as images
 /// pending. The page it ran on, for [`put_back`].
-pub async fn run<'a>(
-    cdp: &'a CdpRouter,
+pub async fn run(
+    cdp: &Arc<CdpRouter>,
     session: &str,
     agent: Option<(String, i64)>,
-) -> (Option<CdpPage<'a>>, Prepass) {
+) -> (Option<CdpPage>, Prepass) {
     let started = Instant::now();
     if let Some((agent_session, context)) = agent {
         let page = CdpPage {
-            cdp,
+            cdp: cdp.clone(),
             session: agent_session,
             context,
         };
@@ -232,18 +251,19 @@ async fn back(page: &dyn LazyPage, start: Scroll, marker_ms: u32) {
 }
 
 /// A view's page over its flat CDP session, in an isolated world.
-pub struct CdpPage<'a> {
-    cdp: &'a CdpRouter,
+#[derive(Clone)]
+pub struct CdpPage {
+    cdp: Arc<CdpRouter>,
     session: String,
     context: i64,
 }
 
-impl<'a> CdpPage<'a> {
+impl CdpPage {
     /// The page of `session` in rBrowser's capture world; `None` without it.
-    async fn capture_world(cdp: &'a CdpRouter, session: &str) -> Option<Self> {
+    async fn capture_world(cdp: &Arc<CdpRouter>, session: &str) -> Option<Self> {
         match super::clean::world(cdp, session).await {
             Ok(context) => Some(Self {
-                cdp,
+                cdp: cdp.clone(),
                 session: session.to_owned(),
                 context,
             }),
@@ -267,7 +287,7 @@ impl<'a> CdpPage<'a> {
             .await?;
         if answer.get("exceptionDetails").is_some() {
             return Err(EngineError::Invalid(
-                "the lazy-loading pre-pass script threw".to_owned(),
+                "a full-page capture script threw".to_owned(),
             ));
         }
         Ok(answer
@@ -278,17 +298,31 @@ impl<'a> CdpPage<'a> {
 }
 
 #[async_trait]
-impl LazyPage for CdpPage<'_> {
+impl LazyPage for CdpPage {
     async fn step(&self, to: Option<Scroll>, marker_ms: u32) -> Result<Seen, EngineError> {
         let value = self.run(lazy_script::step(to, marker_ms)?).await?;
         lazy_script::seen(&value)
             .ok_or_else(|| EngineError::Invalid("the page gave no scroll position".to_owned()))
     }
 
-    async fn images(&self, wait: Duration) -> Result<u32, EngineError> {
-        let value = self.run(lazy_script::images(wait)).await?;
+    async fn settle(&self, wait: Duration) -> Result<u32, EngineError> {
+        let value = self.run(lazy_script::settle(wait)).await?;
         lazy_script::pending(&value)
             .ok_or_else(|| EngineError::Invalid("the page gave no image count".to_owned()))
+    }
+
+    async fn hide_fixed(&self) -> Result<u32, EngineError> {
+        let value = self.run(fixed_script::hide()).await?;
+        fixed_script::count(&value, "hidden").ok_or_else(|| {
+            EngineError::Invalid("the page gave no count of hidden elements".to_owned())
+        })
+    }
+
+    async fn show_fixed(&self) -> Result<u32, EngineError> {
+        let value = self.run(fixed_script::show()).await?;
+        fixed_script::count(&value, "shown").ok_or_else(|| {
+            EngineError::Invalid("the page gave no count of shown elements".to_owned())
+        })
     }
 }
 

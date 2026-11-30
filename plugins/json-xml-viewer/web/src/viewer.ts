@@ -341,9 +341,14 @@ export class Viewer {
       return;
     }
     const count = answer.nodes.length;
-    let message =
-      count === 0 ? t('viewer.noResults') : count === 1 ? t('viewer.result') : t('viewer.results', { count });
-    if (answer.truncated) message += ` - ${t('viewer.truncated', { count })}`;
+    // RB-110-19: a cut answer is one sentence, not two put together.
+    const message = answer.truncated
+      ? t('viewer.resultsTruncated', { count })
+      : count === 0
+        ? t('viewer.noResults')
+        : count === 1
+          ? t('viewer.result')
+          : t('viewer.results', { count });
     this.notice(message);
     ui.view.setTree(new Tree(answer.nodes, true));
   }

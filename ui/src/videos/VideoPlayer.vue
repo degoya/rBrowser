@@ -65,7 +65,7 @@ const emit = defineEmits<{
    * reports it to the status bar (and so to the log). */
   failed: [why: Text & { settingsKey?: string; level?: 'info' }];
 }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const player = new SyncPlayer();
 const durations = reactive<Record<string, number>>({});
@@ -261,7 +261,7 @@ function setRate(value: unknown): void {
 }
 
 function size(bytes: number): string {
-  const text = sizeText(bytes);
+  const text = sizeText(bytes, locale.value);
   return t(text.key, text.args);
 }
 </script>

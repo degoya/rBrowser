@@ -9,15 +9,16 @@
 //!   the old file beside it.
 //! - A file that cannot be merged is never written; nothing in it but the `rbrowser` entry is
 //!   changed, and no answer, log line or file carries a token: every way is stdio through
-//!   `rbrowser mcp`.
+//!   the bridge `rbrowser-mcp mcp` (its copy outside the program folder on Windows, RB-099-40)
+//!   or, in a build without it, `rbrowser mcp`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use rb_ipc::{
-    CoreToShell, IpcErrorCode, McpClient, McpFileStatus, McpSetupAnswer, McpSetupRequest,
-    McpWrittenFile, ShellToCore, parse_request,
+    CoreToShell, McpClient, McpFileStatus, McpSetupAnswer, McpSetupRequest, McpWrittenFile,
+    ShellToCore, parse_request,
 };
 
 use super::clients::files::{self, UserFiles};
@@ -51,13 +52,11 @@ pub struct Machine {
 }
 
 impl Machine {
-    /// The running program and the person's files.
+    /// The program the clients start - the bridge without CEF where there is one (RB-099-40),
+    /// else the running program - and the person's files.
     #[must_use]
     pub fn here() -> Self {
-        let exe = std::env::current_exe()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        let exe = super::bridge::command_here().to_string_lossy().into_owned();
         // WSL exists only beside Windows.
         let wsl_exe = if cfg!(windows) {
             super::wsl_path(&exe)
@@ -84,10 +83,7 @@ pub fn ipc(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Fai
         return None;
     };
     let Some(core) = core.arc() else {
-        return Some(Err((
-            IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        return Some(Err(crate::ipc::window_closed()));
     };
     let request = request.clone();
     let runtime = core.runtime().clone();
@@ -138,7 +134,7 @@ pub fn answer(core: &Core, request: &McpSetupRequest) -> McpSetupAnswer {
             let port = super::running_port();
             McpSetupAnswer::Check {
                 request_id,
-                enabled: core.user_settings().mcp.enabled,
+                enabled: server_on(core),
                 running: port.is_some(),
                 port,
                 last_call_secs: ago.map(|ago| ago.as_secs()),
@@ -202,7 +198,7 @@ fn plan(core: &Core, request_id: u32, root: Option<&Path>) -> McpSetupAnswer {
     };
     McpSetupAnswer::Plan {
         request_id,
-        enabled: core.user_settings().mcp.enabled,
+        enabled: server_on(core),
         root: root.map(|root| root.to_string_lossy().into_owned()),
         clients: McpClient::ALL
             .iter()
@@ -284,6 +280,20 @@ fn write_one(
         status,
         backup: backup.map(|backup| backup.to_string_lossy().into_owned()),
     })
+}
+
+/// Whether the server is meant to run: `mcp.enabled`, or an agent instance's `--dev-mcp` for
+/// this run (RB-099-33) - the page then shows the server on, as it is.
+fn server_on(core: &Core) -> bool {
+    effective(
+        core.user_settings().mcp.enabled,
+        crate::cli::dev_mcp::forced(),
+    )
+}
+
+/// [`server_on`] of the setting and the flag.
+pub(crate) fn effective(setting: bool, dev_mcp: bool) -> bool {
+    setting || dev_mcp
 }
 
 #[cfg(test)]

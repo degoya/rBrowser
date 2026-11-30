@@ -5,6 +5,7 @@
 // `getAbout`, the same function MCP's `app_info` answers from.
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import TabStrip from '../settings/TabStrip.vue';
 import type { IpcClient } from '../ipc/client';
 import type { AboutInfo } from '../ipc/protocol';
@@ -17,6 +18,7 @@ const { t } = useI18n();
 const tab = ref<string | number>('about');
 const info = ref<AboutInfo | null>(null);
 const loadError = ref<string | null>(null);
+const { errorText } = useErrorText();
 
 const tabs = [
   { label: t('settings.about.tab.about'), value: 'about' },
@@ -28,7 +30,7 @@ onMounted(async () => {
     const { type: _type, ...facts } = await props.client.expect({ type: 'getAbout' }, 'about');
     info.value = facts;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : String(error);
+    loadError.value = errorText(error);
   }
 });
 </script>

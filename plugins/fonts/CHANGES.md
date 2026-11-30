@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
+  the fonts of the view's page under the page asked for.
+- Changed (RB-110-19): the lists of views, files, weights, sizes and fonts in the panel follow
+  the UI language (`ui.language`).
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >
   Text size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with
   panel-ui's root font size from `ui.textScale`.

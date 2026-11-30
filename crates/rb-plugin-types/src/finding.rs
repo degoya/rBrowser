@@ -201,6 +201,9 @@ pub struct CheckFailure {
 
 /// The reason of a [`CheckSkip`] whose view's engine the plugin cannot serve.
 pub const SKIP_ENGINE: &str = "engine";
+/// The reason of a [`CheckSkip`] whose plugin cannot check the page the run asked for (`url`),
+/// only the views' own (RB-099-42).
+pub const SKIP_URL: &str = "url";
 
 /// A plugin that did not check a view, and why (RB-080-98): not a failure, and not clean - its
 /// findings in that view are unknown.
@@ -211,7 +214,8 @@ pub struct CheckSkip {
     pub plugin: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewId>,
-    /// Why: [`SKIP_ENGINE`] - the view's engine cannot serve the plugin.
+    /// Why: [`SKIP_ENGINE`] - the view's engine cannot serve the plugin; [`SKIP_URL`] - the
+    /// plugin cannot check the page the run asked for.
     pub reason: String,
     /// The view's engine (`webkit`) of an engine skip.
     #[serde(default, skip_serializing_if = "Option::is_none")]

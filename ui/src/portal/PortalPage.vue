@@ -8,6 +8,8 @@
 // (RB-094-21).
 import { computed, h, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
+import { useErrorText } from '../notify/errorText';
 import type { TableColumn } from '@nuxt/ui';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UTable from '@nuxt/ui/components/Table.vue';
@@ -28,8 +30,13 @@ import {
 
 const props = defineProps<{ client: IpcClient }>();
 const { t } = useI18n();
+/** The times of day in the UI language (RB-110-19). */
+const format = useLocaleFormat();
+const TIME_OF_DAY = { timeStyle: 'medium' } as const;
 const state = ref<PortalState | null>(null);
 const error = ref<string | null>(null);
+/** A caught failure in the person's language (RB-110-19). */
+const { errorText } = useErrorText();
 const now = ref(Date.now());
 
 type Device = PortalState['devices'][number];
@@ -37,11 +44,11 @@ type Device = PortalState['devices'][number];
 const columns = computed<TableColumn<Device>[]>(() => [
   { id: 'device', header: t('portal.panel.device') },
   { accessorKey: 'ip', header: t('portal.panel.ip') },
-  { id: 'since', header: t('portal.panel.since'), cell: ({ row }) => new Date(row.original.pairedAtMs).toLocaleTimeString() },
+  { id: 'since', header: t('portal.panel.since'), cell: ({ row }) => format.date(row.original.pairedAtMs, TIME_OF_DAY) },
   {
     id: 'lastSeen',
     header: t('portal.panel.last_seen'),
-    cell: ({ row }) => new Date(row.original.lastSeenMs).toLocaleTimeString(),
+    cell: ({ row }) => format.date(row.original.lastSeenMs, TIME_OF_DAY),
   },
   {
     id: 'replays',
@@ -63,7 +70,7 @@ async function reload(): Promise<void> {
     state.value = await loadPortal(props.client);
     error.value = null;
   } catch (failure) {
-    error.value = failure instanceof Error ? failure.message : String(failure);
+    error.value = errorText(failure);
   }
 }
 
@@ -71,7 +78,7 @@ async function run(message: Parameters<IpcClient['request']>[0]): Promise<void> 
   try {
     await props.client.request(message);
   } catch (failure) {
-    error.value = failure instanceof Error ? failure.message : String(failure);
+    error.value = errorText(failure);
   }
   await reload();
 }

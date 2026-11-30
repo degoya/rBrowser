@@ -164,10 +164,17 @@ pub fn checked_report(report: &Notification) -> Result<Notification, String> {
             "`settingsKey` must be a dotted name of letters, digits, `_` and `-`".to_owned(),
         );
     }
-    if report.args.len() > MAX_ARGS {
+    // A placeholder's coded form (`<name>@code`) rides beside it and does not count (RB-110-19).
+    let placeholders = report.args.keys().filter(|name| !is_coded(name)).count();
+    if placeholders > MAX_ARGS {
         return Err(format!("a report carries at most {MAX_ARGS} values"));
     }
-    if let Some(name) = report.args.keys().find(|name| !is_name(name)) {
+    // A placeholder's coded form rides beside it as `<name>@code` (RB-110-19).
+    let placeholder = |name: &str| {
+        let bare = name.strip_suffix(rb_ipc::CODED_ARG_SUFFIX).unwrap_or(name);
+        is_name(bare)
+    };
+    if let Some(name) = report.args.keys().find(|name| !placeholder(name)) {
         return Err(format!("`{name}` is not a placeholder name"));
     }
     let mut checked = report.clone();
@@ -175,14 +182,42 @@ pub fn checked_report(report: &Notification) -> Result<Notification, String> {
     Ok(checked)
 }
 
-/// Cuts every placeholder value of `notification` longer than [`MAX_ARG_CHARS`].
+/// Cuts every placeholder value of `notification` longer than [`MAX_ARG_CHARS`]. A coded form
+/// (`<name>@code`, RB-110-19) is cut inside - its parameters - so it stays JSON; one that does not
+/// read beside its placeholder, or names an overlong code, is dropped and the text stays.
 fn cut_values(notification: &mut Notification) {
-    for value in notification.args.values_mut() {
-        if let Some((end, _)) = value.char_indices().nth(MAX_ARG_CHARS) {
-            value.truncate(end);
-            value.push_str("...");
+    let args = &mut notification.args;
+    for (name, value) in args.iter_mut() {
+        if !is_coded(name) {
+            cut(value);
         }
     }
+    let coded: Vec<String> = args.keys().filter(|name| is_coded(name)).cloned().collect();
+    for name in coded {
+        let bare = name.strip_suffix(rb_ipc::CODED_ARG_SUFFIX).unwrap_or(&name);
+        match rb_ipc::coded_arg(args, bare) {
+            Some(mut error) if error.code.chars().count() <= MAX_KEY_CHARS => {
+                error.params.values_mut().for_each(cut);
+                args.insert(name, error.coded_value());
+            }
+            _ => {
+                args.remove(&name);
+            }
+        }
+    }
+}
+
+/// `value` cut to [`MAX_ARG_CHARS`] characters and `...` when it is longer.
+fn cut(value: &mut String) {
+    if let Some((end, _)) = value.char_indices().nth(MAX_ARG_CHARS) {
+        value.truncate(end);
+        value.push_str("...");
+    }
+}
+
+/// Whether `name` is a placeholder's coded form.
+fn is_coded(name: &str) -> bool {
+    name.ends_with(rb_ipc::CODED_ARG_SUFFIX)
 }
 
 fn is_name(text: &str) -> bool {

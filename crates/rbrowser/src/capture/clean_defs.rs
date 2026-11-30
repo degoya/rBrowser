@@ -189,7 +189,8 @@ fn run(core: &Arc<Core>, id: &str, args: &Value) -> Result<Value, CommandError> 
                         NotificationLevel::Error,
                         PREVIEW_FAILED_KEY,
                         "capture",
-                        &[("error", error.to_string())],
+                        &crate::status::coded::of_error(&error)
+                            .notice_args(rb_ipc::ErrorArg::Error),
                     ),
                 };
                 runner.notify(message);

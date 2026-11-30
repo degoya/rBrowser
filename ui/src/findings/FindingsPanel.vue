@@ -17,6 +17,8 @@
 // function; a run again takes the scope of the run before, and the run names the views checked.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
+import { useErrorText } from '../notify/errorText';
 import UAccordion from '@nuxt/ui/components/Accordion.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import ExternalLink from '../links/ExternalLink.vue';
@@ -62,6 +64,9 @@ import type {
 
 const props = withDefaults(defineProps<{ channel: FindingsChannel; breakpoints?: BreakpointSummary[] }>(), { breakpoints: () => [] });
 const { t, mergeLocaleMessage } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const { localParams } = useErrorText();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
 const run = ref<FindingsRun | null>(null);
 const projectOff = ref<ProjectOff | null>(null);
@@ -187,14 +192,15 @@ function viewName(checked: CheckedView): string {
 
 function onlyInText(finding: MergedFinding): string | null {
   const views = run.value === null ? null : onlyIn(finding, run.value);
-  return views === null ? null : t('findings.only_in', { breakpoints: views.map(viewName).join(', ') });
+  return views === null ? null : t('findings.only_in', { breakpoints: joinList(views.map(viewName)) });
 }
 
 /** The views the run checked, by breakpoint: views not named here were not checked. */
-const checked = computed(() => ((run.value?.views.length ?? 0) === 0 ? null : t('findings.checked', { views: run.value?.views.map(viewName).join(', ') ?? '' })));
+const checked = computed(() => ((run.value?.views.length ?? 0) === 0 ? null : t('findings.checked', { views: joinList(run.value?.views.map(viewName) ?? []) })));
 
+/** A finding's text; a parameter that is a core error code reads in the UI language (RB-110-19). */
 function message(finding: MergedFinding): string {
-  return t(finding.message.key, finding.message.params ?? {});
+  return t(finding.message.key, localParams(finding.message.params));
 }
 
 async function send(request: Parameters<FindingsChannel['request']>[0]): Promise<boolean> {
@@ -295,11 +301,13 @@ function failureText(failure: CheckFailure): string {
     return t('findings.plugin_failed', { plugin: failure.plugin });
   }
   const checked = run.value?.views.find((view) => view.id === failure.view);
-  const where = checked === undefined ? '' : t('findings.plugin_failed_view', { view: viewName(checked) });
   // The code's parameters, the host's names of the plugin last, a plugin's own reason only; one
-  // sentence, its end punctuated, before the panel's closing one (RB-099-06).
+  // sentence, its end punctuated, before the panel's closing one (RB-099-06). With the view or
+  // without it, a whole sentence each (RB-110-19).
   const reason = sentence(t(failure.code, failureParams(failure.code, failure.plugin, failure.params)));
-  return t('findings.plugin_failed_reason', { plugin: failure.plugin, where, reason });
+  return checked === undefined
+    ? t('findings.plugin_failed_because', { plugin: failure.plugin, reason })
+    : t('findings.plugin_failed_in_view', { plugin: failure.plugin, view: viewName(checked), reason });
 }
 
 function choose(finding: MergedFinding): void {
@@ -447,7 +455,7 @@ const severityClass: Record<Severity, string> = {
                   <span>{{ message(finding) }}</span>
                   <span class="text-xs text-muted">
                     <code v-if="finding.element?.selector ?? finding.element?.path">{{ finding.element?.selector ?? finding.element?.path }}</code>
-                    {{ finding.plugins.join(', ') }}
+                    {{ joinList(finding.plugins) }}
                   </span>
                   <span v-if="onlyInText(finding)" class="text-xs" data-testid="only-in">{{ onlyInText(finding) }}</span>
                 </UButton>

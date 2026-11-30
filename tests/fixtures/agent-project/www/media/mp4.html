@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- RB-099-29: an H.264/AAC MP4 source the CEF build without proprietary codecs skips by its
+     type; rBrowser names the codec once in the status bar and as an info finding (media,
+     unsupported-format). No file is needed: the type alone makes the element skip it. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MP4 video</title>
+</head>
+<body>
+  <h1>MP4 video</h1>
+  <video controls width="320" height="180">
+    <source src="clip.mp4" type='video/mp4; codecs="avc1.42E01E, mp4a.40.2"'>
+  </video>
+</body>
+</html>

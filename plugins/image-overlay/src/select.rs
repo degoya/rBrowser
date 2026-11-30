@@ -123,7 +123,8 @@ pub fn design_path(text: &str) -> Result<DesignPath, Problem> {
 ///
 /// # Errors
 ///
-/// `not_found`, `too_large`, `unreadable` (the host's code as `reason`), `bad_type`,
+/// `not_found`, `too_large`, `unreadable` (the host's code as `reason`, its coded form as
+/// `reason@code`), `bad_type`,
 /// `too_many_pixels`.
 pub fn read_design(
     host: &mut dyn PluginHost,
@@ -136,8 +137,11 @@ pub fn read_design(
             Problem::new("too_large", path.as_str())
         } else {
             let mut problem = Problem::new("unreadable", path.as_str());
+            // RB-110-19: the code for MCP and the log, its coded form for the panel to say.
+            let coded = json!({ "code": &failure.code, "params": &failure.params }).to_string();
             let reason = failure.code.unwrap_or_default();
             problem.params.push(("reason".to_owned(), reason));
+            problem.params.push(("reason@code".to_owned(), coded));
             problem
         }
     })?;

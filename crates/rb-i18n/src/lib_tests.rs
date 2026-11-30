@@ -79,6 +79,33 @@ fn a_missing_key_shows_itself() {
 struct Cases {
     cases: Vec<Case>,
     invalid: Vec<String>,
+    plurals: Vec<PluralCase>,
+    numbers: Vec<NumberCase>,
+    lists: Vec<ListCase>,
+}
+
+#[derive(Deserialize)]
+struct ListCase {
+    locale: String,
+    #[serde(rename = "type")]
+    style: String,
+    items: Vec<String>,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct PluralCase {
+    locale: String,
+    value: String,
+    category: String,
+}
+
+#[derive(Deserialize)]
+struct NumberCase {
+    locale: String,
+    value: f64,
+    decimals: usize,
+    expected: String,
 }
 
 #[derive(Deserialize)]
@@ -98,17 +125,13 @@ fn the_shared_format_cases_hold() {
             .expect("the format cases parse");
     assert!(!cases.cases.is_empty());
     for case in &cases.cases {
-        let style = match case.locale.as_str() {
-            PSEUDO_LOCALE => message::Style::Pseudo,
-            _ => message::Style::Plain,
-        };
         let args: Vec<(&str, &str)> = case
             .args
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect();
         assert_eq!(
-            message::format(&case.message, &args, style),
+            message::format(&case.message, &args, &case.locale),
             case.expected,
             "{}",
             case.name
@@ -116,6 +139,80 @@ fn the_shared_format_cases_hold() {
     }
     for bad in &cases.invalid {
         assert!(validate_message(bad).is_err(), "{bad:?} should be refused");
+    }
+    assert!(!cases.plurals.is_empty());
+    for case in &cases.plurals {
+        assert_eq!(
+            format!("{:?}", plural_category(&case.locale, &case.value)).to_lowercase(),
+            case.category,
+            "{} {:?}",
+            case.locale,
+            case.value
+        );
+    }
+    assert!(!cases.numbers.is_empty());
+    for case in &cases.numbers {
+        assert_eq!(
+            format_number_in(&case.locale, case.value, case.decimals),
+            case.expected,
+            "{} {}",
+            case.locale,
+            case.value
+        );
+    }
+    assert!(!cases.lists.is_empty());
+    for case in &cases.lists {
+        let style = match case.style.as_str() {
+            "conjunction" => ListStyle::Conjunction,
+            "unit" => ListStyle::Unit,
+            other => panic!("no list type {other}"),
+        };
+        assert_eq!(
+            format_list_in(&case.locale, &case.items, style),
+            case.expected,
+            "{} {} {:?}",
+            case.locale,
+            case.style,
+            case.items
+        );
+    }
+}
+
+/// Every planned language has both list types in the shared vectors.
+#[test]
+fn the_list_vectors_cover_each_planned_language() {
+    let cases: Cases =
+        serde_json::from_str(include_str!("../../../locales/tests/format-cases.json"))
+            .expect("the format cases parse");
+    for locale in ["en", "de", "es", "fr", PSEUDO_LOCALE] {
+        for style in ["conjunction", "unit"] {
+            assert!(
+                cases
+                    .lists
+                    .iter()
+                    .any(|c| c.locale == locale && c.style == style && c.items.len() == 3),
+                "{locale} {style}"
+            );
+        }
+    }
+}
+
+/// Every language the catalogue plans (RB-110-07) has its six plural vectors.
+#[test]
+fn the_plural_vectors_cover_each_planned_language() {
+    let cases: Cases =
+        serde_json::from_str(include_str!("../../../locales/tests/format-cases.json"))
+            .expect("the format cases parse");
+    for locale in ["en", "de", "es", "fr", PSEUDO_LOCALE] {
+        for value in ["0", "1", "1.5", "2", "5", "1000000"] {
+            assert!(
+                cases
+                    .plurals
+                    .iter()
+                    .any(|c| c.locale == locale && c.value == value),
+                "{locale} {value}"
+            );
+        }
     }
 }
 
@@ -151,6 +248,34 @@ fn plugin_texts_are_found_and_the_pseudo_locale_applies() {
     set_locale(PSEUDO_LOCALE).expect("the pseudo-locale is known");
     assert_eq!(locale(), PSEUDO_LOCALE);
     assert_eq!(t("plugin.demo-lookup.panel.title"), "[D\u{e9}m\u{f3}]");
+    assert_eq!(
+        format_number(1234.5, 1),
+        "1,234.5",
+        "the pseudo-locale writes numbers as English does"
+    );
+    assert_eq!(
+        format_list(&["a", "b", "c"], ListStyle::Conjunction),
+        "a, b, and c",
+        "the pseudo-locale writes lists as English does"
+    );
+    assert_eq!(
+        t_with_in(DEFAULT_LOCALE, "plugin.demo-lookup.panel.title", &[]),
+        "Demo",
+        "English on request, whatever the UI language"
+    );
+    assert_eq!(
+        format_message_in(
+            DEFAULT_LOCALE,
+            "{count, plural, one {# view} other {# views}}",
+            &[("count", "2")]
+        ),
+        "2 views"
+    );
+    assert_eq!(
+        t!("plugin.demo-lookup.panel.views", count = 1),
+        "[1 v\u{ed}\u{e9}w~]",
+        "the pseudo-locale counts as English does"
+    );
     assert_eq!(
         t("plugin.demo-lookup.panel.nope"),
         "plugin.demo-lookup.panel.nope",

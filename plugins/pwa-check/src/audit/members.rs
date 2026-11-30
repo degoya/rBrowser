@@ -64,6 +64,17 @@ fn load(
     };
     report.status = Some(response.status);
     report.content_type = response.header("content-type").map(str::to_owned);
+    if response.asks_sign_in() {
+        // The page's origin asks for a sign-in (RB-099-30): said as such, nothing more checked.
+        let params = [param("url", url), param("status", response.status)];
+        sink.emit_as(
+            MANIFEST_UNREACHABLE,
+            "manifest.sign_in",
+            Place::Manifest,
+            &params,
+        );
+        return None;
+    }
     if response.status != 200 {
         let params = [param("url", url), param("status", response.status)];
         sink.emit(MANIFEST_UNREACHABLE, Place::Manifest, &params);
@@ -97,13 +108,14 @@ fn members(manifest: &Manifest, sink: &mut Sink<'_>) {
         sink.emit(MANIFEST_NAME, Place::Field("name"), &[]);
     }
     if !manifest.start_url_declared || manifest.start_url_ignored {
-        let reason = if manifest.start_url_ignored {
-            "ignored"
+        let (reason, message) = if manifest.start_url_ignored {
+            ("ignored", "manifest.start_url_ignored")
         } else {
-            "missing"
+            ("missing", MANIFEST_START_URL)
         };
-        sink.emit(
+        sink.emit_as(
             MANIFEST_START_URL,
+            message,
             Place::Field("start_url"),
             &[param("reason", reason)],
         );
@@ -205,11 +217,16 @@ pub fn check(
     let manifest = match Manifest::parse(&text, &url, page) {
         Ok(manifest) => manifest,
         Err(error) => {
-            let shown = match error {
-                ParseError::Json(message) => message,
-                ParseError::NotObject => "object".to_owned(),
+            let (shown, message) = match error {
+                ParseError::Json(message) => (message, MANIFEST_INVALID),
+                ParseError::NotObject => ("object".to_owned(), "manifest.not_object"),
             };
-            sink.emit(MANIFEST_INVALID, Place::Manifest, &[param("error", &shown)]);
+            sink.emit_as(
+                MANIFEST_INVALID,
+                message,
+                Place::Manifest,
+                &[param("error", &shown)],
+            );
             report.error = Some(shown);
             return Loaded {
                 report: Some(report),

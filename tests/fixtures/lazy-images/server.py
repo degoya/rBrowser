@@ -4,6 +4,8 @@
 
 * /never.svg - never answered: the connection is held open for 300 s, so never.html has an
   image that is still loading when a full-page capture's pre-pass runs out of its deadline.
+* ?delay=<ms> on any file (RB-099-31) - answered that late, at most 3000 ms, so reveal.html has
+  a background and a `<picture>` source that are still loading when the capture would shoot.
 
     python3 server.py [port]
 """
@@ -13,8 +15,21 @@ import http.server
 import os
 import sys
 import time
+import urllib.parse
 
 HOLD_SECONDS = 300
+MAX_DELAY_MS = 3000
+
+
+def delay_of(path):
+    """The `delay` of a request path in seconds: 0 without one or for one not a number."""
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    try:
+        delay_ms = int(query.get("delay", ["0"])[0])
+    except ValueError:
+        return 0.0
+    return max(0, min(delay_ms, MAX_DELAY_MS)) / 1000.0
+
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -23,6 +38,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             time.sleep(HOLD_SECONDS)
             self.send_error(504)
         else:
+            time.sleep(delay_of(self.path))
             super().do_GET()
 
     def end_headers(self):

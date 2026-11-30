@@ -54,7 +54,7 @@ expect_true "the Linux pin is the Windows pin's version" '[[ $RB_NODE_LINUX_X64_
 STAGE="$SCRATCH/rbrowser-9.9.9-linux-x64"
 mkdir -p "$STAGE/locales" "$STAGE/ui" "$STAGE/node/bin" "$STAGE/sidecar/dist" "$STAGE/licenses" \
     "$STAGE/plugins"
-for path in rbrowser libcef.so chrome-sandbox icudtl.dat v8_context_snapshot.bin \
+for path in rbrowser rbrowser-mcp libcef.so chrome-sandbox icudtl.dat v8_context_snapshot.bin \
     locales/en-US.pak ui/index.html node/bin/node node/LICENSE sidecar/dist/main.js NOTICE \
     THIRD-PARTY-LICENSES.txt LICENSE licenses/chromium-credits.html crash_reporter.cfg; do
     printf '%s' "$path" > "$STAGE/$path"
@@ -65,6 +65,10 @@ run_status rb_check_linux_stage "$STAGE"
 expect_status "a stage without executables fails" 1
 expect_output "it says what must be executable" "must be executable"
 chmod 755 "$STAGE/rbrowser" "$STAGE/node/bin/node" "$STAGE/chrome-sandbox"
+run_status rb_check_linux_stage "$STAGE"
+expect_status "a stage whose MCP bridge cannot run fails" 1
+expect_output "it names the bridge" "rbrowser-mcp"
+chmod 755 "$STAGE/rbrowser-mcp"
 run_status rb_check_linux_stage "$STAGE"
 expect_status "a complete stage passes" 0
 mv "$STAGE/libcef.so" "$SCRATCH/libcef.so"

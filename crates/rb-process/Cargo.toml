@@ -25,6 +25,10 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
+    # The command line of a process of the program folder (`own`, RB-099-32).
+    "Wdk",
+    "Wdk_System",
+    "Wdk_System_Threading",
 ] }
 
 [dev-dependencies]

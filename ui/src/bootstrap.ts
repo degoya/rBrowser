@@ -10,6 +10,7 @@ import { createCefTransport, hasCefQuery, type Transport } from './ipc/transport
 import { EMULATION_QUERY_KEY } from './emulation/emulation';
 import { AUTH_STATUS_QUERY_KEY, statusesOf } from './basic-auth/basicAuth';
 import { createShellI18n } from './i18n';
+import { followUiLanguage } from './i18n/document';
 import { PALETTE_CLIENT_KEY } from './palette/palette';
 import { createShell, SHELL_KEY, type Shell } from './state/shell';
 import { PORTAL_SOURCE_KEY, portalSource } from './toolbar/portalButton';
@@ -44,8 +45,16 @@ declare global {
   }
 }
 
-/** Mounts `root`; `catalogues` are halves of the catalogue beyond the shared one (`i18n/pages.ts`). */
-export function mountShell(root: Component, selector = '#app', catalogues: readonly unknown[] = []): Shell {
+/**
+ * Mounts `root`; `catalogues` are halves of the catalogue beyond the shared one (`i18n/pages.ts`);
+ * `titleKey` names the page's title, which follows `ui.language` with `<html lang>` (RB-110-19).
+ */
+export function mountShell(
+  root: Component,
+  selector = '#app',
+  catalogues: readonly unknown[] = [],
+  titleKey = 'shell.document.title.main',
+): Shell {
   // No page of the shell zooms (RB-080-50).
   guardZoom(window);
   // Icons are bundled at build time; the shell never fetches one from the Iconify API.
@@ -56,6 +65,8 @@ export function mountShell(root: Component, selector = '#app', catalogues: reado
     matchMedia: (query) => window.matchMedia(query),
   });
   const trust = createTrust(client);
+  const i18n = createShellI18n(catalogues);
+  followUiLanguage(i18n.global, () => shell.settings.value['ui.language'], document, titleKey);
   window.rbShell = { measureIpc: (n) => measureRoundtrip(client, n) };
   createApp(root)
     .provide(SHELL_KEY, shell)
@@ -72,7 +83,7 @@ export function mountShell(root: Component, selector = '#app', catalogues: reado
     .provide(AUTH_STATUS_QUERY_KEY, () =>
       client.expect({ type: 'getBasicAuthStatus' }, 'basicAuthStatus').then(statusesOf),
     )
-    .use(createShellI18n(catalogues))
+    .use(i18n)
     .use(ui)
     .mount(selector);
   void shell.start();

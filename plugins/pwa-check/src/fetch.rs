@@ -3,7 +3,8 @@
 //! worker's script belong to the page), a redirect is followed here (the host answers it, never
 //! follows it) within the origin and up to [`MAX_HOPS`], and no request starts once the check's
 //! time budget is spent. The host's own rules - its address rule, its rate limit, its answer
-//! size - apply to every request.
+//! size - apply to every request; a request of an environment's exact origin goes out signed in
+//! with the Basic auth credential stored for it (RB-099-30), which the plugin never sees.
 
 use rb_plugin_api::{Failure, HttpRequest, PluginHost, codes};
 
@@ -58,6 +59,17 @@ impl Response {
             .iter()
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.as_str())
+    }
+
+    /// Whether the answer asks for a sign-in (RB-099-30): `401` with `WWW-Authenticate`, `407`
+    /// with `Proxy-Authenticate`. It is the auth layer's, not the resource's.
+    #[must_use]
+    pub fn asks_sign_in(&self) -> bool {
+        match self.status {
+            401 => self.header("www-authenticate").is_some(),
+            407 => self.header("proxy-authenticate").is_some(),
+            _ => false,
+        }
     }
 }
 

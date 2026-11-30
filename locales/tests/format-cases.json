@@ -1,5 +1,5 @@
 {
-  "about": "The message format of locales/*.json, shared by rb-i18n and the shell (docs/i18n.md). Each case formats message with args in locale; every invalid message must be refused.",
+  "about": "The message format of locales/*.json, shared by rb-i18n and the shell (docs/i18n.md). Each case formats message with args in locale; every invalid message must be refused. plurals: the CLDR category of each value per locale (en-XA follows en); numbers: a value with a fixed number of decimals per locale, a tie rounded half away from zero; a plural's # is the argument written as its locale writes the number (rb_i18n::format_number, the shell's formatNumber). lists: items joined as a list of type conjunction (\"a, b, and c\") or unit (\"a, b, c\" in English) per locale, as Intl.ListFormat writes them (en-XA follows en; Spanish writes e for y before an i sound) (rb_i18n::format_list, the shell's formatList).",
   "cases": [
     {
       "name": "plain text",
@@ -127,6 +127,114 @@
         "count": "3"
       },
       "expected": "[3 v\u00ed\u00e9ws~]"
+    },
+    {
+      "name": "French counts zero as one",
+      "locale": "fr",
+      "message": "{count, plural, one {# vue} many {# de vues} other {# vues}}",
+      "args": {
+        "count": "0"
+      },
+      "expected": "0 vue"
+    },
+    {
+      "name": "French counts 1.5 as one",
+      "locale": "fr",
+      "message": "{count, plural, one {# vue} many {# de vues} other {# vues}}",
+      "args": {
+        "count": "1.5"
+      },
+      "expected": "1,5 vue"
+    },
+    {
+      "name": "French many for a million",
+      "locale": "fr",
+      "message": "{count, plural, one {# vue} many {# de vues} other {# vues}}",
+      "args": {
+        "count": "1000000"
+      },
+      "expected": "1\u202f000\u202f000 de vues"
+    },
+    {
+      "name": "Spanish many for a million",
+      "locale": "es",
+      "message": "{count, plural, one {# vista} many {# de vistas} other {# vistas}}",
+      "args": {
+        "count": "1000000"
+      },
+      "expected": "1.000.000 de vistas"
+    },
+    {
+      "name": "Spanish zero is other",
+      "locale": "es",
+      "message": "{count, plural, one {# vista} many {# de vistas} other {# vistas}}",
+      "args": {
+        "count": "0"
+      },
+      "expected": "0 vistas"
+    },
+    {
+      "name": "German one is one",
+      "locale": "de",
+      "message": "{count, plural, one {# Ansicht} other {# Ansichten}}",
+      "args": {
+        "count": "1"
+      },
+      "expected": "1 Ansicht"
+    },
+    {
+      "name": "German 1.5 is other",
+      "locale": "de",
+      "message": "{count, plural, one {# Ansicht} other {# Ansichten}}",
+      "args": {
+        "count": "1.5"
+      },
+      "expected": "1,5 Ansichten"
+    },
+    {
+      "name": "a missing many branch falls back to other",
+      "locale": "fr",
+      "message": "{count, plural, one {# vue} other {# vues}}",
+      "args": {
+        "count": "1000000"
+      },
+      "expected": "1\u202f000\u202f000 vues"
+    },
+    {
+      "name": "a hash is written as the locale writes the number",
+      "locale": "en",
+      "message": "{count, plural, one {# view} other {# views}}",
+      "args": {
+        "count": "1234"
+      },
+      "expected": "1,234 views"
+    },
+    {
+      "name": "a hash in German groups with a dot",
+      "locale": "de",
+      "message": "{count, plural, one {# Ansicht} other {# Ansichten}}",
+      "args": {
+        "count": "1234"
+      },
+      "expected": "1.234 Ansichten"
+    },
+    {
+      "name": "a hash keeps its visible fraction digits",
+      "locale": "en",
+      "message": "{count, plural, one {# view} other {# views}}",
+      "args": {
+        "count": "1234.50"
+      },
+      "expected": "1,234.50 views"
+    },
+    {
+      "name": "a hash that is no decimal number stays as given",
+      "locale": "en",
+      "message": "{count, plural, one {# view} other {# views}}",
+      "args": {
+        "count": "1e3"
+      },
+      "expected": "1e3 views"
     }
   ],
   "invalid": [
@@ -141,5 +249,960 @@
     "{n, plural, lots {x} other {y}}",
     "{n, select, other {x}}",
     "{n, plural, other {x}"
+  ],
+  "plurals": [
+    {
+      "locale": "en",
+      "value": "0",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "1",
+      "category": "one"
+    },
+    {
+      "locale": "en",
+      "value": "1.5",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "2",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "5",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "1000000",
+      "category": "other"
+    },
+    {
+      "locale": "de",
+      "value": "0",
+      "category": "other"
+    },
+    {
+      "locale": "de",
+      "value": "1",
+      "category": "one"
+    },
+    {
+      "locale": "de",
+      "value": "1.5",
+      "category": "other"
+    },
+    {
+      "locale": "de",
+      "value": "2",
+      "category": "other"
+    },
+    {
+      "locale": "de",
+      "value": "5",
+      "category": "other"
+    },
+    {
+      "locale": "de",
+      "value": "1000000",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "0",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "1",
+      "category": "one"
+    },
+    {
+      "locale": "es",
+      "value": "1.5",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "2",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "5",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "1000000",
+      "category": "many"
+    },
+    {
+      "locale": "fr",
+      "value": "0",
+      "category": "one"
+    },
+    {
+      "locale": "fr",
+      "value": "1",
+      "category": "one"
+    },
+    {
+      "locale": "fr",
+      "value": "1.5",
+      "category": "one"
+    },
+    {
+      "locale": "fr",
+      "value": "2",
+      "category": "other"
+    },
+    {
+      "locale": "fr",
+      "value": "5",
+      "category": "other"
+    },
+    {
+      "locale": "fr",
+      "value": "1000000",
+      "category": "many"
+    },
+    {
+      "locale": "en-XA",
+      "value": "0",
+      "category": "other"
+    },
+    {
+      "locale": "en-XA",
+      "value": "1",
+      "category": "one"
+    },
+    {
+      "locale": "en-XA",
+      "value": "1.5",
+      "category": "other"
+    },
+    {
+      "locale": "en-XA",
+      "value": "2",
+      "category": "other"
+    },
+    {
+      "locale": "en-XA",
+      "value": "5",
+      "category": "other"
+    },
+    {
+      "locale": "en-XA",
+      "value": "1000000",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "1.0",
+      "category": "other"
+    },
+    {
+      "locale": "es",
+      "value": "1.0",
+      "category": "one"
+    },
+    {
+      "locale": "fr",
+      "value": "-1",
+      "category": "one"
+    },
+    {
+      "locale": "es",
+      "value": "2000000",
+      "category": "many"
+    },
+    {
+      "locale": "es",
+      "value": "1000001",
+      "category": "other"
+    },
+    {
+      "locale": "fr",
+      "value": "1000000.0",
+      "category": "other"
+    },
+    {
+      "locale": "en",
+      "value": "x",
+      "category": "other"
+    }
+  ],
+  "numbers": [
+    {
+      "locale": "en",
+      "value": 1234.5,
+      "decimals": 2,
+      "expected": "1,234.50"
+    },
+    {
+      "locale": "en",
+      "value": 12345.678,
+      "decimals": 2,
+      "expected": "12,345.68"
+    },
+    {
+      "locale": "en",
+      "value": 1000000,
+      "decimals": 0,
+      "expected": "1,000,000"
+    },
+    {
+      "locale": "en",
+      "value": -0.5,
+      "decimals": 2,
+      "expected": "-0.50"
+    },
+    {
+      "locale": "en",
+      "value": 0.05,
+      "decimals": 2,
+      "expected": "0.05"
+    },
+    {
+      "locale": "en",
+      "value": 1234,
+      "decimals": 0,
+      "expected": "1,234"
+    },
+    {
+      "locale": "en",
+      "value": 999,
+      "decimals": 0,
+      "expected": "999"
+    },
+    {
+      "locale": "de",
+      "value": 1234.5,
+      "decimals": 2,
+      "expected": "1.234,50"
+    },
+    {
+      "locale": "de",
+      "value": 12345.678,
+      "decimals": 2,
+      "expected": "12.345,68"
+    },
+    {
+      "locale": "de",
+      "value": 1000000,
+      "decimals": 0,
+      "expected": "1.000.000"
+    },
+    {
+      "locale": "de",
+      "value": -0.5,
+      "decimals": 2,
+      "expected": "-0,50"
+    },
+    {
+      "locale": "de",
+      "value": 0.05,
+      "decimals": 2,
+      "expected": "0,05"
+    },
+    {
+      "locale": "de",
+      "value": 1234,
+      "decimals": 0,
+      "expected": "1.234"
+    },
+    {
+      "locale": "de",
+      "value": 999,
+      "decimals": 0,
+      "expected": "999"
+    },
+    {
+      "locale": "es",
+      "value": 1234.5,
+      "decimals": 2,
+      "expected": "1234,50"
+    },
+    {
+      "locale": "es",
+      "value": 12345.678,
+      "decimals": 2,
+      "expected": "12.345,68"
+    },
+    {
+      "locale": "es",
+      "value": 1000000,
+      "decimals": 0,
+      "expected": "1.000.000"
+    },
+    {
+      "locale": "es",
+      "value": -0.5,
+      "decimals": 2,
+      "expected": "-0,50"
+    },
+    {
+      "locale": "es",
+      "value": 0.05,
+      "decimals": 2,
+      "expected": "0,05"
+    },
+    {
+      "locale": "es",
+      "value": 1234,
+      "decimals": 0,
+      "expected": "1234"
+    },
+    {
+      "locale": "es",
+      "value": 999,
+      "decimals": 0,
+      "expected": "999"
+    },
+    {
+      "locale": "fr",
+      "value": 1234.5,
+      "decimals": 2,
+      "expected": "1\u202f234,50"
+    },
+    {
+      "locale": "fr",
+      "value": 12345.678,
+      "decimals": 2,
+      "expected": "12\u202f345,68"
+    },
+    {
+      "locale": "fr",
+      "value": 1000000,
+      "decimals": 0,
+      "expected": "1\u202f000\u202f000"
+    },
+    {
+      "locale": "fr",
+      "value": -0.5,
+      "decimals": 2,
+      "expected": "-0,50"
+    },
+    {
+      "locale": "fr",
+      "value": 0.05,
+      "decimals": 2,
+      "expected": "0,05"
+    },
+    {
+      "locale": "fr",
+      "value": 1234,
+      "decimals": 0,
+      "expected": "1\u202f234"
+    },
+    {
+      "locale": "fr",
+      "value": 999,
+      "decimals": 0,
+      "expected": "999"
+    },
+    {
+      "locale": "en-XA",
+      "value": 1234.5,
+      "decimals": 2,
+      "expected": "1,234.50"
+    },
+    {
+      "locale": "en-XA",
+      "value": 12345.678,
+      "decimals": 2,
+      "expected": "12,345.68"
+    },
+    {
+      "locale": "en-XA",
+      "value": 1000000,
+      "decimals": 0,
+      "expected": "1,000,000"
+    },
+    {
+      "locale": "en-XA",
+      "value": -0.5,
+      "decimals": 2,
+      "expected": "-0.50"
+    },
+    {
+      "locale": "en-XA",
+      "value": 0.05,
+      "decimals": 2,
+      "expected": "0.05"
+    },
+    {
+      "locale": "en-XA",
+      "value": 1234,
+      "decimals": 0,
+      "expected": "1,234"
+    },
+    {
+      "locale": "en-XA",
+      "value": 999,
+      "decimals": 0,
+      "expected": "999"
+    },
+    {
+      "locale": "en",
+      "value": 0.125,
+      "decimals": 2,
+      "expected": "0.13"
+    },
+    {
+      "locale": "en",
+      "value": 1.125,
+      "decimals": 2,
+      "expected": "1.13"
+    },
+    {
+      "locale": "de",
+      "value": 1.125,
+      "decimals": 2,
+      "expected": "1,13"
+    },
+    {
+      "locale": "en",
+      "value": -1.125,
+      "decimals": 2,
+      "expected": "-1.13"
+    }
+  ],
+  "lists": [
+    {
+      "locale": "en",
+      "type": "conjunction",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "en",
+      "type": "conjunction",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "en",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login and Checkout"
+    },
+    {
+      "locale": "en",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout, and Cart"
+    },
+    {
+      "locale": "en",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart, and Home"
+    },
+    {
+      "locale": "en",
+      "type": "unit",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "en",
+      "type": "unit",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "en",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login, Checkout"
+    },
+    {
+      "locale": "en",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout, Cart"
+    },
+    {
+      "locale": "en",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart, Home"
+    },
+    {
+      "locale": "de",
+      "type": "conjunction",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "de",
+      "type": "conjunction",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "de",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login und Checkout"
+    },
+    {
+      "locale": "de",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout und Cart"
+    },
+    {
+      "locale": "de",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart und Home"
+    },
+    {
+      "locale": "de",
+      "type": "unit",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "de",
+      "type": "unit",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "de",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login, Checkout"
+    },
+    {
+      "locale": "de",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout und Cart"
+    },
+    {
+      "locale": "de",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart und Home"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login y Checkout"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout y Cart"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart y Home"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login y Checkout"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout y Cart"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart y Home"
+    },
+    {
+      "locale": "fr",
+      "type": "conjunction",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "fr",
+      "type": "conjunction",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "fr",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login et Checkout"
+    },
+    {
+      "locale": "fr",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout et Cart"
+    },
+    {
+      "locale": "fr",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart et Home"
+    },
+    {
+      "locale": "fr",
+      "type": "unit",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "fr",
+      "type": "unit",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "fr",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login et Checkout"
+    },
+    {
+      "locale": "fr",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout et Cart"
+    },
+    {
+      "locale": "fr",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart et Home"
+    },
+    {
+      "locale": "en-XA",
+      "type": "conjunction",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "en-XA",
+      "type": "conjunction",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "en-XA",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login and Checkout"
+    },
+    {
+      "locale": "en-XA",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout, and Cart"
+    },
+    {
+      "locale": "en-XA",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart, and Home"
+    },
+    {
+      "locale": "en-XA",
+      "type": "unit",
+      "items": [],
+      "expected": ""
+    },
+    {
+      "locale": "en-XA",
+      "type": "unit",
+      "items": [
+        "Login"
+      ],
+      "expected": "Login"
+    },
+    {
+      "locale": "en-XA",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout"
+      ],
+      "expected": "Login, Checkout"
+    },
+    {
+      "locale": "en-XA",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart"
+      ],
+      "expected": "Login, Checkout, Cart"
+    },
+    {
+      "locale": "en-XA",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Checkout",
+        "Cart",
+        "Home"
+      ],
+      "expected": "Login, Checkout, Cart, Home"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "idea"
+      ],
+      "expected": "Login e idea"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "Hijo"
+      ],
+      "expected": "Login e Hijo"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "hielo"
+      ],
+      "expected": "Login y hielo"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "Login",
+        "hiato"
+      ],
+      "expected": "Login y hiato"
+    },
+    {
+      "locale": "es",
+      "type": "conjunction",
+      "items": [
+        "idea",
+        "Login"
+      ],
+      "expected": "idea y Login"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "idea"
+      ],
+      "expected": "Login e idea"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "Hijo"
+      ],
+      "expected": "Login e Hijo"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "hielo"
+      ],
+      "expected": "Login y hielo"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "Login",
+        "hiato"
+      ],
+      "expected": "Login y hiato"
+    },
+    {
+      "locale": "es",
+      "type": "unit",
+      "items": [
+        "idea",
+        "Login"
+      ],
+      "expected": "idea y Login"
+    }
   ]
 }

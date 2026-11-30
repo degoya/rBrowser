@@ -145,7 +145,10 @@ pub fn engine_piece(external: &ExternalView, in_badge: bool) -> Piece {
                 "engines.external.unsupported",
                 &[
                     ("engine", &engine),
-                    ("fields", &external.unsupported.join(", ")),
+                    (
+                        "fields",
+                        &rb_i18n::format_list(&external.unsupported, rb_i18n::ListStyle::Unit),
+                    ),
                 ],
             )
         } else if in_cell {

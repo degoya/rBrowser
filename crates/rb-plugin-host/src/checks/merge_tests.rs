@@ -105,3 +105,30 @@ fn data_is_kept_as_json() {
     let merged = merge(vec![with_data]);
     assert_eq!(merged[0].data, Some(serde_json::json!({ "width": 40 })));
 }
+
+// RB-099-45: the second line - a page with user info a plugin built itself is kept without it,
+// and the finding is the one of the same page without it.
+#[test]
+fn a_finding_url_keeps_no_user_info() {
+    let mut own = report("seo", "images", 1, "img");
+    own.finding.url = Some("https://user:geheim@site.test/".to_owned());
+    let merged = merge(vec![own, report("seo", "images", 2, "img")]);
+    assert_eq!(merged.len(), 1, "the same page with and without user info");
+    assert_eq!(merged[0].url.as_deref(), Some("https://site.test/"));
+    assert_eq!(merged[0].views, vec![1, 2]);
+    assert_eq!(
+        merged[0].id,
+        fingerprint(
+            "seo.images",
+            Some("https://site.test/"),
+            Some("html>body>img")
+        )
+    );
+    let mut plain = report("seo", "images", 1, "img");
+    plain.finding.url = Some("https://site.test/@me?mail=a@b.test".to_owned());
+    assert_eq!(
+        merge(vec![plain])[0].url.as_deref(),
+        Some("https://site.test/@me?mail=a@b.test"),
+        "an `@` in the path or the query stays"
+    );
+}

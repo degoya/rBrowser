@@ -62,5 +62,6 @@ describe('the large view\'s order', () => {
 
   it('names a comparison in percent', () => {
     expect(percentOf(0.0123)).toBe('1.23');
+    expect(percentOf(0.0123, 'fr')).toBe('1,23');
   });
 });

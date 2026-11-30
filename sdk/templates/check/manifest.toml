@@ -7,6 +7,8 @@ version = "0.1.0"
 # The contract in `wit/` this plugin is built against.
 api_version = "0.1.0"
 kinds = ["check-plugin"]
+# Add `follows_url = true` only when the plugin checks the page `checks_run`'s `url` names itself:
+# without it rBrowser skips a job that asks for another page than its view's.
 # Name your key as you like; `rb-plugin-pack keygen` makes the pair. Keep the private half out of
 # version control.
 key_id = "example-check-release-v1"
@@ -18,7 +20,7 @@ author = "Your name"
 license = "MIT"
 # The first rBrowser release this plugin runs on; scripts/set-version.sh keeps the template's at the
 # release the SDK comes with.
-min_app_version = "0.9.9-beta.1"
+min_app_version = "0.9.9"
 
 [locales]
 en = "locales/en.json"

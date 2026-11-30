@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): sizes, times, counts and the lists of names in the panel follow the UI
+  language (`ui.language`), not the system's or English separators.
 - Changed (RB-096-11): the header (method, URL, Send; title, collection, Save, Save as new,
   Delete, Copy as code, Benchmark) stands fixed above the request's tabs; the side column is tabs
   Requests, Variables, Import, Export (no import window, no export block), the environment

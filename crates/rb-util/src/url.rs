@@ -66,11 +66,13 @@ pub fn without_user_info(url: &str) -> String {
     }
 }
 
-/// The byte range of `url`'s user info with its `@` (`user:pw@`), when it has one.
+/// The byte range of `url`'s user info with its `@` (`user:pw@`), when it has one. Found where
+/// a browser finds it: after every `/` and `\` that follows `://`, the authority ending at the
+/// first `/`, `\`, `?` or `#` (`http:///user:pw@host/` signs in as `user`).
 pub(crate) fn user_info_span(url: &str) -> Option<(usize, usize)> {
-    let start = url.find("://")? + 3;
-    let rest = &url[start..];
-    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    let rest = url[url.find("://")? + 3..].trim_start_matches(['/', '\\']);
+    let start = url.len() - rest.len();
+    let authority = &rest[..rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len())];
     authority.rfind('@').map(|at| (start, start + at + 1))
 }
 

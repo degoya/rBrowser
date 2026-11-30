@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Changed: html-validate 11.24.0 (bundled).
+- Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
+  `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
+  other than its view's, still runs it.
+- Fixed (RB-099-42): a checks run with `url` (`checks_run`) that names another page than the
+  view's validates that page - its source as served, fetched through the new capability `http`
+  (one `GET` per hop, redirects followed, never from a public site into this machine; the host
+  signs an environment's origin in with its Basic auth), validated in the view's isolated world as
+  the raw source whatever `html-validate.source` says, its findings named by that address. A page
+  it cannot read - `http` refused, an address the host refuses, a sign-in still asked for, an
+  error status, no HTML, beyond 1 MiB, no view to validate in - skips the job with the reason
+  (`errors.url_*`), never validates the view's own page in its place. Only a run that asked for
+  a page (`CheckContext::asked_url`) fetches; the page is compared with the view's as a URL (case,
+  an empty path, `.` segments), so the view's own page written another way is read from the view.
 - Fixed (RB-099-06): a view without its source as served says why in plain words - a sign-in
   request (HTTP 401 or 407; the environment's Basic auth helps), a page still loading, or a
   document the browser did not keep (reload, Collect network requests from the start, or the

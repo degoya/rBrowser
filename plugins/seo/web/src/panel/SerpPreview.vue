@@ -48,7 +48,7 @@ const unverified = computed(() => props.serp.limits.confidence === 'unverified')
 
 const measured = (key: string, value: Fitted): string => t(key, { chars: value.chars, width: value.widthPx, limit: value.limitPx });
 const cutNote = (value: Fitted): string => t('panel.serp.cut', { shown: value.shownChars, count: value.chars });
-const tooltip = (value: Fitted, source: string): string => `${value.full} (${t('panel.source', { source })})`;
+const tooltip = (value: Fitted, source: string): string => t('panel.with_source', { text: value.full, source });
 
 function openSource(): void {
   if (link.value) panel.post({ target: 'host', action: 'open_link', url: link.value });

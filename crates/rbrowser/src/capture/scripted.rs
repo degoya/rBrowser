@@ -1,7 +1,8 @@
 //! A browser end for the capture tests: answers each method from a script (a result or a CDP
-//! error; one for a session first), `{}` for the rest, and records every message in order.
+//! error; one for a session first; a function of the message; a turn of results, the last kept),
+//! `{}` for the rest, and records every message in order.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 
 use rb_engine::EngineError;
@@ -16,7 +17,16 @@ pub(crate) struct Scripted {
     /// Answers in one session (method, session), before the method's own.
     in_session: Mutex<HashMap<(String, String), Result<Value, String>>>,
     sent: Mutex<Vec<Value>>,
+    /// Results given in turn, before the method's own; the last one stays.
+    in_turn: Mutex<HashMap<String, VecDeque<Value>>>,
+    /// Answers computed from the message, before a turn (a page that scrolls, RB-099-41).
+    computed: Mutex<HashMap<String, Arc<Computed>>>,
+    /// Methods that go unanswered from their n-th call on (counted from 0), and the calls so far.
+    stalled: Mutex<HashMap<String, (usize, usize)>>,
 }
+
+/// An answer computed from the message sent: a result or a CDP error.
+type Computed = dyn Fn(&Value) -> Result<Value, String> + Send + Sync;
 
 impl Scripted {
     pub(crate) fn connect() -> (Arc<Self>, Arc<CdpRouter>) {
@@ -28,6 +38,25 @@ impl Scripted {
 
     pub(crate) fn answer(&self, method: &str, result: Value) {
         lock(&self.answers).insert(method.to_owned(), Ok(result));
+    }
+
+    /// Answers `method` with `results` one after another, the last for every call after it.
+    pub(crate) fn answer_in_turn(&self, method: &str, results: Vec<Value>) {
+        lock(&self.in_turn).insert(method.to_owned(), results.into());
+    }
+
+    /// Answers `method` with what `answer` makes of each message (its `params`, `sessionId`).
+    pub(crate) fn answer_with(
+        &self,
+        method: &str,
+        answer: impl Fn(&Value) -> Result<Value, String> + Send + Sync + 'static,
+    ) {
+        lock(&self.computed).insert(method.to_owned(), Arc::new(answer));
+    }
+
+    /// Leaves `method` unanswered from its `nth` call on (counted from 0): a browser that hangs.
+    pub(crate) fn stall_from(&self, method: &str, nth: usize) {
+        lock(&self.stalled).insert(method.to_owned(), (nth, 0));
     }
 
     pub(crate) fn fail(&self, method: &str, message: &str) {
@@ -72,6 +101,19 @@ impl Scripted {
     }
 }
 
+impl Scripted {
+    /// The next result of `method`'s turn; the last one stays.
+    fn turn(&self, method: &str) -> Option<Value> {
+        lock(&self.in_turn).get_mut(method).and_then(|results| {
+            if results.len() > 1 {
+                results.pop_front()
+            } else {
+                results.front().cloned()
+            }
+        })
+    }
+}
+
 impl CdpTransport for Scripted {
     fn send(&self, frame: Vec<u8>) -> Result<(), EngineError> {
         let body = frame.strip_suffix(&[0]).unwrap_or(&frame);
@@ -81,10 +123,27 @@ impl CdpTransport for Scripted {
         let method = message["method"].as_str().unwrap_or_default();
         let session = message["sessionId"].as_str().unwrap_or_default();
         let key = (method.to_owned(), session.to_owned());
-        let scripted = lock(&self.in_session)
-            .get(&key)
-            .cloned()
-            .or_else(|| lock(&self.answers).get(method).cloned());
+        let stalled = lock(&self.stalled)
+            .get_mut(method)
+            .is_some_and(|(nth, calls)| {
+                *calls += 1;
+                *calls > *nth
+            });
+        if stalled {
+            return Ok(());
+        }
+        // Each taken out of its lock first: a function may read the script.
+        let in_session = lock(&self.in_session).get(&key).cloned();
+        let computed = lock(&self.computed).get(method).cloned();
+        let scripted = match (in_session, computed) {
+            (Some(answer), _) => Some(answer),
+            (None, Some(answer)) => Some(answer(&message)),
+            // A turn is taken only when nothing before it answered.
+            (None, None) => self
+                .turn(method)
+                .map(Ok)
+                .or_else(|| lock(&self.answers).get(method).cloned()),
+        };
         let reply = match scripted.as_ref() {
             Some(Ok(result)) => json!({ "id": message["id"], "result": result }),
             Some(Err(text)) => {

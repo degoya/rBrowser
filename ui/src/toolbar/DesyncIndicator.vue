@@ -8,6 +8,7 @@
 // switch.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UButton from '@nuxt/ui/components/Button.vue';
 import { useActivities } from '../activity/store';
 import { useShell } from '../state/shell';
@@ -15,14 +16,18 @@ import { useShell } from '../state/shell';
 const shell = useShell();
 const activities = useActivities();
 const { t } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
 // The compact form of the activity bar's desync entry: gone while the entry is in the bar
 // (RB-090-67).
 const desynced = computed(() => (activities.inBar('desync') ? [] : (shell.state.value?.sync.desynced ?? [])));
 const views = computed(() =>
-  desynced.value
-    .map((entry) => shell.state.value?.views.find((view) => view.id === entry.view)?.label ?? String(entry.view))
-    .join(', '),
+  joinList(
+    desynced.value.map(
+      (entry) => shell.state.value?.views.find((view) => view.id === entry.view)?.label ?? String(entry.view),
+    ),
+  ),
 );
 const button = ref<{ $el: HTMLElement } | null>(null);
 

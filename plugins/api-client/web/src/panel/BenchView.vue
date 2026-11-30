@@ -5,7 +5,7 @@
 // The header starts it (`RequestHeader.vue`, RB-096-11); here, below the tabs, each phase as
 // min, median, p95 and max. The figures are a grid of text with table roles, not a UTable: four
 // fixed columns, nothing to sort, select or page (docs/design.md 5.2).
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import SettingsText from './SettingsText.vue';
 import { PHASES, counted, delta } from './checks';
 import { millis } from './model';
@@ -13,6 +13,7 @@ import type { BenchRun } from './runs';
 
 defineProps<{ run: BenchRun }>();
 const t = usePanel().t;
+const fmt = useLocaleFormat();
 
 const STATS = ['min', 'median', 'p95', 'max'] as const;
 </script>
@@ -28,7 +29,7 @@ const STATS = ['min', 'median', 'p95', 'max'] as const;
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <UBadge v-if="series.environment" color="neutral" variant="outline" size="sm" :label="series.environment" />
           <span>{{ t('panel.bench.sent', { count: series.sent, concurrency: run.result.concurrency }) }}</span>
-          <span v-if="Object.keys(series.statuses).length > 0" class="font-mono text-muted">{{ counted(series.statuses) }}</span>
+          <span v-if="Object.keys(series.statuses).length > 0" class="font-mono text-muted">{{ counted(series.statuses, fmt.locale.value) }}</span>
           <span v-if="Object.keys(series.errors).length > 0" class="text-error">{{ t('panel.bench.errors', { count: Object.values(series.errors).reduce((a, b) => a + b, 0) }) }}</span>
         </div>
         <div role="table" :aria-label="t('panel.bench.table')" class="grid grid-cols-[minmax(7rem,auto)_repeat(4,minmax(4rem,1fr))] gap-x-3 gap-y-0.5 text-xs tabular-nums">
@@ -39,13 +40,13 @@ const STATS = ['min', 'median', 'p95', 'max'] as const;
           <template v-for="phase in PHASES" :key="phase">
             <div v-if="series.phases[phase]" role="row" class="contents" :data-phase="phase">
               <span role="rowheader">{{ t(`panel.response.phases.${phase}`) }}</span>
-              <span v-for="stat in STATS" :key="stat" role="cell" class="text-end">{{ millis(series.phases[phase]?.[stat]) }}</span>
+              <span v-for="stat in STATS" :key="stat" role="cell" class="text-end">{{ millis(series.phases[phase]?.[stat], fmt.locale.value) }}</span>
             </div>
           </template>
         </div>
       </div>
       <p v-if="run.result.comparison" id="bench-comparison" class="text-sm">
-        {{ t('panel.bench.comparison', { median: delta(run.result.comparison.medianDelta), p95: delta(run.result.comparison.p95Delta), first: run.result.series[0]?.environment ?? '', second: run.result.series[1]?.environment ?? '' }) }}
+        {{ t('panel.bench.comparison', { median: delta(run.result.comparison.medianDelta, fmt.locale.value), p95: delta(run.result.comparison.p95Delta, fmt.locale.value), first: run.result.series[0]?.environment ?? '', second: run.result.series[1]?.environment ?? '' }) }}
       </p>
     </template>
   </section>

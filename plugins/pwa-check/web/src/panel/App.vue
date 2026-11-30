@@ -8,6 +8,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { answerBudget } from '../../../../web-common/panel-ui/src/limit';
+import { languageOf } from '../../../../web-common/panel-ui/src/document';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
@@ -16,7 +17,7 @@ import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.
 import FindingsTable from './FindingsTable.vue';
 import IconGrid from './IconGrid.vue';
 import RowsTable from './RowsTable.vue';
-import { anchorOf, type Answer, type Finding, findingsOf, type IconPreview, installLines, manifestRows, previewUrls, SECTIONS, type Section, sectionOf, text, workerRows } from './model';
+import { anchorOf, type Answer, type Finding, findingsOf, type IconPreview, installLines, manifestRows, previewUrls, SECTIONS, type Section, sectionOf, skippedText, text, viewList, workerRows } from './model';
 
 const SECTION_ICON: Record<Section, string> = {
   findings: 'i-lucide-triangle-alert',
@@ -43,7 +44,7 @@ let reporting = false;
 const page = computed(() => answer.value?.pages[pageIndex.value] ?? null);
 const pageItems = computed(() => (answer.value?.pages ?? []).map((one, index) => ({ label: one.url, value: index })));
 const notes = computed(() =>
-  [...(answer.value?.skipped ?? []).map((skip) => tx('panel.skipped', skip)), answer.value?.cut ? tx('panel.cut') : ''].filter(Boolean),
+  [...(answer.value?.skipped ?? []).map((skip) => skippedText(strings.value, skip)), answer.value?.cut ? tx('panel.cut') : ''].filter(Boolean),
 );
 const tabs = computed(() =>
   SECTIONS.map((name) => ({
@@ -177,7 +178,7 @@ panel.onSettings((first) => {
         <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
           <span id="views" class="flex items-center gap-1.5">
             <UIcon name="i-lucide-monitor" class="size-4 shrink-0" />
-            <span>{{ tx('panel.views', { views: page.views.join(', ') }) }}</span>
+            <span>{{ tx('panel.views', { views: viewList(page.views, languageOf(panel.settings.value)) }) }}</span>
           </span>
           <USelect
             v-if="pageItems.length > 1"

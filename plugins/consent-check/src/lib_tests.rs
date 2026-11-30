@@ -106,3 +106,49 @@ fn a_checks_run_reads_its_view_even_with_an_offer_in_its_arguments() {
     let findings = ConsentCheck.run(&mut host, &ctx).expect("findings");
     assert_eq!(findings.len(), 2, "no probe request from a checks run");
 }
+
+#[test]
+fn a_checks_run_asking_for_another_page_than_the_views_is_skipped_not_failed() {
+    let mut host = testing::host();
+    let ctx = CheckContext {
+        view: Some(1),
+        url: Some("https://site.test/b".to_owned()),
+        rules: Vec::new(),
+        args: CheckContext::args_asking(
+            &testing::feed_args(1).to_string(),
+            Some("https://site.test/b"),
+            Some("https://site.test/a"),
+        ),
+    };
+    let skip = ConsentCheck.run(&mut host, &ctx).expect_err("another page");
+    assert!(skip.skips_url(), "skipped, not failed");
+    assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+}
+
+#[test]
+fn a_checks_run_asking_for_the_views_own_page_reads_it_as_before() {
+    let mut host = testing::host();
+    let ctx = CheckContext {
+        view: Some(1),
+        url: Some(testing::PAGE.to_owned()),
+        rules: Vec::new(),
+        args: CheckContext::args_asking(
+            &testing::feed_args(1).to_string(),
+            Some(testing::PAGE),
+            Some(testing::PAGE),
+        ),
+    };
+    let findings = ConsentCheck.run(&mut host, &ctx).expect("findings");
+    assert_eq!(findings.len(), 2);
+    assert!(findings.iter().all(|finding| finding.view == Some(1)));
+}
+
+#[test]
+fn the_tool_still_refuses_another_url_without_the_probe_session() {
+    let mut host = testing::host();
+    let failure = ConsentCheck
+        .call_tool(&mut host, "check", r#"{"url":"https://other.test/"}"#)
+        .expect_err("no probe");
+    assert_eq!(failure.code(), Some(codes::NOT_AVAILABLE));
+    assert!(!failure.skips_url());
+}

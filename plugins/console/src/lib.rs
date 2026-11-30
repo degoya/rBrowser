@@ -277,6 +277,8 @@ impl Check for Console {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // The view's page only: another page asked for is skipped (RB-099-43).
+        ctx.views_page_only()?;
         let args = parse(&ctx.args)?;
         let settings = Settings::read(host);
         let cleared_at = config::cleared_at(host);

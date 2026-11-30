@@ -2,6 +2,7 @@
 // component answers to `overlay_tab_order` and posts after switching the overlay on
 // (src/tab_compare.rs), checked and turned into lines.
 
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 import type { Text } from './model';
 
 export interface OnlyIn {
@@ -48,14 +49,14 @@ export function asDifferences(value: unknown): Differences | undefined {
   return { views, onlyIn, onlyInCount: count(raw.onlyInCount, onlyIn.length), moved, movedCount: count(raw.movedCount, moved.length) };
 }
 
-/** The panel's lines for `differences`. */
-export function diffLines(t: Text, differences: Differences): string[] {
+/** The panel's lines for `differences`, their lists in `locale` (RB-110-19). */
+export function diffLines(t: Text, differences: Differences, locale = 'en'): string[] {
   if (differences.views.length < 2) return [t('panel.tab_single')];
   const lines: string[] = [];
-  for (const entry of differences.onlyIn) lines.push(t('panel.tab_only', { selector: entry.selector, views: entry.views.join(', ') }));
+  for (const entry of differences.onlyIn) lines.push(t('panel.tab_only', { selector: entry.selector, views: formatList(entry.views.map(String), locale, 'unit') }));
   if (differences.onlyInCount > differences.onlyIn.length) lines.push(t('panel.tab_more', { count: differences.onlyInCount - differences.onlyIn.length }));
   for (const entry of differences.moved) {
-    const positions = entry.positions.map((position) => t('panel.tab_position', position)).join(', ');
+    const positions = formatList(entry.positions.map((position) => t('panel.tab_position', position)), locale, 'unit');
     lines.push(t('panel.tab_moved', { selector: entry.selector, positions }));
   }
   if (differences.movedCount > differences.moved.length) lines.push(t('panel.tab_more', { count: differences.movedCount - differences.moved.length }));

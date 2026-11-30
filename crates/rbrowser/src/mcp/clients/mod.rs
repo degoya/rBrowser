@@ -12,7 +12,8 @@
 //! | OpenAI Codex | `.codex/config.toml` (trusted projects) | `codex mcp add` |
 //! | pi | `.pi/mcp.json` (trusted projects) | `pi mcp add` |
 //!
-//! Every way is stdio through `rbrowser mcp`: no port and no token in any file or line. In a
+//! Every way is stdio through the bridge `rbrowser-mcp mcp` (`super::bridge`, RB-099-40; in a
+//! build without it `rbrowser mcp`): no port and no token in any file or line. In a
 //! project the client starts it inside the project, so it finds that project's rBrowser; for
 //! every project it finds the project the client works in, else the one rBrowser that runs.
 

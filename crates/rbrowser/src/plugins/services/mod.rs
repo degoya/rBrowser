@@ -9,7 +9,8 @@
 //! - `report-progress` as the activity bar's plugins entry while the plugin's calls run,
 //!   throttled ([`progress`], RB-093-01);
 //! - `http` through a transport that resolves every name itself and connects only to public
-//!   addresses, or to a trusted project's own origins ([`http`], [`net`]);
+//!   addresses, or to a trusted project's own origins ([`http`], [`net`]), signed in with the
+//!   stored Basic auth credential of an environment's exact origin (RB-099-30);
 //! - `project-read` and `out-write` below the open project ([`AppServices::project_root`]); the
 //!   trust-protected folders only while the shell's workspace trust holds;
 //! - `settings.get` by the scopes the plugin's schema allows - `config.local.json`, `config.json`,
@@ -58,7 +59,7 @@ pub fn shared() -> Arc<AppServices> {
 /// The app's [`HostServices`].
 pub struct AppServices {
     window: RwLock<Weak<Core>>,
-    agent: ureq::Agent,
+    agent: http::Agents,
     local: LocalOrigins,
     /// The settings schemas of the loaded plugins, by plugin id; a new list for every load, so
     /// the settings registry tells a change by the pointer (RB-094-26).
@@ -80,7 +81,7 @@ impl AppServices {
         let local = LocalOrigins::default();
         Self {
             window: RwLock::new(Weak::new()),
-            agent: http::agent(Arc::clone(&local)),
+            agent: http::agents(Arc::clone(&local)),
             local,
             schemas: RwLock::new(Arc::default()),
             project_plugins: RwLock::new(BTreeSet::new()),
@@ -282,6 +283,16 @@ pub fn project_origins(config: &rb_config::ProjectConfig) -> Vec<Origin> {
         .collect()
 }
 
+/// The Basic auth header a plugin's fetch of `url` carries in `core`'s project: the credential
+/// stored for the environment whose exact origin `url` has (`crate::basic_auth::fetch`).
+fn signed_for(core: &Core, url: &str) -> Option<crate::basic_auth::fetch::Authorization> {
+    let host = core.host();
+    let project = host
+        .project_root()
+        .map(|root| crate::instance::file::key(&root));
+    crate::basic_auth::service().for_fetch(url, project.as_deref(), &host.config())
+}
+
 /// The key of a sidecar call's parameters that names the calling plugin.
 pub const CALLER_KEY: &str = "$caller";
 
@@ -398,8 +409,21 @@ impl HostServices for AppServices {
         max_response_bytes: u64,
     ) -> Result<HttpResponse, Failure> {
         let agent = self.agent.clone();
+        let core = self.core();
         tokio::task::spawn_blocking(move || {
-            http::fetch_blocking(&agent, &request, max_response_bytes)
+            // The stored Basic auth credential of the environment the URL belongs to (RB-099-30),
+            // read here: a locked keyring may ask the person first (RB-099-05).
+            let authorization = core.and_then(|core| signed_for(&core, &request.url));
+            let answer =
+                http::fetch_blocking(&agent, &request, max_response_bytes, authorization.as_ref());
+            if let Some(signed) = &authorization {
+                tracing::debug!(
+                    origin = %signed.origin(),
+                    status = answer.as_ref().map_or(0, |answer| answer.status),
+                    "a plugin's fetch went out signed in"
+                );
+            }
+            answer
         })
         .await
         .map_err(|_| Failure::coded(FailureKind::Io, codes::HTTP_FAILED))?

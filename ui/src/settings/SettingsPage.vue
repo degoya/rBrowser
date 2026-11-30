@@ -21,6 +21,7 @@
 // there, and a link that waited for the plugins is asked for again once they are in.
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { NavigationMenuItem } from '@nuxt/ui/components/NavigationMenu.vue';
@@ -68,6 +69,7 @@ const props = defineProps<{
   pageWidth?: number;
 }>();
 const { t, locale } = useI18n();
+const { errorText } = useErrorText();
 const store = createSettingsStore(props.client);
 // Deleting a breakpoint says which cells and selections go with it (RB-090-61).
 provide(REMOVAL_NOTE, (key: string, item: JsonValue) => {
@@ -352,7 +354,7 @@ watch(
       data-testid="settings-main"
     >
       <p v-if="store.loadError.value" class="text-sm text-error" role="alert">
-        {{ t('settings.load_failed', { reason: store.loadError.value }) }}
+        {{ t('settings.load_failed', { reason: errorText(store.loadError.value) }) }}
       </p>
       <!-- A refused write at the top as well (RB-094-25): its field may lie out of sight. -->
       <RefusalNotice

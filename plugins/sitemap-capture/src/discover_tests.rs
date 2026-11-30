@@ -369,3 +369,38 @@ fn a_local_site_may_read_local_sitemaps() {
     let found = discover(&mut host, &Source::Auto(site), Limits::default(), true);
     assert_eq!(paths(&found), ["/a"]);
 }
+
+/// RB-099-30: a sitemap behind a sign-in says so; a 401 without a challenge is a status.
+#[test]
+fn a_sitemap_behind_a_sign_in_says_so() {
+    let mut host = MemoryHost::new().grant(Capability::Http);
+    let challenged = |status: u16, name: &str| HttpResponse {
+        status,
+        headers: vec![(name.to_owned(), "Basic realm=\"Staging\"".to_owned())],
+        body: Vec::new(),
+    };
+    host.responses
+        .insert(format!("{SITE}/a.xml"), challenged(401, "WWW-Authenticate"));
+    host.responses.insert(
+        format!("{SITE}/b.xml"),
+        challenged(407, "Proxy-Authenticate"),
+    );
+    host.responses.insert(
+        format!("{SITE}/c.xml"),
+        HttpResponse {
+            status: 401,
+            headers: Vec::new(),
+            body: Vec::new(),
+        },
+    );
+    for (path, code, status) in [
+        ("a.xml", "sign_in", 401),
+        ("b.xml", "sign_in", 407),
+        ("c.xml", "http_status", 401),
+    ] {
+        let url = Url::parse(&format!("{SITE}/{path}")).expect("url");
+        let failure = fetch(&mut host, &url, 3, 1024).expect_err(path);
+        assert_eq!(failure.code, code, "{path}");
+        assert_eq!(failure.status, Some(status), "{path}");
+    }
+}

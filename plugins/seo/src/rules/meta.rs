@@ -118,7 +118,7 @@ pub fn check(page: &Page<'_>, sink: &mut Sink<'_>) {
     if facts.viewport.is_none() {
         sink.emit("meta.viewport_missing", "meta.viewport_missing", None, &[]);
     }
-    let header_charset = page.fetched.response.as_ref().is_some_and(|response| {
+    let header_charset = page.response().is_some_and(|response| {
         response
             .header("content-type")
             .any(|kind| kind.to_ascii_lowercase().contains("charset="))

@@ -63,6 +63,8 @@ impl Check for PwaCheck {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // Only the page the view shows: another page asked for is skipped (RB-099-43).
+        ctx.views_page_only()?;
         run::check(host, ctx)
     }
 }

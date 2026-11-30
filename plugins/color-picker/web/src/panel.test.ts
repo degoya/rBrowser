@@ -94,6 +94,11 @@ describe('the colours and their contrast', () => {
     expect($('title').textContent).toBe('Colour picker');
     expect(last('contrast').args).toEqual({ foreground: '#000000', background: '#ffffff' });
     expect($('ratio').textContent).toBe('4.54:1');
+  });
+
+  it('writes the ratio in the panel\'s language (RB-110-19)', async () => {
+    await host({ type: 'settings', strings: STRINGS, settings: { 'ui.language': 'de' } });
+    expect($('ratio').textContent).toBe('4,54:1');
     expect(document.querySelector('[data-size="normal"][data-level="aa"]')?.textContent).toBe('Pass');
     const fail = document.querySelector<HTMLElement>('[data-size="normal"][data-level="aaa"]');
     expect(fail?.textContent).toBe('Fail');

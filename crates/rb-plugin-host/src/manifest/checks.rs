@@ -181,6 +181,9 @@ pub(super) fn check(manifest: &PluginManifest) -> Result<()> {
     if manifest.public_key.trim().is_empty() {
         bail!("public_key is empty");
     }
+    if manifest.follows_url && !manifest.is(PluginKind::Check) {
+        bail!("follows_url needs kind check-plugin");
+    }
     if let Some(min) = &manifest.metadata.min_app_version {
         semver::Version::parse(min)
             .map_err(|error| anyhow::anyhow!("metadata.min_app_version `{min}`: {error}"))?;

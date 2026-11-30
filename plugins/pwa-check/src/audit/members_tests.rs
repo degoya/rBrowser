@@ -110,3 +110,66 @@ fn missing_members_and_a_start_url_outside_its_scope_are_findings() {
         ]
     );
 }
+
+/// RB-099-30: a manifest behind a sign-in is said as such, its message a whole sentence.
+#[test]
+fn a_manifest_behind_a_sign_in_is_reported_as_such() {
+    let mut host = FakeHost::default();
+    host.serve(MANIFEST, 401, "text/html", b"<h1>Unauthorized</h1>");
+    if let Some(answer) = host.inner.responses.get_mut(MANIFEST) {
+        answer.headers.push((
+            "WWW-Authenticate".to_owned(),
+            "Basic realm=\"Staging\"".to_owned(),
+        ));
+    }
+    let page = Url::parse(PAGE).expect("url");
+    let budget = Budget::new(&mut host, 30_000);
+    let mut sink = Sink::new(&[], PAGE, Some(1));
+    let loaded = check(&mut host, &budget, &page, &state(&[MANIFEST]), &mut sink);
+    assert!(loaded.manifest.is_none());
+    assert_eq!(sink.findings.len(), 1, "{:?}", sink.findings);
+    assert_eq!(sink.findings[0].rule, "manifest.unreachable");
+    assert_eq!(
+        sink.findings[0].message,
+        "plugin.pwa-check.findings.manifest.sign_in"
+    );
+}
+
+/// The message of the one finding of `rule` that `text` (a manifest) gives.
+fn message_of(text: &str, rule: &str) -> String {
+    let mut host = FakeHost::default();
+    host.serve(MANIFEST, 200, "application/manifest+json", text.as_bytes())
+        .serve(PAGE, 200, "text/html", b"<!doctype html>");
+    let page = Url::parse(PAGE).expect("url");
+    let budget = Budget::new(&mut host, 30_000);
+    let mut sink = Sink::new(&[], PAGE, Some(1));
+    check(&mut host, &budget, &page, &state(&[MANIFEST]), &mut sink);
+    let found: Vec<_> = sink.findings.iter().filter(|f| f.rule == rule).collect();
+    assert_eq!(found.len(), 1, "{rule}: {:?}", sink.findings);
+    found[0].message.clone()
+}
+
+#[test]
+fn a_missing_and_an_ignored_start_url_and_a_non_object_have_whole_messages() {
+    // RB-110-19: no English word ("missing", "ignored", "object") is set into a sentence.
+    let mut missing = complete();
+    missing.as_object_mut().expect("object").remove("start_url");
+    assert_eq!(
+        message_of(&missing.to_string(), "manifest.start_url"),
+        "plugin.pwa-check.findings.manifest.start_url"
+    );
+    let mut ignored = complete();
+    ignored["start_url"] = json!("https://other.test/");
+    assert_eq!(
+        message_of(&ignored.to_string(), "manifest.start_url"),
+        "plugin.pwa-check.findings.manifest.start_url_ignored"
+    );
+    assert_eq!(
+        message_of("[1, 2]", "manifest.invalid"),
+        "plugin.pwa-check.findings.manifest.not_object"
+    );
+    assert_eq!(
+        message_of("{ nope", "manifest.invalid"),
+        "plugin.pwa-check.findings.manifest.invalid"
+    );
+}

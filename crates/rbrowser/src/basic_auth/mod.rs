@@ -12,6 +12,7 @@
 //! | `environment.auth` (`Leader E A`, `omitted(secrets)`) | [`defs`], [`command`] |
 //! | Whether a credential is stored, and its user - never the password (`getBasicAuthStatus`) | [`status`] |
 //! | The answer to CEF's `GetAuthCredentials` (IO thread) | `cef_app/auth.rs` |
+//! | The host's own fetches (the plugins' `http`, the sitemap discovery) signed in for the environment's exact origin, the plugin never seeing the header (RB-099-30) | [`fetch`], `plugins::services::http` |
 //! | The shell's bar: environment, user, password; save or remove | `ui/src/basic-auth/` |
 //! | rBrowser's sign-in dialog for every challenge the store does not answer (RB-099-04) | [`prompt`] (the questions), [`ask`] (core and shell), [`later`] (off CEF's IO thread), `AuthPromptBar.vue` |
 //!
@@ -28,6 +29,7 @@ pub mod attempts;
 pub mod command;
 pub mod decide;
 pub mod defs;
+pub mod fetch;
 pub mod later;
 pub mod origin;
 pub mod prompt;

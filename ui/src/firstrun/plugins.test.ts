@@ -6,6 +6,7 @@ import {
   grantsOf,
   groupByCategory,
   initialChoice,
+  megabytes,
   parseAvailable,
   parseOutcome,
   parseProgress,
@@ -71,6 +72,12 @@ describe('the plugin step', () => {
   it('sums the size and lists the grants of what gets installed, once each', () => {
     expect(totalBytes(SAMPLE_PLUGINS, ['seo', 'axe'])).toBe(1_500_000 + 2_000_000);
     expect(grantsOf(SAMPLE_PLUGINS, ['seo', 'axe', 'vue-devtools'])).toEqual(['cdp', 'http', 'views']);
+  });
+
+  it('writes megabytes in the UI language', () => {
+    expect(megabytes(2_450_000)).toBe('2.5');
+    expect(megabytes(2_450_000, 'de')).toBe('2,5');
+    expect(megabytes(1_234_500_000, 'en')).toBe('1,234.5');
   });
 
   it('reads the install progress and the outcome', () => {

@@ -59,6 +59,7 @@
           "failed": "broken (no answer)",
           "ok": "ok ({status})",
           "redirect-error": "broken redirect",
+          "sign-in": "not checked: asks for a sign-in ({status})",
           "skipped": "not checked",
           "unchecked": "not checked in time"
         },

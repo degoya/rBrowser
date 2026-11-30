@@ -50,6 +50,16 @@ pub(super) struct Scripted {
     pub(super) hide_first: AtomicUsize,
     /// `Page.captureScreenshot` never answers (a view without frames).
     pub(super) stall_shots: bool,
+    /// The page runs none of the capture's scripts: it gives no scroll position.
+    pub(super) static_page: bool,
+    /// Where the page of 2000 CSS px in its viewport of 667 is scrolled to (RB-099-41).
+    pub(super) scrolled: Mutex<f64>,
+}
+
+/// The scroll top a capture's step script scrolls to; `None` for every other script.
+fn scroll_top(expression: &str) -> Option<f64> {
+    let after = expression.split_once("window.scrollTo(")?.1;
+    after.split_once("top:")?.1.split(',').next()?.parse().ok()
 }
 
 impl Scripted {
@@ -129,6 +139,19 @@ impl Scripted {
                     json!({ "token": 1 })
                 } else if expression == scripts::READY_STATE {
                     json!("complete")
+                } else if self.static_page {
+                    json!(true)
+                } else if expression.contains(crate::capture::fixed_script::KEPT) {
+                    json!({ "hidden": 0, "shown": 0 })
+                } else if expression.contains("getAnimations") {
+                    json!({ "pending": 0 })
+                } else if expression.contains("scrollHeight") {
+                    // The full page's walk and sections (RB-099-28, RB-099-41).
+                    let mut at = lock(&self.scrolled);
+                    if let Some(top) = scroll_top(expression) {
+                        *at = top.clamp(0.0, 2000.0 - 667.0);
+                    }
+                    json!({ "x": 0, "y": *at, "height": 2000, "viewport": 667 })
                 } else {
                     json!(true)
                 };
@@ -142,7 +165,7 @@ impl Scripted {
             "Page.getFrameTree" => json!({ "result": { "frameTree": { "frame": { "id": "F" } } } }),
             "Page.createIsolatedWorld" => json!({ "result": { "executionContextId": 9 } }),
             "Page.captureScreenshot" => json!({ "result": {
-                "data": base64::engine::general_purpose::STANDARD.encode(b"PNG")
+                "data": base64::engine::general_purpose::STANDARD.encode(shot_png())
             } }),
             _ => json!({ "result": {} }),
         }
@@ -169,6 +192,12 @@ impl CdpTransport for Scripted {
         }
         Ok(())
     }
+}
+
+/// A shot: a PNG 1 px wide and one viewport tall at the breakpoint's ratio of 2 (667 x 2 rows).
+pub(super) fn shot_png() -> Vec<u8> {
+    let image = rb_visual::Rgba::new(1, 1334, [1, 2, 3, 255]).expect("small");
+    rb_visual::encode_png(&image).expect("encoded")
 }
 
 /// The window: makes a render view's browser, which the browser then lists at its marker.

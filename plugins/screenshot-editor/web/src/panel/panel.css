@@ -8,13 +8,20 @@
 @source '.';
 
 .frame {
+  position: relative;
   display: inline-block;
   vertical-align: top;
+}
+/* A large image's full-resolution tiles (RB-099-24) lie under the canvas, which is clear there. */
+.tiles {
+  position: absolute;
+  pointer-events: none;
 }
 .frame.cropped {
   overflow: hidden;
 }
 #canvas {
+  position: relative;
   display: block;
   cursor: crosshair;
 }

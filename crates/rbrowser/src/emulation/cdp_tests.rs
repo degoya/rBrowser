@@ -23,8 +23,14 @@ fn a_plain_view_on_a_fresh_session_sends_only_what_the_device_toolbar_also_sets(
         [
             "Emulation.setEmulatedMedia",
             "Emulation.setTouchEmulationEnabled",
+            "Emulation.setScrollbarsHidden",
             "Emulation.setUserAgentOverride",
         ]
+    );
+    assert_eq!(
+        call(&calls, "Emulation.setScrollbarsHidden"),
+        &json!({ "hidden": false }),
+        "a desktop view shows them, whatever hid them before"
     );
     assert_eq!(
         call(&calls, "Emulation.setEmulatedMedia"),
@@ -228,4 +234,113 @@ fn the_orientation_rides_on_the_device_metrics() {
             .get("screenOrientation")
             .is_none()
     );
+}
+
+#[test]
+fn a_mobile_view_hides_its_scrollbars_and_a_desktop_view_keeps_them() {
+    // RB-099-35: a phone's scrollbars take no room in its layout; a desktop browser's do.
+    let phone = Emulation {
+        width: 375,
+        height: 667,
+        mobile: true,
+        touch: true,
+        ..Emulation::default()
+    };
+    assert!(scrollbars_hidden(&phone));
+    assert!(!scrollbars_hidden(&Emulation::default()));
+    // A touch screen on a desktop (`mobile: false`) is a desktop browser.
+    let touch_laptop = Emulation {
+        touch: true,
+        ..Emulation::default()
+    };
+    assert!(!scrollbars_hidden(&touch_laptop));
+    assert_eq!(
+        scrollbars_call(true),
+        CdpCall::new("Emulation.setScrollbarsHidden", json!({ "hidden": true }))
+    );
+}
+
+#[test]
+fn a_mobile_breakpoint_hides_the_scrollbars_and_a_desktop_one_shows_them_again() {
+    let phone = Emulation {
+        mobile: true,
+        ..Emulation::default()
+    };
+    let fresh = emulation_calls(None, &phone, true);
+    assert_eq!(
+        call(&fresh, "Emulation.setScrollbarsHidden"),
+        &json!({ "hidden": true })
+    );
+    // Sent again on a reapply, and not when nothing changed.
+    assert!(
+        methods(&emulation_calls(Some(&phone), &phone, true))
+            .contains(&"Emulation.setScrollbarsHidden")
+    );
+    assert!(emulation_calls(Some(&phone), &phone, false).is_empty());
+    // Back to a desktop breakpoint: the classic scrollbars come back.
+    let desktop = emulation_calls(Some(&phone), &Emulation::default(), false);
+    assert_eq!(
+        call(&desktop, "Emulation.setScrollbarsHidden"),
+        &json!({ "hidden": false })
+    );
+    // A desktop view sends them again on every reapply, not on a change of something else.
+    let desktop = Emulation::default();
+    assert_eq!(
+        call(
+            &emulation_calls(Some(&desktop), &desktop, true),
+            "Emulation.setScrollbarsHidden"
+        ),
+        &json!({ "hidden": false })
+    );
+    assert!(
+        !methods(&emulation_calls(None, &desktop, false))
+            .contains(&"Emulation.setScrollbarsHidden")
+    );
+}
+
+#[test]
+fn a_breakpoint_narrower_than_a_tablet_hides_its_scrollbars_too() {
+    // The owner's `{"id": "mobile", "width": 375, "height": 667}`: no `mobile`, no touch, no
+    // device - still laid out like a phone.
+    let narrow = |width| Emulation {
+        width,
+        height: 667,
+        ..Emulation::default()
+    };
+    assert!(scrollbars_hidden(&narrow(375)));
+    assert!(scrollbars_hidden(&narrow(SCROLLBARS_SHOWN_FROM_PX - 1)));
+    assert!(!scrollbars_hidden(&narrow(SCROLLBARS_SHOWN_FROM_PX)));
+    assert_eq!(SCROLLBARS_SHOWN_FROM_PX, 768);
+    // Width alone: a `mobile` breakpoint of any width hides them.
+    let wide_mobile = Emulation {
+        width: 1024,
+        mobile: true,
+        ..Emulation::default()
+    };
+    assert!(scrollbars_hidden(&wide_mobile));
+    // Only the scrollbars: the metrics keep `mobile: false`.
+    assert!(!narrow(375).mobile);
+    assert_eq!(
+        call(
+            &emulation_calls(None, &narrow(375), false),
+            "Emulation.setScrollbarsHidden"
+        ),
+        &json!({ "hidden": true })
+    );
+}
+
+#[test]
+fn the_rule_takes_the_resolved_mobile_flag_so_a_set_false_is_no_desktop_below_768() {
+    // `mobile: false` resolves to the same `false` as no flag at all: a 375 px breakpoint with it
+    // hides its scrollbars as well (telling the two apart needs a field in `rb_engine::Emulation`).
+    let explicit_false = Emulation {
+        width: 375,
+        mobile: false,
+        touch: true,
+        ..Emulation::default()
+    };
+    assert!(scrollbars_hidden(&explicit_false));
+    assert!(scrollbars_hidden_for(false, 767));
+    assert!(!scrollbars_hidden_for(false, 768));
+    assert!(scrollbars_hidden_for(true, 1920));
 }

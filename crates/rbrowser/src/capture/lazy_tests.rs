@@ -7,7 +7,7 @@ use crate::cdp::lock;
 #[derive(Clone, Debug, PartialEq)]
 enum Call {
     Step(Option<Scroll>, u32),
-    Images(Duration),
+    Settle(Duration),
 }
 
 /// A page `height` CSS px tall in a `viewport` that grows to `grows.1` once a stop reaches
@@ -89,9 +89,17 @@ impl LazyPage for FakePage {
         })
     }
 
-    async fn images(&self, wait: Duration) -> Result<u32, EngineError> {
-        lock(&self.calls).push(Call::Images(wait));
+    async fn settle(&self, wait: Duration) -> Result<u32, EngineError> {
+        lock(&self.calls).push(Call::Settle(wait));
         Ok(self.pending)
+    }
+
+    async fn hide_fixed(&self) -> Result<u32, EngineError> {
+        Ok(0)
+    }
+
+    async fn show_fixed(&self) -> Result<u32, EngineError> {
+        Ok(0)
     }
 }
 
@@ -145,11 +153,11 @@ async fn the_prepass_walks_the_page_waits_for_its_images_and_returns() {
     assert_eq!(page.stops(), [0.0, 852.0, 1704.0, 2556.0, 3148.5]);
     let calls = page.calls();
     assert_eq!(calls[0], Call::Step(None, STEP_MARKER_MS), "read first");
-    // Back where it was, the echo marker held over the shot, then the images.
+    // Back where it was, the echo marker held over the shot, then the page settles.
     let back = calls.len() - 2;
     assert_eq!(calls[back], Call::Step(Some(start), SHOT_MARKER_MS));
     assert!(
-        matches!(calls[back + 1], Call::Images(wait) if wait <= DEADLINE),
+        matches!(calls[back + 1], Call::Settle(wait) if wait <= DEADLINE),
         "{calls:?}"
     );
     assert_eq!(page.at(), start);
@@ -180,7 +188,7 @@ async fn a_walk_cut_at_its_stops_still_waits_for_the_images_and_is_no_timeout() 
     let done = prepass(&page, DEADLINE).await;
     assert!(!done.timed_out);
     assert_eq!(page.stops().len(), MAX_STOPS);
-    assert!(matches!(page.calls().last(), Some(Call::Images(_))));
+    assert!(matches!(page.calls().last(), Some(Call::Settle(_))));
 }
 
 #[tokio::test]
@@ -201,8 +209,8 @@ async fn a_walk_past_the_deadline_is_cut_and_still_returns() {
     assert!(page.stops().len() < 10, "{:?}", page.stops());
     let calls = page.calls();
     assert!(
-        !calls.iter().any(|call| matches!(call, Call::Images(_))),
-        "no image wait after the deadline"
+        !calls.iter().any(|call| matches!(call, Call::Settle(_))),
+        "no settle after the deadline"
     );
     let start = Scroll { x: 0.0, y: 120.0 };
     assert_eq!(calls.last(), Some(&Call::Step(Some(start), SHOT_MARKER_MS)));
@@ -216,6 +224,30 @@ async fn a_page_that_answers_nothing_is_left_alone() {
     let done = prepass(&page, DEADLINE).await;
     assert_eq!(done, Prepass::default());
     assert_eq!(page.calls().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_page_settles_again_within_what_is_left_of_the_deadline() {
+    // RB-099-31: once the viewport is the page's height, its media queries and observers see
+    // another page - the settle runs again in the time the pre-pass left.
+    let page = FakePage::new(800.0, 4000.0, 0.0);
+    let until = Instant::now() + Duration::from_millis(1500);
+    assert!(!settle_again(&page, until).await, "nothing still loading");
+    assert_eq!(page.calls(), [Call::Settle(Duration::from_millis(1500))]);
+    let mut late = FakePage::new(800.0, 4000.0, 0.0);
+    late.pending = 1;
+    assert!(
+        settle_again(&late, until).await,
+        "an image requested after the stretch"
+    );
+    // A deadline spent already still settles the page (its animations), without a wait.
+    tokio::time::advance(Duration::from_secs(2)).await;
+    let spent = FakePage::new(800.0, 4000.0, 0.0);
+    assert!(!settle_again(&spent, until).await);
+    assert_eq!(spent.calls(), [Call::Settle(Duration::ZERO)]);
+    let mut spent_late = FakePage::new(800.0, 4000.0, 0.0);
+    spent_late.pending = 2;
+    assert!(settle_again(&spent_late, until).await);
 }
 
 #[tokio::test]

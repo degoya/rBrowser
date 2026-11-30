@@ -23,8 +23,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 
 use super::{
-    INSTANCE_WAIT_SECS, InstallError, InstanceLock, Journal, Phase, UpdaterLock, durable, portable,
-    preflight, process, recover, steps,
+    INSTANCE_WAIT_SECS, InstallError, InstanceLock, Journal, Phase, UpdaterLock, durable, holders,
+    portable, preflight, process, recover, steps,
 };
 
 /// The shortest wait for the new version's proof, whatever the plan says.
@@ -92,18 +92,19 @@ fn apply(
     if let Err(error) = journal.plan.validate() {
         return journal.end(Phase::Failed, error.code, error.detail);
     }
+    let install = journal.plan.install_dir.clone();
     if !InstanceLock::wait_until_free(data, instance_wait)? {
         // The old app still runs: nothing changed, and nothing is started.
+        let detail = format!(
+            "a window still ran after {} seconds",
+            instance_wait.as_secs()
+        );
         return journal.end(
             Phase::Failed,
             "update.app_did_not_end",
-            format!(
-                "a window still ran after {} seconds",
-                instance_wait.as_secs()
-            ),
+            holders::with_holders(detail, holders::named(&install)),
         );
     }
-    let install = journal.plan.install_dir.clone();
     let fit = steps::verify_artifact(&journal.plan)
         .and_then(|()| preflight(&install, journal.plan.size, free_space(&install)));
     if let Err(error) = fit {
@@ -116,8 +117,15 @@ fn apply(
             .map_or("update.unpack_failed", |error| error.code);
         return restart_old(journal, code, &format!("{error:#}"));
     }
+    // What still runs from the folder (an MCP bridge, RB-099-32) is named before the switch and
+    // in its failure: a running program cannot be replaced.
+    let running = holders::named(&install);
+    if let Some(running) = &running {
+        tracing::warn!(%running, "the switch starts while programs run from the folder");
+    }
     if let Err(error) = portable::switch(journal) {
-        return take_back(journal, None, "update.switch_failed", format!("{error:#}"));
+        let detail = holders::with_holders(format!("{error:#}"), running);
+        return take_back(journal, None, "update.switch_failed", detail);
     }
     if !journal.plan.start_new {
         // "Install when quitting": the next start a person makes proves it.

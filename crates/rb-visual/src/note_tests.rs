@@ -53,3 +53,16 @@ fn anything_but_a_png_or_a_key_too_long_is_refused() {
     assert_eq!(with_note(&png(), &"k".repeat(80), "1"), None);
     assert!(!images_pending(b"no png"));
 }
+
+#[test]
+fn a_full_pages_height_is_read_back_as_whole_css_px() {
+    // RB-099-41: the page's height at the breakpoint's, which the screenshot answer names.
+    let noted = with_page_height(&png(), 4001.4).expect("a PNG");
+    assert_eq!(page_height(&noted), Some(4001));
+    assert_eq!(page_height(&png()), None);
+    let odd = with_note(&png(), PAGE_HEIGHT_KEY, "tall").expect("a PNG");
+    assert_eq!(page_height(&odd), None, "only a number counts");
+    assert_eq!(with_page_height(b"no png", 10.0), None);
+    let huge = with_page_height(&png(), f64::INFINITY).expect("a PNG");
+    assert_eq!(page_height(&huge), Some(u32::MAX));
+}

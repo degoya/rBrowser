@@ -15,6 +15,10 @@
 //!
 //! Priority: [`low_priority_command`] starts a background program (a video encoder, RB-090-52)
 //! below the app's priority, so it never takes the CPU from the browser views.
+//!
+//! Folder: [`processes_in`] lists what runs from rBrowser's program folder, each with its
+//! [`ProcessRole`] (RB-099-32), so the diagnostics and the updater can name what holds it.
+//! [`keep_std_handles_to_self`] keeps a child from holding the pipes a process was given.
 
 pub mod background;
 pub mod capped;
@@ -23,14 +27,20 @@ pub mod capped;
 #[cfg(all(windows, any(test, feature = "test-support")))]
 #[path = "dacl_windows.rs"]
 pub mod dacl;
+pub mod inherit;
 pub mod job;
+pub mod own;
 pub mod private_dir;
+pub mod role;
 pub mod user_sid;
 
 pub use background::{BELOW_NORMAL_PRIORITY_CLASS, NICE_INCREMENT};
 pub use capped::{MAX_OUTPUT, output_capped};
+pub use inherit::keep_std_handles_to_self;
 pub use job::{ProcessJob, adopted_pids, spawn_in_job, untied_spawns};
+pub use own::{OwnProcess, processes_in};
 pub use private_dir::create_private_dir;
+pub use role::{ProcessRole, role_of};
 pub use user_sid::current_user_sid;
 
 /// `CREATE_NO_WINDOW`: a console program started with it gets a console of its own that is

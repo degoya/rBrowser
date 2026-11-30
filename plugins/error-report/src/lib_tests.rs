@@ -152,6 +152,37 @@ fn checks_run_reports_the_findings_of_its_view() {
     assert!(found.iter().all(|f| f.view == Some(1)));
 }
 
+fn asking(asked: &str) -> CheckContext {
+    CheckContext {
+        view: Some(1),
+        url: Some(asked.to_owned()),
+        rules: ErrorReport
+            .describe()
+            .into_iter()
+            .map(|rule| rule.id)
+            .collect(),
+        args: CheckContext::args_asking(&args(&json!({})), Some(asked), Some("https://a.test/")),
+    }
+}
+
+#[test]
+fn checks_run_skips_another_page_asked_for() {
+    let skip = ErrorReport
+        .run(&mut host(), &asking("https://a.test/b"))
+        .expect_err("another page");
+    assert!(skip.skips_url(), "the runner shows it skipped");
+    assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+}
+
+#[test]
+fn checks_run_reports_the_views_own_page_asked_for() {
+    let found = ErrorReport
+        .run(&mut host(), &asking("https://a.test/#top"))
+        .expect("runs");
+    assert_eq!(found.len(), 2);
+    assert!(found.iter().all(|f| f.view == Some(1)));
+}
+
 #[test]
 fn the_panel_command_and_bad_calls() {
     let mut host = host();

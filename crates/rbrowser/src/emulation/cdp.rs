@@ -1,6 +1,7 @@
 //! The CDP mapping of a view's [`Emulation`] (RB-010-05): which commands bring a session from
 //! what it has to what it should have. Pure, so the mapping is tested without a browser; the
-//! host sends the calls (`host/attach.rs`).
+//! host sends the calls (`host/attach.rs`). A mobile view hides its scrollbars
+//! ([`scrollbars_hidden`], RB-099-35).
 //!
 //! rBrowser owns `Emulation.setDeviceMetricsOverride` (ADR 0001): [`metrics_params`] adds the
 //! screen orientation to the metrics the host fits into the cell. Everything else is one group
@@ -53,8 +54,8 @@ pub fn metrics_params(metrics: &DeviceMetrics, orientation: Option<Orientation>)
 
 /// The calls that bring a session from `previous` (what rBrowser sent it; `None`: nothing) to
 /// `next`, whose headers are already the ones allowed (workspace trust). With `full` the
-/// commands DevTools' device toolbar also sends (media, touch, user agent) go again even when
-/// unchanged, and every group that `next` sets. The network domain is enabled only for a view
+/// commands DevTools' device toolbar also sends (media, touch, scrollbars, user agent) go again
+/// even when unchanged, and every group that `next` sets. The network domain is enabled only for a view
 /// that throttles or sends headers.
 pub fn emulation_calls(previous: Option<&Emulation>, next: &Emulation, full: bool) -> Vec<CdpCall> {
     let unset = Emulation::default();
@@ -74,6 +75,10 @@ pub fn emulation_calls(previous: Option<&Emulation>, next: &Emulation, full: boo
             json!({ "enabled": false })
         };
         calls.push(CdpCall::new("Emulation.setTouchEmulationEnabled", params));
+    }
+    let hidden = scrollbars_hidden(next);
+    if full || hidden != scrollbars_hidden(before) {
+        calls.push(scrollbars_call(hidden));
     }
     if full || user_agent_group(next) != user_agent_group(before) {
         calls.push(CdpCall::new(
@@ -134,6 +139,31 @@ pub fn emulation_calls(previous: Option<&Emulation>, next: &Emulation, full: boo
     }
     calls.extend(super::cdp_extras::extras_calls(before, next, full));
     calls
+}
+
+/// The narrowest viewport, in CSS px, that keeps classic scrollbars without `mobile`: below it
+/// a breakpoint is laid out like a phone (RB-099-35) - the narrowest tablet in the device list
+/// and the usual `md` breakpoint start here.
+pub const SCROLLBARS_SHOWN_FROM_PX: u32 = 768;
+
+/// Whether a view hides its scrollbars (RB-099-35): a mobile one (`mobile`, which follows
+/// `touch` unless set) or one narrower than [`SCROLLBARS_SHOWN_FROM_PX`], as a phone and
+/// DevTools' device mode lay out without them - a 375 px layout keeps its 375 px; a desktop one
+/// keeps the classic scrollbars of a desktop browser. Only the scrollbars: the user agent, touch
+/// and the metrics' `mobile` stay as resolved. Every capture hides them
+/// (`crate::capture::scrollbars`).
+pub fn scrollbars_hidden(emulation: &Emulation) -> bool {
+    scrollbars_hidden_for(emulation.mobile, emulation.width)
+}
+
+/// [`scrollbars_hidden`] of a view `width` CSS px wide whose metrics say `mobile`.
+pub fn scrollbars_hidden_for(mobile: bool, width: u32) -> bool {
+    mobile || width < SCROLLBARS_SHOWN_FROM_PX
+}
+
+/// `Emulation.setScrollbarsHidden`: the scrollbars take no room and are not painted.
+pub fn scrollbars_call(hidden: bool) -> CdpCall {
+    CdpCall::new("Emulation.setScrollbarsHidden", json!({ "hidden": hidden }))
 }
 
 /// `Emulation.setEmulatedMedia`: the media type and every feature that is set; a `false`

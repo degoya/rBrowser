@@ -121,6 +121,8 @@ impl Check for NetworkPanel {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // The view's page only: another page asked for is skipped (RB-099-43).
+        ctx.views_page_only()?;
         let args = parse(&ctx.args)?;
         Ok(endpoint_tool::check(host, &args, &ctx.rules, ctx.view))
     }

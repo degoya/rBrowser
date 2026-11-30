@@ -68,7 +68,7 @@ async function submit(): Promise<void> {
 <template>
   <form
     v-if="open"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 border-b border-default bg-elevated px-3 text-sm text-default"
+    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="size-input"
     @submit.prevent="submit"
   >

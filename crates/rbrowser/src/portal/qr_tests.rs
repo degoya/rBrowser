@@ -27,3 +27,15 @@ fn the_matrix_hides_its_content_in_debug() {
     let debug = format!("{matrix:?}");
     assert!(!debug.contains("1111111"), "{debug}");
 }
+
+#[test]
+fn a_pairing_url_keeps_its_size_at_level_m() {
+    // 79 bytes at error correction M need version 5: 37 modules a side. Held across updates of
+    // the qrcode crate (RB-099-39), so the portal's drawing keeps its size.
+    let url = format!(
+        "http://192.168.178.120:54321/__rbrowser/pair?t={}",
+        "a".repeat(32)
+    );
+    let matrix = QrMatrix::encode(&url).expect("fits");
+    assert_eq!(matrix.size, 37);
+}

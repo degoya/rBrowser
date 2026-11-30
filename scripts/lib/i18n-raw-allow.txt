@@ -1,0 +1,31 @@
+# Visible text written raw on purpose, which the i18n lint (scripts/lib/i18n_raw.py, RB-110-19)
+# lets pass: `<path>  <text as the lint names it>`, or `<path>  *` for a whole file. By file and
+# text, never by line. An entry that matches nothing fails the lint, so this list only shrinks:
+# fix a finding and remove its line. New code gets no entry - it uses a key.
+#
+# As of RB-110-19: 51 findings, 43 of them in 12 files of fixtures and 8 in plugin templates.
+
+# --- Fixtures: test data and the dev server's mock core, no page a user sees ---------------
+ui/src/firstrun/testing.ts  *
+ui/src/ipc/contractCoreMessages.ts  *
+ui/src/ipc/contractGalleryMessages.ts  *
+ui/src/ipc/contractRecordingMessages.ts  *
+ui/src/ipc/contractShellMessages.ts  *
+ui/src/ipc/mockState.ts  *
+ui/src/palette/testCore.ts  *
+ui/src/settings/plugins/catalogSample.ts  *
+ui/src/settings/plugins/sample.ts  *
+ui/src/sitemap/gallery/fixture.ts  *
+plugins/responsive-images/web/src/panel/fixtures.ts  *
+plugins/structured-data/web/src/panel/fixtures.ts  *
+
+# --- Samples of code and formats, the same in every language --------------------------------
+# The coverage legend's swatches show a sample of text in the used and unused colours.
+plugins/coverage/web/src/panel/FileDetail.vue  abc
+# A CSS at-rule as written in the style sheet.
+plugins/live-css/web/src/panel/BlockCard.vue  @media
+# An HTTP method, a URL scheme, a project path and an ISO 8601 date as examples of the input.
+plugins/network-panel/web/src/panel/BreakpointsTab.vue  placeholder="GET"
+plugins/network-panel/web/src/panel/ComposeTab.vue  placeholder="https://"
+plugins/network-panel/web/src/panel/MocksTab.vue  placeholder=".rbrowser/..."
+plugins/storage-panel/web/src/panel/EntryEditor.vue  placeholder="2030-01-01T00:00:00Z"

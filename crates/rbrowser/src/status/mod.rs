@@ -6,6 +6,7 @@
 //! | Part | Where |
 //! | --- | --- |
 //! | The log, the check of a shell's report | [`log`] |
+//! | A failure's coded form beside its text, in the UI language (RB-110-19) | [`coded`] |
 //! | Arguments without the error code in front (RB-090-85) | [`readable`] |
 //! | A text that names a settings path links there (RB-094-21) | [`settings_links`] |
 //! | Commands `status.toggle_bar` (`Leader P S`), `status.history` (`Leader P L`) | [`defs`] |
@@ -14,6 +15,7 @@
 //! | The bar's view, the history popup's place | `cef_app/status_bar.rs`, `crate::page_window` |
 //! | The bar and the history | `ui/src/statusbar/` |
 
+pub mod coded;
 pub mod defs;
 pub mod log;
 pub mod mcp;

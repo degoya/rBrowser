@@ -1,8 +1,11 @@
 //! The document's answer, asked for once through the host's `http` capability: `HEAD` (a `GET`
 //! when the server refuses `HEAD` with 405 or 501), redirects followed by hand up to
 //! [`MAX_REDIRECTS`] (the host answers a redirect and never follows it), the `Set-Cookie` lines
-//! of every hop kept for their attributes. The host sends no cookie and no credentials, reaches
-//! public addresses and the project's own origins only, and bounds the answer.
+//! of every hop kept for their attributes. The host sends no cookie, reaches public addresses
+//! and the project's own origins only, and bounds the answer; it signs a request of an
+//! environment's exact origin in with the Basic auth credential stored for it (RB-099-30), which
+//! this plugin never sees. An answer that still asks for a sign-in ([`asks_sign_in`]) is
+//! reported as `errors.sign_in_required`, never judged as the page's headers.
 //!
 //! The headers are those of the final answer. The host hands a plugin only the answer headers
 //! it lists (`RESPONSE_HEADERS` in `crates/rbrowser/src/plugins/services/http.rs`); an answer
@@ -117,6 +120,17 @@ pub fn resolve(base: &str, location: &str) -> Option<String> {
     rules::check_http_url(&resolved).ok().map(|()| resolved)
 }
 
+/// Whether an answer asks for a sign-in (RB-099-30): `401` with `WWW-Authenticate`, `407` with
+/// `Proxy-Authenticate`. Its headers are the auth layer's, not the page's.
+#[must_use]
+pub fn asks_sign_in(status: u16, headers: &Headers) -> bool {
+    match status {
+        401 => headers.has("www-authenticate"),
+        407 => headers.has("proxy-authenticate"),
+        _ => false,
+    }
+}
+
 fn ask(
     host: &mut dyn PluginHost,
     method: &str,
@@ -136,7 +150,8 @@ fn ask(
 /// # Errors
 ///
 /// The host's refusal or failure of a request, a redirect loop longer than [`MAX_REDIRECTS`] or
-/// to a URL that is not `http(s)` (`errors.redirect`), an answer the host filtered
+/// to a URL that is not `http(s)` (`errors.redirect`), an answer that asks for a sign-in
+/// (`errors.sign_in_required`, [`asks_sign_in`]), an answer the host filtered
 /// (`errors.headers_unavailable`).
 pub fn document(host: &mut dyn PluginHost, url: &str) -> Result<Fetched, Failure> {
     let mut current = url.to_owned();
@@ -171,6 +186,11 @@ pub fn document(host: &mut dyn PluginHost, url: &str) -> Result<Fetched, Failure
             }
             current = next;
             continue;
+        }
+        if asks_sign_in(status, &headers) {
+            return Err(
+                error(FailureKind::AccessDenied, "sign_in_required").with_param("status", status)
+            );
         }
         if !evidence {
             return Err(error(FailureKind::NotSupported, "headers_unavailable"));

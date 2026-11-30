@@ -38,6 +38,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-3" data-testid="mcp-settings">
     <p class="text-xs text-muted">{{ t('mcp.setup.how') }}</p>
+    <p class="text-xs text-muted" data-testid="mcp-bridge-note">{{ t('mcp.setup.bridge') }}</p>
     <p v-if="loading && !current" class="text-sm text-muted" role="status" data-testid="mcp-loading">{{ t('mcp.setup.loading') }}</p>
     <McpConnect v-if="current" v-model:project="choice.project" v-model:user="choice.user" :api="api" :plan="current" :busy="busy" />
     <div class="flex flex-wrap items-center gap-2">

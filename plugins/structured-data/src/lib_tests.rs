@@ -63,3 +63,34 @@ fn the_check_command_from_the_context_menu_checks_the_clicked_view() {
     assert_eq!(value["view"], 2);
     assert_eq!(host.findings[0].view, Some(2));
 }
+
+fn asking(asked: &str) -> CheckContext {
+    CheckContext {
+        view: Some(1),
+        url: Some(asked.to_owned()),
+        rules: Vec::new(),
+        args: CheckContext::args_asking("{}", Some(asked), Some(URL)),
+    }
+}
+
+#[test]
+fn a_check_run_asking_for_another_page_is_skipped_before_the_view_is_read() {
+    let mut host = host(PAGE);
+    view(&mut host, 1, URL);
+    let skip = StructuredData
+        .run(&mut host, &asking("https://example.test/b"))
+        .expect_err("another page");
+    assert!(skip.skips_url(), "the runner shows it skipped, not failed");
+    assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+    assert!(host.evaluated.is_empty(), "the view's page is never read");
+}
+
+#[test]
+fn a_check_run_asking_for_the_views_own_page_checks_it() {
+    let mut host = host(PAGE);
+    view(&mut host, 1, URL);
+    let found = StructuredData
+        .run(&mut host, &asking("https://example.test/#offer"))
+        .expect("the same page");
+    assert_eq!(found.len(), 1);
+}

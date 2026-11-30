@@ -224,3 +224,159 @@ fn a_preview_cut_once_is_never_made_again() {
     answer(&load(&mut host, &refetch).expect("refetch"));
     assert_eq!(host.0.ranges.len(), before, "from the cache alone");
 }
+
+/// A page over 16384 rows (so previewed), of noise that does not compress.
+fn noisy_page() -> Vec<u8> {
+    png(64, 16_500, crate::testing::noise)
+}
+
+/// Every chunk of `region` of `image` at the version `hash`.
+fn load_region(host: &mut FolderHost, hash: &str, region: Value) -> (Value, Vec<u8>) {
+    let ask = json!({ "image": SHOT, "hash": hash, "region": region });
+    let first = answer(&load(host, &ask.to_string()).expect("region"));
+    let mut bytes = STANDARD
+        .decode(first["data"].as_str().expect("data"))
+        .expect("base64");
+    let mut next = first["next"].as_u64();
+    while let Some(offset) = next {
+        let mut args = ask.clone();
+        args["offset"] = json!(offset);
+        let reply = answer(&load(host, &args.to_string()).expect("chunk"));
+        assert!(reply.to_string().len() <= ANSWER_BYTES);
+        assert_eq!(reply["hash"], hash);
+        bytes.extend(
+            STANDARD
+                .decode(reply["data"].as_str().expect("data"))
+                .expect("base64"),
+        );
+        next = reply["next"].as_u64();
+    }
+    (first, bytes)
+}
+
+#[test]
+fn a_previewed_image_names_its_regions_and_a_region_is_the_same_cut_of_the_whole() {
+    let page = noisy_page();
+    let mut host = host().file(SHOT, &page);
+    let first = answer(&load(&mut host, &json!({ "image": SHOT }).to_string()).expect("first"));
+    assert_eq!(first["scale"], 2);
+    assert_eq!(first["regions"], true);
+    let hash = first["hash"].as_str().expect("hash").to_owned();
+    let region = json!({ "left": 10, "top": 15_000, "right": 60, "bottom": 15_400 });
+    let (reply, bytes) = load_region(&mut host, &hash, region.clone());
+    assert_eq!(reply["region"], region);
+    assert!(reply["next"].is_u64(), "more than one chunk");
+    let cut = image::load_from_memory(&bytes).expect("png").into_rgba8();
+    let whole = image::load_from_memory(&page).expect("png").into_rgba8();
+    assert_eq!(cut.dimensions(), (50, 400));
+    for (x, y, pixel) in cut.enumerate_pixels() {
+        assert_eq!(pixel, whole.get_pixel(x + 10, y + 15_000), "{x}, {y}");
+    }
+    // An image the panel shows as it is names none.
+    let mut small = host_with_small();
+    let plain = answer(&load(&mut small, &json!({ "image": SHOT }).to_string()).expect("plain"));
+    assert_eq!(plain["scale"], 1);
+    assert!(plain.get("regions").is_none());
+}
+
+fn host_with_small() -> FolderHost {
+    host().file(SHOT, &png(20, 10, crate::testing::noise))
+}
+
+#[test]
+fn the_same_region_again_comes_from_the_cache_without_decoding() {
+    let page = noisy_page();
+    let mut host = host().file(SHOT, &page);
+    let first = answer(&load(&mut host, &json!({ "image": SHOT }).to_string()).expect("first"));
+    let hash = first["hash"].as_str().expect("hash").to_owned();
+    let region = json!({ "left": 0, "top": 100, "right": 64, "bottom": 500 });
+    let (_, once) = load_region(&mut host, &hash, region.clone());
+    let slot = format!("{}/{hash}/regions/0/bytes", cache::CHUNKS_DIR);
+    assert!(host.0.out.contains_key(&slot), "cut beside the preview");
+    let index = format!("{}/{hash}/regions/index", cache::CHUNKS_DIR);
+    assert_eq!(host.0.out[&index], b"0 0-100-64-500\n");
+    assert!(cut(&host, &hash), "the preview's cut is its own");
+    let before = host.0.ranges.len();
+    let (_, again) = load_region(&mut host, &hash, region);
+    assert_eq!(host.0.ranges.len(), before, "not read, not decoded");
+    assert_eq!(again, once);
+}
+
+#[test]
+fn a_region_of_a_replaced_file_says_it_changed() {
+    let page = noisy_page();
+    let mut host = host().file(SHOT, &page);
+    let first = answer(&load(&mut host, &json!({ "image": SHOT }).to_string()).expect("first"));
+    let hash = first["hash"].as_str().expect("hash").to_owned();
+    host.0.project.insert(
+        SHOT.to_owned(),
+        png(64, 16_500, |x, y| crate::testing::noise(y, x)),
+    );
+    let ask = json!({ "image": SHOT, "hash": hash, "region": { "left": 0, "top": 0, "right": 64, "bottom": 64 } });
+    let refused = load(&mut host, &ask.to_string()).expect_err("changed");
+    assert_eq!(
+        refused.code(),
+        Some("plugin.screenshot-editor.panel.changed")
+    );
+    assert!(
+        !host.0.out.keys().any(|path| path.contains("/regions/")),
+        "nothing cut under the old version"
+    );
+}
+
+#[test]
+fn a_region_outside_the_image_over_the_limits_or_without_its_hash_is_refused() {
+    let page = noisy_page();
+    let mut host = host().file(SHOT, &page);
+    let first = answer(&load(&mut host, &json!({ "image": SHOT }).to_string()).expect("first"));
+    let hash = first["hash"].as_str().expect("hash").to_owned();
+    let refuse = |host: &mut FolderHost, args: Value| {
+        load(host, &args.to_string())
+            .expect_err("refused")
+            .code()
+            .map(str::to_owned)
+    };
+    let region = |left: u32, top: u32, right: u32, bottom: u32| json!({ "left": left, "top": top, "right": right, "bottom": bottom });
+    for outside in [
+        region(0, 0, 65, 10),
+        region(0, 16_000, 10, 16_501),
+        region(5, 5, 5, 9),
+    ] {
+        assert_eq!(
+            refuse(
+                &mut host,
+                json!({ "image": SHOT, "hash": hash, "region": outside })
+            )
+            .as_deref(),
+            Some("plugin.screenshot-editor.errors.region_outside")
+        );
+    }
+    let before = host.0.ranges.len();
+    assert_eq!(
+        refuse(
+            &mut host,
+            json!({ "image": SHOT, "hash": hash, "region": region(0, 0, 10, 16_385) })
+        )
+        .as_deref(),
+        Some("plugin.screenshot-editor.errors.region_too_large")
+    );
+    assert_eq!(
+        host.0.ranges.len(),
+        before,
+        "refused before the file is read"
+    );
+    let bad_args = Some("plugin.screenshot-editor.errors.bad_args");
+    for args in [
+        json!({ "image": SHOT, "region": region(0, 0, 10, 10) }),
+        json!({ "image": SHOT, "hash": "not-a-hash", "region": region(0, 0, 10, 10) }),
+        json!({ "image": SHOT, "hash": hash, "region": { "left": 0, "top": 0, "right": 10 } }),
+        json!({ "image": SHOT, "hash": hash, "region": { "left": 0, "top": 0, "right": 10, "bottom": 10, "scale": 2 } }),
+        json!({ "image": SHOT, "hash": hash, "tile": 1 }),
+    ] {
+        assert_eq!(
+            refuse(&mut host, args.clone()).as_deref(),
+            bad_args,
+            "{args}"
+        );
+    }
+}

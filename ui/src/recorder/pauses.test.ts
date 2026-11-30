@@ -14,5 +14,6 @@ describe('the pauses the panel shows (RB-090-84)', () => {
   it('read as seconds', () => {
     expect(seconds(2_504)).toBe('2.5');
     expect(seconds(60)).toBe('0.1');
+    expect(seconds(2_504, 'de')).toBe('2,5');
   });
 });

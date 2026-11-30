@@ -7,4 +7,4 @@ import { IpcClient } from './ipc/client';
 import StatusBarApp from './statusbar/StatusBarApp.vue';
 
 const client = new IpcClient(createTransport());
-mountShell({ render: () => h(StatusBarApp, { client }) });
+mountShell({ render: () => h(StatusBarApp, { client }) }, '#app', [], 'shell.document.title.status_bar');

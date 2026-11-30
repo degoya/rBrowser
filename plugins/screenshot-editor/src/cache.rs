@@ -19,6 +19,12 @@
 //! before, which also reports a changed file. The folder lies in `out/`, which
 //! `.rbrowser/.gitignore` keeps out of git; at most [`MAX_VERSIONS`] versions are cut (the plugin
 //! cannot delete), beyond them the chunks come from the image. Deleting the folder clears it.
+//!
+//! One region of a version at full resolution (the panel's tiles of a large image, RB-099-24) is
+//! cut inside its version's folder, in one of [`MAX_REGIONS`] slots `<hash>/regions/<slot>/`
+//! ([`slot_key`]; which region a slot holds is `crate::slots`'): never under the name of the
+//! whole image or its preview, and only once the version itself is cut, so the regions add no
+//! version beside [`MAX_VERSIONS`]. A new region takes the oldest slot when all are used.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -31,6 +37,10 @@ use crate::tools::CHUNK_BYTES;
 pub const CHUNKS_DIR: &str = "chunks";
 /// The most versions cut; beyond them every chunk is read from the image.
 pub const MAX_VERSIONS: usize = 32;
+/// The slots of a version's regions ([`slot_key`]).
+pub const MAX_REGIONS: usize = 128;
+/// The folder of a version's regions.
+pub const REGIONS_DIR: &str = "regions";
 /// The file a cut version ends with: the image's length in bytes.
 const LENGTH_FILE: &str = "bytes";
 /// The largest image the panel loads and the cache cuts (2789 chunks).
@@ -63,22 +73,66 @@ pub fn hash_ok(hash: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn out_path(hash: &str, name: &str) -> String {
-    format!("{CHUNKS_DIR}/{hash}/{name}")
+/// The cut of slot `slot` of the version `hash`'s regions.
+#[must_use]
+pub fn slot_key(hash: &str, slot: usize) -> String {
+    format!("{hash}/{REGIONS_DIR}/{slot}")
 }
 
-fn read(host: &mut dyn PluginHost, hash: &str, name: &str) -> Option<Vec<u8>> {
-    host.project_read(&format!("{OWN_ROOT}{}", out_path(hash, name)))
+/// The version a region's key lies in; `None` for a version's own key.
+fn region_of(key: &str) -> Option<&str> {
+    key.split_once('/').map(|(hash, _)| hash)
+}
+
+/// Whether `key` names a cut: a version's fingerprint, or one of its region slots ([`slot_key`]).
+#[must_use]
+pub fn key_ok(key: &str) -> bool {
+    let mut parts = key.split('/');
+    if !parts.next().is_some_and(hash_ok) {
+        return false;
+    }
+    match (parts.next(), parts.next(), parts.next()) {
+        (None, _, _) => true,
+        (Some(REGIONS_DIR), Some(slot), None) => {
+            slot.len() <= 3
+                && slot.bytes().all(|byte| byte.is_ascii_digit())
+                && slot.parse::<usize>().is_ok_and(|slot| slot < MAX_REGIONS)
+        }
+        _ => false,
+    }
+}
+
+fn out_path(key: &str, name: &str) -> String {
+    format!("{CHUNKS_DIR}/{key}/{name}")
+}
+
+fn read(host: &mut dyn PluginHost, key: &str, name: &str) -> Option<Vec<u8>> {
+    host.project_read(&format!("{OWN_ROOT}{}", out_path(key, name)))
         .ok()
 }
 
-/// The length of the version `hash`, when it is cut completely.
-fn cut_length(host: &mut dyn PluginHost, hash: &str) -> Option<usize> {
-    let text = String::from_utf8(read(host, hash, LENGTH_FILE)?).ok()?;
+/// The length of the cut `key`, when it is cut completely.
+fn cut_length(host: &mut dyn PluginHost, key: &str) -> Option<usize> {
+    let text = String::from_utf8(read(host, key, LENGTH_FILE)?).ok()?;
     text.trim()
         .parse::<usize>()
         .ok()
         .filter(|length| (1..=MAX_BYTES).contains(length))
+}
+
+/// Whether the version `hash` is cut completely.
+pub fn is_cut(host: &mut dyn PluginHost, hash: &str) -> bool {
+    hash_ok(hash) && cut_length(host, hash).is_some()
+}
+
+/// Unsets the length of the cut `key` (a region slot about to hold another region): nothing is
+/// answered from it, and [`prepare`] cuts it again. Whether that was written.
+pub fn forget(host: &mut dyn PluginHost, key: &str) -> bool {
+    key_ok(key)
+        && host
+            .out_write(&out_path(key, LENGTH_FILE), b"0")
+            .map_err(|failure| not_written(host, &failure))
+            .is_ok()
 }
 
 /// FNV-1a, 64 bit, from [`FNV_START`], carried on over `bytes`: an image version's fingerprint,
@@ -105,6 +159,8 @@ pub enum Source {
     /// The panel's preview of the version (RB-099-24): cut even when it fits one chunk, so a
     /// second first call answers from the cache and never decodes the image again.
     Preview,
+    /// One region of the version at full resolution ([`slot_key`]), cut as a preview is.
+    Region,
 }
 
 fn not_written(host: &mut dyn PluginHost, failure: &rb_plugin_api::Failure) -> bool {
@@ -113,9 +169,10 @@ fn not_written(host: &mut dyn PluginHost, failure: &rb_plugin_api::Failure) -> b
     false
 }
 
-/// Cuts the version `hash` (`length` bytes of `source`, read part by part with `read`) into
-/// chunk files, unless an original fits one chunk, it is cut already or [`MAX_VERSIONS`] are;
-/// its length is written last, and only when an original's bytes have the fingerprint. Whether
+/// Cuts `key` - a version, or a region of one - (`length` bytes of `source`, read part by part
+/// with `read`) into chunk files, unless an original fits one chunk, it is cut already or
+/// [`MAX_VERSIONS`] are (a region: its version is not cut - its slot is `crate::slots`'); its
+/// length is written last, and only when an original's bytes have the fingerprint. Whether
 /// every chunk after the first can come from the cache now; a failure is logged.
 pub fn prepare(
     host: &mut dyn PluginHost,
@@ -130,21 +187,27 @@ pub fn prepare(
     if length == 0 {
         return false;
     }
-    if !hash_ok(hash) || length > MAX_BYTES {
+    if !key_ok(hash) || length > MAX_BYTES {
         return false;
     }
     if cut_length(host, hash).is_some() {
         return true;
     }
-    let versions = host
-        .project_list(&format!("{OWN_ROOT}{CHUNKS_DIR}"))
-        .map_or(0, |names| names.len());
-    if versions >= MAX_VERSIONS {
-        host.log(
-            "warn",
-            &format!("{MAX_VERSIONS} image versions cut; delete {OWN_ROOT}{CHUNKS_DIR}/"),
-        );
-        return false;
+    match region_of(hash) {
+        Some(version) if !is_cut(host, version) => return false,
+        Some(_) => {}
+        None => {
+            let versions = host
+                .project_list(&format!("{OWN_ROOT}{CHUNKS_DIR}"))
+                .map_or(0, |names| names.len());
+            if versions >= MAX_VERSIONS {
+                host.log(
+                    "warn",
+                    &format!("{MAX_VERSIONS} image versions cut; delete {OWN_ROOT}{CHUNKS_DIR}/"),
+                );
+                return false;
+            }
+        }
     }
     let mut offset = 0;
     let mut content = FNV_START;
@@ -179,9 +242,9 @@ pub fn prepare(
     true
 }
 
-/// The chunk at `offset` of the version `hash`, as far as the cache holds it.
+/// The chunk at `offset` of the cut `hash` (a version or a region), as far as the cache holds it.
 pub fn chunk(host: &mut dyn PluginHost, hash: &str, offset: usize) -> Cached {
-    if !hash_ok(hash) {
+    if !key_ok(hash) {
         return Cached::Missing;
     }
     let Some(length) = cut_length(host, hash) else {

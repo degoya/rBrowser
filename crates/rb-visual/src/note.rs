@@ -4,7 +4,9 @@
 //! screenshot answer, a saved file), as the cut of a long page does ([`crate::stitch`]).
 //!
 //! [`IMAGES_PENDING_KEY`] marks a full page whose lazy-loading pre-pass ran out of its deadline:
-//! images may be missing from it.
+//! images may be missing from it. [`PAGE_HEIGHT_KEY`] gives a full page's height in CSS px as it
+//! was measured at the breakpoint's height (RB-099-41), so a reader can tell the image reaches
+//! the page's end.
 
 use std::io::Cursor;
 
@@ -13,6 +15,10 @@ use png::text_metadata::{EncodableTextChunk, TEXtChunk};
 /// The keyword of a full page captured with images still loading; the text is the deadline in
 /// ms.
 pub const IMAGES_PENDING_KEY: &str = "rbrowser-images-pending";
+
+/// The keyword of a full page's height in CSS px at the breakpoint's height; the text is a whole
+/// number.
+pub const PAGE_HEIGHT_KEY: &str = "rbrowser-page-height";
 
 /// The PNG signature.
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -53,6 +59,22 @@ pub fn note(png: &[u8], key: &str) -> Option<String> {
 /// Whether `png` is a full page captured with images still loading.
 pub fn images_pending(png: &[u8]) -> bool {
     note(png, IMAGES_PENDING_KEY).is_some()
+}
+
+/// `png` with the page's `height` in CSS px (rounded, at most `u32::MAX`) as its
+/// [`PAGE_HEIGHT_KEY`] note; `None` for anything but a PNG.
+pub fn with_page_height(png: &[u8], height: f64) -> Option<Vec<u8>> {
+    let whole = if height.is_nan() {
+        0
+    } else {
+        height.round().clamp(0.0, f64::from(u32::MAX)) as u32
+    };
+    with_note(png, PAGE_HEIGHT_KEY, &whole.to_string())
+}
+
+/// The page's height in CSS px a full page's PNG names; `None` without the note.
+pub fn page_height(png: &[u8]) -> Option<u32> {
+    note(png, PAGE_HEIGHT_KEY)?.parse().ok()
 }
 
 #[cfg(test)]

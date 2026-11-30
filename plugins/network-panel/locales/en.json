@@ -192,7 +192,8 @@
       "errors": {
         "bad_args": "The network panel got arguments it cannot read: {reason}",
         "bad_rule": "The rule does not read: {reason}",
-        "har_invalid": "This is no HAR file: {reason}",
+        "har_no_entries": "This is no HAR file: it has no log.entries list.",
+        "har_no_json": "This is no HAR file: it is no JSON.",
         "har_path": "Only a .har file below .rbrowser/ can be imported.",
         "har_read": "The HAR file cannot be read.",
         "no_api_client": "This rBrowser cannot take requests into the API client.",

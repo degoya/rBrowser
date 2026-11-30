@@ -8,12 +8,14 @@ import { computed, reactive } from 'vue';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.vue';
 import HeldEditor from './HeldEditor.vue';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 import { shortUrl } from './model';
 import { useNetwork } from './store';
 
 const net = useNetwork();
 const debug = net.debug;
 const t = net.panel.t;
+const locale = net.locale;
 const answer = computed(() => debug.answer.value);
 const form = reactive({ pattern: '', regex: false, method: '', stage: 'request', views: [] as number[] });
 
@@ -111,7 +113,7 @@ function onHeldKey(event: KeyboardEvent, id: string): void {
         <UBadge color="neutral" variant="outline" size="sm" :label="stageName(breakpoint.stage)" />
         <code data-pattern class="min-w-0 flex-1 font-mono text-xs break-all text-highlighted">{{ breakpoint.urlPattern }}</code>
         <UBadge v-if="breakpoint.method" color="neutral" variant="subtle" size="sm" :label="breakpoint.method" />
-        <span data-views class="text-xs text-muted">{{ breakpoint.views?.length ? breakpoint.views.map(debug.label).join(', ') : t('breakpoints.allViews') }}</span>
+        <span data-views class="text-xs text-muted">{{ breakpoint.views?.length ? formatList(breakpoint.views.map(debug.label), locale, 'unit') : t('breakpoints.allViews') }}</span>
         <IconAction icon="i-lucide-trash-2" :label="t('breakpoints.removeBreakpoint', { id: breakpoint.id })" :data-remove="breakpoint.id" @click="debug.remove(breakpoint.id)" />
       </li>
       <li v-if="answer.breakpoints.length === 0" class="px-2 py-1.5 text-sm text-muted">{{ t('breakpoints.none') }}</li>

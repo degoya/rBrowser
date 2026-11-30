@@ -247,7 +247,8 @@ pub struct ShotAnswer {
     /// (RB-099-11).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub truncated: bool,
-    /// The page's whole height in CSS px, when `truncated` and known.
+    /// A full page's height in CSS px, measured at the breakpoint's height (RB-099-41); with
+    /// `truncated` the whole page's, which the image does not reach.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_height: Option<u32>,
     /// A full page taken while images were still loading: its lazy-loading pre-pass ran out of

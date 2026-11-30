@@ -64,6 +64,8 @@ async function mounted(
   confirmDelete?: boolean,
   /** The shell's state: its views and breakpoints. */
   shellState = sampleState(),
+  /** The UI language (`ui.language`). */
+  locale?: string,
 ) {
   const listeners = new Set<(message: CoreToShell) => void>();
   const subscribe = (listener: (message: CoreToShell) => void) => {
@@ -99,6 +101,7 @@ async function mounted(
   const result = await mountWithShell(FlowsPage, {
     mock: { state: shellState },
     mount: { props: { client, subscribe, pollMs, now: () => NOW } },
+    ...(locale === undefined ? {} : { locale }),
   });
   current = result.wrapper;
   await settle();
@@ -178,6 +181,22 @@ describe('the Flows panel (RB-090-60)', () => {
     expect(wrapper.get('[data-testid="flows-run-all"]').attributes('disabled')).toBeDefined();
     expect(wrapper.get('[data-testid="flow-login"] [data-testid="flow-run"]').attributes('disabled')).toBeDefined();
     expect(commands(asked)).toEqual([]);
+  });
+
+  it('writes the time and the durations of the result in the UI language (RB-110-19)', async () => {
+    const english = await mounted();
+    const meta = { dateStyle: 'medium', timeStyle: 'short' } as const;
+    const started = new Date(LAST.last?.startedAt ?? '');
+    expect(english.wrapper.get('[data-testid="flows-result"]').text()).toContain(
+      `${new Intl.DateTimeFormat('en', meta).format(started)} · 2.4 s`,
+    );
+    expect(english.wrapper.get('[data-testid="result-view-1"]').text()).toContain('2.3 s');
+    english.wrapper.unmount();
+    const { wrapper } = await mounted(LAST, FLOWS, 1000, undefined, sampleState(), 'de');
+    expect(wrapper.get('[data-testid="flows-result"]').text()).toContain(
+      `${new Intl.DateTimeFormat('de', meta).format(started)} · 2,4 s`,
+    );
+    expect(wrapper.get('[data-testid="result-view-1"]').text()).toContain('2,3 s');
   });
 
   it('shows the last result: pass or fail per view with the step, the line and the screenshot', async () => {

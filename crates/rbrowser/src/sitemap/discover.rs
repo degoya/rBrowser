@@ -223,10 +223,7 @@ pub fn dispatch(
         return;
     }
     let Some(core) = core.arc() else {
-        reply(Err((
-            IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();

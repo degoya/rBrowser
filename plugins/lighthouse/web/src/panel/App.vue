@@ -14,8 +14,8 @@
 // the host resolves into `breakpoints`; the last run's summary keeps the scope, the choice the
 // panel shows again, and the measured breakpoints are named.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
-import { format } from '../../../../web-common/panel-ui/src/format';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
+import { codedText } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
@@ -29,6 +29,7 @@ import Compare from './Compare.vue';
 const POLL_MS = 2000;
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const status = ref<LighthouseStatus | null>(null);
 const runFailure = ref<string | null>(null);
@@ -59,7 +60,7 @@ const scopeTexts = computed(() => {
   return { label: text('label'), all: text('all'), visible: text('visible'), chosen: text('chosen'), breakpoints: text('breakpoints'), pick: text('pick'), none: text('none') };
 });
 /** The breakpoints the last run measured: views not named here were not measured. */
-const measured = computed(() => (latest.value?.breakpoints ?? []).map((entry) => entry.breakpoint).join(', '));
+const measured = computed(() => fmt.list((latest.value?.breakpoints ?? []).map((entry) => entry.breakpoint), 'unit'));
 watch(
   () => [latest.value?.scope, shown.value] as const,
   ([last, known]) => {
@@ -148,14 +149,14 @@ const line = computed<StatusLine | null>(() => {
   }
   const sidecar = status.value?.sidecar;
   if (sidecar && !sidecar.available) {
-    const template = panel.strings.value[sidecar.error ?? ''];
-    const reason = template === undefined ? [sidecar.error ?? '', sidecar.reason ?? ''].join(' ').trim() : format(template, { reason: sidecar.reason ?? '' });
+    // RB-110-19: the sentence of the code; without one its reason, never the code.
+    const reason = codedText(panel.strings.value, { code: sidecar.error ?? '', params: { reason: sidecar.reason ?? '' }, message: sidecar.reason ?? '' });
     return linked({ tone: 'error', text: t('panel.unavailable', { reason }) }, sidecar.error);
   }
   if (panel.waiting.value) return { tone: 'busy', text: panel.strings.value['plugins.panel.waiting'] ?? '' };
   if (running.value) {
-    let text = t('panel.running', { breakpoint: running.value.label });
-    if ((sidecar?.queued ?? 0) > 0) text += ' - ' + t('panel.queued', { count: sidecar?.queued });
+    const queued = sidecar?.queued ?? 0;
+    const text = queued > 0 ? t('panel.running_queued', { breakpoint: running.value.label, count: queued }) : t('panel.running', { breakpoint: running.value.label });
     return { tone: 'busy', text };
   }
   if (starting.value) return { tone: 'busy', text: t('panel.starting') };
@@ -173,14 +174,15 @@ const DATA_TONE = { good: 'ok', average: 'warn', poor: 'error' } as const;
 
 const ratingWord = (score: ScoreCell): string => (score.rating ? t('panel.rating.' + score.rating) : '');
 function tileTitle(score: ScoreCell): string {
-  const delta = score.delta === null ? '' : ', ' + t('panel.delta', { delta: signed(score.delta) });
-  return t('panel.score', { score: score.score ?? '', rating: ratingWord(score) }) + delta;
+  const shown = { score: score.score ?? '', rating: ratingWord(score) };
+  // RB-110-19: one sentence with the change, not two put together.
+  return score.delta === null ? t('panel.score', shown) : t('panel.scoreDelta', { ...shown, delta: signed(score.delta) });
 }
 
 /** A focusable tile is a group named by what it shows (RB-090-23). */
 function tileName(score: ScoreCell): string {
   const shown = score.score === null ? t('panel.noScore') : tileTitle(score);
-  return `${t('panel.categories.' + score.category)}: ${shown}`;
+  return t('panel.tileName', { category: t('panel.categories.' + score.category), value: shown });
 }
 
 function run(): void {

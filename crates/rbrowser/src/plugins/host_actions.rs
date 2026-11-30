@@ -460,7 +460,7 @@ async fn finish(core: &Arc<Core>, picked: PathBuf) {
         Ok(()) => added_notice(&added, target.as_ref()),
         Err(failure) => not_shown_notice(
             &added,
-            super::commands::failure_message(IMAGE_OVERLAY, &failure),
+            super::commands::local_failure_message(IMAGE_OVERLAY, &failure),
         ),
     };
     tell(core, &notice);

@@ -67,6 +67,9 @@ impl Check for ConsentCheck {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // Another page than the view's needs the probe session, which a checks run is not
+        // offered: the job is skipped, not failed (RB-099-43).
+        ctx.views_page_only()?;
         let mut args = tool::parse(&ctx.args)?;
         // A checks run reads its view; only the tool and the command ask for a probe.
         args.remove(tool::ASK_KEY);

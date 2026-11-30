@@ -70,6 +70,10 @@ pub struct PluginManifest {
     /// `context_menu`: the ids of `[[commands]]` the page's context menu offers under
     /// Checks (RB-080-43), in this order; each once, each a declared command.
     pub context_menu: Vec<String>,
+    /// `follows_url`: a check plugin that checks the page `checks_run`'s `url` names rather
+    /// than its view's (RB-099-44). Without it the runner skips the plugin's job, with the
+    /// reason `url`, whenever the page asked for is not its view's.
+    pub follows_url: bool,
 }
 
 /// `[metadata]`.
@@ -218,6 +222,8 @@ struct RawManifest {
     cli: Vec<CliEntry>,
     #[serde(default)]
     context_menu: Vec<String>,
+    #[serde(default)]
+    follows_url: bool,
 }
 
 #[derive(Deserialize)]
@@ -279,6 +285,7 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<PluginManifest> {
         panels: raw.panels,
         cli: raw.cli,
         context_menu: raw.context_menu,
+        follows_url: raw.follows_url,
     };
     checks::check(&manifest)?;
     Ok(manifest)

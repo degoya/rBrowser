@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Ctrl + wheel over the image zooms it around the pointer (RB-099-34), in the steps of + and -
+  (a touchpad pinch's small turns summed to one); it never zooms the page, and with it the shell.
+- Changed (RB-110-19): a copy the clipboard refuses names the browser's error (`NotAllowedError`)
+  instead of setting its English message into the sentence, and the colour button's accessible
+  name is one message (`panel.color_value`).
+- Full resolution when zoomed in (RB-099-24): a large image's preview zoomed past its own
+  resolution gets 1024 px tiles of the original under the canvas, fetched one at a time from
+  the middle of the view through `shot_load` with `region` (when the first answer says
+  `regions`), each with the rows and columns its redactions read so a tile shows the saved
+  file's pixels - as far as a region of 25 megapixels reaches; 16 kept in an LRU while panning,
+  their sources and canvases within 64 megapixels, all dropped when zoomed out. A copy whose crop
+  (with that margin) fits 16384 px a side and 25 megapixels is made at full resolution, a larger
+  one at the preview's. `shot_load` takes `region` (`left`, `top`, `right`, `bottom` in image
+  pixels, at most 16384 a side and 25 megapixels) with the first answer's `hash` and answers a
+  PNG of exactly that part in chunks, decoded from the top and stopped at its bottom, the file
+  checked to be that version (else *changed*); the cut is cached inside its version's folder
+  (`chunks/<hash>/regions/`, only under a cut version) in 128 slots per version; when all hold a
+  region, a new one takes the oldest slot, so new tiles always load. A previewed
+  image's first answer says `regions: true`. A region outside the image or over the limits has
+  its own message.
 - Large images (RB-099-24): every image the capture writes opens - up to 65535 pixels a side and
   256 megapixels, the editor's own limits before were 16384 and 25 megapixels and an 8 MiB file.
   The component reads the original in ranges (`project-range`), decodes it row by row, draws the

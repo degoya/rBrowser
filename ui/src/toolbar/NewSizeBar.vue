@@ -11,6 +11,7 @@
 // The fields are `UInput`s (RB-080-88).
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UInput from '@nuxt/ui/components/Input.vue';
 import { parseSize } from '../breakpoint_keys/size';
 import { returnFocus } from '../focus/returnFocus';
@@ -28,6 +29,7 @@ type Reason = 'size' | 'name' | 'refused';
 const props = withDefaults(defineProps<{ subscribe?: Subscribe }>(), { subscribe: undefined });
 const shell = useShell();
 const { t } = useI18n();
+const { errorText } = useErrorText();
 
 const open = ref(false);
 const text = ref('');
@@ -46,7 +48,7 @@ const hint = computed(() => {
     case 'name':
       return t('views.new_size.error.name');
     case 'refused':
-      return t('views.new_size.error.refused', { message: refusal.value });
+      return t('views.new_size.error.refused', { message: errorText(refusal.value) });
     default:
       return t('views.new_size.hint');
   }
@@ -126,7 +128,7 @@ async function submit(): Promise<void> {
   <form
     v-if="open"
     ref="form"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 border-b border-default bg-elevated px-3 text-sm text-default"
+    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="new-size"
     @submit.prevent
     @focusout="onFocusOut"

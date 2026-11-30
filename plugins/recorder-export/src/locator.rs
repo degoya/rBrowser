@@ -112,14 +112,14 @@ const ARIA_ROLES: &[&str] = &[
 ///
 /// # Errors
 ///
-/// The target has no selector Playwright can use.
+/// `no_selector`: the target has no selector Playwright can use.
 pub fn locator(target: &Locator, preference: LocatorPreference) -> Result<String, String> {
     let usable: Vec<&Selector> = target.selectors.iter().filter(|s| usable(s)).collect();
     let chosen = usable
         .iter()
         .find(|selector| kind_of(selector) == preference)
         .or_else(|| usable.first())
-        .ok_or_else(|| "the element has no selector".to_owned())?;
+        .ok_or_else(|| "no_selector".to_owned())?;
     let mut code = String::from("page");
     for frame in target.frame.iter().flatten() {
         code.push_str(&format!(".frameLocator({})", string(frame)));

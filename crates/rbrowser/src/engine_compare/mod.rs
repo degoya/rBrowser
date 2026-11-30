@@ -17,6 +17,7 @@
 
 pub mod app;
 pub mod backend;
+mod coded;
 pub mod defs;
 pub mod plan;
 pub mod report;

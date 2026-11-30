@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a check run that asks for another page (`checks_run`'s `url`) than the
+  views show is skipped with reason `url` instead of filing the views' endpoint findings under it.
+- Changed (RB-110-19): sizes and times show their numbers in the UI language (`ui.language`;
+  the unit symbols stay), the views a breakpoint holds and the views it cannot intercept are one
+  list in that language, and a file that is no HAR says why in a sentence of its own
+  (`errors.har_no_json`, `errors.har_no_entries` instead of `errors.har_invalid` with an English
+  reason).
 - Added (RB-096-08): Open in API client and Save as request on a request, Save shown as
   requests over the filtered list, Open in API client on an endpoint; the core reads the
   headers and the body and makes every secret a variable (capability `api-client`). MCP

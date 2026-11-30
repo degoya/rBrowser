@@ -9,6 +9,7 @@
 // Nuxt UI `UInput` (RB-080-88).
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
@@ -26,6 +27,7 @@ import { createShortcutsStore } from './store';
 
 const props = defineProps<{ client: IpcClient; showKeys?: boolean }>();
 const { t } = useI18n();
+const { errorText } = useErrorText();
 const store = createShortcutsStore(props.client);
 
 // Settings > Plugins opens the editor at one plugin's commands (RB-080-51).
@@ -101,7 +103,7 @@ function changedIds(commands: CommandInfo[]): string[] {
         @click="store.reset()"
       />
     </div>
-    <p v-if="store.error.value" class="text-sm text-error" role="alert">{{ store.error.value }}</p>
+    <p v-if="store.error.value" class="text-sm text-error" role="alert">{{ errorText(store.error.value) }}</p>
 
     <TabStrip v-if="groupTabs.length > 0" v-model="activeGroup" :items="groupTabs" data-testid="group-tabs" />
 

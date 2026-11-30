@@ -7,7 +7,9 @@
 # tree passes; an unknown key in Rust or Vue, an unused key, raw text in a template, a malformed
 # plural and a non-canonical en.json fail; a key only a part holds and a family looked up by a
 # computed key pass; three dots, a > path and a pseudo-plural (s) fail, and so does a command
-# title with Toggle, on/off or in Title Case (RB-099-22). Last, the Python message parser agrees with the shared format vectors
+# title with Toggle, on/off or in Title Case (RB-099-22); raw text in a plugin template and a
+# visible TypeScript string fail unless the allow list names them, and a stale entry fails
+# (RB-110-19). Last, the Python message parser agrees with the shared format vectors
 # (locales/tests/format-cases.json) that rb-i18n's tests hold the Rust side to.
 #
 # Pure python3 and bash: it runs in a second. check.sh --preflight runs it.
@@ -137,6 +139,38 @@ printf '<template>\n  <input placeholder="Search" :title="t(%s)">\n</template>\n
 lint
 expect_true "a raw visible attribute fails" '[[ $status -eq 1 ]] && has "placeholder=\"Search\""'
 rm "$TREE/ui/src/Raw.vue"
+
+# --- raw text in the plugins and in TypeScript (RB-110-19) -----------------------------------
+mkdir -p "$TREE/plugins/demo/web/src/panel" "$TREE/plugins/web-common/panel-ui/src" "$TREE/scripts/lib"
+printf '<template>\n  <p>Nothing found</p>\n</template>\n' > "$TREE/plugins/demo/web/src/panel/Empty.vue"
+lint
+expect_true "raw text in a plugin template fails" '[[ $status -eq 1 ]] && has "plugins/demo/web/src/panel/Empty.vue:2: raw text \`Nothing found\`"'
+rm "$TREE/plugins/demo/web/src/panel/Empty.vue"
+printf "export const item = { label: 'Open the file', icon: 'i-lucide-file' };\n" > "$TREE/plugins/web-common/panel-ui/src/menu.ts"
+lint
+expect_true "a visible TS string in web-common fails" '[[ $status -eq 1 ]] && has "plugins/web-common/panel-ui/src/menu.ts:1: raw text \`label: '"'"'Open the file'"'"'\`"'
+printf "export const item = { label: 'Saved' };\n" > "$TREE/ui/src/toast.ts"
+lint
+expect_true "a capitalised TS string in ui/src fails" 'has "ui/src/toast.ts:1: raw text \`label: '"'"'Saved'"'"'\`"'
+rm "$TREE/ui/src/toast.ts"
+printf "const ui = { title: 'text-sm font-normal', header: 'flex items-center gap-2 px-3' };\nconst kind = { label: 'GET', text: 'primary' };\nconst key = { label: t('panel.open') };\n// label: 'In a comment'\n" \
+    > "$TREE/plugins/web-common/panel-ui/src/menu.ts"
+lint
+expect_true "class lists, lone words, keys and comments are no text" '! has "menu.ts"'
+printf "import { it } from 'vitest';\nexport const fixture = { label: 'Desktop view' };\n" > "$TREE/plugins/demo/web/src/panel/spec.ts"
+printf "export const sample = { label: 'Desktop view' };\n" > "$TREE/plugins/demo/web/src/panel/model.test.ts"
+lint
+expect_true "a file importing vitest and a test file show nothing" '! has "spec.ts" && ! has "model.test.ts"'
+rm "$TREE/plugins/demo/web/src/panel/spec.ts" "$TREE/plugins/demo/web/src/panel/model.test.ts"
+printf '<template>\n  <code>abc</code>\n</template>\n' > "$TREE/plugins/demo/web/src/panel/Legend.vue"
+printf "export const sample = { label: 'Desktop view' };\n" > "$TREE/plugins/demo/web/src/panel/fixtures.ts"
+printf '# why\nplugins/demo/web/src/panel/Legend.vue  abc\nplugins/demo/web/src/panel/fixtures.ts  *\n' > "$TREE/scripts/lib/i18n-raw-allow.txt"
+lint
+expect_true "the allow list lets a text and a whole file pass" '! has "Legend.vue" && ! has "fixtures.ts"'
+printf '<template>\n  <code>xyz</code>\n</template>\n' > "$TREE/plugins/demo/web/src/panel/Legend.vue"
+lint
+expect_true "an allow entry that matches nothing fails" '[[ $status -eq 1 ]] && has "\`plugins/demo/web/src/panel/Legend.vue  abc\` is found nowhere" && has "raw text \`xyz\`"'
+rm -rf "$TREE/plugins" "$TREE/scripts"
 
 python3 - "$TREE/locales/en.json" <<'EOF'
 import json, sys

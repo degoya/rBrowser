@@ -15,6 +15,8 @@
 // them; the trust gate stays the core's.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
+import { useErrorText } from '../notify/errorText';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { IpcClient } from '../ipc/client';
@@ -45,9 +47,13 @@ const props = withDefaults(
   { subscribe: undefined, pollMs: 1000, now: () => Date.now() },
 );
 const { t, te } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 const shell = useShell();
 const channel = flowsChannel(props.client, props.subscribe ?? windowEvents);
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** Times and durations in the UI language, not the system's (RB-110-19). */
+const format = useLocaleFormat();
+const WHEN = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
 const flows = ref<FlowSummary[] | null>(null);
 const state = ref<FlowRunState | null>(null);
@@ -66,7 +72,7 @@ const targetName = computed(() =>
   view.value !== null
     ? (views.value.find((item) => item.id === view.value)?.label ?? String(view.value))
     : scope.value.mode === 'chosen'
-    ? scope.value.breakpoints.join(', ')
+    ? joinList(scope.value.breakpoints)
     : scope.value.mode === 'all'
       ? t('flows.panel.all_views')
       : t('scope.picker.visible'),
@@ -103,9 +109,8 @@ function statusText(status: string): string {
   return te(key) ? t(`flows.panel.status.${status}`) : status;
 }
 
-function reason(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}
+/** A caught failure in the person's language (RB-110-19). */
+const reason = useErrorText().errorText;
 
 async function load(): Promise<void> {
   nowMs.value = props.now();
@@ -275,7 +280,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
         <p v-if="(running.queued?.length ?? 0) > 0" class="mt-1 text-xs text-muted" data-testid="flows-queued">
-          {{ t('flows.panel.queued', { flows: running.queued?.join(', ') }) }}
+          {{ t('flows.panel.queued', { flows: joinList(running.queued ?? []) }) }}
         </p>
       </section>
       <section v-if="last !== null" class="px-3 py-2" data-testid="flows-result">
@@ -288,7 +293,7 @@ onBeforeUnmount(() => {
             data-testid="flows-result-status"
           />
           <span class="text-xs text-muted">
-            {{ t('flows.panel.result_meta', { when: when.format(new Date(last.startedAt)), seconds: (last.durationMs / 1000).toFixed(1) }) }}
+            {{ t('flows.panel.result_meta', { when: format.date(new Date(last.startedAt), WHEN), seconds: format.decimal(last.durationMs / 1000, 1) }) }}
           </span>
           <UButton
             :icon="RECORDER_ICONS.flowReveal"
@@ -317,7 +322,7 @@ onBeforeUnmount(() => {
                 :label="statusText(view.status)"
               />
               <span class="text-sm font-medium">{{ view.label }}</span>
-              <span class="text-xs text-muted">{{ t('flows.panel.seconds', { seconds: (view.durationMs / 1000).toFixed(1) }) }}</span>
+              <span class="text-xs text-muted">{{ t('flows.panel.seconds', { seconds: format.decimal(view.durationMs / 1000, 1) }) }}</span>
             </div>
             <template v-if="view.error">
               <p v-if="failurePlace(view).step !== null" class="mt-1 text-xs">

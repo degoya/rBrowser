@@ -6,13 +6,14 @@
 // family's findings, each with its severity as an icon and a word.
 import { computed, ref, watch } from 'vue';
 import SettingLink from '../../../../web-common/panel-ui/src/components/SettingLink.vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { type Answer, type Family, faceStates, findingsFor, message, renderedKnown, viewLabel } from './model';
 import type { FontPreviews } from './preview';
 
 const props = defineProps<{ answer: Answer; family: Family; previews: FontPreviews }>();
 const open = defineModel<string[]>('open', { required: true });
 const { t, strings, settings } = usePanel();
+const fmt = useLocaleFormat();
 
 const SIZES = [12, 16, 20, 24, 32, 48, 64, 96];
 const FACE_TONE: Record<string, 'success' | 'error' | 'neutral'> = { loaded: 'success', error: 'error' };
@@ -115,7 +116,7 @@ const faceLabel = (face: { weight: string; style: string }): string => `${face.w
                 :color="FACE_TONE[entry.state] ?? 'neutral'"
                 variant="subtle"
                 size="sm"
-                :label="entry.views.length ? t('panel.stateIn', { state: t(`panel.state.${entry.state}`), views: entry.views.join(', ') }) : t(`panel.state.${entry.state}`)"
+                :label="entry.views.length ? t('panel.stateIn', { state: t(`panel.state.${entry.state}`), views: fmt.list(entry.views, 'unit') }) : t(`panel.state.${entry.state}`)"
               />
             </div>
           </template>
@@ -129,11 +130,11 @@ const faceLabel = (face: { weight: string; style: string }): string => `${face.w
           <template #view-cell="{ row }">
             <span class="font-medium">{{ viewLabel(answer, row.original.view) }}</span>
           </template>
-          <template #weights-cell="{ row }">{{ row.original.weights.join(', ') }}</template>
-          <template #sizes-cell="{ row }">{{ row.original.sizes.join(', ') }}</template>
+          <template #weights-cell="{ row }">{{ fmt.list(row.original.weights.map(String), 'unit') }}</template>
+          <template #sizes-cell="{ row }">{{ fmt.list(row.original.sizes.map((size) => fmt.number(size)), 'unit') }}</template>
           <template #rendered-cell="{ row }">
             <template v-for="entry in family.rendered.filter((one) => one.view === row.original.view)" :key="entry.view">
-              <UBadge :color="DRAWN_TONE[entry.state] ?? 'neutral'" variant="subtle" size="sm" :label="t(`panel.drawn.${entry.state}`, { fonts: entry.as.join(', ') })" />
+              <UBadge :color="DRAWN_TONE[entry.state] ?? 'neutral'" variant="subtle" size="sm" :label="t(`panel.drawn.${entry.state}`, { fonts: fmt.list(entry.as, 'unit') })" />
             </template>
           </template>
         </UTable>

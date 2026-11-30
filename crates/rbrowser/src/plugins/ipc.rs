@@ -20,10 +20,7 @@ pub fn dispatch(
     reply: impl FnOnce(Result<String, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(crate::ipc::window_closed()));
         return;
     };
     let runtime = core.runtime().clone();

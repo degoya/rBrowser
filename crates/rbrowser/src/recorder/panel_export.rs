@@ -17,7 +17,7 @@ use rb_sync::recorder::check_name;
 use super::export::{self, ExportFormat};
 use super::flow_file::{self, FlowFileError, SavedFlow, Target};
 use super::glue;
-use super::panel::{command_failure, format_of, internal, store_failure};
+use super::panel::{command_failure, format_of, internal, recorder_failure, store_failure};
 use crate::control::Core;
 use crate::ipc::Failure;
 
@@ -46,7 +46,7 @@ pub struct Request<'a> {
 /// A bad name, no such recording, no project, the plugin failed, an existing flow without
 /// `overwrite`, or a file that cannot be written.
 pub fn export_recording(core: &Core, request: &Request<'_>) -> Result<CoreToShell, Failure> {
-    let store = glue::store_of(core.host()).map_err(|error| internal(&error))?;
+    let store = glue::store_of(core.host()).map_err(|error| recorder_failure(&error))?;
     let recording = store.load(request.name).map_err(store_failure)?;
     // The export's name names the files; the text still names the recording (RB-090-69).
     let export_name = request.export_name.filter(|text| !text.is_empty());
@@ -167,9 +167,12 @@ pub fn saved_paths_notice(paths: &[&str]) -> CoreToShell {
     CoreToShell::Notification(Notification {
         level: NotificationLevel::Info,
         message_key: SAVED_NOTICE.to_owned(),
-        args: [("files".to_owned(), paths.join(", "))]
-            .into_iter()
-            .collect(),
+        args: [(
+            "files".to_owned(),
+            rb_i18n::format_list(paths, rb_i18n::ListStyle::Unit),
+        )]
+        .into_iter()
+        .collect(),
         settings_key: None,
     })
 }

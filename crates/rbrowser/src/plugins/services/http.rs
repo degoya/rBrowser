@@ -1,9 +1,13 @@
 //! The HTTP transport of the plugins' `http` capability (Charge 6): the host has checked the URL
 //! (`http`/`https`, no credentials) and the rate already. Only `GET` and `HEAD` go out, with the
-//! plugin's `Accept` and `Accept-Language` and no other header (no cookie, no authorization), no
-//! proxy, a redirect is answered and never followed, at most `max_response_bytes` of the body
-//! are read, and the answer carries only the headers [`RESPONSE_HEADERS`] names (a `Set-Cookie`
-//! without its value).
+//! plugin's `Accept` and `Accept-Language` and no other header a plugin names (no cookie, no
+//! authorization), no proxy, a redirect is answered and never followed, at most
+//! `max_response_bytes` of the body are read, and the answer carries only the headers
+//! [`RESPONSE_HEADERS`] names (a `Set-Cookie` without its value).
+//!
+//! The one header the host adds itself is the stored Basic auth credential of an environment
+//! (RB-099-30, `crate::basic_auth::fetch`): only to a request of that environment's exact origin
+//! ([`Authorization::value_for`]), never one a plugin can see or set.
 //!
 //! The names are resolved by [`GuardedResolver`]: every address of a name outside the project's
 //! own origins must be public ([`super::net`]), and the connection goes only to an address it
@@ -20,12 +24,14 @@ use ureq::unversioned::resolver::{ArrayVec, DefaultResolver, ResolvedSocketAddrs
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
 use super::net::{Origin, is_public};
+use crate::basic_auth::fetch::Authorization;
 use crate::sitemap::http::{TIMEOUT, outgoing};
 
 /// The answer headers a plugin sees, lower-case: what a crawler and the SEO checks read, and the
-/// security headers the security-headers check reads (RB-093-03). `set-cookie` passes without its
-/// value ([`passed_value`]); a `cookie` never.
-pub const RESPONSE_HEADERS: [&str; 18] = [
+/// security headers the security-headers check reads (RB-093-03), and the challenge of an answer
+/// that asks for a sign-in (RB-099-30). `set-cookie` passes without its value ([`passed_value`]);
+/// a `cookie` never.
+pub const RESPONSE_HEADERS: [&str; 20] = [
     "content-encoding",
     "content-language",
     "content-length",
@@ -44,6 +50,8 @@ pub const RESPONSE_HEADERS: [&str; 18] = [
     "access-control-allow-credentials",
     "date",
     "set-cookie",
+    "www-authenticate",
+    "proxy-authenticate",
 ];
 
 /// A header's value as a plugin gets it: a `Set-Cookie` line keeps its name and the attributes it
@@ -135,11 +143,39 @@ pub fn admitted(
     }
 }
 
-/// The system resolver, its answer held to [`admitted`].
+/// The addresses of `addresses` a request signed in over plain `http` may connect to: loopback
+/// only (127.0.0.0/8, `::1`, the IPv4-mapped forms), and none is an error (RB-099-30, security
+/// review). A `*.localhost` name counts as this machine for the credential's origin, but the
+/// system resolver may send it to real DNS, which must not get the credential in clear.
+///
+/// # Errors
+///
+/// No loopback address is left ([`AddressRefused`] inside `ureq::Error::Other`).
+pub fn admitted_loopback(addresses: &[SocketAddr]) -> Result<ResolvedSocketAddrs, ureq::Error> {
+    let mut kept: ResolvedSocketAddrs =
+        ArrayVec::from_fn(|_| SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)));
+    for address in addresses
+        .iter()
+        .filter(|address| address.ip().to_canonical().is_loopback())
+    {
+        if kept.try_push(*address).is_err() {
+            break;
+        }
+    }
+    if kept.is_empty() {
+        Err(ureq::Error::Other(Box::new(AddressRefused)))
+    } else {
+        Ok(kept)
+    }
+}
+
+/// The system resolver, its answer held to [`admitted`] - and to [`admitted_loopback`] for the
+/// agent of signed plain-`http` requests.
 #[derive(Debug)]
 pub struct GuardedResolver {
     inner: DefaultResolver,
     local: LocalOrigins,
+    loopback_only: bool,
 }
 
 impl Resolver for GuardedResolver {
@@ -155,12 +191,35 @@ impl Resolver for GuardedResolver {
             .read()
             .map(|local| local.clone())
             .unwrap_or_default();
-        admitted(uri, &addresses, &local)
+        let kept = admitted(uri, &addresses, &local)?;
+        if self.loopback_only {
+            admitted_loopback(&kept[..])
+        } else {
+            Ok(kept)
+        }
     }
 }
 
-/// The agent of the plugins' fetches.
-pub fn agent(local: LocalOrigins) -> ureq::Agent {
+/// The agents of the plugins' fetches: `open` for every request, `loopback` - its resolver
+/// admitting loopback addresses only - for a request that carries the host's Basic auth
+/// credential over plain `http` (RB-099-30).
+#[derive(Clone)]
+pub struct Agents {
+    open: ureq::Agent,
+    loopback: ureq::Agent,
+}
+
+/// The plugins' [`Agents`] over the project's own origins `local`.
+pub fn agents(local: LocalOrigins) -> Agents {
+    Agents {
+        open: agent(Arc::clone(&local), false),
+        loopback: agent(local, true),
+    }
+}
+
+/// The agent whose resolver holds to [`admitted`], and with `loopback_only` also to
+/// [`admitted_loopback`].
+fn agent(local: LocalOrigins, loopback_only: bool) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
         .max_redirects(0)
@@ -174,6 +233,7 @@ pub fn agent(local: LocalOrigins) -> ureq::Agent {
         GuardedResolver {
             inner: DefaultResolver::default(),
             local,
+            loopback_only,
         },
     )
 }
@@ -185,15 +245,33 @@ fn failed(error: &ureq::Error) -> Failure {
         return Failure::coded(FailureKind::AccessDenied, codes::HTTP_URL_DENIED)
             .with_param("reason", "address");
     }
-    Failure::coded(FailureKind::Io, codes::HTTP_FAILED).with_param("reason", error.to_string())
+    // No error repeats a secret the request carried (RB-099-30).
+    Failure::coded(FailureKind::Io, codes::HTTP_FAILED)
+        .with_param("reason", rb_diag::redact::redact(&error.to_string()))
 }
 
-/// One request on a blocking thread's time.
+/// Whether a request of `url` signed in with `authorization` goes over plain `http`: then only a
+/// loopback address may answer it ([`admitted_loopback`]).
+#[must_use]
+pub fn needs_loopback(url: &str, authorization: Option<&Authorization>) -> bool {
+    authorization
+        .is_some_and(|signed| signed.value_for(url).is_some() && signed.origin().scheme() == "http")
+}
+
+/// One request on a blocking thread's time; `authorization` goes out only when the request's
+/// origin is the one it was made for, and over plain `http` only to a loopback address - a name
+/// that resolves elsewhere is refused before anything is sent (`plugins.error.http_url_denied`).
 pub fn fetch_blocking(
-    agent: &ureq::Agent,
+    agents: &Agents,
     request: &HttpRequest,
     limit: u64,
+    authorization: Option<&Authorization>,
 ) -> Result<HttpResponse, Failure> {
+    let agent = if needs_loopback(&request.url, authorization) {
+        &agents.loopback
+    } else {
+        &agents.open
+    };
     let call = match request.method.to_ascii_uppercase().as_str() {
         "GET" => agent.get(&request.url),
         "HEAD" => agent.head(&request.url),
@@ -207,6 +285,10 @@ pub fn fetch_blocking(
     let call = outgoing(request)
         .into_iter()
         .fold(call, |call, (name, value)| call.header(name, value));
+    let call = match authorization.and_then(|signed| signed.value_for(&request.url)) {
+        Some(value) => call.header("Authorization", value),
+        None => call,
+    };
     let mut response = call.call().map_err(|error| failed(&error))?;
     let status = response.status().as_u16();
     let headers = response

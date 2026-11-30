@@ -6,7 +6,7 @@
 // component says a width or the overlay changed. Loading, empty and failed are three states.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
@@ -15,6 +15,7 @@ import { type Analysis, type Condition, boundText, conditionText, readAnalysis, 
 
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const analysis = ref<Analysis | null>(null);
 const failure = ref<string | null>(null);
@@ -143,7 +144,7 @@ const line = computed<StatusLine | null>(() => {
                 <UBadge v-if="!(row.original as Condition).supported" data-unsupported color="warning" variant="subtle" size="sm" :label="t('panel.unsupported')" />
               </span>
             </template>
-            <template #bounds-cell="{ row }">{{ (row.original as Condition).bounds.map(boundText).join(', ') }}</template>
+            <template #bounds-cell="{ row }">{{ fmt.list((row.original as Condition).bounds.map(boundText), 'unit') }}</template>
           </UTable>
         </section>
 

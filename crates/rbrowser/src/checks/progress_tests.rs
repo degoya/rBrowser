@@ -136,6 +136,28 @@ fn a_view_of_another_engine_is_skipped_with_the_engine_named() {
 }
 
 #[test]
+fn a_page_asked_for_that_a_check_cannot_read_is_skipped_with_its_own_sentence() {
+    // RB-099-42: `checks_run` with `url`, the plugin cannot fetch it.
+    let why = rb_plugin_types::Failure::coded(
+        rb_plugin_types::FailureKind::AccessDenied,
+        "plugin.html-validate.errors.url_sign_in",
+    )
+    .with_param("url", "http://localhost:5173/invalid.html");
+    let skipped = rb_plugin_types::Failure::url_unchecked(why);
+    let shown = ipc_jobs(
+        &[job(
+            "html-validate",
+            1,
+            JobState::ended_by(&skipped, Some(1)),
+        )],
+        &BTreeMap::from([(1, "mobile".to_owned())]),
+    );
+    assert_eq!(shown[0].state, CheckJobState::Skipped);
+    assert_eq!(shown[0].reason.as_deref(), Some(SKIP_URL_KEY));
+    assert!(shown[0].reason_params.is_empty(), "its sentence has none");
+}
+
+#[test]
 fn a_duration_reads_in_tenths_then_whole_seconds() {
     assert_eq!(seconds_text(Duration::from_millis(0)), "0.0");
     assert_eq!(seconds_text(Duration::from_millis(1240)), "1.3");

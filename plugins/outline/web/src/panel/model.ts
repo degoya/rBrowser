@@ -6,6 +6,7 @@
 // The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
 import '../../../../web-common/panel/texts.js';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
+import { formatList } from '../../../../web-common/panel-ui/src/intl';
 
 export const PREFIX = 'plugin.outline.';
 export const TABS = ['headings', 'landmarks', 'links', 'images', 'forms', 'focus', 'breakpoints', 'order', 'axtree', 'custom'] as const;
@@ -168,21 +169,21 @@ export function tabBadge(findings: Finding[]): { label: string; color: Severity 
   return { label: String(one.length), color };
 }
 
-/** The labels of the views `ids`, joined. */
-export function names(views: View[], ids: number[]): string {
-  return ids.map((id) => views.find((view) => view.id === id)?.label ?? String(id)).join(', ');
+/** The labels of the views `ids` as one list in `locale` (RB-110-19). */
+export function names(views: View[], ids: number[], locale = 'en'): string {
+  return formatList(ids.map((id) => views.find((view) => view.id === id)?.label ?? String(id)), locale, 'unit');
 }
 
-function badge(strings: Strings, views: View[], row: Row): string | undefined {
+function badge(strings: Strings, views: View[], row: Row, locale: string): string | undefined {
   if (row.only === undefined) return undefined;
   if (row.only.length === 0) return text(strings, 'panel.hiddenEverywhere');
-  return text(strings, 'panel.only', { views: names(views, row.only) });
+  return text(strings, 'panel.only', { views: names(views, row.only, locale) });
 }
 
 const s = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value));
 
-/** One row's line, by section. */
-export function label(strings: Strings, tab: Tab, item: Record<string, unknown>): string {
+/** One row's line, by section; a list a person reads in `locale` (RB-110-19). */
+export function label(strings: Strings, tab: Tab, item: Record<string, unknown>, locale = 'en'): string {
   switch (tab) {
     case 'headings':
       return `H${s(item.level)} ${s(item.text) || text(strings, 'panel.noText')}`;
@@ -195,7 +196,7 @@ export function label(strings: Strings, tab: Tab, item: Record<string, unknown>)
         item.nofollow ? 'nofollow' : '',
       ].filter(Boolean);
       const name = s(item.text) || text(strings, 'panel.noText');
-      return `${name} -> ${s(item.href)}${flags.length ? ` (${flags.join(', ')})` : ''}`;
+      return `${name} -> ${s(item.href)}${flags.length ? ` (${formatList(flags, locale, 'unit')})` : ''}`;
     }
     case 'images': {
       const alt = item.alt === null ? text(strings, 'panel.altMissing') : `alt="${s(item.alt)}"`;
@@ -269,12 +270,12 @@ export function targetsOf(cells: Record<string, Cell>): MarkTarget[] {
   return Object.entries(cells).map(([id, cell]) => ({ view: Number(id), selector: cell.selector }));
 }
 
-function rowItems(strings: Strings, tab: Tab, answer: Answer, rows: Row[], depthOf: (row: Row) => number): Item[] {
+function rowItems(strings: Strings, tab: Tab, answer: Answer, rows: Row[], depthOf: (row: Row) => number, locale: string): Item[] {
   const findings = findingsOf(answer, tab);
   return rows.map((row) => ({
     depth: depthOf(row),
-    label: label(strings, tab, row.item),
-    badge: badge(strings, answer.views, row),
+    label: label(strings, tab, row.item, locale),
+    badge: badge(strings, answer.views, row, locale),
     notes: notesAt(strings, findings, row),
     presence: presenceOf(answer.views, row.views),
     targets: targetsOf(row.views),
@@ -283,12 +284,12 @@ function rowItems(strings: Strings, tab: Tab, answer: Answer, rows: Row[], depth
 }
 
 /** The tree items of `tab` from `get`'s answer; `axView` picks the view whose accessibility tree
- * is shown. */
-export function items(strings: Strings, tab: Tab, answer: Answer, axView?: number): Item[] {
+ * is shown; `locale` is the UI language of its lists. */
+export function items(strings: Strings, tab: Tab, answer: Answer, axView?: number, locale = 'en'): Item[] {
   const section = (answer.sections?.[tab] ?? {}) as { rows?: Row[]; selectors?: unknown[]; views?: Record<string, unknown> };
   if (tab === 'headings') {
     // Nested by level: a heading holds the deeper ones after it.
-    return rowItems(strings, tab, answer, section.rows ?? [], (row) => Math.max(0, Number(row.item.level ?? 1) - 1));
+    return rowItems(strings, tab, answer, section.rows ?? [], (row) => Math.max(0, Number(row.item.level ?? 1) - 1), locale);
   }
   if (tab === 'axtree') {
     const view = axView ?? answer.views[0]?.id;
@@ -304,7 +305,7 @@ export function items(strings: Strings, tab: Tab, answer: Answer, axView?: numbe
   if (tab === 'custom') {
     const selectors = (section.selectors ?? []) as { label: string; selector: string; invalid: boolean; counts: Record<string, number>; rows: Row[] }[];
     return selectors.flatMap((group) => {
-      const counts = answer.views.map((view) => `${view.label} ${group.counts[String(view.id)] ?? 0}`).join(', ');
+      const counts = formatList(answer.views.map((view) => `${view.label} ${group.counts[String(view.id)] ?? 0}`), locale, 'unit');
       const head: Item = {
         depth: 0,
         label: `${group.label} (${group.selector})`,
@@ -313,10 +314,10 @@ export function items(strings: Strings, tab: Tab, answer: Answer, axView?: numbe
         presence: [],
         targets: [],
       };
-      return [head, ...rowItems(strings, tab, answer, group.rows, () => 1)];
+      return [head, ...rowItems(strings, tab, answer, group.rows, () => 1, locale)];
     });
   }
-  return rowItems(strings, tab, answer, section.rows ?? [], () => 0);
+  return rowItems(strings, tab, answer, section.rows ?? [], () => 0, locale);
 }
 
 /** The link check's batches: the distinct `http(s)` URLs without fragment, `size` at a time. */

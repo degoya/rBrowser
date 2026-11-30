@@ -8,7 +8,8 @@
 //! page's height), read from the PNG the stitcher marked; the overview keeps the top
 //! [`OVERVIEW_ROWS`] rows of each view and marks a longer one the same way. A full page taken
 //! while images were still loading at the lazy-loading pre-pass's deadline says so
-//! (`imagesPending`, RB-099-28), read from the PNG's note the same way.
+//! (`imagesPending`, RB-099-28), read from the PNG's note the same way, and every full page
+//! names the page's height at the breakpoint's height (`pageHeight`, RB-099-41).
 
 use std::path::{Path, PathBuf};
 
@@ -17,7 +18,7 @@ use base64::Engine as _;
 use rb_engine::{EngineError, ViewId};
 use rb_visual::{
     OverviewOptions, PathVars, Stamp, Tile, compose, decode_top, encode_png, expand,
-    images_pending, png_size, save_png, size_text, truncation,
+    images_pending, page_height, png_size, save_png, size_text, truncation,
 };
 
 use super::CaptureError;
@@ -176,12 +177,16 @@ pub async fn run(
     Ok(answer)
 }
 
-/// Marks `entry` cut when the stitcher recorded `png` as the top of a longer page, and with
-/// images pending when the capture's lazy-loading pre-pass ran out of its deadline (RB-099-28).
+/// Marks `entry` cut when the stitcher recorded `png` as the top of a longer page, with the
+/// page's height a full page names (RB-099-41), and with images pending when the capture's
+/// lazy-loading pre-pass ran out of its deadline (RB-099-28).
 fn note_cut(entry: &mut ShotAnswer, png: &[u8]) {
     if let Some(cut) = truncation(png) {
         entry.truncated = true;
         entry.page_height = Some(cut.page_height);
+    }
+    if let Some(height) = page_height(png) {
+        entry.page_height = Some(height);
     }
     entry.images_pending = images_pending(png);
 }

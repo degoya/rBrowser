@@ -45,10 +45,31 @@ describe('the cefQuery transport', () => {
     expect((error as IpcError).message).toBe('later');
   });
 
+  // RB-110-19: a coded failure keeps its English text as the message and its code beside it.
+  it('takes a coded failure apart', async () => {
+    const coded = '{"code":"errors.recorder.not_found","params":{"name":"login"},"message":"no recording named login"}';
+    const transport = createCefTransport(fakeWindow((o) => o.onFailure(IpcErrorCode.NotFound, coded)));
+    const error = (await transport.send({ type: 'getAbout' }).catch((e: unknown) => e)) as IpcError;
+    expect(error.code).toBe(404);
+    expect(error.message).toBe('no recording named login');
+    expect(error.coded).toEqual({
+      code: 'errors.recorder.not_found',
+      params: { name: 'login' },
+      message: 'no recording named login',
+    });
+  });
+
+  it('has no coded form for a plain failure', async () => {
+    const transport = createCefTransport(fakeWindow((o) => o.onFailure(IpcErrorCode.Internal, 'disk full')));
+    const error = (await transport.send({ type: 'getAbout' }).catch((e: unknown) => e)) as IpcError;
+    expect(error.coded).toBeNull();
+  });
+
   it('rejects an answer that is not a message', async () => {
     const transport = createCefTransport(fakeWindow((o) => o.onSuccess('[1,2]')));
     const error = await transport.send({ type: 'getState' }).catch((e: unknown) => e);
     expect((error as IpcError).code).toBe(IpcErrorCode.Internal);
+    expect((error as IpcError).coded?.code).toBe('errors.ipc.invalid_answer');
   });
 
   it('times out and cancels a query that never answers', async () => {
@@ -59,6 +80,11 @@ describe('the cefQuery transport', () => {
     await vi.advanceTimersByTimeAsync(60);
     const error = await pending;
     expect((error as IpcError).code).toBe(IpcErrorCode.Internal);
+    expect((error as IpcError).coded).toEqual({
+      code: 'errors.ipc.timeout',
+      params: { request: 'getState', ms: '50' },
+      message: 'no answer to getState in 50 ms',
+    });
     expect(win.cefQueryCancel).toHaveBeenCalledWith(1);
   });
 

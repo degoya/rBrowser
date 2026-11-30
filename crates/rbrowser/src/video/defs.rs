@@ -168,7 +168,8 @@ fn run(core: &Arc<Core>, id: &str, args: &Value) -> Result<Value, CommandError> 
                     Err(error) => notice(
                         NotificationLevel::Error,
                         FAILED_KEY,
-                        &[("error", error.to_string())],
+                        &crate::status::coded::of_error(&error)
+                            .notice_args(rb_ipc::ErrorArg::Error),
                     ),
                 };
                 notifier.notify(message);
@@ -201,7 +202,7 @@ fn toggle(core: &Arc<Core>, target: Option<Target>) -> Value {
             runner.notify(notice(
                 NotificationLevel::Error,
                 FAILED_KEY,
-                &[("error", error.to_string())],
+                &crate::status::coded::of_error(&error).notice_args(rb_ipc::ErrorArg::Error),
             ));
         }
     });

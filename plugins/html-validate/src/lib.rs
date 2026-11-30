@@ -16,10 +16,16 @@
 //! share one validation. Every message with a place names the selector of its element, which the
 //! findings panel highlights in the view (`highlightFinding`).
 //!
+//! **The page asked for.** A checks run with `url` (`checks_run`) that names another page than the
+//! view's validates that page (`asked`, RB-099-42): its source as served, fetched through the
+//! host's `http` capability (the host signs an environment's origin in with its Basic auth), in
+//! the view's isolated world. A page that cannot be read is skipped with the reason
+//! (`Failure::url_unchecked`), never answered with the findings of the view's own page.
+//!
 //! **Why in the view.** html-validate is JavaScript; the component is WebAssembly. The view's
 //! isolated world runs it with the capabilities the plugin contract already has (`evaluate`), and
-//! the Nu checker's CORS answer lets the same world reach it - no new host capability, no `http`
-//! grant, and the plugin itself never sends anything.
+//! the Nu checker's CORS answer lets the same world reach it - no new host capability; the plugin
+//! itself sends a request only for the page a run asks for.
 //!
 //! The logic is tested natively against a fake host; `guest.rs` translates it into the WIT
 //! vocabulary and exists on `wasm32` alone.
@@ -28,6 +34,7 @@
 mod guest;
 
 pub mod answer;
+pub mod asked;
 pub mod project;
 pub mod rules;
 pub mod script;
@@ -172,6 +179,23 @@ impl Plan {
             Source::Raw => source::served(host, view)?,
             Source::Rendered => source::rendered(host, view)?,
         };
+        self.run_source(host, view, served, self.settings.source, cache)
+    }
+
+    /// Validates `served`, read as `kind`, in the isolated world of `view`, once per distinct
+    /// source of the run (`cache`): its findings, named by `served.url`.
+    ///
+    /// # Errors
+    ///
+    /// The validation failed or did not answer.
+    pub fn run_source(
+        &self,
+        host: &mut dyn PluginHost,
+        view: ViewId,
+        served: source::Served,
+        kind: Source,
+        cache: &mut Cache,
+    ) -> Result<Vec<Finding>, Failure> {
         let known = cache
             .iter()
             .find(|(text, _)| *text == served.text)
@@ -189,10 +213,32 @@ impl Plan {
             view,
             &served.url,
             self.engine,
-            self.settings.source,
+            kind,
             &self.settings,
             &self.enabled,
         ))
+    }
+
+    /// Validates the page `url` a run asked for, which no view shows (RB-099-42): its source as
+    /// served, fetched ([`asked::fetch`]), in the isolated world of `view` - the run's view, or
+    /// the first of the grid without one.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure::url_unchecked`] when there is no view to validate in
+    /// (`errors.url_no_view`) or the page cannot be read ([`asked::fetch`]); the validation's
+    /// failure as [`Self::run_source`].
+    pub fn run_asked(
+        &self,
+        host: &mut dyn PluginHost,
+        view: Option<ViewId>,
+        url: &str,
+    ) -> Result<Vec<Finding>, Failure> {
+        let view = view.ok_or_else(|| asked::no_view(url))?;
+        let served = asked::fetch(host, url)?;
+        let found = self.run_source(host, view, served, Source::Raw, &mut Cache::new())?;
+        host.report_progress(1, 1);
+        Ok(found)
     }
 }
 
@@ -213,10 +259,21 @@ impl Check for HtmlValidate {
         if plan.is_empty() {
             return Ok(Vec::new());
         }
+        let grid = host.views()?;
         let views: Vec<ViewId> = match ctx.view {
             Some(view) => vec![view],
-            None => host.views()?.into_iter().map(|view| view.id).collect(),
+            None => grid.iter().map(|view| view.id).collect(),
         };
+        // The page the run asked for, never the view's page `ctx.url` also carries (RB-099-42),
+        // held to the page the view shows now.
+        let asked = ctx.asked_url();
+        let own = ctx
+            .view
+            .and_then(|id| grid.iter().find(|view| view.id == id))
+            .map(|view| view.url.as_str());
+        if let Some(url) = asked::other_page(asked.as_deref(), own) {
+            return plan.run_asked(host, views.first().copied(), &url);
+        }
         let total = u32::try_from(views.len()).unwrap_or(u32::MAX);
         let mut cache = Cache::new();
         let mut findings = Vec::new();

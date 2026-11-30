@@ -2,7 +2,7 @@
 // reaches it. The bridge gives every panel the shell's text size as `ui.textScale` with its
 // settings, and sends them again when the size changes.
 import { describe, expect, it } from 'vitest';
-import { PanelBridge, TEXT_SCALE_KEY, type PanelTarget } from './bridge';
+import { LANGUAGE_KEY, PanelBridge, TEXT_SCALE_KEY, type PanelTarget } from './bridge';
 import type { PanelMessage, PanelRequest } from './protocol';
 
 function frame(): PanelTarget & { got: unknown[] } {
@@ -29,7 +29,7 @@ describe('the text size a panel gets', () => {
     const panel = frame();
     bridge.attach('seo', panel);
     await bridge.receive({ source: panel, origin: 'null', data: { type: 'settings' } });
-    expect(settingsOf(panel.got)).toEqual([{ 'ui.theme': 'dark', 'seo.depth': 2, [TEXT_SCALE_KEY]: 100 }]);
+    expect(settingsOf(panel.got)).toEqual([{ 'ui.theme': 'dark', 'seo.depth': 2, [TEXT_SCALE_KEY]: 100, [LANGUAGE_KEY]: 'en' }]);
   });
 
   it('is the shell text size, and a change sends every panel its settings again', async () => {
@@ -40,7 +40,7 @@ describe('the text size a panel gets', () => {
     bridge.attach('seo', seo);
     bridge.attach('todo', todo);
     await bridge.setTextScale(150);
-    expect(settingsOf(seo.got)).toEqual([{ 'ui.theme': 'dark', 'seo.depth': 2, [TEXT_SCALE_KEY]: 150 }]);
+    expect(settingsOf(seo.got)).toEqual([{ 'ui.theme': 'dark', 'seo.depth': 2, [TEXT_SCALE_KEY]: 150, [LANGUAGE_KEY]: 'en' }]);
     expect(settingsOf(todo.got)).toHaveLength(1);
     await bridge.receive({ source: seo, origin: 'null', data: { type: 'settings' } });
     expect(settingsOf(seo.got)[1]).toMatchObject({ [TEXT_SCALE_KEY]: 150 });

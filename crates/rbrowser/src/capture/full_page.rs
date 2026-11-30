@@ -15,11 +15,12 @@
 //! and [`MAX_IMAGE_PIXELS`] pixels (what `rb_visual` decodes, so visual regression can compare
 //! it); a longer page is cut there and the plan says so (`truncated`).
 //!
-//! One emulated viewport serves every section: the page's own height when it fits one section
-//! (as before RB-099-11), else one section's height - never a viewport taller than a texture.
-//! The sections are clips of that one layout at their offsets (`captureBeyondViewport`), so a
-//! fixed or sticky element is painted where that layout puts it - once, not again in every
-//! section.
+//! The emulated viewport stays the breakpoint's (RB-099-41): a viewport stretched to the page made
+//! every `vh` height grow with it. [`Sections::Scrolled`] cuts the page into sections of at most
+//! the viewport's height, each scrolled into view and taken there, the last only the rows that
+//! are left (`super::sections`); [`Sections::Beyond`] is the fallback for a page that cannot be
+//! scrolled from rBrowser's scripts - clips of the one layout beyond the viewport, at most a
+//! texture each (RB-099-11).
 
 use serde_json::Value;
 
@@ -34,8 +35,11 @@ pub const MAX_SHOT_PIXELS: f64 = 64.0 * 1024.0 * 1024.0;
 pub const MAX_IMAGE_ROWS: f64 = rb_visual::raster::MAX_SIDE as f64;
 /// The most pixels of a stitched image (`rb_visual::raster::MAX_PIXELS`, 256 megapixels).
 pub const MAX_IMAGE_PIXELS: f64 = rb_visual::raster::MAX_PIXELS as f64;
-/// The most sections of one capture.
+/// The most sections of one capture taken beyond the viewport.
 pub const MAX_SECTIONS: usize = 16;
+/// The most sections of one capture scrolled into the viewport: the image's limits govern for
+/// any viewport of 256 CSS px or more.
+pub const MAX_SCROLLED_SECTIONS: usize = 256;
 /// How far a measured ratio may lie from the breakpoint's or a multiple of 1/8 to count as it.
 const SNAP_TOLERANCE: f64 = 0.005;
 /// The measured ratios taken at all; outside, the measurement is not believed.
@@ -50,17 +54,33 @@ pub fn device_ratio(metrics: &Value, dpr: f64) -> f64 {
     let configured = positive(dpr);
     match (measured(metrics), configured) {
         (Some(ratio), Some(dpr)) if (ratio - dpr).abs() <= dpr * SNAP_TOLERANCE * 2.0 => dpr,
-        (Some(ratio), _) => {
-            let eighths = (ratio * 8.0).round() / 8.0;
-            if (ratio - eighths).abs() <= ratio * SNAP_TOLERANCE {
-                eighths
-            } else {
-                ratio
-            }
-        }
+        (Some(ratio), _) => snapped(ratio),
         (None, Some(dpr)) => dpr,
         (None, None) => 1.0,
     }
+}
+
+/// `ratio` on a multiple of 1/8 when that close.
+fn snapped(ratio: f64) -> f64 {
+    let eighths = (ratio * 8.0).round() / 8.0;
+    if (ratio - eighths).abs() <= ratio * SNAP_TOLERANCE {
+        eighths
+    } else {
+        ratio
+    }
+}
+
+/// The ratio a shot `png_width` px wide of a clip `width` CSS px at the output `scale` was
+/// painted at, when it lies more than one pixel across from `planned`'s: the measure the plan was
+/// made from was wrong - a windowed mobile view at its emulated `dpr` 3 measured the window's 1.5,
+/// and its sections were stacked at half their rows (RB-099-41). `None` when the shot agrees or
+/// says nothing believable (a ratio outside 0.1 to 16).
+pub fn painted_ratio(png_width: u32, width: f64, scale: f64, planned: f64) -> Option<f64> {
+    let across = positive(width)? * positive(scale).unwrap_or(1.0);
+    let painted = f64::from(png_width) / across;
+    let expected = across * positive(planned).unwrap_or(1.0);
+    (RATIO_RANGE.contains(&painted) && (f64::from(png_width) - expected).abs() > 1.0)
+        .then(|| snapped(painted))
 }
 
 /// Device over CSS px of the widest measure `metrics` gives (the most precise one).
@@ -109,11 +129,32 @@ pub struct Section {
     pub rows: u32,
 }
 
+/// How the sections of a full page are taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sections {
+    /// Each scrolled into the viewport and taken there: at most the viewport's height
+    /// (RB-099-41).
+    Scrolled,
+    /// Clips of one layout beyond the viewport, at most a texture each (RB-099-11): a page that
+    /// cannot be scrolled from rBrowser's scripts.
+    Beyond,
+}
+
+/// What a plan was made of, to make it again at another ratio ([`FullPagePlan::at_ratio`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Inputs {
+    content: f64,
+    viewport: f64,
+    width: f64,
+    scale: f64,
+    sections: Sections,
+}
+
 /// How a full page is captured.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FullPagePlan {
-    /// The emulated viewport's height in CSS px for every section.
-    pub viewport: f64,
+    /// The device px per CSS px the rows are counted at.
+    pub ratio: f64,
     /// The height captured in CSS px, from the top.
     pub height: f64,
     /// The page's height in CSS px.
@@ -122,9 +163,23 @@ pub struct FullPagePlan {
     pub sections: Vec<Section>,
     /// The page is taller than the image may be: it ends at `height`.
     pub truncated: bool,
+    inputs: Inputs,
 }
 
 impl FullPagePlan {
+    /// The same page planned at `ratio` (a shot painted at another, [`painted_ratio`]).
+    pub fn at_ratio(&self, ratio: f64) -> Option<Self> {
+        let inputs = self.inputs;
+        plan(
+            inputs.content,
+            inputs.viewport,
+            inputs.width,
+            ratio,
+            inputs.scale,
+            inputs.sections,
+        )
+    }
+
     /// The rows of the whole image.
     pub fn rows(&self) -> u32 {
         self.sections.iter().map(|section| section.rows).sum()
@@ -132,16 +187,24 @@ impl FullPagePlan {
 }
 
 /// The plan of a page `content` CSS px tall (at least `viewport`) in a view `width` CSS px wide
-/// at `ratio` device px per CSS px and an output `scale`. A ratio below 1 (or none) counts as 1
-/// against every limit, so a checked-in `dpr` never raises them. `None` when not even one CSS
-/// row fits the limits (a view absurdly wide at its ratio).
+/// at `ratio` device px per CSS px and an output `scale`, its sections taken as `sections` says.
+/// A ratio below 1 (or none) counts as 1 against every limit, so a checked-in `dpr` never raises
+/// them. `None` when not even one CSS row fits the limits (a view absurdly wide at its ratio).
 pub fn plan(
     content: f64,
     viewport: f64,
     width: f64,
     ratio: f64,
     scale: f64,
+    sections: Sections,
 ) -> Option<FullPagePlan> {
+    let inputs = Inputs {
+        content,
+        viewport,
+        width,
+        scale,
+        sections,
+    };
     let width = positive(width)?;
     let ratio = positive(ratio).unwrap_or(1.0);
     let scale = positive(scale).unwrap_or(1.0);
@@ -153,22 +216,35 @@ pub fn plan(
     let step = whole_step(out);
     let texture_row = (width * texture).ceil().max(1.0);
     let section_rows = SECTION_DEVICE_PX.min((MAX_SHOT_PIXELS / texture_row).floor());
-    let section = whole_multiple((section_rows / texture).floor(), step)?;
+    let texture_section = whole_multiple((section_rows / texture).floor(), step)?;
+    let viewport = positive(viewport).unwrap_or(1.0);
+    let (section, most_sections) = match sections {
+        Sections::Scrolled => (
+            texture_section.min(in_view(viewport, step)),
+            MAX_SCROLLED_SECTIONS,
+        ),
+        Sections::Beyond => (texture_section, MAX_SECTIONS),
+    };
     let image_row = (width * image).ceil().max(1.0);
     let image_rows = MAX_IMAGE_ROWS.min((MAX_IMAGE_PIXELS / image_row).floor());
     let most =
-        whole_multiple((image_rows / image).floor(), step)?.min(section * MAX_SECTIONS as f64);
-    let viewport = positive(viewport).unwrap_or(1.0);
+        whole_multiple((image_rows / image).floor(), step)?.min(section * most_sections as f64);
     let page = if content.is_finite() {
         content.max(viewport)
     } else {
         viewport
-    }
-    .ceil();
-    let (height, truncated) = if page <= most {
-        ((page / step).ceil() * step, false)
-    } else {
-        (most, true)
+    };
+    // A page scrolled into view cannot be scrolled past its end: its image ends at its last whole
+    // CSS px, the last section's rows rounded like every seam (RB-099-41). One clip beyond the
+    // viewport takes it whole, rounded up to whole rows.
+    let page = match sections {
+        Sections::Scrolled => page.floor().max(1.0),
+        Sections::Beyond => page.ceil(),
+    };
+    let (height, truncated) = match sections {
+        _ if page > most => (most, true),
+        Sections::Scrolled => (page, false),
+        Sections::Beyond => ((page / step).ceil() * step, false),
     };
     // Rows counted from the top (the rounded end less the rounded start), so the sections sum to
     // the whole image's rounded rows: at a ratio without a whole-row step, sections rounded on
@@ -187,11 +263,12 @@ pub fn plan(
         y += part;
     }
     Some(FullPagePlan {
-        viewport: height.min(section),
+        ratio,
         height,
         page,
         sections,
         truncated,
+        inputs,
     })
 }
 
@@ -204,6 +281,13 @@ fn whole_step(out: f64) -> f64 {
             (rows - rows.round()).abs() < 1e-6
         })
         .unwrap_or(1.0)
+}
+
+/// The tallest section a `viewport` CSS px tall shows whole: its height down to a multiple of
+/// `step`, or its whole CSS px when it is lower than one step.
+fn in_view(viewport: f64, step: f64) -> f64 {
+    let whole = viewport.floor().max(1.0);
+    whole_multiple(whole, step).unwrap_or(whole)
 }
 
 /// `value` down to a multiple of `step`; `None` below one step.

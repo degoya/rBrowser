@@ -46,6 +46,16 @@ describe('the fixture server', () => {
     expect(await (await fetch(`${server.origin}/dir/`)).text()).toBe('index');
   });
 
+  it('answers no-store unless a cache control is named', async () => {
+    expect((await fetch(`${server.origin}/form.html`)).headers.get('cache-control')).toBe('no-store');
+    const kept = await startFixtureServer({ root, ports: [0], cacheControl: 'no-cache' });
+    try {
+      expect((await fetch(`${kept.origin}/form.html`)).headers.get('cache-control')).toBe('no-cache');
+    } finally {
+      await kept.close();
+    }
+  });
+
   it('answers 404 for a missing file and never leaves its folder', async () => {
     expect((await fetch(`${server.origin}/missing.html`)).status).toBe(404);
     expect((await fetch(`${server.origin}/..%2f..%2fetc%2fpasswd`)).status).toBe(404);
@@ -102,5 +112,70 @@ describe('the fixture server', () => {
     );
     server.alias('/robots.txt', null);
     expect(await (await fetch(`${server.origin}/robots.txt`)).text()).toBe('site robots');
+  });
+});
+
+describe('the fixture server behind Basic auth (RB-099-33, the case of RB-099-30)', () => {
+  const credential = { user: 'agent', password: 'fixture-only' };
+  const basic = (user: string, password: string) =>
+    `Basic ${Buffer.from(`${user}:${password}`, 'utf8').toString('base64')}`;
+  let guarded: FixtureServer;
+
+  beforeEach(async () => {
+    guarded = await startFixtureServer({ root, ports: [0], basicAuth: { ...credential, realm: 'staging' } });
+  });
+
+  afterEach(async () => {
+    await guarded.close();
+  });
+
+  it('answers 401 with a Basic challenge and no page without a credential', async () => {
+    const answer = await fetch(`${guarded.origin}/form.html`);
+    expect(answer.status).toBe(401);
+    expect(answer.headers.get('www-authenticate')).toBe('Basic realm="staging", charset="UTF-8"');
+    expect(await answer.text()).not.toContain('<title>Form</title>');
+  });
+
+  it('serves the page with the right credential', async () => {
+    const answer = await fetch(`${guarded.origin}/form.html`, {
+      headers: { Authorization: basic(credential.user, credential.password) },
+    });
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain('<title>Form</title>');
+  });
+
+  it('refuses a wrong user, a wrong password and another scheme', async () => {
+    for (const authorization of [
+      basic('someone', credential.password),
+      basic(credential.user, 'wrong'),
+      basic(credential.user, ''),
+      `Bearer ${credential.password}`,
+      'Basic not-base64!',
+    ]) {
+      const answer = await fetch(`${guarded.origin}/form.html`, { headers: { Authorization: authorization } });
+      expect(answer.status, authorization).toBe(401);
+    }
+  });
+
+  it('guards the routes and the posts too, and logs whether a request carried a credential', async () => {
+    expect((await fetch(`${guarded.origin}/count`)).status).toBe(401);
+    expect((await fetch(`${guarded.origin}/submit`, { method: 'POST', body: 'a' })).status).toBe(401);
+    expect(guarded.posts()).toBe(0);
+    await fetch(`${guarded.origin}/form.html`, { headers: { Authorization: basic('agent', 'fixture-only') } });
+    const seen = guarded.requests().filter((request) => request.path === '/form.html');
+    expect(seen.map((request) => request.authorized)).toEqual([true]);
+    expect(guarded.requests().find((request) => request.path === '/count')?.authorized).toBe(false);
+    // The credential itself is never kept.
+    expect(JSON.stringify(guarded.requests())).not.toContain('fixture-only');
+  });
+
+  it('is open without the option, and logs whether an Authorization header came', async () => {
+    expect((await fetch(`${server.origin}/form.html`)).status).toBe(200);
+    await fetch(`${server.origin}/dir/`, { headers: { Authorization: basic('agent', 'fixture-only') } });
+    const [form, dir] = server.requests();
+    expect(form).toMatchObject({ path: '/form.html', authorization: false });
+    expect(form?.authorized).toBeUndefined();
+    expect(dir).toMatchObject({ path: '/dir/', authorization: true });
+    expect(JSON.stringify(server.requests())).not.toContain('fixture-only');
   });
 });

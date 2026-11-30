@@ -17,6 +17,7 @@
         "redirect_loop": "Too many redirects.",
         "redirect_origin": "The redirect leads to another host or port and is not followed.",
         "redirect_scheme": "The redirect leaves http for https or the other way round and is not followed.",
+        "sign_in": "The site asks for a sign-in (HTTP {status}): store the environment's Basic auth credential to read its sitemaps.",
         "too_deep": "The sitemap indexes are nested deeper than allowed.",
         "too_large": "The sitemap is larger than allowed.",
         "too_many_patterns": "Too many include or exclude patterns.",

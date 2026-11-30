@@ -10,6 +10,13 @@
 //!   left switched on and JSON arguments. It answers at most 10 000 findings, each of a described
 //!   rule and speaking in the plugin's own i18n keys (`plugin.<id>.*`) - anything else is
 //!   refused. `host.report-progress` tells the findings panel how far a long run is.
+//! - The URL is the page `checks_run` asked for (its `url`), else the view's. A run that asked
+//!   for a page marks it in the arguments as `$askedUrl`, beside `$viewUrl`, the page the view
+//!   shows. This plugin reads the view's page, so its manifest leaves out `follows_url`: when the
+//!   page asked for is not the view's (a fragment or a trailing `/` aside), the host does not call
+//!   `run` and shows the job skipped with the reason `url` - never the view's findings under the
+//!   other page. Set `follows_url = true` only for a plugin that checks the page `url` names
+//!   itself, reading `$askedUrl` from `ctx.args`.
 //! - The host qualifies each rule with the plugin's id (`example-check.title.missing`), holds it
 //!   to the person's overrides (`checks.rules`, `checks.ignore`) and merges the findings of every
 //!   view and every check plugin into one list with stable ids - made of the rule, the URL and

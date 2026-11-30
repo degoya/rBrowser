@@ -114,6 +114,26 @@ fn a_report_of_the_shell_is_checked() {
 }
 
 #[test]
+fn a_report_may_carry_the_coded_form_of_a_placeholder() {
+    let mut coded = notice(
+        "analyzer.wizard.no_project.failed",
+        NotificationLevel::Error,
+    );
+    coded.args = [
+        ("message".to_owned(), "the window is closed".to_owned()),
+        (
+            "message@code".to_owned(),
+            r#"{"code":"errors.ipc.window_closed"}"#.to_owned(),
+        ),
+    ]
+    .into();
+    assert_eq!(checked_report(&coded), Ok(coded.clone()));
+    let mut bare = coded.clone();
+    bare.args = [("@code".to_owned(), "x".to_owned())].into();
+    assert!(checked_report(&bare).is_err());
+}
+
+#[test]
 fn a_long_value_of_a_report_is_cut() {
     let mut long = notice("shell.error.request_failed", NotificationLevel::Error);
     long.args = [("message".to_owned(), "\u{e9}".repeat(MAX_ARG_CHARS + 50))].into();
@@ -157,4 +177,44 @@ fn a_long_value_of_a_core_message_is_cut() {
     let kept = &message.args["path"];
     assert_eq!(kept.chars().count(), MAX_ARG_CHARS + 3);
     assert!(kept.ends_with("..."));
+}
+
+/// A coded form is never cut into broken JSON: its long parameter is cut inside it (RB-110-19).
+#[test]
+fn a_long_coded_form_keeps_its_shape_and_cuts_its_detail() {
+    let long = "x".repeat(MAX_ARG_CHARS + 50);
+    let error = rb_ipc::CoreError::new("errors.io.failed", long.clone()).with("detail", long);
+    let mut coded = notice("commands.notice.failed", NotificationLevel::Error);
+    error.put_arg(&mut coded.args, "error");
+    let checked = checked_report(&coded).expect("a long coded form is cut, not refused");
+    let read = rb_ipc::coded_arg(&checked.args, "error").expect("still a coded form");
+    assert_eq!(read.code, "errors.io.failed");
+    assert_eq!(read.params["detail"].chars().count(), MAX_ARG_CHARS + 3);
+    assert_eq!(checked.args["error"].chars().count(), MAX_ARG_CHARS + 3);
+}
+
+/// Only the placeholders count against the cap; their coded forms ride free.
+#[test]
+fn the_coded_forms_do_not_count_against_the_cap() {
+    let mut full = notice("commands.notice.failed", NotificationLevel::Error);
+    for n in 0..MAX_ARGS {
+        rb_ipc::CoreError::new("errors.no_project", "no project is open")
+            .put_arg(&mut full.args, &format!("a{n}"));
+    }
+    assert_eq!(full.args.len(), 2 * MAX_ARGS);
+    assert!(checked_report(&full).is_ok());
+}
+
+/// A coded form that does not read is dropped; the text stays.
+#[test]
+fn a_coded_form_that_does_not_read_is_dropped() {
+    let mut broken = notice("commands.notice.failed", NotificationLevel::Error);
+    broken.args = [
+        ("error".to_owned(), "disk full".to_owned()),
+        ("error@code".to_owned(), "{not json".to_owned()),
+    ]
+    .into();
+    let checked = checked_report(&broken).expect("checked");
+    assert_eq!(checked.args.get("error@code"), None);
+    assert_eq!(checked.args["error"], "disk full");
 }

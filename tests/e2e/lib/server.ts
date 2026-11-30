@@ -10,7 +10,10 @@
 //   (`{"<path below the prefix>": {header: value}}`, the hreflang fixtures' headers.json), and
 //   the fixtures' origin (`https://fixture.test`) rewritten to the server's own in every text
 //   answer and header (K8);
-// - aliases: a file served at another path while asked to (an origin's /robots.txt).
+// - aliases: a file served at another path while asked to (an origin's /robots.txt);
+// - HTTP Basic auth over every route (`basicAuth`): without the credential a 401 with a Basic
+//   challenge, as a staging behind a proxy answers (RB-099-33, the case of RB-099-30). The log
+//   says whether a request carried it, never the credential.
 //
 // It binds 127.0.0.1 only and keeps nothing on disk. WSL forwards its localhost ports to
 // Windows, so the app on Windows reaches it as from scripts/perf.sh.
@@ -50,6 +53,14 @@ export interface Mount {
   headersFile?: string;
 }
 
+/** The one credential a guarded server takes. */
+export interface BasicAuth {
+  user: string;
+  password: string;
+  /** The challenge's realm; `rbrowser-fixture` when absent. */
+  realm?: string;
+}
+
 export interface ServerOptions {
   root: string;
   /** Ports on 127.0.0.1 (0 picks one); the first is the origin. */
@@ -57,6 +68,13 @@ export interface ServerOptions {
   mounts?: Mount[];
   /** An origin the fixtures name that answers are rewritten from. */
   rewriteOrigin?: string;
+  /** Every request needs this credential (HTTP Basic auth). */
+  basicAuth?: BasicAuth;
+  /**
+   * The `Cache-Control` of every answer; `no-store` when absent. `no-cache` lets the browser keep
+   * a document, as a real site's page is kept (CDP `Page.getResourceContent` reads it).
+   */
+  cacheControl?: string;
 }
 
 export interface Report {
@@ -70,6 +88,10 @@ export interface Seen {
   path: string;
   at: number;
   headers: Record<string, string>;
+  /** Whether the request carried an `Authorization` header (its value is never kept). */
+  authorization: boolean;
+  /** With `basicAuth`: whether it carried the credential. */
+  authorized?: boolean;
 }
 
 export interface FixtureServer {
@@ -121,6 +143,15 @@ async function body(request: IncomingMessage): Promise<string | undefined> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** Whether `header` (an `Authorization` value) carries the credential of `auth`. */
+export function carriesCredential(header: string | undefined, auth: BasicAuth): boolean {
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header?.trim() ?? '');
+  if (match === null || match[1] === undefined) return false;
+  const decoded = Buffer.from(match[1], 'base64').toString('utf8');
+  const colon = decoded.indexOf(':');
+  return colon >= 0 && decoded.slice(0, colon) === auth.user && decoded.slice(colon + 1) === auth.password;
+}
+
 function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
@@ -132,17 +163,24 @@ export async function startFixtureServer(options: ServerOptions): Promise<Fixtur
   const aliases = new Map<string, string>();
   const mounts = (options.mounts ?? []).map((mount) => ({ ...mount, headers: readHeaders(mount) }));
   let origin = '';
+  const cacheControl = options.cacheControl ?? 'no-store';
   const rewrite = (text: string): string =>
     options.rewriteOrigin === undefined ? text : text.replaceAll(options.rewriteOrigin, origin);
 
-  const send = (response: ServerResponse, status: number, type: string, text: string, extra = {}): void => {
-    response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
+  const send = (
+    response: ServerResponse,
+    status: number,
+    type: string,
+    text: string,
+    extra: Record<string, string> = {},
+  ): void => {
+    response.writeHead(status, { 'Content-Type': type, 'Cache-Control': cacheControl, ...extra });
     response.end(text);
   };
 
   const serveFile = (response: ServerResponse, file: string, extra: Record<string, string>): void => {
     const type = TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream';
-    const headers: Record<string, string> = { 'Content-Type': type, 'Cache-Control': 'no-store' };
+    const headers: Record<string, string> = { 'Content-Type': type, 'Cache-Control': cacheControl };
     for (const [name, value] of Object.entries(extra)) headers[name] = rewrite(value);
     const content = readFileSync(file);
     response.writeHead(200, headers);
@@ -157,7 +195,20 @@ export async function startFixtureServer(options: ServerOptions): Promise<Fixtur
       const value = request.headers[name];
       if (typeof value === 'string') headers[name] = value;
     }
-    seen.push({ method, path: url.pathname, at: Date.now(), headers });
+    const auth = options.basicAuth;
+    const authorization = request.headers.authorization !== undefined;
+    if (auth !== undefined) {
+      const authorized = carriesCredential(request.headers.authorization, auth);
+      seen.push({ method, path: url.pathname, at: Date.now(), headers, authorization, authorized });
+      if (!authorized) {
+        const realm = (auth.realm ?? 'rbrowser-fixture').replaceAll('"', '');
+        return send(response, 401, 'text/plain; charset=utf-8', 'authentication required', {
+          'WWW-Authenticate': `Basic realm="${realm}", charset="UTF-8"`,
+        });
+      }
+    } else {
+      seen.push({ method, path: url.pathname, at: Date.now(), headers, authorization });
+    }
 
     if (method === 'POST') {
       const text = await body(request);

@@ -5,7 +5,7 @@
 
 import { createI18n } from 'vue-i18n';
 import catalogue from 'virtual:rb-catalogue/shell';
-import { shellMessageCompiler } from './format';
+import { PSEUDO_LOCALE, shellMessageCompiler } from './format';
 import { mergeCatalogues, type Catalogue } from './messages';
 import { attachPluginTexts } from './pluginTexts';
 
@@ -31,7 +31,37 @@ export function createShellI18n(extra: readonly unknown[] = []) {
     // rBrowser's message format (`format.ts`, docs/i18n.md), not vue-i18n's own syntax.
     messageCompiler: shellMessageCompiler,
   });
-  // The plugins' texts the core sends join this catalogue (RB-080-82).
-  attachPluginTexts((messages) => i18n.global.mergeLocaleMessage('en', messages));
+  // The plugins' texts the core sends join this catalogue (RB-080-82), and the pseudo-locale's
+  // copy of it once there is one. The catalogue types the locale as `en`; that copy is made at
+  // run time.
+  const merge = i18n.global.mergeLocaleMessage as (locale: string, messages: Record<string, unknown>) => void;
+  const locales = (): readonly string[] => i18n.global.availableLocales;
+  attachPluginTexts((messages) => {
+    merge('en', messages);
+    if (locales().includes(PSEUDO_LOCALE)) {
+      merge(PSEUDO_LOCALE, messages);
+    }
+  });
   return i18n;
+}
+
+/** What `setShellLocale` needs of vue-i18n's global composer. */
+export interface ShellLocale {
+  locale: { value: string };
+  availableLocales: readonly string[];
+  getLocaleMessage: (locale: string) => object;
+  setLocaleMessage: (locale: string, messages: never) => void;
+}
+
+/**
+ * Switches the shell to `locale` (the UI language, RB-110-19). A language without a catalogue
+ * shows English through vue-i18n's fallback; the pseudo-locale `en-XA` gets a copy of the English
+ * catalogue first, as vue-i18n formats a fallback text in the fallback's locale and the
+ * pseudo-localization would not apply.
+ */
+export function setShellLocale(global: ShellLocale, locale: string): void {
+  if (locale === PSEUDO_LOCALE && !global.availableLocales.includes(PSEUDO_LOCALE)) {
+    global.setLocaleMessage(PSEUDO_LOCALE, global.getLocaleMessage('en') as never);
+  }
+  global.locale.value = locale;
 }

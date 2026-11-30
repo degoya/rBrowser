@@ -92,6 +92,8 @@ impl Check for Coverage {
         host: &mut dyn PluginHost,
         ctx: &CheckContext,
     ) -> Result<Vec<Finding>, Failure> {
+        // The view's page only: another page asked for is skipped (RB-099-43).
+        ctx.views_page_only()?;
         check(host, ctx)
     }
 }

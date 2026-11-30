@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): times, shares and counts in the panel and the list of exceeded limits
+  follow the UI language (`ui.language`).
 - Fixed (RB-096-09): without a saved request the scenario editor says where requests are made
   and opens the API client panel; the saved requests are read again when the panel gets the
   focus back or a request list opens.

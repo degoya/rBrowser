@@ -1,5 +1,15 @@
 # Changes
 
+## Unreleased
+
+- Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
+  `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
+  other than its view's, still runs it.
+- Fixed (RB-099-30): an environment behind Basic auth is checked behind it - the host signs the
+  request in with the credential stored for the environment's exact origin, which the plugin
+  never sees. An answer that still asks for a sign-in (`401` with `WWW-Authenticate`, `407` with
+  `Proxy-Authenticate`) is reported as `errors.sign_in_required`, not as missing headers.
+
 ## 0.1.0
 
 The first version (RB-093-03): the response headers of a page's main document and the cookies it

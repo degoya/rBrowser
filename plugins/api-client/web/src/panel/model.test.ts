@@ -48,6 +48,11 @@ describe('the API client model', () => {
     expect(millis(3.14159)).toBe('3.1 ms');
     expect(millis(123.6)).toBe('124 ms');
     expect(millis(null)).toBe('-');
+    // RB-110-19: in the panel's language, never the system's.
+    expect(bytes(1536, 'de')).toBe('1,5 KiB');
+    expect(bytes(5 * 1024 * 1024, 'de')).toBe('5,0 MiB');
+    expect(millis(3.14159, 'de')).toBe('3,1 ms');
+    expect(millis(12345.4, 'en')).toBe('12,345 ms');
     expect(statusTone(204)).toBe('success');
     expect(statusTone(302)).toBe('info');
     expect(statusTone(404)).toBe('warning');

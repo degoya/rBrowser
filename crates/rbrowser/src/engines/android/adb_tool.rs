@@ -190,7 +190,7 @@ fn failed(error: &ToolError) -> CoreToShell {
     notice(
         NotificationLevel::Error,
         FAILED_KEY,
-        &[("error", error.to_string())],
+        &crate::status::coded::of_error(error).notice_args(rb_ipc::ErrorArg::Error),
     )
 }
 

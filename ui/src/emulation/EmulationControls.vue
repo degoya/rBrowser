@@ -64,7 +64,7 @@ async function reset(event: MouseEvent): Promise<void> {
   }
 }
 
-const hint = (key: string): string => `${t(key)} - ${t('emulation.toolbar.allHint')}`;
+const hint = (key: string): string => t('emulation.toolbar.with_all_hint', { hint: t(key) });
 </script>
 
 <template>

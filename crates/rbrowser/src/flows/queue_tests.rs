@@ -101,7 +101,13 @@ fn a_refusal_reads_as_a_sentence_with_the_flows_not_run() {
     let args = refused.notice_args();
     assert_eq!(args[0], ("flow", "cart".to_owned()));
     assert!(args[1].1.contains("recorder.stop"));
-    assert_eq!(args[2], ("flows", "cart, search".to_owned()));
+    assert_eq!(args[2].0, "error@code", "the reason's coded form beside it");
+    assert!(args[2].1.contains("errors.flows.recording"));
+    assert_eq!(
+        args[3],
+        ("flows", "cart, search".to_owned()),
+        "a unit list in the UI language, English as the comma join"
+    );
 }
 
 #[tokio::test]

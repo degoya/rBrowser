@@ -61,6 +61,7 @@ fn the_zip_holds_logs_versions_config_and_plugins() {
             "logs/rbrowser.log",
             "perf.json",
             "plugins.json",
+            "processes.json",
             "versions.json"
         ]
     );
@@ -74,6 +75,9 @@ fn the_zip_holds_logs_versions_config_and_plugins() {
     // The timing counters (RB-090-32).
     let perf: Value = serde_json::from_slice(&zip["perf.json"]).expect("json");
     assert_eq!(perf["counters"][0]["name"], json!("ipc.query"));
+    // What runs from the program folder (RB-099-32): a list, or why there is none.
+    let processes: Value = serde_json::from_slice(&zip["processes.json"]).expect("json");
+    assert!(processes.is_array() || processes["error"].is_string());
 }
 
 /// RB-099-07: CEF's log took 948 MB into a ZIP; it goes in with its last 5 MiB only, from a line

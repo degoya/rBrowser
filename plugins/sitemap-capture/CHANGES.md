@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed (RB-099-30): a site behind Basic auth is read behind it - the host signs `robots.txt` and
+  the sitemaps of an environment's exact origin in with the credential stored for it, which the
+  plugin never sees. A file that still asks for a sign-in (`401` with `WWW-Authenticate`, `407`
+  with `Proxy-Authenticate`) is `errors.sign_in`, not `errors.http_status`.
+- Changed (RB-110-19): `errors.bad_args` for a source with not exactly one kind or a file that is
+  no base64 names the argument (`source`, `source.file`) as its reason instead of an English
+  sentence.
 - Fixed (RB-090-86): the gallery's breakpoint and status filters apply. Their rules were
   `#bp-N:checked~.sheet ...`, but the radios sit in their fieldsets and the sheet is no sibling;
   they start at `<main>` now (`main:has(#bp-N:checked) .sheet ...`), still without a script.

@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 pub mod apply;
 pub(crate) mod durable;
 pub mod handover;
+pub mod holders;
 mod journal;
 mod journal_check;
 mod locks;

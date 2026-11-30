@@ -44,7 +44,6 @@
         "idle": "No Lighthouse run yet.",
         "last": "Run {run}: {url}",
         "noScore": "no score",
-        "queued": "{count} more waiting",
         "rating": {
           "average": "needs improvement",
           "good": "good",
@@ -60,7 +59,10 @@
         "reports": "Reports in the project",
         "run": "Run Lighthouse",
         "running": "Lighthouse is measuring {breakpoint}",
+        "running_queued": "Lighthouse is measuring {breakpoint} - {count} more waiting",
         "score": "{score} ({rating})",
+        "scoreDelta": "{score} ({rating}), {delta} since the last run",
+        "tileName": "{category}: {value}",
         "skipped": "Skipped: {breakpoint} ({reason})",
         "starting": "Starting Lighthouse",
         "unavailable": "Lighthouse is not available: {reason}",

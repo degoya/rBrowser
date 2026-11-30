@@ -101,6 +101,16 @@ describe('the network panel', () => {
     expect(rowOf(2).querySelector('[data-status]')?.textContent).toBe('blocked');
   });
 
+  it('writes sizes and the list of views in the UI language (RB-110-19)', async () => {
+    const views = [...LIST.views, { ...LIST.views[1], id: 3, label: 'Tablet' }];
+    await host({ type: 'settings', strings: STRINGS, settings: { 'ui.language': 'fr' } });
+    await answer('list', { ...LIST, views });
+    await settle();
+    expect($('#notes').textContent ?? '').toContain('Not intercepted: Desktop et Tablet.');
+    const dots = [...rowOf(0).querySelectorAll('[data-dot]')].map((dot) => dot.getAttribute('aria-label'));
+    expect(dots[0]).toBe('Mobile: 200, 3,9 kB');
+  });
+
   it('names the views it cannot intercept and the missing trust, each once', async () => {
     const notes = $('#notes').textContent ?? '';
     expect(notes).toContain('Not intercepted: Desktop.');

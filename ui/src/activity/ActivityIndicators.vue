@@ -24,13 +24,13 @@ const COMPACT: readonly Activity[] = ['video', 'flows', 'checks', 'time', 'plugi
 
 const shell = useShell();
 const store = useActivities();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 onMounted(() => shell.loadCommands());
 
 const compact = computed(() =>
   COMPACT.filter((activity) => store.run.value.includes(activity) && !store.inBar(activity))
-    .map((activity) => entryView(activity, store.data(), t))
+    .map((activity) => entryView(activity, { ...store.data(), locale: locale.value }, t))
     .filter((view): view is EntryView => view !== null)
     .map((view) => ({ view, action: view.actions.find((action) => action.primary === true) ?? null })),
 );

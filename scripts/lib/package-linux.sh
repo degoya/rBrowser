@@ -7,7 +7,7 @@
 #
 #   source "$ROOT/scripts/lib/package-linux.sh"
 #   rb_stage_node_linux "$ROOT" "$cache" "$STAGE"      # node/bin/node and node/LICENSE
-#   rb_strip_linux "$STAGE"                            # libcef.so and rbrowser without symbols
+#   rb_strip_linux "$STAGE"                            # libcef.so, rbrowser, rbrowser-mcp without symbols
 #   rb_check_linux_stage "$STAGE"                      # what a tarball must hold
 #
 # Tests: scripts/tests/package-linux.sh (a stand-in Node tarball in the cache, no network).
@@ -44,17 +44,18 @@ rb_stage_node_linux() {
 rb_strip_linux() {
     local stage="$1" file
     command -v strip > /dev/null 2>&1 || { echo "!! strip (binutils) is not installed" >&2; return 1; }
-    for file in "$stage/libcef.so" "$stage/rbrowser"; do
+    for file in "$stage/libcef.so" "$stage/rbrowser" "$stage/rbrowser-mcp"; do
         [[ -f "$file" ]] || continue
         strip --strip-unneeded "$file"
     done
 }
 
 # Fails, naming each, when the stage $1 lacks what the Linux package needs to start: the program,
-# the CEF runtime, the sandbox helper, the shell, the Node runtime, the sidecar, the notices.
+# the MCP bridge (RB-099-40), the CEF runtime, the sandbox helper, the shell, the Node runtime,
+# the sidecar, the notices.
 rb_check_linux_stage() {
     local stage="$1" path missing=()
-    for path in rbrowser libcef.so chrome-sandbox icudtl.dat v8_context_snapshot.bin \
+    for path in rbrowser rbrowser-mcp libcef.so chrome-sandbox icudtl.dat v8_context_snapshot.bin \
         locales/en-US.pak ui/index.html node/bin/node node/LICENSE sidecar/dist/main.js \
         NOTICE THIRD-PARTY-LICENSES.txt LICENSE VERSION.txt licenses/chromium-credits.html \
         crash_reporter.cfg; do
@@ -64,8 +65,8 @@ rb_check_linux_stage() {
         printf '!! the Linux stage lacks %s\n' "${missing[@]}" >&2
         return 1
     fi
-    if [[ ! -x "$stage/rbrowser" || ! -x "$stage/node/bin/node" ]]; then
-        echo "!! rbrowser and node/bin/node must be executable" >&2
+    if [[ ! -x "$stage/rbrowser" || ! -x "$stage/rbrowser-mcp" || ! -x "$stage/node/bin/node" ]]; then
+        echo "!! rbrowser, rbrowser-mcp and node/bin/node must be executable" >&2
         return 1
     fi
 }

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
+  the app manifest and service worker of the view's page under the page asked for.
+- Fixed (RB-099-30): an environment behind Basic auth is checked behind it - the host signs the
+  request in with the credential stored for the environment's exact origin, which the plugin
+  never sees. A manifest that still asks for a sign-in (`401` with `WWW-Authenticate`, `407` with
+  `Proxy-Authenticate`) is the `manifest.unreachable` finding with its own sentence,
+  `manifest.sign_in`, and nothing more is checked.
+- Changed (RB-110-19): a view left out of the check says why in words (a non-Chromium view its own
+  sentence, any other failure its code's text), never the bare code; the page's views are one list
+  in the UI language; a missing and an ignored `start_url` and a manifest that is JSON but no
+  object have whole messages (`findings.manifest.start_url_ignored`, `...not_object`) instead of
+  an English word set into the sentence; an icon's state and HTTP status are one message.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility > Text
   size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with panel-ui's root
   font size from `ui.textScale`. The icon path's small text is sized in rem, so it grows too.

@@ -1,7 +1,9 @@
 //! The raw response of a page through the host's `http` capability: one `GET` per hop, the
 //! redirect chain followed here (the host answers a redirect, never follows it) up to
 //! [`MAX_HOPS`], a loop stopped, and never a hop from a public site to this machine or the local
-//! network (the host refuses that too, after DNS).
+//! network (the host refuses that too, after DNS). The host signs a request of an environment's
+//! exact origin in with the Basic auth credential stored for it (RB-099-30), which the plugin
+//! never sees; an answer that still asks for one is [`Response::asks_sign_in`].
 
 use rb_plugin_api::{Failure, HttpRequest, PluginHost};
 
@@ -50,6 +52,17 @@ impl Response {
                     .to_ascii_lowercase();
                 start.starts_with("<!doctype html") || start.starts_with("<html")
             }
+        }
+    }
+
+    /// Whether the answer asks for a sign-in (RB-099-30): `401` with `WWW-Authenticate`, `407`
+    /// with `Proxy-Authenticate`. Its headers and body are the auth layer's, not the page's.
+    #[must_use]
+    pub fn asks_sign_in(&self) -> bool {
+        match self.status {
+            401 => self.header("www-authenticate").next().is_some(),
+            407 => self.header("proxy-authenticate").next().is_some(),
+            _ => false,
         }
     }
 

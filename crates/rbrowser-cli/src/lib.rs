@@ -121,6 +121,9 @@ pub fn relay(from: &mut impl Read, mut to: impl Write) {
 
 /// The twin's `main`: the exit code of `rbrowser.exe`, 0 once the app runs on its own.
 pub fn main_code() -> i32 {
+    // `rbrowser.exe` gets the terminal's input and two pipes of its own, never the handles this
+    // twin was given: an MCP client's pipe must close when the bridge ends (RB-099-32).
+    rb_process::keep_std_handles_to_self();
     let gui = match std::env::current_exe() {
         Ok(own) => gui_beside(&own),
         Err(error) => {

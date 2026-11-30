@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rbrowser-dev": {
+      "command": "bash",
+      "args": ["scripts/agent-instance.sh", "mcp"]
+    }
+  }
+}

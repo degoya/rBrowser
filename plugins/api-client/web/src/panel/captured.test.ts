@@ -42,6 +42,14 @@ describe('a captured draft', () => {
     expect(odd && draftNote(odd, t)).toEqual({ tone: 'info', text: 'panel.capture.opened{"name":"GET /v1/me"}' });
   });
 
+  it('lists the names in the panel\'s language (RB-110-19)', () => {
+    const two = draftOf({
+      draft: { request: REQUEST, folder: 'a-test', variables: [{ name: 'a', value: 'missing' }, { name: 'b', value: 'missing' }, { name: 'c', value: 'missing' }] },
+    });
+    expect(two && draftNote(two, t).text).toContain('panel.capture.missing{"names":"a, b, c"}');
+    expect(two && draftNote(two, t, 'de').text).toContain('panel.capture.missing{"names":"a, b und c"}');
+  });
+
   // The w31 security review: a value kept in place of a different one is said.
   it('names the variables whose value replaced the one kept before', () => {
     const replaced = draftOf({ draft: { request: REQUEST, folder: 'a-test', variables: [{ name: 'a-test-token', value: 'replaced' }] } });

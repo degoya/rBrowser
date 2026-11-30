@@ -5,10 +5,17 @@
 //! - [`step`]: sets the sync agent's echo marker (`replay { ms }`; nothing the scroll causes is
 //!   captured and sent to the other views), scrolls the document instantly to a position, waits
 //!   for two animation frames (an `IntersectionObserver` reports after the frame that moved the
-//!   page; [`FRAME_GIVE_UP_MS`] when the page paints none), and answers where the page is.
-//! - [`images`]: waits until every image that is still loading and shown across the viewport's
-//!   width is decoded (a broken one counts as done), at most the given time, and answers how
-//!   many are still loading.
+//!   page; [`FRAME_GIVE_UP_MS`] when the page paints none), and answers where the page is. It
+//!   also scrolls each section of a full page into view for its shot (`super::sections`,
+//!   RB-099-41).
+//! - [`settle`] (RB-099-31): within the given time waits for a quiet page (a reveal shown
+//!   again on the way back, a script's tween; [`QUIET_MS`], at most [`MAX_QUIET_MS`]), puts the
+//!   finite animations of the document timeline at their final look (one run again on the way
+//!   back or held at its start by the capture's freeze showed nothing above the fold), then
+//!   waits until every image and CSS background image still loading across the viewport's
+//!   width is decoded (a broken one counts as done; a `<picture>` or `srcset` source chosen
+//!   anew counts as loading), and answers how many still are. It runs after the way back
+//!   (`super::lazy::settle_again`).
 
 use std::time::Duration;
 
@@ -20,6 +27,18 @@ use super::lazy::{Scroll, Seen};
 
 /// The longest wait for the two frames after a scroll, in ms: a page out of sight paints none.
 pub const FRAME_GIVE_UP_MS: u32 = 100;
+/// The settle waits until the page changed no style, class or child for this long, in ms: a
+/// scroll handler throttled to 100 ms has shown what came back into view by then.
+pub const QUIET_MS: u32 = 150;
+/// The longest wait for a quiet page, in ms: one that never stops (a ticker) waits no longer.
+pub const MAX_QUIET_MS: u32 = 1000;
+/// The most elements whose background image the settle reads.
+pub const MAX_ELEMENTS: u32 = 5000;
+/// The most background images the settle waits for.
+pub const MAX_BACKGROUNDS: u32 = 100;
+
+/// The settle script's function (RB-099-31).
+const SETTLE: &str = include_str!("lazy_settle.js");
 
 /// `value` when finite, else 0.
 fn finite(value: f64) -> f64 {
@@ -49,19 +68,14 @@ pub fn step(to: Option<Scroll>, marker_ms: u32) -> Result<String, EngineError> {
     ))
 }
 
-/// The image script: waits at most `wait` for the images still loading; answers `{pending}`.
-pub fn images(wait: Duration) -> String {
+/// The settle script: within `wait` the page goes quiet, its finite animations go to their
+/// final look and the images and background images still loading are waited for
+/// (`lazy_settle.js`); answers `{pending}`.
+pub fn settle(wait: Duration) -> String {
     let ms = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
     format!(
-        "(async()=>{{const width=window.innerWidth;\
-         const shown=(img)=>{{if(img.complete)return false;const box=img.getBoundingClientRect();\
-         return box.width>0&&box.height>0&&box.right>0&&box.left<width;}};\
-         const pending=Array.from(document.images).filter(shown);\
-         if(pending.length===0)return{{pending:0}};\
-         const loaded=Promise.all(pending.map((img)=>img.decode().catch(()=>undefined)));\
-         const late=await Promise.race([loaded.then(()=>false),\
-         new Promise((done)=>setTimeout(()=>done(true),{ms}))]);\
-         return{{pending:late?pending.filter((img)=>!img.complete).length:0}};}})()"
+        "({}\n)({ms},{QUIET_MS},{MAX_QUIET_MS},{MAX_ELEMENTS},{MAX_BACKGROUNDS})",
+        SETTLE.trim_end()
     )
 }
 

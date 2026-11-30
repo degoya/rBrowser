@@ -78,3 +78,31 @@ fn the_check_runs_for_checks_run_and_describes_its_rules() {
     assert_eq!(found.len(), 4);
     assert_eq!(key("panel.title"), "plugin.responsive-images.panel.title");
 }
+
+fn asking(asked: Option<&str>) -> CheckContext {
+    CheckContext {
+        view: Some(1),
+        url: asked.or(Some("https://example.test/")).map(str::to_owned),
+        rules: Vec::new(),
+        args: CheckContext::args_asking("{}", asked, Some("https://example.test/")),
+    }
+}
+
+#[test]
+fn a_check_run_asking_for_another_page_is_skipped_before_the_view_is_read() {
+    let mut host = host();
+    let skip = ResponsiveImages
+        .run(&mut host, &asking(Some("https://example.test/b")))
+        .expect_err("another page");
+    assert!(skip.skips_url(), "the runner shows it skipped, not failed");
+    assert_eq!(skip.code(), Some(codes::URL_VIEW_ONLY));
+    assert!(host.evaluated.is_empty(), "the view's page is never read");
+}
+
+#[test]
+fn a_check_run_asking_for_the_views_own_page_checks_it() {
+    let found = ResponsiveImages
+        .run(&mut host(), &asking(Some("https://example.test/#hero")))
+        .expect("the same page");
+    assert_eq!(found.len(), 4);
+}

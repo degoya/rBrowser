@@ -25,7 +25,7 @@ import { nextQueue, problemField, replyMessage, signInProblem, viewNames } from 
 
 const props = withDefaults(defineProps<{ subscribe?: Subscribe }>(), { subscribe: undefined });
 const shell = useShell();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const id = useId();
 
 const queue = ref<AuthPrompt[]>([]);
@@ -51,7 +51,7 @@ const invalid = computed(() => problemField(problem.value));
 const fieldProblem = (field: 'user' | 'password') =>
   invalid.value === field ? { 'aria-invalid': 'true' as const, 'aria-describedby': problemId } : {};
 const waiting = computed(() =>
-  prompt.value === null ? '' : viewNames(prompt.value.views, shell.state.value?.views ?? []),
+  prompt.value === null ? '' : viewNames(prompt.value.views, shell.state.value?.views ?? [], locale.value),
 );
 
 const stop = (props.subscribe ?? windowEvents)((message) => {

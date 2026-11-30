@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a check run that asks for another page (`checks_run`'s `url`) than the
+  views show is skipped with reason `url` instead of filing the views' violations under it.
 - Changed: axe-core 4.14.1 (bundled).
 - Changed (RB-091-03): eleven more rules share their ids with the outline plugin (and the seo
   plugin for the headings), so the same problem is one finding: `page-has-heading-one`,

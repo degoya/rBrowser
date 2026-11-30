@@ -16,6 +16,7 @@ const ROW_PX = 33;
 
 const net = useNetwork();
 const t = net.panel.t;
+const locale = net.locale;
 const focus = ref(0);
 const table = ref<{ $el: HTMLElement } | null>(null);
 
@@ -135,8 +136,8 @@ function onClick(event: MouseEvent): void {
         <span data-status :class="statusOf(row.original) === 'blocked' || statusOf(row.original) === 'failed' ? 'text-error' : ''">{{ statusText(row.original) }}</span>
       </template>
       <template #type-cell="{ row }">{{ row.original.type }}</template>
-      <template #size-cell="{ row }">{{ size(first(row.original)?.size) }}</template>
-      <template #time-cell="{ row }">{{ duration(first(row.original)?.durationMs) }}</template>
+      <template #size-cell="{ row }">{{ size(first(row.original)?.size, locale) }}</template>
+      <template #time-cell="{ row }">{{ duration(first(row.original)?.durationMs, locale) }}</template>
       <template #views-cell="{ row }">
         <ViewDots :row="row.original" :views="views" />
       </template>

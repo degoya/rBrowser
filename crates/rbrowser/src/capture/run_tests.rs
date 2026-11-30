@@ -352,3 +352,29 @@ async fn a_full_page_with_images_still_loading_says_so_in_the_answer() {
     let json = serde_json::to_value(&whole.shots[0]).expect("json");
     assert!(json.get("imagesPending").is_none(), "{json}");
 }
+
+#[tokio::test]
+async fn a_full_page_names_the_pages_height_it_was_measured_at() {
+    // RB-099-41: whole or cut, the answer gives the page's height in CSS px at the breakpoint's
+    // height, so a reader can tell the image reaches the page's end.
+    let image = rb_visual::Rgba::new(1, 2, [1, 2, 3, 255]).expect("small");
+    let png = encode_png(&image).expect("encoded");
+    let noted = rb_visual::note::with_page_height(&png, 2000.0).expect("a PNG");
+    for overview in [false, true] {
+        let answer = run(
+            &Fixed(noted.clone()),
+            &views()[..1],
+            &Shot::FullPage,
+            CaptureMode::FullPage,
+            overview,
+            &context(None),
+        )
+        .await
+        .expect("ran");
+        let shot = &answer.shots[0];
+        assert_eq!(shot.page_height, Some(2000), "overview {overview}");
+        assert!(!shot.truncated);
+        let json = serde_json::to_value(shot).expect("json");
+        assert_eq!(json["pageHeight"], 2000);
+    }
+}

@@ -3,12 +3,13 @@
 // SVG, not a Nuxt UI component: Nuxt UI has no chart (docs/design.md 5.1); the colours are theme
 // tokens and the legend names each line in words, never by colour alone.
 import { computed } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { line } from './chart';
 import { millis, type Point } from './model';
 
 const props = defineProps<{ series: Point[] }>();
 const t = usePanel().t;
+const fmt = useLocaleFormat();
 const WIDTH = 600;
 const HEIGHT = 120;
 
@@ -24,7 +25,7 @@ const p95 = computed(() => line(props.series.map((point) => point.p95), WIDTH, H
     </svg>
     <figcaption class="flex flex-wrap gap-x-4 text-xs text-muted">
       <span>{{ t('panel.live.legendRate', { top: Math.round(rate.top) }) }}</span>
-      <span>{{ t('panel.live.legendP95', { top: millis(p95.top) }) }}</span>
+      <span>{{ t('panel.live.legendP95', { top: millis(p95.top, fmt.locale.value) }) }}</span>
     </figcaption>
   </figure>
 </template>

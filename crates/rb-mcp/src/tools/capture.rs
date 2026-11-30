@@ -83,7 +83,9 @@ pub struct ChecksRunParams {
     /// Only these check plugins (ids); every enabled one when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugins: Option<Vec<String>>,
-    /// The page to check, http(s); each view's own when absent.
+    /// The page to check, http(s): SEO, security headers, Lighthouse and HTML validation follow
+    /// it, the other checks skip a view that shows another page; each view's own when absent.
+    /// One with a user name or password is refused: the environment's Basic auth signs in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
 }
@@ -115,7 +117,7 @@ fn args_of(params: &impl Serialize) -> Result<Value, ToolFailure> {
 #[tool_router(router = capture_router, vis = "pub(crate)")]
 impl RbMcpServer {
     #[tool(
-        description = "Capture views as PNG: mode viewport (the breakpoint's size), full page (scrolled through first so lazy images load, then back; stacked sections, at most 65535 px and 256 megapixels; a longer page is cut and says truncated: true with pageHeight; images still loading after 4 s say imagesPending: true) or one element (selector, or `at` {x, y} in CSS px of the page; one view; with padding). overview: one image of all views side by side. delayMs waits first (at most 60000). save (default true) writes under the project's screenshot folder and answers the paths; save false answers base64 PNGs, at most mcp.maxAnswerBytes together (answer.too_large). hideBanners and freezeAnimations override the capture.* settings."
+        description = "Capture views as PNG: mode viewport (the breakpoint's size), full page (scrolled through first so lazy images load, then taken one viewport at a time at the breakpoint's height and stacked, so vh stays true and fixed or sticky elements show once at the top; at most 65535 px and 256 megapixels; pageHeight is the page's CSS height; a longer page is cut and says truncated: true; images still loading after 4 s say imagesPending: true) or one element (selector, or `at` {x, y} in CSS px of the page; one view; with padding). overview: one image of all views side by side. delayMs waits first (at most 60000). save (default true) writes under the project's screenshot folder and answers the paths; save false answers base64 PNGs, at most mcp.maxAnswerBytes together (answer.too_large). hideBanners and freezeAnimations override the capture.* settings."
     )]
     pub(crate) async fn screenshot(
         &self,
@@ -138,7 +140,7 @@ impl RbMcpServer {
     }
 
     #[tool(
-        description = "Run every enabled check plugin (SEO, accessibility, console, ...) over the targeted views; plugins limits it to those plugin ids, url checks that page instead of the views' own. Answers the views checked (breakpoints no view shows as notShown), the merged findings - deduplicated across views and plugins, each with a stable id -, a summary per severity and plugin, and jobs (each plugin x view: done with its count, failed with its code, skipped with the reason). checks_cancel stops a run (cancelled: true). Also written to .rbrowser/out/checks/."
+        description = "Run every enabled check plugin (SEO, accessibility, console, ...) over the targeted views; plugins limits it to those plugin ids. url (http(s)): SEO, security headers, Lighthouse and HTML validation check that page instead of the views' own (a page HTML validation cannot read is skipped with the reason); every other check is skipped with the reason url when that page is not its view's; a url with a user name or password is refused (the environment's Basic auth signs the views in). Answers the views checked (breakpoints no view shows as notShown), the merged findings - deduplicated across views and plugins, each with a stable id -, a summary per severity and plugin, and jobs (each plugin x view: done with its count, failed with its code, skipped with the reason). checks_cancel stops a run (cancelled: true). Also written to .rbrowser/out/checks/."
     )]
     pub(crate) async fn checks_run(
         &self,

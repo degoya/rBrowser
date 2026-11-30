@@ -48,6 +48,9 @@ impl Core {
             // A text that names a settings path links there (RB-094-21), read while a failure's
             // code still stands in front of its sentence.
             crate::status::link_settings(notification);
+            // Each failure's coded form beside its English text, so the bar says it in the UI
+            // language (RB-110-19); read while the code still stands in front of the sentence.
+            crate::status::coded::code_errors(notification);
             // A person reads the sentence, not the error code in front of it (RB-090-85).
             crate::status::strip_codes(notification);
             let entry = self.status.push_with_copy(

@@ -17,8 +17,12 @@ pub const CHECKS_RUN_TOOL: &str = "checks_run";
 pub const CHECKS_RUN_DESCRIPTION: &str = "Runs every enabled check plugin (SEO, accessibility, \
      console, ...) over the views of `target` (\"all\" or a view id) and answers the merged \
      findings - deduplicated across views and plugins, each with a stable id - and a summary per \
-     severity and plugin. `plugins` limits the run to those plugin ids, `url` checks that page \
-     instead of the views' own. The run is also written to .rbrowser/out/checks/.";
+     severity and plugin. `plugins` limits the run to those plugin ids. `url`: SEO, security \
+     headers, Lighthouse and HTML validation check that page instead of the views' own (a page \
+     HTML validation cannot read is skipped with the reason); every other check is skipped with \
+     the reason url when that page is not its view's; a url with a user name or password is \
+     refused (the environment's Basic auth signs the views in). The run is also written to \
+     .rbrowser/out/checks/.";
 
 /// The most findings one answer carries; the summary still counts all of them.
 pub const MAX_ANSWER_FINDINGS: usize = 500;
@@ -37,7 +41,9 @@ pub struct ChecksRunArgs {
     pub target: CheckTarget,
     /// Only these check plugins (ids); every enabled one when absent.
     pub plugins: Option<Vec<String>>,
-    /// The page to check, `http(s)`; each view's own when absent.
+    /// The page to check, `http(s)` - followed by the checks that fetch or load a page (SEO,
+    /// security headers, Lighthouse, HTML validation), the other checks skip a view that shows
+    /// another page; each view's own when absent. One with user info is refused (RB-099-45).
     pub url: Option<String>,
 }
 
@@ -46,11 +52,13 @@ fn bad_argument(name: &str) -> Failure {
 }
 
 impl ChecksRunArgs {
-    /// The arguments in `value`, checked: a known shape, plugin ids, an `http(s)` URL.
+    /// The arguments in `value`, checked: a known shape, plugin ids, an `http(s)` URL without
+    /// user info.
     ///
     /// # Errors
     ///
-    /// `plugins.error.invalid` naming the argument.
+    /// `plugins.error.invalid` naming the argument; [`codes::URL_CREDENTIALS`] for a URL with
+    /// user info, which it never names (RB-099-45).
     pub fn parse(value: &serde_json::Value) -> Result<Self, Failure> {
         let args: Self =
             serde_json::from_value(value.clone()).map_err(|_| bad_argument("arguments"))?;
@@ -66,6 +74,11 @@ impl ChecksRunArgs {
                 || url.chars().any(|c| c.is_whitespace() || c.is_control())
             {
                 return Err(bad_argument("url"));
+            }
+            // The plugins would write the password into every finding, the run's file and its
+            // exports; the environment's Basic auth signs the views in instead.
+            if rb_util::url::without_user_info(url).len() != url.len() {
+                return Err(Failure::coded(FailureKind::BadData, codes::URL_CREDENTIALS));
             }
         }
         Ok(args)

@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
+  view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
+  the images of the view's page under the page asked for.
+
 ## 0.1.0
 
 The first version (RB-093-02): in every view, each `<img>` measured at the view's device pixel

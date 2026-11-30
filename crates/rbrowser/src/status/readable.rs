@@ -21,7 +21,7 @@ pub fn strip_codes(notification: &mut Notification) {
 
 /// The text after a leading `<area>.error.<name>: `, `None` without one (or with nothing
 /// after it).
-fn without_code(value: &str) -> Option<&str> {
+pub(crate) fn without_code(value: &str) -> Option<&str> {
     let (head, rest) = value.split_once(": ")?;
     let segments: Vec<&str> = head.split('.').collect();
     let well_formed = segments.iter().all(|segment| {

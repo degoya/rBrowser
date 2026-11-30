@@ -7,7 +7,7 @@
 // report; Import writes it. Nothing leaves the panel but to the core; no secret comes back. It is
 // the side column's Import tab (RB-096-11), no window over the editor.
 import { computed, ref } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import VariablesText from './VariablesText.vue';
 import {
   ACCEPT,
@@ -26,6 +26,7 @@ const props = defineProps<{ environments: boolean }>();
 const emit = defineEmits<{ imported: [answer: ImportAnswer] }>();
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const files = ref<File[]>([]);
 const pasted = ref('');
@@ -148,7 +149,7 @@ async function ask(preview: boolean): Promise<void> {
         <p class="font-medium">{{ t('panel.import.dropped') }}</p>
         <p v-for="(note, index) in notes.dropped" :key="index" class="text-xs" data-note>{{ noteText(note) }}</p>
       </section>
-      <p v-if="answer.kept.length > 0" id="import-kept" class="text-xs text-muted">{{ t('panel.import.kept', { names: answer.kept.join(', ') }) }}</p>
+      <p v-if="answer.kept.length > 0" id="import-kept" class="text-xs text-muted">{{ t('panel.import.kept', { names: fmt.list(answer.kept, 'unit') }) }}</p>
       <p v-for="failure in answer.failed" :key="failure.name" class="text-xs text-error" data-failed>{{ t('panel.import.failed', { name: failure.name }) }}</p>
     </div>
   </section>

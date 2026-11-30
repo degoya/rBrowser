@@ -13,3 +13,15 @@
 crates/rb-wsl/src/path_tests.rs | /mnt/c/User[s]/Me\b | a made-up user of the translation's cases
 # The MCP registration line, with a made-up user's profile.
 crates/rbrowser/src/mcp/mod_tests.rs | /mnt/c/User[s]/me/ | a made-up user's profile in a WSL path
+
+# The agent acceptance's default evidence folder (RB-099-33): a fixed path on the developer's own
+# machine, no name of anyone; the session's other files stay unnamed.
+CHANGELOG.md | /var/tmp/rbrowser-sessio[n]/acceptance | the agent acceptance's evidence folder
+scripts/agent-instance.sh | /var/tmp/rbrowser-sessio[n]/acceptance | its default evidence folder
+tests/e2e/README.md | /var/tmp/rbrowser-sessio[n]/acceptance | the agent acceptance's evidence folder
+tests/e2e/acceptance/* | /var/tmp/rbrowser-sessio[n]/acceptance | the scenarios' default evidence folder
+# A made-up Windows user `a` of the acceptance runner's argument test.
+tests/e2e/acceptance/args.test.ts | /mnt/c/User[s]/a/ | a made-up user's profile in a WSL path
+
+# The handbook's MCP setup: `<you>` stands for the reader's own Windows user (RB-099-40).
+wiki/* | /mnt/c/User[s]/<you>/ | the reader's own profile, a placeholder

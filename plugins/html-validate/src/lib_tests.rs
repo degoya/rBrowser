@@ -208,3 +208,172 @@ fn a_trusted_project_switches_on_the_opt_in_rule() {
         .expect("findings");
     assert!(!call(&host).contains("no-unknown-attributes"));
 }
+
+// RB-099-42: `checks_run` with `url` - the views show page A (`fake::PAGE`), `url` names page B.
+
+const PAGE_B: &str = "http://localhost:5173/invalid.html";
+
+/// The context of a run that asked for `url`, as the check runner marks it.
+fn context_of(view: Option<u32>, url: &str) -> CheckContext {
+    CheckContext {
+        url: Some(url.to_owned()),
+        args: CheckContext::args_asking("{}", Some(url), None),
+        ..context(view, every())
+    }
+}
+
+/// Views on page A, which is valid; page B, which is not, answered by `http`.
+fn host_with_page_b() -> FakeHost {
+    FakeHost::with_views(
+        &[(1, "mobile"), (2, "desktop")],
+        &fixture("valid.html"),
+        &fixture("answer-invalid.json"),
+    )
+    .page(
+        PAGE_B,
+        200,
+        &[("content-type", "text/html")],
+        &fixture("invalid.html"),
+    )
+}
+
+fn validated(host: &FakeHost) -> Vec<String> {
+    host.evaluated
+        .iter()
+        .map(|(_, script)| script.replace(crate::script::RUNNER_SOURCE, ""))
+        .collect()
+}
+
+#[test]
+fn a_run_asked_for_another_page_validates_that_page_not_the_views() {
+    let mut host = host_with_page_b();
+    let found = HtmlValidate
+        .run(&mut host, &context_of(Some(1), PAGE_B))
+        .expect("findings");
+    assert_eq!(
+        found.iter().map(|f| f.rule.as_str()).collect::<Vec<_>>(),
+        ["no-dup-id", "close-order", "element-permitted-content"]
+    );
+    assert!(found.iter().all(|f| f.url.as_deref() == Some(PAGE_B)));
+    assert_eq!(host.fetched.len(), 1);
+    assert_eq!(host.fetched[0].url, PAGE_B);
+    // Page B's source was validated, and the view's own was never read.
+    let scripts = validated(&host);
+    assert_eq!(scripts.len(), 1);
+    assert!(scripts[0].contains("Block in a paragraph"));
+    assert!(!scripts[0].contains("Valid fixture"));
+    assert!(
+        host.cdp
+            .iter()
+            .all(|(_, method, _)| method != "Page.getResourceContent")
+    );
+}
+
+#[test]
+fn the_page_asked_for_is_validated_as_served_whatever_the_source_setting() {
+    let mut host = host_with_page_b().set("source", "\"rendered\"");
+    let found = HtmlValidate
+        .run(&mut host, &context_of(Some(2), PAGE_B))
+        .expect("findings");
+    assert_eq!(found[0].path.as_deref(), Some("source:10:8"));
+    assert!(validated(&host)[0].contains("Block in a paragraph"));
+}
+
+#[test]
+fn a_run_asked_for_the_views_own_page_reads_the_view_as_before() {
+    let mut host = host_with_page_b();
+    HtmlValidate
+        .run(
+            &mut host,
+            &context_of(Some(1), &format!("{}#menu", crate::fake::PAGE)),
+        )
+        .expect("findings");
+    assert!(host.fetched.is_empty());
+    assert!(validated(&host)[0].contains("Valid fixture"));
+}
+
+#[test]
+fn a_page_asked_for_that_cannot_be_fetched_is_skipped_never_done_with_the_views() {
+    // Neither `done` with 0 findings of page A nor a failure: a skip with the reason.
+    let mut host = host_with_page_b();
+    host.pages.clear();
+    let failure = HtmlValidate
+        .run(&mut host, &context_of(Some(1), PAGE_B))
+        .expect_err("skipped");
+    assert!(failure.skips_url());
+    assert_eq!(
+        failure.code(),
+        Some("plugin.html-validate.errors.url_unfetched")
+    );
+    assert_eq!(failure.param("url"), Some(PAGE_B));
+    assert!(host.evaluated.is_empty(), "nothing validated");
+}
+
+#[test]
+fn a_page_asked_for_behind_a_sign_in_is_skipped() {
+    let mut host = host_with_page_b().page(
+        PAGE_B,
+        401,
+        &[("www-authenticate", "Basic realm=\"stage\"")],
+        "Sign in",
+    );
+    let failure = HtmlValidate
+        .run(&mut host, &context_of(Some(1), PAGE_B))
+        .expect_err("skipped");
+    assert!(failure.skips_url());
+    assert_eq!(
+        failure.code(),
+        Some("plugin.html-validate.errors.url_sign_in")
+    );
+}
+
+#[test]
+fn a_run_without_a_view_validates_the_page_asked_for_once() {
+    let mut host = host_with_page_b();
+    let found = HtmlValidate
+        .run(&mut host, &context_of(None, PAGE_B))
+        .expect("findings");
+    assert_eq!(found.len(), 3, "one page, not one per view");
+    assert_eq!(host.fetched.len(), 1);
+    assert_eq!(host.evaluated.len(), 1);
+}
+
+#[test]
+fn a_page_asked_for_without_a_view_to_validate_in_is_skipped() {
+    let mut host = host_with_page_b();
+    host.views.clear();
+    let failure = HtmlValidate
+        .run(&mut host, &context_of(None, PAGE_B))
+        .expect_err("skipped");
+    assert!(failure.skips_url());
+    assert_eq!(
+        failure.code(),
+        Some("plugin.html-validate.errors.url_no_view")
+    );
+    assert!(host.fetched.is_empty());
+}
+
+#[test]
+fn a_run_without_url_reads_the_view_even_when_its_page_moved_since_the_start() {
+    // The runner's `url` is the view's page at the run's start; a redirect or pushState since
+    // then makes no page asked for (review of RB-099-42).
+    let mut host = host_with_page_b();
+    let moved = CheckContext {
+        url: Some(PAGE_B.to_owned()),
+        ..context(Some(1), every())
+    };
+    HtmlValidate.run(&mut host, &moved).expect("findings");
+    assert!(host.fetched.is_empty(), "nothing fetched");
+    assert!(validated(&host)[0].contains("Valid fixture"));
+}
+
+#[test]
+fn a_run_asked_for_the_views_page_written_another_way_reads_the_view() {
+    let mut host = host_with_page_b();
+    let page = crate::fake::PAGE.replace("http://localhost", "HTTP://LocalHost");
+    HtmlValidate
+        .run(&mut host, &context_of(Some(1), &page))
+        .expect("findings");
+    assert!(host.fetched.is_empty());
+    assert!(validated(&host)[0].contains("Valid fixture"));
+}

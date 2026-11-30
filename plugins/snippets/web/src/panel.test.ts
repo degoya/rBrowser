@@ -16,6 +16,8 @@ const STRINGS: Record<string, string> = {
   'plugin.snippets.panels.snippets': 'Snippets',
   'plugin.snippets.panel.projectUntrusted': 'Trust the workspace to load the project snippets.',
   'plugin.snippets.panel.viewList': 'Views: {views}',
+  'plugin.snippets.panel.world.isolated': 'Isolated',
+  'plugin.snippets.panel.meta': '{world}, {timeout} ms',
   'plugin.snippets.panel.source.user': 'Yours',
   'plugin.snippets.panel.source.project': 'Project',
   'plugin.snippets.panel.source.local': 'Saved',
@@ -243,6 +245,14 @@ describe('the snippets panel', () => {
     // Delete disables itself with the snippet gone: the name field takes the focus.
     expect(document.activeElement).toBe($('name'));
     expect(calls('save').map((call) => call.args)).toEqual([{ name: 'Mine', delete: true }]);
+  });
+
+  it('says a snippet\'s world and timeout and the views of a run in one message each, the list in the UI language (RB-110-19)', async () => {
+    expect(rows()[0]?.querySelector('[data-meta]')?.textContent).toBe('Isolated, 5000 ms');
+    await host({ type: 'settings', strings: STRINGS, settings: { 'ui.language': 'fr' } });
+    await host({ type: 'event', message: { ran: { views: [1, 2], snippet: { source: 'user', name: 'Title' },
+      results: [{ ok: true, type: 'string', text: '"Home"', views: [1, 2] }] } } });
+    expect(document.querySelector('#results [data-views]')?.textContent).toBe('Views: Mobile et Desktop');
   });
 
   it('shows a run the command repeated and reloads after a change', async () => {

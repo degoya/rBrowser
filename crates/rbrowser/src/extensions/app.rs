@@ -126,14 +126,20 @@ fn offer(core: &Core) {
             RECOMMENDED_KEY,
             &[
                 ("count", folders.len().to_string()),
-                ("names", folders.join(", ")),
+                (
+                    "names",
+                    rb_i18n::format_list(&folders, rb_i18n::ListStyle::Unit),
+                ),
             ],
         ));
     } else if !store.is_empty() {
         core.notify(notice(
             NotificationLevel::Info,
             STORE_ONLY_KEY,
-            &[("names", store.join(", "))],
+            &[(
+                "names",
+                rb_i18n::format_list(&store, rb_i18n::ListStyle::Unit),
+            )],
         ));
     }
 }

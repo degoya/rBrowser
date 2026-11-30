@@ -54,6 +54,7 @@ mod handle;
 mod icon;
 mod keys;
 mod label_strip;
+mod leftovers;
 // The Linux entry and its sandbox check (RB-097-05).
 #[cfg(target_os = "linux")]
 #[path = "linux/entry.rs"]
@@ -403,6 +404,8 @@ fn run(
     crate::sidecar::shutdown(&runtime);
     shutdown();
     runtime.shutdown_timeout(Duration::from_secs(1));
+    // Nothing of this process keeps the program folder in use (RB-099-32).
+    leftovers::end();
     // `app.restart` (RB-094-23): the profile is free now, the next start may take it.
     crate::restart::relaunch_if_requested();
     0

@@ -6,8 +6,9 @@
 //! Entries: `logs/<file>` (every file of the log folder, masked; CEF's logs with their last
 //! 5 MiB only, RB-099-07), `crashdumps/<file>.dmp` (the
 //! newest `max_crash_dumps` of the Crashpad database), `versions.json`, `config.effective.json`
-//! (masked; `null` without a project), `plugins.json` and `perf.json` (the timing counters,
-//! RB-090-32). A value masked in the config (a header
+//! (masked; `null` without a project), `plugins.json`, `perf.json` (the timing counters,
+//! RB-090-32) and `processes.json` (what runs from the program folder, RB-099-32). A value
+//! masked in the config (a header
 //! value, the password of a proxy) is masked in the logs too.
 
 use std::fs::File;
@@ -223,6 +224,12 @@ pub fn write_bundle(input: &BundleInput, out: &Path) -> Result<BundleReport, Dia
         &mut zip,
         PERF_ENTRY.to_owned(),
         &json(&input.perf).map_err(fail)?,
+    )
+    .map_err(fail)?;
+    add(
+        &mut zip,
+        crate::processes::PROCESSES_ENTRY.to_owned(),
+        &json(&crate::processes::current()).map_err(fail)?,
     )
     .map_err(fail)?;
     zip.finish()

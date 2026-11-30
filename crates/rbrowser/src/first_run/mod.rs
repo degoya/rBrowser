@@ -33,8 +33,8 @@ use rb_commands::{
 };
 use rb_config::ConfigFile;
 use rb_ipc::{
-    CoreToShell, IpcErrorCode, Notification, NotificationLevel, SetupAnswer, SetupLayout,
-    SetupProject, SetupRequest, SetupStep, ShellToCore, StatusAction, parse_request,
+    CoreToShell, Notification, NotificationLevel, SetupAnswer, SetupLayout, SetupProject,
+    SetupRequest, SetupStep, ShellToCore, StatusAction, parse_request,
 };
 use serde_json::{Value, json};
 
@@ -265,9 +265,7 @@ pub fn info(core: &Core) -> SetupAnswer {
 /// other in the order they came) and sends its answer, with the request's number, as a `setup`
 /// event.
 fn in_background(core: &Core, request: SetupRequest) -> Result<(), Failure> {
-    let core = core
-        .arc()
-        .ok_or_else(|| (IpcErrorCode::Internal, "the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::ipc::window_closed)?;
     let runtime = core.runtime().clone();
     lane::run_in_order(&runtime, move || {
         let answer = guarded(&request, || answer(&core, &request));

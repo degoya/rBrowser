@@ -31,7 +31,7 @@ const STATUS_KEYS: Record<string, string> = {
 function kindText(component: Component): string {
   const kind = t(KIND_KEYS[component.kind]);
   const status = component.status === undefined ? undefined : STATUS_KEYS[component.status];
-  return status === undefined ? kind : `${kind}, ${t(status)}`;
+  return status === undefined ? kind : t('settings.about.licenses.kind_status', { kind, status: t(status) });
 }
 
 const columns = computed<TableColumn<Component>[]>(() => [

@@ -6,7 +6,7 @@ use scraper::Html;
 use serde::Serialize;
 
 use crate::config::Config;
-use crate::fetch::{self, Fetched, MAX_HOPS};
+use crate::fetch::{self, Fetched, MAX_HOPS, Response};
 use crate::page::{self, Facts};
 use crate::rendered::Rendered;
 use crate::rules::images::ImageEntry;
@@ -53,6 +53,17 @@ impl Page<'_> {
             (None, Some(doc)) => Some((&doc.html, &doc.facts)),
             (None, None) => None,
         }
+    }
+
+    /// The final answer when it is the page's: never one that asks for a sign-in, whose headers
+    /// and body are the auth layer's (RB-099-30). Every rule that reads the answer's headers or
+    /// HTML reads it here; [`Page::status`] still names the sign-in's status.
+    #[must_use]
+    pub fn response(&self) -> Option<&Response> {
+        self.fetched
+            .response
+            .as_ref()
+            .filter(|response| !response.asks_sign_in())
     }
 
     /// The final answer's status.
@@ -102,10 +113,11 @@ pub fn check_page(
         .as_ref()
         .and_then(|response| Url::parse(&response.url))
         .unwrap_or_else(|| url.clone());
+    // A sign-in answer's HTML is the auth layer's, not the page's (RB-099-30).
     let raw = fetched
         .response
         .as_ref()
-        .filter(|response| response.is_html())
+        .filter(|response| response.is_html() && !response.asks_sign_in())
         .map(|response| Doc::parse(&response.text()));
     let rendered = rendered
         .filter(|rendered| same_page(&rendered.url, &final_url) || same_page(&rendered.url, url))
@@ -146,9 +158,7 @@ fn summarize(page: &Page<'_>) -> PageSummary {
     let facts = page.primary().map(|(_, facts)| facts);
     let noindex = facts.is_some_and(|facts| facts.robots.iter().any(|v| page::says_noindex(v)))
         || page
-            .fetched
-            .response
-            .as_ref()
+            .response()
             .is_some_and(|response| response.header("x-robots-tag").any(page::says_noindex));
     PageSummary {
         url: page.requested.to_string(),

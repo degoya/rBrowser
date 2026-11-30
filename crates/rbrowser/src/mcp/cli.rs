@@ -5,7 +5,8 @@
 //! that project's running instance (`rb_mcp::stdio`), starting it first when
 //! `mcp.stdioAutoStart` asks for it ([`super::autostart`]). Without an instance the client still
 //! connects and every call says what to do; when stdin ends without one ever reached, the exit
-//! code is 3 (none) or 2 (several, no project).
+//! code is 3 (none) or 2 (several, no project). The bridge ends with its client: stdin ends when
+//! the client closes it or goes, and no program the bridge starts holds the client's pipes.
 //!
 //! `rbrowser mcp tools [--format mcp|anthropic] [--allowed-caller <TYPE>]` prints the core tools'
 //! definitions instead (RB-098-01): as `tools/list` has them, or as the Messages API's custom
@@ -81,6 +82,9 @@ pub fn tools_json(args: &McpToolsArgs) -> String {
 
 /// Runs `rbrowser mcp` in `env` with the user settings `user`; returns the exit code.
 pub fn run(cli: &Cli, env: &Env, user: &UserSettings) -> i32 {
+    // The window `mcp.stdioAutoStart` starts never holds the client's pipes, so the bridge -
+    // and the console twin in front of it - ends when the client goes (RB-099-32).
+    rb_process::keep_std_handles_to_self();
     let env = bridge_env(env);
     let root = match plan(cli, &env) {
         Ok(plan) => plan.root,

@@ -15,7 +15,7 @@
 // the private values from outside (RB-094-27) comes as the state's `tab`, the event `{tab: true}`
 // asking an open panel for its state; a link inside the panel shows the tab itself.
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue';
-import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
@@ -49,6 +49,7 @@ import { type SaveOp, type VariablesAnswer, blocksOf, references } from './varia
 
 const panel = usePanel();
 const t = panel.t;
+const fmt = useLocaleFormat();
 
 const state = ref<State | null>(null);
 const request = ref<ApiRequest>(emptyRequest());
@@ -233,7 +234,7 @@ function takeDraft(draft: CapturedDraft): void {
   request.value = draft.request;
   folder.value = draft.folder;
   settled();
-  note.value = draftNote(draft, t);
+  note.value = draftNote(draft, t, fmt.locale.value);
 }
 
 function fresh(inFolder = ''): void {

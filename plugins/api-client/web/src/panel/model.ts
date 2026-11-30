@@ -3,6 +3,7 @@
 // decisions - a new request, a body or auth kind switched without losing what was typed, the
 // collections by folder, how an answer's body is shown.
 
+import { formatDecimal, formatNumber } from '../../../../web-common/panel-ui/src/intl';
 import type { Check, Verdict } from './checks';
 
 export const PREFIX = 'plugin.api-client.';
@@ -274,17 +275,17 @@ export function parsedBody(answer: Pick<Answer, 'body' | 'bodyEncoding'>): unkno
   }
 }
 
-/** A size as people read it: `512 B`, `1.5 KiB`, `2.0 MiB`. */
-export function bytes(size: number): string {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
-  return `${(size / 1024 / 1024).toFixed(1)} MiB`;
+/** A size as people read it in `locale` (RB-110-19): `512 B`, `1.5 KiB`, `2.0 MiB`. */
+export function bytes(size: number, locale = 'en'): string {
+  if (size < 1024) return `${formatNumber(size, locale)} B`;
+  if (size < 1024 * 1024) return `${formatDecimal(size / 1024, 1, locale)} KiB`;
+  return `${formatDecimal(size / 1024 / 1024, 1, locale)} MiB`;
 }
 
-/** A time in milliseconds, one decimal under 10 ms. */
-export function millis(ms: number | null | undefined): string {
+/** A time in milliseconds in `locale`, one decimal under 10 ms. */
+export function millis(ms: number | null | undefined, locale = 'en'): string {
   if (ms === null || ms === undefined) return '-';
-  return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`;
+  return `${formatDecimal(ms, ms < 10 ? 1 : 0, locale)} ms`;
 }
 
 /** The status's colour: success, a redirect, the client's or the server's error. */

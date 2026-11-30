@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a step that cannot be exported fails with a code per case
+  (`errors.step_no_selector`, `errors.step_secret_placeholder`, the step as the parameter)
+  instead of `errors.step` with an English reason.
 - Fixed (RB-094-10): the config's `baseURL` from the start URL carries no user info
   (`user:password@`), and the scheme counts in any case (`rb_util::url::origin_of`).
 - The recording editor's steps (RB-092-01): a step switched off (`disabled`) is left out of every

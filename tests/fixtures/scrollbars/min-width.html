@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  RB-099-35: a page laid out at 375 px (`min-width: 375px`), taller than its viewport. In a
+  mobile view (375 x 667) its scrollbars take no room, as on a phone: the status line says
+  `scrollWidth 375 = clientWidth 375 = innerWidth 375, no overflow`, the menu button at the
+  right edge is whole, and a screenshot of the view shows no scrollbar. A desktop view of the
+  same width keeps the classic scrollbars: there clientWidth is innerWidth less the bar, and
+  the page overflows across. Served as a file or by any static server:
+
+    python3 -m http.server -d tests/fixtures/scrollbars 18769   # http://127.0.0.1:18769/min-width.html
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A 375 px layout</title>
+  <style>
+    html, body { margin: 0; }
+    body { min-width: 375px; font: 16px/1.4 sans-serif; color: #1f2937; background: #f9fafb; }
+    nav {
+      display: flex; justify-content: space-between; align-items: center;
+      height: 56px; padding: 0 12px; background: #1d4ed8; color: #ffffff;
+    }
+    nav button { width: 44px; height: 44px; border: 0; background: #f59e0b; font-size: 20px; }
+    main { padding: 16px; }
+    .tall { height: 2000px; background: linear-gradient(#e5e7eb, #9ca3af); }
+    #status { position: sticky; top: 0; padding: 12px; background: #fef3c7; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <nav><strong>375 px layout</strong><button type="button" aria-label="Menu">=</button></nav>
+  <p id="status">measuring</p>
+  <main><div class="tall"></div></main>
+  <script>
+    const status = document.getElementById('status');
+    const measure = () => {
+      const root = document.documentElement;
+      const overflow = root.scrollWidth > root.clientWidth ? 'overflow across' : 'no overflow';
+      status.textContent =
+        `scrollWidth ${root.scrollWidth} / clientWidth ${root.clientWidth} / ` +
+        `innerWidth ${window.innerWidth}, ${overflow}`;
+    };
+    window.addEventListener('resize', measure);
+    new ResizeObserver(measure).observe(document.documentElement);
+    measure();
+  </script>
+</body>
+</html>

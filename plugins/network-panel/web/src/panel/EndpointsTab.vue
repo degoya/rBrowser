@@ -15,6 +15,7 @@ import { useNetwork } from './store';
 const net = useNetwork();
 const ep = net.endpoints;
 const t = net.panel.t;
+const locale = net.locale;
 
 const sortItems = computed(() => SORTS.map((sort) => ({ label: t('endpoints.sorts.' + sort), value: sort })));
 const rows = computed(() => ep.answer.value?.endpoints ?? []);
@@ -113,10 +114,10 @@ const notes = computed(() => {
             </div>
           </template>
           <template #calls-cell="{ row }">{{ row.original.calls }}</template>
-          <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median) }}</template>
-          <template #p95-cell="{ row }"><span data-p95>{{ duration(row.original.durationMs?.p95) }}</span></template>
-          <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95) }}</template>
-          <template #size-cell="{ row }">{{ size(row.original.decoded?.median) }}</template>
+          <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median, locale) }}</template>
+          <template #p95-cell="{ row }"><span data-p95>{{ duration(row.original.durationMs?.p95, locale) }}</span></template>
+          <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95, locale) }}</template>
+          <template #size-cell="{ row }">{{ size(row.original.decoded?.median, locale) }}</template>
           <template #status-cell="{ row }">{{ statusMix(row.original.statuses, t('endpoints.failed')) }}</template>
         </UTable>
       </section>

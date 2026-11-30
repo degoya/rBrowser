@@ -39,6 +39,12 @@ describe('the load test model', () => {
     expect(percent(0.025)).toBe('2.5 %');
     expect(percent(0.5)).toBe('50 %');
     expect(clock(75)).toBe('1:15');
+    // RB-110-19: in the panel's language.
+    expect(millis(4.25, 'de')).toBe('4,3 ms');
+    expect(millis(1250, 'de')).toBe('1,25 s');
+    expect(millis(2500.4, 'en')).toBe('2.50 s');
+    expect(percent(0.025, 'de')).toBe('2,5 %');
+    expect(percent(0.5, 'fr')).toBe('50 %');
   });
 
   it('reads a snapshot from a panel event only', () => {

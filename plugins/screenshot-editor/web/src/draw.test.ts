@@ -68,6 +68,21 @@ describe('a large image shown at a scale (RB-099-24)', () => {
     expect(calls.find((call) => call.name === 'putImageData')?.args.slice(1)).toEqual([5, 5]);
   });
 
+  it('pixelates from a block grid that starts before the pixels at hand (a tile)', () => {
+    const image = pixels(10, 1, (x) => [x * 10, 0, 0, 255]);
+    // The first column is one pixel into its block: blocks of 3, 4 and 3 columns.
+    draw.pixelate(image, 4, [1, 0]);
+    expect([...image.data].filter((_, i) => i % 4 === 0)).toEqual([10, 10, 10, 45, 45, 45, 45, 80, 80, 80]);
+  });
+
+  it('redacts a canvas holding one region of the image in that region, the grid the image has', () => {
+    const calls: Call[] = [];
+    // The canvas holds image pixels 40..80 x 20..60; the redaction starts at 5, 5 with blocks of 4.
+    draw.draw(fakeContext(calls), { type: 'redact', x: 5, y: 5, w: 100, h: 30, mode: 'pixelate', block: 4 }, 400, 300, 1, { left: 40, top: 20, right: 80, bottom: 60 });
+    expect(calls.find((call) => call.name === 'getImageData')?.args).toEqual([0, 0, 40, 15]);
+    expect(calls.find((call) => call.name === 'putImageData')?.args.slice(1)).toEqual([0, 0]);
+  });
+
   it('draws the preview at its own size and the annotations in image pixels', () => {
     const calls: Call[] = [];
     const items: ShotAnnotation[] = [{ type: 'rect', x: 40, y: 40, w: 80, h: 40, color: '#ff0000', width: 4 }];

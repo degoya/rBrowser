@@ -81,6 +81,62 @@ fn a_plugin_cannot_borrow_another_plugins_or_the_cores_text() {
     );
 }
 
+/// RB-110-19: a parameter with its coded form beside it (`reason@code`, the host's failure code)
+/// reads as that code's sentence in the UI language; the plain value is the fallback, and a code
+/// that is no failure's (a core text a plugin would borrow) keeps the plain value.
+#[test]
+fn a_coded_parameter_reads_as_its_sentence() {
+    let locale =
+        br#"{"plugin":{"msg-coded":{"errors":{"no_source":"Nothing to check ({reason})."}}}}"#;
+    rb_i18n::register_plugin_locale("msg-coded", "en", locale).expect("registers");
+    let coded = |code: &str| {
+        Failure::coded(FailureKind::Other, "plugin.msg-coded.errors.no_source")
+            .with_param("reason", "timed out")
+            .with_param("reason@code", format!(r#"{{"code":"{code}"}}"#))
+    };
+    assert_eq!(
+        failure_message("msg-coded", &coded("errors.io.timed_out")),
+        format!("Nothing to check ({}).", rb_i18n::t("errors.io.timed_out"))
+    );
+    assert_eq!(
+        failure_message("msg-coded", &coded("errors.not.there")),
+        "Nothing to check (timed out).",
+        "a code without a sentence: the plain value"
+    );
+    assert_eq!(
+        failure_message("msg-coded", &coded("commands.notice.failed")),
+        "Nothing to check (timed out).",
+        "no core text that is no failure"
+    );
+    let host = Failure::coded(FailureKind::BadData, rb_plugin_types::codes::INVALID)
+        .with_param("reason", "timed out")
+        .with_param("reason@code", r#"{"code":"errors.io.timed_out"}"#);
+    assert!(
+        host_failure_message(&host).contains(&rb_i18n::t("errors.io.timed_out")),
+        "{}",
+        host_failure_message(&host)
+    );
+}
+
+/// RB-110-19: an MCP answer stays English - the command's error is the English sentence under any
+/// UI language, a notice's text is in the UI language.
+#[test]
+fn the_command_error_stays_english_and_the_notice_follows_the_ui_language() {
+    let failure = Failure::coded(FailureKind::BadData, rb_plugin_types::codes::INVALID)
+        .with_param("reason", "timed out")
+        .with_param("reason@code", r#"{"code":"errors.io.timed_out"}"#);
+    let english = failure_message("any-plugin", &failure);
+    rb_i18n::set_locale(rb_i18n::PSEUDO_LOCALE).expect("the pseudo-locale is known");
+    let under_pseudo = failure_message("any-plugin", &failure);
+    let local = local_failure_message("any-plugin", &failure);
+    let error = command_error("any-plugin", failure).to_string();
+    rb_i18n::set_locale(rb_i18n::DEFAULT_LOCALE).expect("en is known");
+    assert_eq!(under_pseudo, english);
+    assert!(error.ends_with(&english), "{error}");
+    assert!(english.contains("The operation timed out."), "{english}");
+    assert_ne!(local, english, "the notice's text is localized");
+}
+
 /// A host code (`plugins.error.*`) reads as the core catalogue's sentence.
 #[test]
 fn a_host_failure_reads_as_the_core_sentence() {

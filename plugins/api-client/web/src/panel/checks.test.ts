@@ -37,5 +37,8 @@ describe('a run and a benchmark', () => {
     expect(counted({ '503': 1, '200': 5 })).toBe('200: 5, 503: 1');
     expect(delta(-30)).toBe('-30 ms');
     expect(delta(2.25)).toBe('+2.3 ms');
+    // RB-110-19: in the panel's language.
+    expect(delta(-2.25, 'de')).toBe('-2,3 ms');
+    expect(counted({ '200': 1500, '503': 2 }, 'de')).toBe('200: 1.500, 503: 2');
   });
 });

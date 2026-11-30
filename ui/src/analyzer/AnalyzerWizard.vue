@@ -9,6 +9,7 @@
 // found a `UCollapsible`.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
 import UCollapsible from '@nuxt/ui/components/Collapsible.vue';
@@ -28,6 +29,7 @@ const props = defineProps<{
   projectOpen?: boolean | null;
 }>();
 const { t } = useI18n();
+const { localArgs } = useErrorText();
 const wizard = createWizard(props.client);
 onBeforeUnmount(() => wizard.stop());
 
@@ -80,7 +82,7 @@ function apply(): void {
 
     <p v-if="wizard.phase.value === 'running'" role="status" class="text-sm">{{ t('analyzer.wizard.running') }}</p>
     <p v-if="wizard.message.value" role="status" class="text-sm" data-testid="message">
-      {{ t(wizard.message.value.key, wizard.message.value.args) }}
+      {{ t(wizard.message.value.key, localArgs(wizard.message.value.args)) }}
     </p>
 
     <template v-if="proposal">

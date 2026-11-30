@@ -279,6 +279,17 @@ describe('the panel', () => {
     expect(el('#library').textContent).toContain('The design designs/broken.png is no PNG, JPEG or WebP image.');
   });
 
+  it('says a host failure behind an unreadable design in the panel\'s texts (RB-110-19)', async () => {
+    const coded = JSON.stringify({ code: 'plugins.error.busy', params: {} });
+    const problem = { code: 'plugin.image-overlay.errors.unreadable', params: { path: 'designs/broken.png', reason: 'plugins.error.busy', 'reason@code': coded } };
+    const broken = { name: 'broken.png', path: 'designs/broken.png', problem };
+    await reloaded();
+    await reply(isSet, { ...ANSWER, designs: ['broken.png', 'desktop.png', 'mobile.png'] });
+    await reply(isList, { ...LIBRARY, designs: [broken, DESKTOP, MOBILE] });
+    expect(el('#library').textContent).toContain('The design designs/broken.png could not be read (The plugin is busy.).');
+    expect(el('#library').textContent).not.toContain('plugins.error.busy');
+  });
+
   it('shows the preview the component kept, without fetching the design', async () => {
     expect(calls().at(-1)).toMatchObject({ tool: 'designs', args: { thumb: 'aaaaaaaaaaaaaaaa' } });
     await answer({ thumb: 'aaaaaaaaaaaaaaaa', data: 'iVBORw0K' });

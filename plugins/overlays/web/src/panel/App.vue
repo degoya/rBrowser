@@ -6,6 +6,7 @@
 // the component's state (`state`, then its `state` events); a switch just flipped shows its new
 // position until the next state arrives.
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { languageOf } from '../../../../web-common/panel-ui/src/document';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import type { CallTarget } from '../../../../web-common/panel-ui/src/panel';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
@@ -37,7 +38,7 @@ const viewLines = computed(() => {
   void reported.value;
   return views.lines(t, (overlay) => isOn(state.value, overlay));
 });
-const tabLines = computed(() => (differences.value ? diffLines(t, differences.value) : []));
+const tabLines = computed(() => (differences.value ? diffLines(t, differences.value, languageOf(panel.settings.value)) : []));
 
 function takeState(value: unknown): void {
   if (!value || typeof value !== 'object') return;

@@ -135,7 +135,36 @@ impl Failure {
             None
         }
     }
+
+    /// A check plugin's answer when it cannot check the page a run asked for (`checks_run`'s
+    /// `url`), only the views' own (RB-099-42): `why`, the plugin's own coded failure, marked
+    /// with [`URL_SKIP_PARAM`]. The check runner shows the job skipped with `why`'s code and
+    /// parameters - not failed, and never done with the findings of another page.
+    #[must_use]
+    pub fn url_unchecked(why: Self) -> Self {
+        why.with_param(URL_SKIP_PARAM, URL_SKIP_VALUE)
+    }
+
+    /// Whether this is an [`Self::url_unchecked`] answer.
+    #[must_use]
+    pub fn skips_url(&self) -> bool {
+        self.param(URL_SKIP_PARAM) == Some(URL_SKIP_VALUE)
+    }
+
+    /// The failure without the mark of [`Self::url_unchecked`]: the plugin's own reason.
+    #[must_use]
+    pub fn without_skip(mut self) -> Self {
+        if self.skips_url() {
+            self.params.remove(URL_SKIP_PARAM);
+        }
+        self
+    }
 }
+
+/// The parameter that marks a [`Failure::url_unchecked`] answer.
+pub const URL_SKIP_PARAM: &str = "skip";
+/// Its value.
+const URL_SKIP_VALUE: &str = "url";
 
 #[cfg(test)]
 #[path = "failure_tests.rs"]

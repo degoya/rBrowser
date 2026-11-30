@@ -17,7 +17,9 @@
 //!   entry points ([`tool`]) and the shell's progress; [`feedback`] the notices of a start,
 //!   [`gallery`] the gallery's own window and [`gallery_page`] the run and the images the page
 //!   in it shows (RB-090-86); [`http`] holds the request timeout and headers the plugins' HTTP
-//!   transport (`plugins::services::http`) sends.
+//!   transport (`plugins::services::http`) sends - signed in with the stored Basic auth
+//!   credential of an environment's exact origin, so a discovery behind Basic auth reads the
+//!   site's own `robots.txt` and sitemaps (RB-099-30, `crate::basic_auth::fetch`).
 //!
 //! - [`discover`]: the two-step start (RB-099-09) - `sitemap.capture` without arguments opens
 //!   the start page, which finds the pages first ([`discovery`] keeps them, [`tree`] orders them
@@ -39,7 +41,6 @@ pub mod gallery_page;
 pub mod http;
 mod job;
 pub mod plan;
-mod render_surface;
 pub mod render_views;
 pub mod runs;
 pub mod scripts;

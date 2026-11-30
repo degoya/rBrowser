@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed (RB-099-43): a check run that asks for another page (`checks_run`'s `url`) than the
+  views show is skipped with reason `url` instead of filing the views' errors under it.
+- Changed (RB-110-19): the views an entry shows only in are listed in the UI language.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >
   Text size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with
   panel-ui's root font size from `ui.textScale`.

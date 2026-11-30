@@ -6,14 +6,16 @@
 //!
 //! The commands: `mcp.toggle` (`Leader , M`) switches the setting - never over MCP, a person
 //! decides - and `mcp.copy_config` (`Leader , C`) shows the line that adds rBrowser to Claude
-//! Code (stdio through `rbrowser mcp`, so no token is in it). `mcp.setup` (`Leader , N`) opens
-//! Settings > Automation > MCP at the client choice, where [`setup`] connects an AI client in
-//! the project or for every project (RB-091-09; the setup wizard's step does the same).
+//! Code (stdio through the bridge `rbrowser-mcp`, [`bridge`], so no token is in it).
+//! `mcp.setup` (`Leader , N`) opens Settings > Automation > MCP at the client choice, where
+//! [`setup`] connects an AI client in the project or for every project (RB-091-09; the setup
+//! wizard's step does the same).
 //! `mcp.run_script` (`Leader X J`) opens the setting of MCP code mode, whose sandbox is
 //! [`scripts`] (RB-098-01).
 
 pub mod autostart;
 pub mod backend;
+pub mod bridge;
 pub mod cli;
 pub mod clients;
 pub(crate) mod collect;
@@ -68,6 +70,8 @@ pub mod notice {
     pub const CONFIG: &str = "mcp.notice.config";
     /// The line for Claude Code on Windows and in WSL; `{snippet}`, `{wsl}` (RB-030-02).
     pub const CONFIG_WSL: &str = "mcp.notice.config_wsl";
+    /// `mcp.toggle` refused: `--dev-mcp` holds the server on for this run (RB-099-33).
+    pub const FORCED: &str = "mcp.notice.forced";
 }
 
 /// The commands: id, keys after the leader, why there is no MCP tool.
@@ -174,6 +178,21 @@ fn handler(id: &str, core: Weak<Core>) -> Handler {
 /// `mcp.toggle`: writes the opposite of `mcp.enabled` as the settings window would; the server
 /// follows ([`on_user_settings_changed`]).
 fn toggle(core: &Core) -> Result<Value, CommandError> {
+    toggle_with(core, crate::cli::dev_mcp::forced())
+}
+
+/// [`toggle`] with `--dev-mcp`'s word: while it holds the server on, the toggle is refused with
+/// a notice and writes no setting - the server would not follow it, and the agent instance's
+/// profile keeps `mcp.enabled` as it was (RB-099-33).
+fn toggle_with(core: &Core, forced: bool) -> Result<Value, CommandError> {
+    if forced {
+        core.notify(notification(
+            NotificationLevel::Warning,
+            notice::FORCED,
+            &[],
+        ));
+        return Err(CommandError::Failed(notice::FORCED.to_owned()));
+    }
     let enabled = !core.user_settings().mcp.enabled;
     match crate::settings_window::set_setting(
         core,
@@ -195,7 +214,8 @@ fn toggle(core: &Core) -> Result<Value, CommandError> {
 /// `mcp.copy_config`: the line that adds rBrowser to Claude Code, shown as a notice - with the
 /// line for Claude Code in WSL when the program sits on a drive (RB-030-02).
 fn copy_config(core: &Core) -> Value {
-    let exe = std::env::current_exe().unwrap_or_default();
+    // The bridge without CEF where there is one, so the line holds no program folder (RB-099-40).
+    let exe = bridge::command_here();
     let root = core.host().project_root();
     let snippet = config_snippet(&exe, root.as_deref());
     let wsl = wsl_config_snippet(&exe, root.as_deref());
@@ -221,8 +241,9 @@ pub fn setup_route() -> String {
     format!("settings/{CLIENT_KEY}")
 }
 
-/// `claude mcp add rbrowser -- "<exe>" mcp [--project "<root>"]`: stdio through `rbrowser mcp`,
-/// which finds the running instance itself - no port and no token in it.
+/// `claude mcp add rbrowser -- "<exe>" mcp [--project "<root>"]`: stdio through the bridge
+/// (`rbrowser-mcp mcp`, [`bridge::command_here`]) or `rbrowser mcp`, which find the running
+/// instance themselves - no port and no token in it.
 pub fn config_snippet(exe: &Path, root: Option<&Path>) -> String {
     let mut line = format!("claude mcp add rbrowser -- \"{}\" mcp", exe.display());
     if let Some(root) = root {
@@ -264,14 +285,18 @@ pub fn wsl_path(windows: &str) -> Option<String> {
     ))
 }
 
-/// The core is up: the server starts when the setting says so.
+/// The core is up: the server starts when the setting says so, and the bridge's copy is brought
+/// up to date (RB-099-40).
 pub fn on_start(core: &Core) {
     on_user_settings_changed(core);
+    bridge::on_start();
 }
 
 /// The user settings changed: the server starts, stops or moves to the new port.
 pub fn on_user_settings_changed(core: &Core) {
-    let settings = core.user_settings().mcp;
+    let mut settings = core.user_settings().mcp;
+    // An agent instance's `--dev-mcp` (RB-099-33): on for this run, the setting left as it is.
+    settings.enabled |= crate::cli::dev_mcp::forced();
     let mut server = lock(&SERVER);
     if server.wanted && (!settings.enabled || server.port != settings.port) {
         stop_locked(&mut server);
@@ -360,7 +385,8 @@ fn start_locked(server: &mut Server, core: &Core, port: Option<u16>) {
                     core.notify(notification(
                         NotificationLevel::Error,
                         notice::FAILED,
-                        &[("error", error.to_string())],
+                        &crate::status::coded::of_error(&error)
+                            .notice_args(rb_ipc::ErrorArg::Error),
                     ));
                 }
             }

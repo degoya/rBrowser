@@ -18,6 +18,12 @@
         "project_rules": "The project's rule file .rbrowser/htmlvalidate.json is invalid: {reason}",
         "sign_in": "In view {view} the server asks for a sign-in (HTTP {status}) instead of showing the page, so there is no source to validate. Store the environment's Basic auth credentials (Leader E A), let the view reload and run the check again.",
         "too_large": "The source of view {view} is {size} KiB, more than the {limit} KiB the HTML validation takes.",
+        "url_no_view": "The HTML validation needs a view to validate {url} in. Open a view and run the check again.",
+        "url_not_html": "{url} is no HTML page ({type}), so the HTML validation did not check it.",
+        "url_sign_in": "{url} asks for a sign-in (HTTP {status}), so the HTML validation did not check it. Store the environment's Basic auth credentials (Leader E A) and run the check again.",
+        "url_status": "{url} answered HTTP {status} instead of the page, so the HTML validation did not check it.",
+        "url_too_large": "{url} is {size} KiB, more than the {limit} KiB the HTML validation takes, so it was not checked.",
+        "url_unfetched": "The HTML validation could not fetch {url}, so it did not check it: {reason}",
         "validate_failed": "html-validate failed in view {view}: {reason}"
       },
       "findings": {

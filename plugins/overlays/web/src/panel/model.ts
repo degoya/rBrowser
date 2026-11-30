@@ -114,7 +114,7 @@ export class Views {
               : t('panel.hits_shown', { overlay: name, shown: hits.shown, count: hits.count }),
           );
         }
-        return parts.length ? `${t('panel.view', { view })}: ${parts.join('; ')}` : '';
+        return parts.length ? t('panel.view_line', { view, details: parts.join('; ') }) : '';
       })
       .filter((line) => line !== '');
   }

@@ -43,6 +43,7 @@ fn request(views: u32) -> RunRequest {
                 id,
                 breakpoint: Some(format!("bp{id}")),
                 url: Some("https://site.test/".to_owned()),
+                page: Some("https://site.test/".to_owned()),
             })
             .collect(),
         url: None,

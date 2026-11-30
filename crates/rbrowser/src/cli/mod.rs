@@ -10,12 +10,14 @@
 //! of the running instance ([`screenshot`], RB-050-03), `capture sitemap` a site's pages in
 //! every breakpoint ([`capture`], RB-050-05), `engines firefox --list` the installed Firefox
 //! editions ([`engines`], RB-080-32), `check` the check plugins in the running instance with the
-//! findings exported and an exit code from them ([`check`], RB-092-05).
+//! findings exported and an exit code from them ([`check`], RB-092-05). `--dev-mcp` switches the
+//! MCP server on for a coding agent's own instance, checked by [`dev_mcp`] (RB-099-33).
 
 pub mod capture;
 pub mod capture_list;
 pub mod check;
 pub mod console;
+pub mod dev_mcp;
 pub mod engines;
 pub mod init;
 pub mod paths;
@@ -105,6 +107,13 @@ pub struct Cli {
     /// (for tests and team rollouts).
     #[arg(long)]
     pub install_all_bundled_plugins: bool,
+
+    /// Switch the MCP server on for this run without the setting - for a coding agent's own
+    /// instance only: refused unless rBrowser runs from the dev copy %LOCALAPPDATA%\rbrowser-dev
+    /// in the portable mode with a project below tests/fixtures/ of an rBrowser checkout
+    /// (scripts/agent-instance.sh). Grants no workspace trust, writes no setting.
+    #[arg(long)]
+    pub dev_mcp: bool,
 
     /// URLs to load (the first one in every view); a folder (`.`, `C:\site`) names the project.
     #[arg(value_name = "URL|DIR")]

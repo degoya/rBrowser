@@ -157,13 +157,15 @@ pub fn unpack(bytes: Vec<u8>, limit: usize) -> Result<Vec<u8>, FetchError> {
 }
 
 /// GETs `url`, following at most `redirects` redirects within its origin; the final URL and
-/// the body, unpacked, at most `limit` bytes.
+/// the body, unpacked, at most `limit` bytes. The host signs a request of an environment's exact
+/// origin in with the Basic auth credential stored for it (RB-099-30); the plugin never sees it.
 ///
 /// # Errors
 ///
-/// [`FetchError`]: `http_status` (with the status), `redirect_scheme`, `redirect_origin`,
-/// `redirect_loop`, `redirect_invalid`, `too_large`, `gzip`, or `fetch` for a failure of the
-/// host.
+/// [`FetchError`]: `http_status` (with the status), `sign_in` (`401` with `WWW-Authenticate`,
+/// `407` with `Proxy-Authenticate`: the site asks for a sign-in, RB-099-30), `redirect_scheme`,
+/// `redirect_origin`, `redirect_loop`, `redirect_invalid`, `too_large`, `gzip`, or `fetch` for a
+/// failure of the host.
 pub fn fetch(
     host: &mut dyn PluginHost,
     url: &Url,
@@ -203,6 +205,12 @@ pub fn fetch(
                     return Err(error("redirect_origin", Some(response.status)));
                 }
                 current = next;
+            }
+            401 if header(&response.headers, "www-authenticate").is_some() => {
+                return Err(error("sign_in", Some(401)));
+            }
+            407 if header(&response.headers, "proxy-authenticate").is_some() => {
+                return Err(error("sign_in", Some(407)));
             }
             status => return Err(error("http_status", Some(status))),
         }

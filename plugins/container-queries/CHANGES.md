@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a container's switch between two views is one sentence
+  (`panel.switch_gains`, `panel.switch_loses`, `panel.switch_both` replace `panel.switch`,
+  `panel.gains`, `panel.loses`); the lists of conditions and bounds follow the UI language.
 - Changed (RB-094-10): a container's `path` (`containers_analyze`, `containers_resize`, the
   panel) is the element path every check plugin shares (`web-common/src/element-path.ts`,
   `html > body > main > article`) instead of its id or the child positions; `containers_resize`

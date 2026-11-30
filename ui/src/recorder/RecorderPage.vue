@@ -30,6 +30,7 @@
 // "Save"; "Try" and "Play from here" take the draft along.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useErrorText } from '../notify/errorText';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import { RECORDER_CONFIRM_KEY, confirmOf } from '../flows/confirmDelete';
@@ -132,14 +133,13 @@ const playBlocked = computed(() => {
   return running.value === null ? null : t('recorder.panel.play_running');
 });
 
-function reason(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}
+/** A caught failure in the person's language (RB-110-19). */
+const reason = useErrorText().errorText;
 
 async function load(): Promise<void> {
   try {
     list.value = await channel.list();
-    error.value = list.value.error ?? null;
+    error.value = list.value.error ? reason(list.value.error) : null;
     const gone =
       !list.value.error && !list.value.recordings.some((entry) => entry.name === chosen.value);
     if (chosen.value !== null && gone) {

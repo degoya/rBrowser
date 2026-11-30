@@ -6,6 +6,7 @@
 // After a run an open plugin offers "Run <plugin> again" (`rerun`, RB-094-17).
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UAccordion from '@nuxt/ui/components/Accordion.vue';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -18,6 +19,8 @@ import type { CheckJob, CheckJobState } from './types';
 const props = defineProps<{ rows: PluginProgress[]; canRerun?: boolean }>();
 const emit = defineEmits<{ rerun: [plugin: string] }>();
 const { t } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
 /** The plugins open, by id, so an open row stays open while the rows move. */
 const open = ref<string[]>([]);
@@ -37,7 +40,7 @@ function badgeText(group: AttentionGroup): string {
   const views =
     group.jobs.length > NAMED_VIEWS
       ? t('findings.progress.views_count', { count: group.jobs.length })
-      : group.jobs.map(viewName).join(', ');
+      : joinList(group.jobs.map(viewName));
   return t('findings.progress.badge', { state: t(`findings.progress.state.${group.state}`), views });
 }
 

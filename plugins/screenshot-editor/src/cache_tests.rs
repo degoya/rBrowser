@@ -134,3 +134,66 @@ fn only_fingerprints_name_a_folder() {
         assert!(!hash_ok(bad), "{bad}");
     }
 }
+
+#[test]
+fn a_region_slot_lies_inside_its_version_apart_from_the_whole_image_and_the_preview() {
+    // RB-099-24: the panel's tiles. A slot's key never names a version's folder itself.
+    let hash = "0123456789abcdef";
+    let key = slot_key(hash, 7);
+    assert_eq!(key, format!("{hash}/regions/7"));
+    assert!(key_ok(&key));
+    assert!(key_ok(hash));
+    for bad in [
+        format!("{hash}/regions/{MAX_REGIONS}"),
+        format!("{hash}/regions/x"),
+        format!("{hash}/regions/"),
+        format!("{hash}/regions/../1"),
+        format!("{hash}/other/1"),
+        "0123456789ABCDEF/regions/1".to_owned(),
+        format!("{hash}/regions/1/2"),
+    ] {
+        assert!(!key_ok(&bad), "{bad}");
+    }
+}
+
+fn cut_text(host: &mut FolderHost, key: &str, text: &[u8]) -> bool {
+    let mut read =
+        |_: &mut dyn PluginHost,
+         at: usize,
+         length: usize|
+         -> Result<Vec<u8>, rb_plugin_api::Failure> { Ok(text[at..at + length].to_vec()) };
+    prepare(host, key, text.len(), &mut read, Source::Region)
+}
+
+#[test]
+fn a_region_is_cut_only_under_a_cut_version_and_a_forgotten_slot_is_cut_again() {
+    let hash = "0123456789abcdef";
+    let text = vec![7u8; CHUNK_BYTES + 10];
+    let mut host = host();
+    // Its version not cut: the region is not either, so no version folder starts beside the cap.
+    assert!(!cut_text(&mut host, &slot_key(hash, 0), &text));
+    assert!(host.0.out.is_empty());
+    host.0.project.insert(
+        format!("{OWN_ROOT}{CHUNKS_DIR}/{hash}/bytes"),
+        b"1".to_vec(),
+    );
+    let key = slot_key(hash, 0);
+    assert!(cut_text(&mut host, &key, &text));
+    let Cached::Data { data, bytes } = chunk(&mut host, &key, CHUNK_BYTES) else {
+        panic!("the second chunk from the cache");
+    };
+    assert_eq!(
+        (bytes, STANDARD.decode(data).expect("base64")),
+        (text.len(), vec![7u8; 10])
+    );
+    // The version's own chunks are untouched: its length is still its own.
+    assert_eq!(chunk(&mut host, hash, 0), Cached::Missing);
+    // Forgotten, the slot answers nothing and is cut again with other bytes.
+    assert!(forget(&mut host, &key));
+    assert_eq!(chunk(&mut host, &key, CHUNK_BYTES), Cached::Missing);
+    assert!(cut_text(&mut host, &key, &vec![8u8; CHUNK_BYTES + 2]));
+    let Cached::Data { data, .. } = chunk(&mut host, &key, CHUNK_BYTES) else {
+        panic!("cut again");
+    };
+    assert_eq!(STANDARD.decode(data).expect("base64"), vec![8u8; 2]);
+}

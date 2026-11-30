@@ -6,7 +6,8 @@
 #   artifacts/macos/rbrowser-<version>-macos-<aarch64|x86_64>.zip   (ditto, the app at the top)
 #   artifacts/macos/rbrowser-<version>-macos-<aarch64|x86_64>.dmg   (hdiutil, with /Applications)
 # holding rBrowser.app (scripts/lib/macos-bundle.sh):
-#   Contents/MacOS/rbrowser, Contents/Frameworks/Chromium Embedded Framework.framework and the
+#   Contents/MacOS/rbrowser and rbrowser-mcp (the MCP bridge without CEF, RB-099-40),
+#   Contents/Frameworks/Chromium Embedded Framework.framework and the
 #   five helper apps, rbrowser Helper (GPU|Renderer|Plugin|Alerts).app (the crate's
 #   rbrowser-helper), each with its Info.plist;
 #   Contents/Resources/ ui/ (the shell, built here), rbrowser.icns, plugins/ (the bundled
@@ -139,7 +140,8 @@ rb_cef_verify_macos "$CEF_PATH" "$arch" --if-present
 export MACOSX_DEPLOYMENT_TARGET="$RB_MACOS_MINIMUM_SYSTEM"
 echo "==> building rBrowser (CEF in $CEF_PATH)"
 CARGO_BUILD_JOBS="$JOBS" cargo build --locked --profile "$profile" --target "$TARGET" \
-    -j "$JOBS" -p rbrowser --bin rbrowser-nosandbox --bin rbrowser-helper
+    -j "$JOBS" -p rbrowser --bin rbrowser-nosandbox --bin rbrowser-helper \
+    -p rb-mcp-bridge --bin rbrowser-mcp
 rb_cef_verify_macos "$CEF_PATH" "$arch"
 cef_dir="$(rb_cef_macos_dir "$CEF_PATH" "$arch")"
 
@@ -149,6 +151,8 @@ mkdir -p "$STAGE"
 rb_macos_stage "$cef_dir" "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$APP" "$version" \
     "$ROOT/ui/dist"
 resources="$APP/Contents/Resources"
+# The MCP bridge without CEF beside the program (RB-099-40): the MCP setup registers it there.
+rb_stage_mcp_bridge "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$APP/Contents/MacOS"
 python3 -I scripts/lib/icns.py "$resources/rbrowser.icns" crates/rbrowser/resources/rbrowser.ico
 mkdir -p "$resources/licenses"
 [[ -f "$cef_dir/CREDITS.html" ]] || { echo "!! no $cef_dir/CREDITS.html: the licences cannot be shipped" >&2; exit 1; }
@@ -203,6 +207,7 @@ done
 # Node's own Developer ID signature gives way to the bundle's ad hoc one, so the app's seal
 # covers the binary it starts (RB-097-01).
 codesign --force --sign - "$resources/node/bin/node"
+codesign --force --sign - "$APP/Contents/MacOS/rbrowser-mcp"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 codesign --verify --strict --verbose=2 "$resources/node/bin/node"

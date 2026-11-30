@@ -486,3 +486,14 @@ async fn the_plugin_commands_of_the_menu_open_the_plugin_list() {
         "only a row asks to show"
     );
 }
+
+#[test]
+fn a_failed_commands_notice_carries_the_reasons_code_beside_its_text() {
+    let error = CommandError::Failed("no project is open".into());
+    let CoreToShell::Notification(notice) = failure_notification("Reload", &error) else {
+        panic!("a notification");
+    };
+    assert_eq!(notice.args["error"], "command failed: no project is open");
+    let coded = rb_ipc::coded_arg(&notice.args, "error").expect("coded beside it");
+    assert_eq!(coded.code, rb_ipc::core_error_codes::NO_PROJECT);
+}

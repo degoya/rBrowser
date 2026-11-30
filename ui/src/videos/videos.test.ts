@@ -53,6 +53,7 @@ describe('the recordings list', () => {
   it('writes sizes and durations the way people read them', () => {
     expect(sizeText(512)).toEqual({ key: 'videos.size.bytes', args: { size: 512 } });
     expect(sizeText(1536)).toEqual({ key: 'videos.size.kb', args: { size: '1.5' } });
+    expect(sizeText(1536, 'de')).toEqual({ key: 'videos.size.kb', args: { size: '1,5' } });
     expect(sizeText(5 * 1024 * 1024)).toEqual({ key: 'videos.size.mb', args: { size: '5.0' } });
     expect(sizeText(3 * 1024 ** 3)).toEqual({ key: 'videos.size.gb', args: { size: '3.0' } });
     expect(durationText(0)).toBe('0:00');

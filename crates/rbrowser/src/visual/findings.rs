@@ -64,7 +64,10 @@ pub fn request(
             .map(|view| RunView {
                 id: view.id.0,
                 breakpoint: Some(view.name.clone()),
-                url: Some(view.url.clone()).filter(|url| !url.is_empty()),
+                // Without user info, as every check run's views (RB-099-45).
+                url: Some(rb_util::url::without_user_info(&view.url)).filter(|url| !url.is_empty()),
+                page: Some(rb_util::url::without_user_info(&view.url))
+                    .filter(|url| !url.is_empty()),
             })
             .collect(),
         url: None,

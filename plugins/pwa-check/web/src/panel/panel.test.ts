@@ -44,7 +44,7 @@ const PAGE: PageReport = {
 const ANSWER: Answer = {
   pages: [PAGE, { ...PAGE, view: 3, views: [3], url: 'http://localhost:8080/other/' }],
   summary: { error: 1, warning: 0, info: 0 },
-  skipped: [{ view: 4, reason: 'Firefox' }],
+  skipped: [{ view: 4, reason: 'plugins.error.not_available' }],
   cut: false,
   findings: [
     {
@@ -111,7 +111,7 @@ describe('the PWA panel', () => {
     expect(badge.textContent).toBe('Error');
     expect(badge.dataset.tone).toBe('error');
     expect($('#summary')?.textContent).toBe('1 error, 0 warnings, 0 notes');
-    expect($('#notes')?.textContent).toBe('Not checked in view 4: Firefox');
+    expect($('#notes')?.textContent).toBe('Not checked in view 4: this check needs a Chromium view.');
     expect($('#views')?.textContent).toBe('Views: 1, 2');
   });
 

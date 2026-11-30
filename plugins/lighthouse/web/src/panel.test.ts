@@ -20,12 +20,14 @@ const STRINGS: Record<string, string> = {
   'plugin.lighthouse.panel.categories.performance': 'Performance',
   'plugin.lighthouse.panel.categories.seo': 'SEO',
   'plugin.lighthouse.panel.score': '{score} ({rating})',
+  'plugin.lighthouse.panel.tileName': '{category}: {value}',
+  'plugin.lighthouse.panel.scoreDelta': '{score} ({rating}), {delta} since the last run',
   'plugin.lighthouse.panel.rating.good': 'good',
   'plugin.lighthouse.panel.rating.poor': 'poor',
   'plugin.lighthouse.panel.noScore': 'no score',
   'plugin.lighthouse.panel.delta': '{delta} since the last run',
   'plugin.lighthouse.panel.running': 'Lighthouse is measuring {breakpoint}',
-  'plugin.lighthouse.panel.queued': '{count} more waiting',
+  'plugin.lighthouse.panel.running_queued': 'Lighthouse is measuring {breakpoint} - {count} more waiting',
   'plugin.lighthouse.panel.skipped': 'Skipped: {breakpoint} ({reason})',
   'plugin.lighthouse.panel.reasons.engine': 'Lighthouse runs only in Chromium; this breakpoint uses {engine}',
   'plugin.lighthouse.panel.unavailable': 'Lighthouse is not available: {reason}',
@@ -282,6 +284,13 @@ describe('the Lighthouse panel', () => {
     expect($('#status [data-testid="setting-link-engines.nodePath"]')?.textContent?.trim()).toBe('Open the setting');
     expect(document.querySelectorAll('#rows [data-card]').length).toBe(0);
     expect($('#empty')?.textContent).toBe('No Lighthouse run yet.');
+  });
+
+  it('says a sidecar failure without a text by its reason, never its code (RB-110-19)', async () => {
+    await fromHost({ type: 'settings', strings: STRINGS, settings: {} });
+    await answerStatus({ sidecar: { available: false, error: 'plugin.lighthouse.errors.new_one', reason: 'node exited' }, latest: null });
+    expect($('#status')?.textContent).toContain('Lighthouse is not available: node exited');
+    expect($('#status')?.textContent).not.toContain('plugin.lighthouse.errors.new_one');
   });
 
   it('ignores messages from anyone but the panels window', async () => {

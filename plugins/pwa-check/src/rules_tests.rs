@@ -94,3 +94,25 @@ fn every_rule_has_its_title_and_message_in_the_locale() {
     }
     assert!(text("plugin.pwa-check.panels.pwa").is_some());
 }
+
+#[test]
+fn a_finding_may_name_a_message_of_its_own_beside_the_rule() {
+    let mut sink = Sink::new(&[], "https://a.test/", None);
+    sink.emit_as(
+        MANIFEST_START_URL,
+        "manifest.start_url_ignored",
+        Place::Field("start_url"),
+        &[],
+    );
+    assert_eq!(sink.findings[0].rule, MANIFEST_START_URL);
+    assert_eq!(
+        sink.findings[0].message,
+        "plugin.pwa-check.findings.manifest.start_url_ignored"
+    );
+    let locale: serde_json::Value =
+        serde_json::from_str(include_str!("../locales/en.json")).expect("locale");
+    for name in ["start_url_ignored", "not_object"] {
+        let found = &locale["plugin"]["pwa-check"]["findings"]["manifest"][name];
+        assert!(found.is_string(), "{name}");
+    }
+}

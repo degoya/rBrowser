@@ -8,15 +8,20 @@
 import type { ViewForcedStates } from '../ipc/activity';
 import { ICONS } from '../icons';
 import type { EntryView, Translate } from './entries';
+import { formatList } from '../i18n/intl';
 
 /** The views of each set of states, the sets in the order their first view has. */
-function groups(forced: readonly ViewForcedStates[], viewLabel: (view: number) => string): [string, string][] {
+function groups(
+  forced: readonly ViewForcedStates[],
+  viewLabel: (view: number) => string,
+  locale: string,
+): [string, string][] {
   const byStates = new Map<string, string[]>();
   for (const { view, states } of forced) {
     const key = states.map((state) => `:${state}`).join(', ');
     byStates.set(key, [...(byStates.get(key) ?? []), viewLabel(view)]);
   }
-  return [...byStates.entries()].map(([states, views]): [string, string] => [states, views.join(', ')]);
+  return [...byStates.entries()].map(([states, views]): [string, string] => [states, formatList(views, locale, 'unit')]);
 }
 
 /** The entry of `forced`; `null` while no view has a forced state. `fold` names the close button. */
@@ -25,9 +30,10 @@ export function forcedStatesEntry(
   viewLabel: (view: number) => string,
   t: Translate,
   fold: string,
+  locale = 'en',
 ): EntryView | null {
   if (forced.length === 0) return null;
-  const text = groups(forced, viewLabel)
+  const text = groups(forced, viewLabel, locale)
     .map(([states, views]) => t('shell.activity.forced_states.group', { states, views }))
     .join('; ');
   return {

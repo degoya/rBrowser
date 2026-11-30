@@ -14,9 +14,11 @@ import {
   type PageReport,
   previewUrls,
   sectionOf,
+  skippedText,
   type Strings,
   summaryText,
   text,
+  viewList,
   workerRows,
 } from './model';
 
@@ -134,5 +136,26 @@ describe('sections', () => {
     expect(installLines(strings, failing)).toEqual(['no-manifest - a: b']);
     const unasked = page({ installability: { checked: false, errors: [], failure: 'plugins.error.not_available' } });
     expect(installLines(strings, unasked)[0]).toBe('Chromium was not asked: The plugin could not do that.');
+  });
+});
+
+describe('lists and reasons in the UI language (RB-110-19)', () => {
+  it('lists the views as the language writes a list', () => {
+    expect(viewList([1, 2, 3], 'en')).toBe('1, 2, 3');
+    expect(viewList([1, 2, 3], 'de')).toBe('1, 2 und 3');
+    expect(viewList([1, 2], 'en-XA')).toBe('1, 2');
+  });
+
+  it('says why a view was not checked in words, never the code', () => {
+    expect(skippedText(strings, { view: 4, reason: 'plugins.error.not_available' })).toBe('Not checked in view 4: this check needs a Chromium view.');
+    const other = skippedText(strings, { view: 2, reason: 'plugins.error.host_failed' });
+    expect(other).toBe('Not checked in view 2: The plugin could not do that.');
+    expect(other).not.toContain('plugins.error');
+  });
+
+  it('gives an icon state and its HTTP status as one message', () => {
+    const card = iconCard(strings, icon({ state: 'unreachable', status: 404 }));
+    expect(card.state.text).toBe('Did not load (404)');
+    expect(iconCard(strings, icon({ state: 'skipped', status: null })).state.text).toBe('Not checked');
   });
 });

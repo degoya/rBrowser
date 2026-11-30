@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, atomic::Ordering};
 use std::time::Duration;
 
-use rb_plugin_types::{CheckSkip, CheckTarget, Failure, SKIP_ENGINE, Severity, codes};
+use rb_plugin_types::{
+    CheckSkip, CheckTarget, Failure, FailureKind, SKIP_ENGINE, SKIP_URL, Severity, codes,
+};
 use serde_json::json;
 
 use super::{CheckRunner, RunRequest, RunView};
@@ -12,7 +15,7 @@ use crate::test_support::{KEY_ID, ManifestBuilder, signing_key};
 use crate::testbed::Bed;
 use crate::{PluginVerifier, VerifiedPackage};
 
-fn views(breakpoints: &[&str]) -> Vec<RunView> {
+pub(super) fn views(breakpoints: &[&str]) -> Vec<RunView> {
     breakpoints
         .iter()
         .zip(1..)
@@ -20,11 +23,12 @@ fn views(breakpoints: &[&str]) -> Vec<RunView> {
             id,
             breakpoint: Some((*breakpoint).to_owned()),
             url: Some("https://site.test/".to_owned()),
+            page: Some("https://site.test/".to_owned()),
         })
         .collect()
 }
 
-fn request(views: Vec<RunView>) -> RunRequest {
+pub(super) fn request(views: Vec<RunView>) -> RunRequest {
     RunRequest {
         run_id: "run-0000000000001".to_owned(),
         started_at: 1,
@@ -36,7 +40,7 @@ fn request(views: Vec<RunView>) -> RunRequest {
     }
 }
 
-fn runner(settings: serde_json::Value) -> CheckRunner {
+pub(super) fn runner(settings: serde_json::Value) -> CheckRunner {
     CheckRunner::new(&ChecksSettings::from_value(Some(&settings)))
 }
 
@@ -205,11 +209,9 @@ async fn only_the_plugins_asked_for_run_and_an_unknown_one_is_named() {
 
 #[tokio::test]
 async fn without_views_one_run_checks_the_url() {
-    let source = Arc::new(FakeSource::new(
-        "seo",
-        vec![rule("images", None)],
-        Vec::new(),
-    ));
+    let mut seo = FakeSource::new("seo", vec![rule("images", None)], Vec::new());
+    seo.follows_url = true;
+    let source = Arc::new(seo);
     let mut asked = request(Vec::new());
     asked.url = Some("https://site.test/page".to_owned());
     runner(json!({}))
@@ -219,6 +221,53 @@ async fn without_views_one_run_checks_the_url() {
     assert_eq!(contexts.len(), 1);
     assert_eq!(contexts[0].view, None);
     assert_eq!(contexts[0].url.as_deref(), Some("https://site.test/page"));
+    assert_eq!(
+        contexts[0].asked_url().as_deref(),
+        Some("https://site.test/page")
+    );
+}
+
+#[tokio::test]
+async fn only_a_run_that_asked_for_a_page_marks_it_in_the_arguments() {
+    // RB-099-42: `ctx.url` is the view's page too; the mark tells a plugin the page asked for.
+    let mut html = FakeSource::new("html-validate", vec![rule("no-dup-id", None)], Vec::new());
+    html.follows_url = true;
+    let source = Arc::new(html);
+    let mut own = request(views(&["mobile"]));
+    own.args = format!(
+        r#"{{"{}":"https://evil.test/"}}"#,
+        rb_plugin_types::ASKED_URL_ARG
+    );
+    runner(json!({}))
+        .run(&[source.clone() as Arc<dyn CheckSource>], own)
+        .await;
+    let mut asked = request(views(&["mobile"]));
+    asked.url = Some("https://site.test/b.html".to_owned());
+    runner(json!({}))
+        .run(&[source.clone() as Arc<dyn CheckSource>], asked)
+        .await;
+    let contexts = source.contexts();
+    assert_eq!(contexts[0].url.as_deref(), Some("https://site.test/"));
+    assert_eq!(
+        contexts[0].asked_url(),
+        None,
+        "a caller's mark never stands"
+    );
+    assert_eq!(contexts[1].url.as_deref(), Some("https://site.test/b.html"));
+    assert_eq!(
+        contexts[1].asked_url().as_deref(),
+        Some("https://site.test/b.html")
+    );
+    // RB-099-43: each job carries its view's own page, so a check bound to it can skip.
+    assert_eq!(
+        contexts[0].view_url().as_deref(),
+        Some("https://site.test/")
+    );
+    assert_eq!(contexts[0].asked_other_page(), None);
+    assert_eq!(
+        contexts[1].asked_other_page().as_deref(),
+        Some("https://site.test/b.html")
+    );
 }
 
 #[tokio::test]
@@ -274,6 +323,8 @@ async fn a_view_whose_engine_the_plugin_cannot_serve_is_skipped_not_failed() {
         JobState::Skipped {
             reason: SkipReason::Engine,
             engine: Some("webkit".to_owned()),
+            code: None,
+            params: BTreeMap::new(),
         }
     );
     assert_eq!(outcome.jobs[1].state, JobState::Done { findings: 1 });
@@ -293,6 +344,60 @@ async fn a_view_whose_engine_the_plugin_cannot_serve_is_skipped_not_failed() {
         json["skipped"],
         json!([{ "plugin": "a11y-axe", "view": 1, "reason": "engine", "engine": "webkit" }])
     );
+}
+
+#[tokio::test]
+async fn a_page_asked_for_that_the_plugin_cannot_check_is_skipped_with_its_reason() {
+    // RB-099-42: `url` names another page than the view's; the plugin cannot fetch it.
+    let mut html = FakeSource::new(
+        "html-validate",
+        vec![rule("no-dup-id", None)],
+        vec![finding("no-dup-id", Severity::Error, "div")],
+    );
+    html.follows_url = true;
+    let why = Failure::coded(
+        FailureKind::AccessDenied,
+        "plugin.html-validate.errors.url_sign_in",
+    )
+    .with_param("url", "http://localhost:5173/invalid.html");
+    html.fail_in = vec![(1, Failure::url_unchecked(why))];
+    let mut asked = request(views(&["mobile"]));
+    asked.url = Some("http://localhost:5173/invalid.html".to_owned());
+    let outcome = runner(json!({}))
+        .run_with(&sources(vec![html]), asked, &RunControl::default())
+        .await;
+    // Never done with the findings of another page, and not a failure either.
+    assert!(outcome.file.findings.is_empty());
+    assert!(
+        outcome.file.failures.is_empty(),
+        "no failure: {:?}",
+        outcome.file.failures
+    );
+    assert_eq!(
+        outcome.jobs[0].state,
+        JobState::Skipped {
+            reason: SkipReason::Url,
+            engine: None,
+            code: Some("plugin.html-validate.errors.url_sign_in".to_owned()),
+            params: BTreeMap::from([(
+                "url".to_owned(),
+                "http://localhost:5173/invalid.html".to_owned()
+            )]),
+        }
+    );
+    assert_eq!(
+        outcome.file.skipped,
+        vec![CheckSkip {
+            plugin: "html-validate".to_owned(),
+            view: Some(1),
+            reason: SKIP_URL.to_owned(),
+            engine: None,
+        }]
+    );
+    let job = serde_json::to_value(&outcome.jobs[0]).expect("json");
+    assert_eq!(job["state"], "skipped");
+    assert_eq!(job["reason"], "url");
+    assert_eq!(job["code"], "plugin.html-validate.errors.url_sign_in");
 }
 
 #[tokio::test]

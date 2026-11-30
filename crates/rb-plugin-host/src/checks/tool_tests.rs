@@ -1,6 +1,6 @@
 use rb_plugin_types::{
     CheckTarget, FINDINGS_VERSION, FindingMessage, FindingsFile, FindingsSummary, MergedFinding,
-    Severity,
+    Severity, codes,
 };
 use serde_json::json;
 
@@ -78,4 +78,41 @@ fn the_answer_carries_findings_and_summary_and_says_when_cut() {
     let value = json!(answer);
     assert_eq!(value["runId"], "run-0000000000001");
     assert_eq!(value["summary"]["byPlugin"]["seo"], MAX_ANSWER_FINDINGS + 3);
+}
+
+// RB-099-45: a page with user info in its address is refused - the plugins would write the
+// password into every finding, the file and the exports - and the refusal never names it.
+#[test]
+fn a_url_with_credentials_is_refused_without_naming_them() {
+    for url in [
+        "https://user:geheim@site.test/",
+        "http://geheim@site.test/shop",
+        "https://user:geheim@site.test:8443/a?b=c#d",
+        // A browser skips the extra `/` and `\` and signs in as `user` all the same.
+        "http:///user:geheim@site.test/",
+        "https://\\user:geheim@site.test/",
+    ] {
+        let refused = ChecksRunArgs::parse(&json!({ "url": url })).expect_err(url);
+        assert_eq!(refused.code(), Some(codes::URL_CREDENTIALS), "{url}");
+        assert!(refused.params.is_empty(), "{url}: {refused:?}");
+        for shown in [refused.to_string(), format!("{refused:?}")] {
+            assert!(!shown.contains("geheim"), "{url}: {shown}");
+        }
+    }
+    // An `@` in the path, the query or the fragment is no user info.
+    for url in [
+        "https://site.test/",
+        "https://site.test/@me?mail=a@b.test#c@d",
+    ] {
+        let args = ChecksRunArgs::parse(&json!({ "url": url })).expect(url);
+        assert_eq!(args.url.as_deref(), Some(url));
+    }
+}
+
+#[test]
+fn the_description_names_the_refusal() {
+    assert!(
+        CHECKS_RUN_DESCRIPTION.contains("user name or password"),
+        "{CHECKS_RUN_DESCRIPTION}"
+    );
 }

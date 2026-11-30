@@ -73,6 +73,9 @@ portable "data" folder stay) and starts the new version; if that does not
 start, the previous version comes back by itself. Settings > General > Updates
 turns the check off, picks the channel, or installs a downloaded update when
 you quit. Keep rbrowser-updater.exe next to rbrowser.exe: it does the switch.
+Keep rbrowser-mcp.exe there too: rBrowser copies this MCP bridge to your local
+app folder, and AI clients set up by Settings > Automation > MCP start that
+copy, so the program folder can be replaced while a client is connected.
 Installed with Scoop or winget, update with "scoop update rbrowser" or
 "winget upgrade degoya.rBrowser" instead.
 

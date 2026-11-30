@@ -25,6 +25,8 @@ describe('the message levels', () => {
   it('writes the time as hours, minutes and seconds', () => {
     const at = new Date(2026, 10, 12, 9, 5, 7).getTime();
     expect(formatTime(at)).toMatch(/09.05.07/);
+    // In the UI language given, not the system's (RB-110-19).
+    expect(formatTime(at, 'de')).toBe(new Intl.DateTimeFormat('de', { timeStyle: 'medium', hourCycle: 'h23' }).format(at));
   });
 
   it('writes a copied line as time, level word and text', () => {

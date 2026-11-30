@@ -39,6 +39,9 @@ pub enum State {
     RedirectError,
     /// The host refused the address (a private network); not requested, not broken.
     Denied,
+    /// A final answer that asks for a sign-in (`401` with `WWW-Authenticate`, `407` with
+    /// `Proxy-Authenticate`, RB-099-30): the link leads somewhere behind it; not broken.
+    SignIn,
     /// No `http(s)` URL: not requested.
     Skipped,
     /// Not reached within the budget, or the pace could not be kept.
@@ -138,23 +141,31 @@ impl Pacer {
     }
 }
 
+/// One request's answer: its status, its `Location`, and whether it asks for a sign-in.
 fn request(
     host: &mut dyn PluginHost,
     method: &str,
     url: &str,
-) -> Result<(u16, Option<String>), Failure> {
+) -> Result<(u16, Option<String>, bool), Failure> {
     let answer = host.fetch(&HttpRequest {
         method: method.to_owned(),
         url: url.to_owned(),
         headers: vec![("accept".to_owned(), "*/*".to_owned())],
         body: Vec::new(),
     })?;
-    let location = answer
-        .headers
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("location"))
-        .map(|(_, value)| value.clone());
-    Ok((answer.status, location))
+    let header = |wanted: &str| {
+        answer
+            .headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(wanted))
+            .map(|(_, value)| value.clone())
+    };
+    let sign_in = match answer.status {
+        401 => header("www-authenticate").is_some(),
+        407 => header("proxy-authenticate").is_some(),
+        _ => false,
+    };
+    Ok((answer.status, header("location"), sign_in))
 }
 
 fn code(failure: &Failure) -> String {
@@ -174,14 +185,14 @@ fn check_one(
         pacer.next(host)?;
         let mut answer = request(host, "HEAD", &current);
         let refused_head = match &answer {
-            Ok((status, _)) => matches!(status, 405 | 501),
+            Ok((status, _, _)) => matches!(status, 405 | 501),
             Err(failure) => failure.code() == Some(codes::HTTP_FAILED),
         };
         if refused_head {
             pacer.next(host)?;
             answer = request(host, "GET", &current);
         }
-        let (status, location) = match answer {
+        let (status, location, sign_in) = match answer {
             Ok(answer) => answer,
             Err(failure) => {
                 let reason = code(&failure);
@@ -197,7 +208,9 @@ fn check_one(
         };
         if !(300..400).contains(&status) || status == 304 {
             result.status = Some(status);
-            result.state = if status >= 400 {
+            result.state = if sign_in {
+                State::SignIn
+            } else if status >= 400 {
                 State::Broken
             } else {
                 State::Ok

@@ -87,6 +87,18 @@ describe('FindingsPanel', () => {
     wrapper.unmount();
   });
 
+  it('says a parameter that is a core error code in the UI language (RB-110-19)', async () => {
+    const { core, wrapper } = mountPanel();
+    const run = sampleRun();
+    run.findings[0]!.message = { key: 'plugin.seo.findings.fetch', params: { target: '/en', detail: 'errors.io.timed_out' } };
+    run.findings[1]!.message = { key: 'plugin.seo.findings.fetch', params: { target: '/de', detail: 'net::ERR_ABORTED' } };
+    core.emit({ type: 'findings', run, messages: { ...sampleMessages, 'plugin.seo.findings.fetch': '{target} not fetched ({detail})' } });
+    await settle();
+    expect(wrapper.find('[data-testid="finding-a"]').text()).toContain('/en not fetched (The operation timed out.)');
+    expect(wrapper.find('[data-testid="finding-b"]').text()).toContain('/de not fetched (net::ERR_ABORTED)');
+    wrapper.unmount();
+  });
+
   it('groups the findings by rule with the plugin texts', async () => {
     const { wrapper } = await withRun();
     expect(wrapper.findAll('[data-testid^="rule-"]')).toHaveLength(2);

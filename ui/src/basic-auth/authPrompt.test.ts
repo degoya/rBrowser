@@ -73,4 +73,14 @@ describe('the sign-in questions', () => {
     expect(viewNames([1, 3], views)).toBe('Desktop, Mobile');
     expect(viewNames([1, 7], views)).toBe('Desktop, 7');
   });
+
+  // RB-110-19: the names in the UI language.
+  it('lists the waiting views in the language it is given', () => {
+    const views = [
+      { id: 1, label: 'Desktop' },
+      { id: 2, label: 'Tablet' },
+      { id: 3, label: 'Mobile' },
+    ] as Parameters<typeof viewNames>[1];
+    expect(viewNames([1, 2, 3], views, 'de')).toBe('Desktop, Tablet und Mobile');
+  });
 });

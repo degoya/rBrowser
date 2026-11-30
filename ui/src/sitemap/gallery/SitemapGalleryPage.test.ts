@@ -185,7 +185,7 @@ describe('the sitemap gallery page', () => {
 
   it('says when it shows only the first pages of a long run', async () => {
     const { wrapper } = await mounted({ ...galleryRun(), totalPages: 2500 });
-    expect(wrapper.get('[data-testid="gallery-truncated"]').text()).toContain('first 3 of 2500 pages');
+    expect(wrapper.get('[data-testid="gallery-truncated"]').text()).toContain('first 3 of 2,500 pages');
   });
 
   it('says when the run is gone or cannot be read', async () => {

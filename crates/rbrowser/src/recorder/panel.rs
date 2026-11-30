@@ -10,16 +10,18 @@
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
+use rb_ipc::core_error_codes::{IPC_NOT_HANDLED, NO_PROJECT};
 use rb_ipc::{
-    CoreToShell, IpcErrorCode, RecordingEntry, RecordingExportFormat, RecordingList, ShellToCore,
+    CoreError, CoreToShell, IpcErrorCode, RecordingEntry, RecordingExportFormat, RecordingList,
+    ShellToCore,
 };
 use rb_sync::recorder::{Recording, RecordingStore, StoreError, check_name, from_json};
 use serde_json::Value;
 
 use super::export::ExportFormat;
-use super::glue;
+use super::glue::{self, RecorderFailure};
 use crate::control::Core;
-use crate::ipc::Failure;
+use crate::ipc::{Failure, coded_failure, window_closed};
 
 /// Answers the panel's requests; `None` for any other message. The shell's queries come
 /// through [`dispatch_off_thread`]: every one reads the disk, the export waits for the plugin.
@@ -75,19 +77,20 @@ pub fn dispatch_off_thread(
     reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
 ) {
     let Some(core) = core.arc() else {
-        reply(Err((
-            IpcErrorCode::Internal,
-            "the window is closed".to_owned(),
-        )));
+        reply(Err(window_closed()));
         return;
     };
     let runtime = core.runtime().clone();
     runtime.spawn_blocking(move || {
         let answer = ipc(&core, &message).or_else(|| crate::flows::panel::ipc(&core, &message));
         reply(answer.unwrap_or_else(|| {
-            Err((
+            Err(coded_failure(
                 IpcErrorCode::BadRequest,
-                format!("{message:?} is no Recorder panel request"),
+                &CoreError::new(
+                    IPC_NOT_HANDLED,
+                    format!("{message:?} is no Recorder panel request"),
+                )
+                .with("request", crate::ipc::request_type(&message)),
             ))
         }));
     });
@@ -105,7 +108,7 @@ pub fn list(core: &Core) -> RecordingList {
         Err(error) => {
             return RecordingList {
                 project: true,
-                error: Some(error.to_string()),
+                error: Some(recorder_message(&error)),
                 recording_now,
                 ..RecordingList::default()
             };
@@ -123,7 +126,7 @@ pub fn list(core: &Core) -> RecordingList {
         Err(error) => RecordingList {
             project: true,
             folder,
-            error: Some(error.to_string()),
+            error: Some(CoreError::from(&error).failure_message()),
             recordings: Vec::new(),
             recording_now,
         },
@@ -173,7 +176,7 @@ pub fn newest_first(entries: &mut [RecordingEntry]) {
 }
 
 fn get(core: &Core, name: &str) -> Result<CoreToShell, Failure> {
-    let store = glue::store_of(core.host()).map_err(|error| internal(&error))?;
+    let store = glue::store_of(core.host()).map_err(|error| recorder_failure(&error))?;
     let recording = store.load(name).map_err(store_failure)?;
     // The pauses Play waits, from the exporter (RB-090-84); the recording shows without them.
     let pauses = super::export::recorded_pauses(core, &recording).unwrap_or_else(|error| {
@@ -210,7 +213,7 @@ pub fn edited(name: &str, value: &Value) -> Result<Recording, String> {
 
 fn save(core: &Core, name: &str, value: &Value) -> Result<CoreToShell, Failure> {
     let recording = edited(name, value).map_err(|error| (IpcErrorCode::BadRequest, error))?;
-    let store = glue::store_of(core.host()).map_err(|error| internal(&error))?;
+    let store = glue::store_of(core.host()).map_err(|error| recorder_failure(&error))?;
     // Never between another writer's read and write (an agent's step tools, RB-092-01).
     let written = rb_sync::recorder::write_lock();
     store.replace(&recording).map_err(store_failure)?;
@@ -240,7 +243,7 @@ pub(super) fn store_failure(error: StoreError) -> Failure {
         StoreError::NotFound(_) => IpcErrorCode::NotFound,
         _ => IpcErrorCode::Internal,
     };
-    (code, error.to_string())
+    coded_failure(code, &CoreError::from(&error))
 }
 
 pub(super) fn command_failure(error: rb_commands::CommandError) -> Failure {
@@ -248,7 +251,24 @@ pub(super) fn command_failure(error: rb_commands::CommandError) -> Failure {
         rb_commands::CommandError::InvalidArgs(_) => IpcErrorCode::BadRequest,
         _ => IpcErrorCode::Internal,
     };
-    (code, error.to_string())
+    coded_failure(code, &CoreError::from(&error))
+}
+
+/// The recordings folder of no project, or one that cannot be opened, as the panel shows it.
+pub(super) fn recorder_failure(error: &RecorderFailure) -> Failure {
+    (IpcErrorCode::Internal, recorder_message(error))
+}
+
+/// `error` as a failure's message: coded where the panel meets it (no project, the folder), the
+/// rest as its text (no code yet).
+pub(super) fn recorder_message(error: &RecorderFailure) -> String {
+    match error {
+        RecorderFailure::NoProject => {
+            CoreError::new(NO_PROJECT, error.to_string()).failure_message()
+        }
+        RecorderFailure::Store(store) => CoreError::from(store).failure_message(),
+        _ => error.to_string(),
+    }
 }
 
 /// `path` relative to `root`, with `/`.

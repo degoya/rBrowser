@@ -1,0 +1,4 @@
+# The pages RB-099-31's scenario captures with sitemap_capture (url: pages.txt), one per line.
+http://127.0.0.1:18770/lazy-images/index.html
+http://127.0.0.1:18770/index.html
+http://127.0.0.1:18770/lazy-images/reveal.html

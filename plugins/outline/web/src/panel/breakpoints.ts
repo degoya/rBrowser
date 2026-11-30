@@ -26,7 +26,7 @@ export interface DiffAnswer extends Answer {
 }
 
 /** The Breakpoints tab's entries: a head per kind, its elements below it. */
-export function diffItems(strings: Strings, answer: DiffAnswer): Item[] {
+export function diffItems(strings: Strings, answer: DiffAnswer, locale = 'en'): Item[] {
   const rows = answer.rows ?? [];
   return KINDS.flatMap((kind) => {
     const own = rows.filter((row) => row.kind === kind);
@@ -37,7 +37,7 @@ export function diffItems(strings: Strings, answer: DiffAnswer): Item[] {
       ...own.map((row) => ({
         depth: 1,
         label: row.label,
-        badge: text(strings, 'panel.missingIn', { views: names(answer.views, row.missing) }),
+        badge: text(strings, 'panel.missingIn', { views: names(answer.views, row.missing, locale) }),
         notes: [],
         presence: presenceOf(answer.views, row.views),
         targets: targetsOf(row.views),

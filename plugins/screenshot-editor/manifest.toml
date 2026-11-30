@@ -55,12 +55,13 @@ input = { type = "object", required = ["image", "annotations"], properties = { i
 # MCP `shot_load`: one chunk (base64) of an image below `.rbrowser/out/`, the first with its size,
 # `scale` and saved annotations; no `image` is the newest screenshot. An image over 16384 px a
 # side or 25 megapixels comes as its preview, `scale` times smaller (`src/preview.rs`). A later
-# chunk names the first one's `hash` and comes from the version cut then (`src/cache.rs`). The
+# chunk names the first one's `hash` and comes from the version cut then (`src/cache.rs`); with
+# `region` and that `hash` one region at full resolution (`src/region.rs`, the panel's tiles). The
 # panel loads its image with it.
 [[tools]]
 name = "load"
 description = "plugin.screenshot-editor.tools.load"
-input = { type = "object", properties = { image = { type = "string", maxLength = 512 }, offset = { type = "integer", minimum = 0 }, hash = { type = "string", maxLength = 16 } } }
+input = { type = "object", properties = { image = { type = "string", maxLength = 512 }, offset = { type = "integer", minimum = 0 }, hash = { type = "string", maxLength = 16 }, region = { type = "object", required = ["left", "top", "right", "bottom"], properties = { left = { type = "integer", minimum = 0 }, top = { type = "integer", minimum = 0 }, right = { type = "integer", minimum = 1 }, bottom = { type = "integer", minimum = 1 } } } } }
 
 # MCP `shot_list`: the PNG files below `.rbrowser/out/` the editor opens, newest screenshots first.
 [[tools]]

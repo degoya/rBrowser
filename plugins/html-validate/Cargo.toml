@@ -17,6 +17,9 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+# The URL of the page a checks run asks for and its redirects (RB-099-42), shared with the SEO
+# check and the sitemap capture (RB-094-11).
+plugin-util = { path = "../plugin-util" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 

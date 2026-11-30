@@ -9,6 +9,8 @@
 #     here; the deb and rpm make it root's and setuid), *.pak, *.dat, *.bin, SwiftShader, locales/ -
 #     and the shell, built here from ui/, as ui/ (scripts/lib/cef.sh; the CEF archive held to its
 #     SHA-256 pin);
+#   - rbrowser-mcp (crates/rb-mcp-bridge, RB-099-40): the stdio MCP bridge without CEF that the
+#     MCP setup registers;
 #   - crash_reporter.cfg (Crashpad keeps dumps local, no upload; rb_diag::crash_reporter_cfg);
 #   - node/bin/node and node/LICENSE: the Node runtime of .nvmrc, its tarball held to its SHA-256
 #     pin (scripts/lib/package-linux.sh);
@@ -133,13 +135,16 @@ export CEF_PATH
 rb_cef_verify_linux "$CEF_PATH" --if-present
 echo "==> building rBrowser (CEF in $CEF_PATH)"
 CARGO_BUILD_JOBS="$JOBS" cargo build --locked --profile "$profile" --target "$TARGET" \
-    -j "$JOBS" -p rbrowser --bin rbrowser-nosandbox
+    -j "$JOBS" -p rbrowser --bin rbrowser-nosandbox -p rb-mcp-bridge --bin rbrowser-mcp
 rb_cef_verify_linux "$CEF_PATH"
 
 echo "==> assembling $STAGE"
 rm -rf "$STAGE" "$TARBALL"
 build="${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile"
 rb_stage_app_linux "$build" "$STAGE" "$ROOT/ui/dist"
+# The MCP bridge without CEF beside the program (RB-099-40); Linux locks no running program, so
+# the app registers it there and copies nothing.
+rb_stage_mcp_bridge "$build" "$STAGE"
 # Built with the feature `self-update` (the default): the positive control of
 # scripts/check-update-code.sh, before the symbols go.
 echo "==> the app carries the self-update (scripts/check-update-code.sh --expect-present)"

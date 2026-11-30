@@ -29,14 +29,19 @@ export function clip(x: number, y: number, w: number, h: number, width: number, 
 
 const average = (sum: number, count: number): number => Math.floor((sum + Math.floor(count / 2)) / count);
 
-/** Every block of `block` pixels (from the top left) becomes its rounded average. */
-export function pixelate(image: ShotPixels, block: number): void {
+const into = (value: number, step: number): number => ((value % step) + step) % step;
+
+/**
+ * Every block of `block` pixels becomes its rounded average; the grid starts at the top left, or
+ * `phase` pixels before it - where the pixels are one tile's part of a redaction (RB-099-24).
+ */
+export function pixelate(image: ShotPixels, block: number, phase: readonly number[] = [0, 0]): void {
   const { data, width, height } = image;
   const step = Math.max(1, block);
-  for (let top = 0; top < height; top += step) {
-    const bottom = Math.min(top + step, height);
-    for (let left = 0; left < width; left += step) {
-      const right = Math.min(left + step, width);
+  for (let first = -into(phase[1] ?? 0, step); first < height; first += step) {
+    const [top, bottom] = [Math.max(first, 0), Math.min(first + step, height)];
+    for (let start = -into(phase[0] ?? 0, step); start < width; start += step) {
+      const [left, right] = [Math.max(start, 0), Math.min(start + step, width)];
       const sum = [0, 0, 0, 0];
       for (let y = top; y < bottom; y += 1) {
         for (let x = left; x < right; x += 1) {
@@ -73,8 +78,8 @@ function boxPass(image: ShotPixels, radius: number, horizontal: boolean): void {
 }
 
 /** The mosaic, smoothed by half a block: built from the block averages only. */
-export function blur(image: ShotPixels, block: number): void {
-  pixelate(image, block);
+export function blur(image: ShotPixels, block: number, phase: readonly number[] = [0, 0]): void {
+  pixelate(image, block, phase);
   const radius = Math.max(1, Math.floor(block / 2));
   boxPass(image, radius, true);
   boxPass(image, radius, false);
@@ -134,9 +139,11 @@ function polyline(ctx: CanvasRenderingContext2D, points: number[][], color: stri
  * Draws one annotation of a `width` x `height` image; a redaction reads and writes the pixels
  * under it. `scale` image pixels make one canvas pixel (RB-099-24, a large image's preview): the
  * caller sets that transform for the shapes, and a redaction - which reads the canvas's own
- * pixels - works on the canvas pixels under it, its blocks scaled as far.
+ * pixels - works on the canvas pixels under it, its blocks scaled as far. A canvas that holds
+ * only `origin` of the image at full size (a tile) redacts its part of the region, the block
+ * grid where the whole image has it; the caller moves the shapes there.
  */
-export function draw(ctx: CanvasRenderingContext2D, a: ShotAnnotation, width: number, height: number, scale = 1): void {
+export function draw(ctx: CanvasRenderingContext2D, a: ShotAnnotation, width: number, height: number, scale = 1, origin?: ShotRegion): void {
   const color = a.color ?? '#000000';
   const [x, y, w, h] = [a.x ?? 0, a.y ?? 0, a.w ?? 0, a.h ?? 0];
   ctx.save();
@@ -182,17 +189,30 @@ export function draw(ctx: CanvasRenderingContext2D, a: ShotAnnotation, width: nu
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   } else if (a.type === 'redact') {
-    const region = clip(x / scale, y / scale, w / scale, h / scale, Math.ceil(width / scale), Math.ceil(height / scale));
-    if (region) {
-      const pixels = ctx.getImageData(region.left, region.top, region.right - region.left, region.bottom - region.top);
-      const block = Math.max(1, Math.round((a.block ?? 12) / scale));
-      if (a.mode === 'black') black(pixels);
-      else if (a.mode === 'blur') blur(pixels, block);
-      else pixelate(pixels, block);
-      ctx.putImageData(pixels, region.left, region.top);
-    }
+    redact(ctx, a, width, height, scale, origin);
   }
   ctx.restore();
+}
+
+/** A redaction on the canvas pixels under it (see `draw`). */
+function redact(ctx: CanvasRenderingContext2D, a: ShotAnnotation, width: number, height: number, scale: number, origin?: ShotRegion): void {
+  const [x, y, w, h] = [a.x ?? 0, a.y ?? 0, a.w ?? 0, a.h ?? 0];
+  let region: ShotRegion | null;
+  let phase = [0, 0];
+  if (origin) {
+    const whole = clip(x, y, w, h, width, height);
+    region = whole && clip(whole.left - origin.left, whole.top - origin.top, whole.right - whole.left, whole.bottom - whole.top, origin.right - origin.left, origin.bottom - origin.top);
+    if (whole && region) phase = [region.left + origin.left - whole.left, region.top + origin.top - whole.top];
+  } else {
+    region = clip(x / scale, y / scale, w / scale, h / scale, Math.ceil(width / scale), Math.ceil(height / scale));
+  }
+  if (!region) return;
+  const pixels = ctx.getImageData(region.left, region.top, region.right - region.left, region.bottom - region.top);
+  const block = Math.max(1, Math.round((a.block ?? 12) / (origin ? 1 : scale)));
+  if (a.mode === 'black') black(pixels);
+  else if (a.mode === 'blur') blur(pixels, block, phase);
+  else pixelate(pixels, block, phase);
+  ctx.putImageData(pixels, region.left, region.top);
 }
 
 export const cropOf = (items: readonly ShotAnnotation[]): ShotAnnotation | null => items.find((item) => item.type === 'crop') ?? null;

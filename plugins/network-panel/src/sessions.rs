@@ -165,7 +165,7 @@ pub fn list(host: &mut dyn PluginHost) -> Value {
 /// # Errors
 ///
 /// `plugin.network-panel.errors.har_path` for another path, `...har_read` when it cannot be
-/// read, `...har_invalid` when it is no HAR.
+/// read, `...har_no_json` / `...har_no_entries` when it is no HAR.
 pub fn open(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
     let path = args["path"].as_str().ok_or_else(|| bad_args("path"))?;
     if !path
@@ -177,12 +177,11 @@ pub fn open(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
     let text = host
         .project_read(path)
         .map_err(|_| coded(FailureKind::NotFound, "errors.har_read"))?;
-    let har: Value = serde_json::from_slice(&text).map_err(|_| {
-        coded(FailureKind::BadData, "errors.har_invalid").with_param("reason", "no JSON")
-    })?;
-    let entries = har["log"]["entries"].as_array().ok_or_else(|| {
-        coded(FailureKind::BadData, "errors.har_invalid").with_param("reason", "no log.entries")
-    })?;
+    let har: Value = serde_json::from_slice(&text)
+        .map_err(|_| coded(FailureKind::BadData, "errors.har_no_json"))?;
+    let entries = har["log"]["entries"]
+        .as_array()
+        .ok_or_else(|| coded(FailureKind::BadData, "errors.har_no_entries"))?;
     // The entries as the capture's feed, so the rows come out as the live list's.
     let mut views: BTreeMap<u64, (String, Vec<Value>)> = BTreeMap::new();
     for entry in entries.iter().take(MAX_ENTRIES) {

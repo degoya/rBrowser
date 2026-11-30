@@ -7,6 +7,177 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-11-30
+
+The release of everything since 0.9.8: these changes and those of 0.9.9-pre.1 to 0.9.9-pre.7
+and 0.9.9-beta.1, listed in CHANGELOG.md.
+
+### Changed
+
+- Dependencies (Dependabot #10, #11, #12; 2026-11-30): the compatible Rust updates (anyhow,
+  clap, toml, zip, sha2, globset, rmcp, regex, url, yaml-rust2 and their locks), html-validate
+  11.24.0 in the HTML validation plugin (runner rebuilt), vite 8.4.0, vitest 5.1.2,
+  puppeteer-core 25.19.0, vue-i18n 11.4.24 and the type packages; taiki-e/install-action 2.90.10
+  and sigstore/cosign-installer 4.1.4 in the workflows. Dependabot #9 (notify 9, wasmtime 51,
+  qrcode 0.15) was already in (RB-099-37 to RB-099-39).
+
+### Fixed
+
+- `checks_run` with `url` naming another page than a view shows no longer files that view's own
+  findings under the page asked for (RB-099-43): every check but SEO, Security headers, Lighthouse
+  and HTML validation (axe, console, coverage, error report, network, fonts, outline, PWA,
+  responsive images, structured data, visual regression, consent) skips that view
+  with the reason `url`.
+- A check plugin built from the SDK template or by a third party no longer reports its view's page
+  under another page asked for (RB-099-44): unless its manifest declares `follows_url = true`, the
+  host skips its job with the reason `url` without calling it; SEO, Security headers, Lighthouse
+  and HTML validation declare it.
+- No password reaches a finding (RB-099-45): `checks_run` (MCP, the findings panel) refuses a
+  `url` with a user name or password - found where a browser finds it, `http:///user:pw@host/`
+  too - and points to the environment's Basic auth (`Ctrl+Shift+Space E A`); a view's page enters
+  a check run without its user info, and findings, the run's file, failures and exports keep none.
+
+## [0.9.9-pre.7] - 2026-11-28
+
+### Fixed
+
+- A full-page screenshot of a grid view at an emulated `dpr` (Mobile at 3) covers the whole page
+  again (RB-099-41): the page's layout metrics gave the window's pixel ratio, so each section was
+  stacked at half its rows. The ratio the first shot is painted at now plans the sections.
+
+## [0.9.9-pre.6] - 2026-11-28
+
+### Changed
+
+- An MCP client no longer holds rBrowser's program folder (RB-099-40): the MCP setup, the setup
+  wizard and `mcp.copy_config` register `rbrowser-mcp`, a stdio bridge without CEF and without
+  `rbrowser.dll` that ships in every package. On Windows rBrowser copies it at every start to
+  `%LOCALAPPDATA%\rBrowser\mcp-bridge\rbrowser-mcp.exe` (portable: `data\local\mcp-bridge\`),
+  so the program folder can be replaced or updated while Claude Code or another client is
+  connected; a copy that still runs is moved aside and removed at a later start. It finds the
+  project, the instance and `mcp.stdioAutoStart` as `rbrowser mcp` does, which keeps working.
+
+### Fixed
+
+- MCP `checks_run` with `url` no longer answers the HTML validation of the views' own page
+  (RB-099-42): HTML validation fetches the page `url` names through the `http` capability (the
+  host signs an environment's origin in with its Basic auth) and validates it, its findings named
+  by that address; a page it cannot read (no grant, a refused address, a sign-in, an error status,
+  no HTML) skips the job with reason `url` and the plugin's code, never "done" with another page's
+  findings. The tool's description names the checks that follow `url` (SEO, Security headers,
+  Lighthouse, HTML validation).
+- A full-page screenshot shows the page as it looks at the breakpoint's height (RB-099-41): the
+  viewport is no longer stretched to the page, which made every `vh` height grow with it (a
+  `150vh` hero thousands of pixels tall, the page's end missing). The page is measured after the
+  lazy-loading pre-pass, scrolled one viewport at a time, each section taken in view and stacked,
+  the last only the rows that are left; fixed elements and stuck sticky ones show once at the top
+  (hidden for the later sections, their own inline values put back afterwards, also when a
+  capture is cancelled). A sitemap view that cannot scroll a page fails its shot
+  (`full_page.not_scrollable`) instead of repeating the top. Every full page names its
+  `pageHeight` in the screenshot answer. Context menu, commands, MCP `screenshot`, sitemap capture
+  and visual regression alike.
+
+## [0.9.9-pre.5] - 2026-11-28
+
+### Added
+
+- Agents test rBrowser themselves over MCP (RB-099-33): `--dev-mcp` switches the MCP server on
+  for one run, only for the dev copy `%LOCALAPPDATA%\rbrowser-dev` in the portable mode on a
+  project below `tests/fixtures/` (refused otherwise, exit 2; no trust, no setting written);
+  `scripts/agent-instance.sh` starts and stops that instance without touching the person's own,
+  and runs acceptance scenarios (`tests/e2e/acceptance/`, RB-099-25, -28, -29, -30, -31) that
+  keep their evidence under `/var/tmp/rbrowser-session/acceptance/<job>/`; the fixture server
+  serves an origin behind Basic auth; `.mcp.json` server `rbrowser-dev`; skill `mcp-acceptance`.
+
+### Fixed
+
+- Plugins and the sitemap discovery check an environment behind Basic auth behind it
+  (RB-099-30): the host signs a plugin's `http` request in with the credential stored for the
+  environment's exact origin (scheme, host, port; https, or http on this machine), never another
+  origin or a redirect target, over plain `http` only to a loopback address, and the plugin never
+  sees the header. A page that still asks for
+  a sign-in (`401` with `WWW-Authenticate`, `407` with `Proxy-Authenticate`) is said as such by
+  Security Headers, SEO, PWA check, the outline's link check and the sitemap capture instead of
+  being judged as the page.
+- A full-page screenshot shows the images above the fold again on pages with scroll reveals and
+  script-set backgrounds (RB-099-31): the pre-pass lets the page settle after its way back and
+  once more when the viewport has grown to the page's height - it waits for a quiet page, puts
+  finite animations at their final look (a `once: false` reveal run again, or one the capture's
+  freeze held at its start), and waits for images, a `<picture>`/`srcset` source chosen anew
+  and CSS background images, all within the 4 s deadline (`imagesPending` as before).
+- Mobile views lay out without scrollbars, as on a phone (RB-099-35): a `mobile` breakpoint or
+  one narrower than 768 px hides them (`Emulation.setScrollbarsHidden`), so a 375 px layout no
+  longer overflows across; desktop views keep the classic ones, and no screenshot of any view - viewport, full page, element,
+  sitemap or MCP - shows a scrollbar.
+- Ctrl + wheel and Ctrl + Plus/Minus/0 in a plugin panel no longer zoom the whole shell, the
+  sitemap gallery window included (RB-099-34): every panel takes the gestures with the shell's
+  own guard (one key list, `panel-ui/src/zoomGuard.ts`), the core puts a zoom of the shell's
+  pages back within a quarter of a second for a panel without the panel runtime, and the
+  screenshot editor zooms the image around the pointer on Ctrl + wheel.
+- Nothing of rBrowser keeps the program folder in use after its end (RB-099-32): CEF children
+  still running three seconds after the end are ended, what else runs from the folder (an MCP
+  bridge an MCP client keeps for its session) is named by role in the log, in the diagnostics
+  ZIP (`processes.json`) and in an update that cannot switch, and the MCP bridge and
+  `rbrowser.com` no longer hand an MCP client's pipes to a window they start, so they end with
+  their client.
+
+### Changed
+
+- Dependencies from Dependabot's pull requests (RB-099-36 to RB-099-39): wasmtime 51, notify 9,
+  qrcode 0.15; anyhow 1.0.105, zip 9.8.2, globset 0.4.22; @nuxt/ui 4.13.1, vue 3.5.46,
+  vue-i18n 11.4.23, the Lucide icon set 1.2.158; taiki-e/install-action 2.90.8 in the workflows.
+
+## [0.9.9-pre.4] - 2026-11-27
+
+### Added
+
+- i18n before the translations (RB-110-19, part A): plurals follow the CLDR rule of the locale
+  (French `one` for 0 and 1.5, French and Spanish `many` for a million) - the shell through
+  `Intl.PluralRules`, rb-i18n through a table for en, de, es, fr - held to shared vectors in
+  `locales/tests/format-cases.json`; numbers and dates follow `ui.language`, not the system
+  (`rb_i18n::format_number`, the shell's `useLocaleFormat`), in the Flows and Recorder panels,
+  the portal, the status bar, the first-run plugin sizes, the gallery, the videos and the vitals
+  bar; every page's `<html lang>` and title, and a plugin panel's, are set at run time; the i18n
+  lint also reads the plugins' panels and visible TypeScript strings (51 findings of today in an
+  allow list that only shrinks); the toolbar and the bars are tested under the pseudo-locale
+  `en-XA`, and the new-size and size-input bars scroll like the others when their text is longer.
+
+### Changed
+
+- The core's errors reach the shell as an i18n code with parameters beside the English text
+  (RB-110-19): a failed query and a notice's argument carry `rb_ipc::CoreError`, the recorder,
+  portal, flows, settings, about, videos and analyzer pages and the status bar say them through
+  `notify/errorText.ts`; sentences built from fragments are whole messages, and lists a person
+  reads follow the UI language (`Intl.ListFormat`). MCP answers stay English.
+- The plugin panels write numbers, sizes, times and lists in the UI language and say a host
+  failure behind a plugin's error in it (RB-110-19, plugins a-l): panel-ui's `formatList`,
+  `formatDecimal`, `formatNumber`, `formatDate` and `useLocaleFormat()`, and a parameter's coded
+  form `<name>@code` said through `localParams`/`codedText`; api-client, color-picker, coverage,
+  container-queries, error-report, fonts, image-overlay, json-xml-viewer, lighthouse and
+  load-test use them, and their sentences built from fragments are whole messages.
+- The plugins network-panel to width-sweep speak the UI language (RB-110-19): their panels'
+  lists of views, the network panel's sizes and times follow `ui.language`; failures that set an
+  English reason or a bare code into a sentence have a code per case (a file that is no HAR, a
+  recording step that cannot be exported, a PWA view of another engine, a missing or ignored
+  `start_url`); labels and tooltips put together from fragments are whole messages.
+- The core's notices say their failures in the UI language (RB-110-19, core part): every
+  `{error}`, `{reason}`, `{message}` and `{detail}` of a notice carries its coded form when the
+  core knows the failure - a typed error by its chain (system, command, engine, recordings,
+  flows, both comparisons), a handler text, an error code with a sentence, a reason key, which
+  now reads as its sentence instead of the bare key; a browser's or program's own message stays
+  as it is. Lists in the core's notices follow the UI language (`rb_i18n::format_list`, the same
+  vectors as the shell's `formatList`), and a test under `en-XA` holds a sample of coded notices
+  free of English core text. A finding parameter that is a core code (the seo plugin's target
+  fetch failures) reads as its sentence in the findings panel.
+- The screenshot editor shows a large image at full resolution when zoomed in (RB-099-24):
+  once the preview's pixels are magnified, the panel draws the visible part from 1024 px tiles
+  of the original, the annotations in image pixels and redactions as in the saved file, keeps
+  16 tiles while panning and drops them when zoomed out; a copy whose crop fits 16384 px a side
+  and 25 megapixels is made at full resolution. `shot_load` cuts them: `region` (`left`,
+  `top`, `right`, `bottom`, at most 16384 px a side and 25 megapixels) with the first answer's
+  `hash` answers that part at full resolution in chunks, cached beside the preview; the first
+  answer of a previewed image says `regions`.
+
 ## [0.9.9-beta.1] - 2026-11-26
 
 ### Added

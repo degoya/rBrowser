@@ -17,7 +17,7 @@ const uri = computed(() => safeDataUri(image.value));
 const size = computed(() => imageSize(t, image.value));
 const note = computed(() => imageNote(t, image.value, (code) => panel.error(code)) || size.value);
 
-const tooltip = (value: CardText): string => `${value.full} (${t('panel.source', { source: value.source })})`;
+const tooltip = (value: CardText): string => t('panel.with_source', { text: value.full, source: value.source });
 const cutNote = (value: CardText): string => t('panel.truncated', { count: [...value.full].length });
 </script>
 

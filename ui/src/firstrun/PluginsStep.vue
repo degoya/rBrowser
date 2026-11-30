@@ -14,6 +14,7 @@
 // Plugins > Catalog link there (RB-094-21).
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -57,7 +58,9 @@ const emit = defineEmits<{
 }>();
 /** Where the texts that name Settings > Plugins > Catalog open it (RB-094-21). */
 const CATALOG_SETTING = 'plugins.catalog';
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
 const available = ref<Available | null>(null);
 const loading = ref(true);
@@ -75,7 +78,7 @@ const plugins = computed(() => available.value?.plugins ?? []);
 const visible = computed(() => visiblePlugins(plugins.value, category.value, query.value));
 const groups = computed(() => groupByCategory(visible.value));
 const grants = computed(() => grantsOf(plugins.value, chosen.value));
-const size = computed(() => megabytes(totalBytes(plugins.value, chosen.value)));
+const size = computed(() => megabytes(totalBytes(plugins.value, chosen.value), locale.value));
 const categoryItems = computed(() =>
   (['all', ...CATEGORIES] as CategoryFilter[]).map((value) => ({ value, label: t(`firstrun.plugins.category.${value}`) })),
 );
@@ -258,7 +261,7 @@ onMounted(() => void load());
             />
             <UBadge v-else-if="plugin.installed" color="success" variant="subtle" size="sm" :label="t('firstrun.plugins.installed_badge')" />
             <UBadge v-else-if="plugin.recommended" color="primary" variant="subtle" size="sm" :label="t('firstrun.plugins.recommended')" />
-            <UBadge color="neutral" variant="outline" size="sm" :label="t('firstrun.plugins.size', { mb: megabytes(plugin.sizeBytes) })" />
+            <UBadge color="neutral" variant="outline" size="sm" :label="t('firstrun.plugins.size', { mb: megabytes(plugin.sizeBytes, locale) })" />
             <UBadge color="neutral" variant="outline" size="sm" :label="t(`firstrun.plugins.origin.${plugin.origin}`)" />
             <UBadge v-for="grant in plugin.grants" :key="grant" color="neutral" variant="soft" size="sm" :label="t(capabilityKey(grant))" />
           </div>
@@ -266,14 +269,17 @@ onMounted(() => void load());
       </div>
       <div class="flex flex-col gap-1 border-t border-default pt-3" data-testid="plugins-consent">
         <p class="text-sm text-muted" data-testid="plugins-total">
-          {{ t('firstrun.plugins.total', { count: changes.install.length, mb: size }) }}
-          <template v-if="changes.remove.length > 0">{{ t('firstrun.plugins.total_remove', { count: changes.remove.length }) }}</template>
+          {{
+            changes.remove.length > 0
+              ? t('firstrun.plugins.total_with_remove', { count: changes.install.length, mb: size, remove: changes.remove.length })
+              : t('firstrun.plugins.total', { count: changes.install.length, mb: size })
+          }}
         </p>
         <p v-if="changes.install.length > 0" class="text-sm" data-testid="plugins-grants">
-          {{ t('firstrun.plugins.confirm_text', { grants: grants.map((grant) => t(capabilityKey(grant))).join(', ') || t('firstrun.plugins.no_grants') }) }}
+          {{ t('firstrun.plugins.confirm_text', { grants: joinList(grants.map((grant) => t(capabilityKey(grant)))) || t('firstrun.plugins.no_grants') }) }}
         </p>
         <p v-if="changes.remove.length > 0" class="text-sm" data-testid="plugins-confirm-remove">
-          {{ t('firstrun.plugins.confirm_remove', { count: changes.remove.length, names: changes.remove.map(nameOf).join(', ') }) }}
+          {{ t('firstrun.plugins.confirm_remove', { count: changes.remove.length, names: joinList(changes.remove.map(nameOf)) }) }}
         </p>
       </div>
       <div v-if="installing && progress !== null" class="flex flex-col gap-1" data-testid="plugins-progress">

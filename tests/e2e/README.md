@@ -130,3 +130,16 @@ port, the report, the plan, the instance file, the staged folder), `npm run buil
 everything; `scripts/check.sh --preflight` runs both. `scripts/tests/e2e-windows.sh` checks the
 script without Windows. A case is one file exporting a `Case` (`lib/case.ts`), listed in
 `lib/registry.ts`.
+
+## Acceptance scenarios
+
+`acceptance/` (RB-099-33) reuses the harness for a job's acceptance in a coding agent's own
+instance: `scripts/agent-instance.sh run <job>` starts the dev copy with `--dev-mcp` on
+`tests/fixtures/agent-project`, and `acceptance/run.ts` serves that project on
+`127.0.0.1:18770` and, behind Basic auth (`lib/server.ts` `basicAuth`), on `:18771`, speaks MCP
+through the dev copy's `rbrowser.com mcp` (`lib/mcp.ts`, the instance file of `lib/instance.ts`)
+and runs `acceptance/scenarios/<job>.ts` - RB-099-25, -28, -29, -30 and -31. Each leaves
+`report.md`, `report.json`, its PNGs, findings and answers, `steps.log` and a masked log excerpt
+in `/var/tmp/rbrowser-session/acceptance/<job>/`, and names what stays the owner's to judge. It
+never starts or stops the app: the script does. Vitest covers its pure parts
+(`acceptance/*.test.ts`); the procedure is the skill `.claude/skills/mcp-acceptance`.

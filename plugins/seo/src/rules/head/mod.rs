@@ -82,7 +82,7 @@ pub fn check(page: &Page<'_>, sink: &mut Sink<'_>) {
     if !RULES.iter().any(|rule| sink.wants(rule)) {
         return;
     }
-    let Some(response) = page.fetched.response.as_ref().filter(|r| r.is_html()) else {
+    let Some(response) = page.response().filter(|r| r.is_html()) else {
         return;
     };
     let raw = scan::scan(&response.text());

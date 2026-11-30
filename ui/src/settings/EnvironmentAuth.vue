@@ -13,6 +13,7 @@
 // Nuxt UI: `USwitch`, `UInput`, `UButton`.
 import { computed, onScopeDispose, reactive, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLocaleFormat } from '../i18n/intl';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
@@ -35,6 +36,8 @@ import { environmentIdsOf, sharingOf, withListed } from './environmentAuth';
 const props = defineProps<{ client: IpcClient; environments: JsonValue; listed: JsonValue }>();
 const emit = defineEmits<{ set: [value: string[]] }>();
 const { t } = useI18n();
+const { list: localeList } = useLocaleFormat();
+const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 const id = useId();
 
 const ids = computed(() => environmentIdsOf(props.environments));
@@ -75,7 +78,7 @@ function storedLine(env: string): string {
 /** What the row says about the environments sharing its address; empty for none. */
 function sharedLine(env: string): string {
   const others = sharing.value[env] ?? [];
-  return others.length === 0 ? '' : t('auth.settings.shared', { environments: others.join(', ') });
+  return others.length === 0 ? '' : t('auth.settings.shared', { environments: joinList(others) });
 }
 
 function statusText(env: string): string {

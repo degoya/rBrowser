@@ -180,6 +180,14 @@ describe('the viewer', () => {
     expect(rows(viewer)).toContain('99999: {…}  1 key');
   });
 
+  it('says a cut answer in one sentence (RB-110-19)', async () => {
+    const { viewer } = await open(JSON.stringify(Array.from({ length: 10001 }, (_, id) => id)));
+    const filter = viewer.shadow?.querySelector('input') as HTMLInputElement;
+    filter.value = '$[*]';
+    viewer.runFilter();
+    expect(viewer.shadow?.querySelector('.notice')?.textContent).toBe('Too many results - only the first 10000 are shown');
+  });
+
   it('keeps a document over the size limit raw, with a notice', async () => {
     const { viewer } = await open(JSON.stringify({ text: 'x'.repeat(70000) }), { maxBytes: 65536 });
     expect(viewer.tree).toBeNull();

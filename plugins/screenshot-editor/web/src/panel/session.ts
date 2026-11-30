@@ -14,12 +14,16 @@ import { add, build, fits, history as makeHistory } from './editor';
 import { copy as copyImage, fetchImage, paths as listPaths } from './files';
 import * as Input from './input';
 import type { ShotAnnotation, ShotImage, ShotRegion } from './types';
+import { attachWheel } from './wheel';
+import { createZoomed } from './zoomed';
 
 export interface Elements {
   canvas: HTMLCanvasElement;
   frame: HTMLElement;
   stage: HTMLElement;
   cropBar: HTMLElement;
+  /** The full-resolution tiles of a large image zoomed in, under the canvas (RB-099-24). */
+  tiles: HTMLElement;
 }
 
 export function createSession(panel: Panel) {
@@ -58,6 +62,7 @@ export function createSession(panel: Panel) {
   let baseItems: ShotAnnotation[] | null = null;
   let els: Elements | null = null;
   let input: Input.Input | null = null;
+  const call = (name: string, args: Record<string, unknown>) => panel.call({ tool: name }, args);
 
   function status(text: string, tone: Tone = 'info'): void {
     if (ready.value) state.status = { tone, text };
@@ -116,6 +121,8 @@ export function createSession(panel: Panel) {
     });
   }
 
+  const zoomed = createZoomed(call, () => repaint());
+
   function paint(): void {
     const parts = els;
     const ctx = parts?.canvas.getContext('2d');
@@ -123,8 +130,10 @@ export function createSession(panel: Panel) {
     const frame = shownFrame();
     if (frame) Crop.place(parts.cropBar, frame, state.zoom, parts.canvas);
     const items = history.items;
+    zoomed.follow(parts, state.zoom, items);
     // The canvases hold the bitmap's pixels: the image's, or a large one's preview at 1:scale
-    // (RB-099-24); what is drawn on them is in image pixels.
+    // (RB-099-24), clear where a full-resolution tile lies under them; what is drawn on them is
+    // in image pixels.
     const { scale } = image;
     if (baseItems !== items) {
       [base.width, base.height] = [parts.canvas.width, parts.canvas.height];
@@ -134,7 +143,7 @@ export function createSession(panel: Panel) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, parts.canvas.width, parts.canvas.height);
-    ctx.drawImage(base, 0, 0);
+    zoomed.drawBase(ctx, base);
     ctx.setTransform(1 / scale, 0, 0, 1 / scale, 0, 0);
     if (progress && progress.type !== 'crop') draw(ctx, progress, image.width, image.height, scale);
     if (frame) {
@@ -154,7 +163,10 @@ export function createSession(panel: Panel) {
   /** The canvas's size at the zoom, the image cropped to the applied crop outside the crop tool. */
   function layout(): void {
     const parts = els;
-    if (image && parts) Crop.view(parts.frame, parts.canvas, cropped(), image, state.zoom);
+    if (image && parts) {
+      Crop.view(parts.frame, parts.canvas, cropped(), image, state.zoom);
+      zoomed.layout(parts);
+    }
     repaint();
   }
 
@@ -237,6 +249,13 @@ export function createSession(panel: Panel) {
   function attach(parts: Elements): void {
     els = parts;
     const { canvas } = parts;
+    // Panning a zoomed large image brings other tiles into view.
+    const pan = (): void => {
+      if (image && zoomed.follow(parts, state.zoom, history.items)) repaint();
+    };
+    parts.stage.addEventListener('scroll', pan, { passive: true });
+    // Ctrl+wheel zooms the image around the pointer (RB-099-34).
+    attachWheel(parts.stage, canvas, { zoom: () => (image ? state.zoom : null), set: (zoom) => setZoom(zoom, true) });
     Crop.attach(canvas, {
       active: () => state.tool === 'crop' && image !== null,
       frame: () => draft,
@@ -282,7 +301,7 @@ export function createSession(panel: Panel) {
   async function load(path: string | null): Promise<void> {
     status(t('panel.loading', { image: path ?? '' }), 'busy');
     try {
-      const { first, blob } = await fetchImage((name, args) => panel.call({ tool: name }, args), path);
+      const { first, blob } = await fetchImage(call, path);
       const bitmap = await createImageBitmap(blob);
       const scale = Math.max(1, Math.round(Number(first.scale) || 1));
       image = { path: String(first.image), bitmap, width: Number(first.width), height: Number(first.height), scale };
@@ -292,6 +311,7 @@ export function createSession(panel: Panel) {
         [canvas.width, canvas.height] = scale > 1 ? [bitmap.width, bitmap.height] : [image.width, image.height];
         [canvas.dataset.width, canvas.dataset.height] = [String(image.width), String(image.height)];
       }
+      zoomed.open(image, first, els);
       state.image = { path: image.path, width: image.width, height: image.height };
       baseItems = null;
       const annotations = Array.isArray(first.annotations) ? (first.annotations as ShotAnnotation[]) : [];
@@ -358,12 +378,15 @@ export function createSession(panel: Panel) {
   async function copy(): Promise<void> {
     if (!image) return status(t('panel.no_image'), 'error');
     try {
+      // A large image whose region fits a canvas is copied at full resolution through the tool's
+      // regions; else as the editor's preview shows it, the saved file having its full size.
+      if (image.scale > 1 && (await zoomed.copyFull(history.items))) return status(t('panel.copied'), 'ok');
       await copyImage(image, history.items);
-      // A large image is copied as the editor shows it; the saved file has its full size.
       if (image.scale > 1) status(t('panel.copied_scaled', { scale: image.scale }), 'ok');
       else status(t('panel.copied'), 'ok');
     } catch (error) {
-      status(t('panel.copy_failed', { error: (error as Error | null)?.message ?? '' }), 'error');
+      // The error's name (`NotAllowedError`), not the browser's English message (RB-110-19).
+      status(t('panel.copy_failed', { error: error instanceof Error ? error.name : 'Error' }), 'error');
     }
   }
 

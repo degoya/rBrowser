@@ -136,3 +136,12 @@ fn install_all_bundled_plugins_is_a_flag() {
     let cli = Cli::try_parse_from(["rbrowser"]).expect("parses");
     assert!(!cli.install_all_bundled_plugins);
 }
+
+/// RB-099-33: the agent instance's flag parses; what it may do is `dev_mcp`'s check.
+#[test]
+fn dev_mcp_is_a_flag_and_off_by_default() {
+    let cli = Cli::try_parse_from(["rbrowser", "--dev-mcp", "--project", "C:\\x"]).expect("parses");
+    assert!(cli.dev_mcp);
+    let cli = Cli::try_parse_from(["rbrowser"]).expect("parses");
+    assert!(!cli.dev_mcp);
+}

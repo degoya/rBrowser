@@ -70,7 +70,7 @@ const props = withDefaults(
   }>(),
   { routeKey: null, subscribe: undefined, messages: undefined, pageWidth: undefined },
 );
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 
 const panels = ref<PanelInfo[]>([]);
 /** A list came: the first panel is chosen, a `select` no longer waits. */
@@ -136,6 +136,8 @@ const shell = inject(SHELL_KEY, null);
 if (shell !== null) {
   watch(shell.textScale, (percent) => void bridge.setTextScale(percent), { immediate: true });
 }
+// The UI language reaches them alike, for their `<html lang>` (RB-110-19).
+watch(locale, (language) => void bridge.setLanguage(language), { immediate: true });
 
 /** Takes the frame of panel `key` from the bridge (it left the page). */
 function forget(key: string): void {

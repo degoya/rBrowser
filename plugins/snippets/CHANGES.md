@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed (RB-110-19): a snippet's world and timeout are one message (`panel.meta`) instead of
+  text put together in the template, and the views of a run are one list in the UI language
+  (`ui.language`).
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >
   Text size* while `ui.followWindowsTextSize` is on -, live; its bundle is rebuilt with
   panel-ui's root font size from `ui.textScale`.

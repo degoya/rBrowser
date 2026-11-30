@@ -12,7 +12,8 @@ use cef::wrapper::message_router::{
     BrowserSideCallback, BrowserSideHandler, MessageRouterBrowserSide,
 };
 use cef::*;
-use rb_ipc::IpcErrorCode;
+use rb_ipc::core_error_codes::{IPC_NOT_READY, IPC_REFUSED_ORIGIN};
+use rb_ipc::{CoreError, IpcErrorCode};
 
 use super::views::{SHELL_BROWSER, core, router};
 use super::{canvas_board, page_windows, settings_window};
@@ -103,14 +104,13 @@ impl BrowserSideHandler for ShellQueries {
             url: &url,
         };
         if !request_allowed(origin, known, request) {
-            lock(&callback).failure(
-                IpcErrorCode::Refused as i32,
-                "only the shell may query the core",
-            );
+            let refused = CoreError::new(IPC_REFUSED_ORIGIN, "only the shell may query the core");
+            lock(&callback).failure(IpcErrorCode::Refused as i32, &refused.failure_message());
             return true;
         }
         let Some(core) = core() else {
-            lock(&callback).failure(IpcErrorCode::Internal as i32, "the core is not ready");
+            let not_ready = CoreError::new(IPC_NOT_READY, "the core is not ready");
+            lock(&callback).failure(IpcErrorCode::Internal as i32, &not_ready.failure_message());
             return true;
         };
         // A `runCommand` answers from a worker thread; the callback posts its answer to the UI

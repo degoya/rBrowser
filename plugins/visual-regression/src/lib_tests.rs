@@ -220,3 +220,45 @@ fn every_message_key_is_in_the_locales() {
     }
     assert!(texts["errors"]["bad_args"].is_string());
 }
+
+#[test]
+fn a_run_asking_for_another_page_than_the_views_is_skipped() {
+    let mut ctx = context(Some(2), vec![comparison(2, "desktop", "differs")], false);
+    ctx.args = CheckContext::args_asking(
+        &ctx.args,
+        Some("https://site.test/b"),
+        Some("https://site.test/a"),
+    );
+    let skip = VisualRegression
+        .run(&mut MemoryHost::new(), &ctx)
+        .expect_err("another page");
+    assert!(skip.skips_url(), "skipped, not failed");
+    assert_eq!(skip.code(), Some(rb_plugin_api::codes::URL_VIEW_ONLY));
+}
+
+#[test]
+fn a_run_without_comparisons_stays_empty_whatever_page_is_asked_for() {
+    let mut ctx = context(Some(2), Vec::new(), false);
+    ctx.args = CheckContext::args_asking(
+        "{}",
+        Some("https://site.test/b"),
+        Some("https://site.test/a"),
+    );
+    let found = VisualRegression
+        .run(&mut MemoryHost::new(), &ctx)
+        .expect("no comparison, no skip");
+    assert!(found.is_empty());
+}
+
+#[test]
+fn a_run_asking_for_the_views_own_page_compares_as_before() {
+    let mut ctx = context(Some(2), vec![comparison(2, "desktop", "differs")], false);
+    ctx.args = CheckContext::args_asking(
+        &ctx.args,
+        Some("https://site.test/a"),
+        Some("https://site.test/a"),
+    );
+    let found = run(&ctx);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].rule, DIFFERS);
+}
