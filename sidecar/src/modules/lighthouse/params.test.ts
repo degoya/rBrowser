@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { ErrorCode, RpcError } from '../../rpc.ts';
-import { CATEGORIES, MAX_WAIT_MS, readJob, readReport, readStart, readWait } from './params.ts';
+import { inspect } from 'node:util';
+
+import { BASIC_AUTH_KEY, CATEGORIES, MAX_WAIT_MS, readJob, readReport, readStart, readWait } from './params.ts';
 
 const START = {
   url: 'http://localhost:5173/',
@@ -93,6 +95,82 @@ describe('readStart', () => {
     }
     expect(code(() => readStart({ ...START, label: 'x'.repeat(129) }))).toBe(ErrorCode.InvalidParams);
     expect(code(() => readStart(null))).toBe(ErrorCode.InvalidParams);
+  });
+});
+
+// RB-100-09: the credential the host hands over for the page's exact origin.
+describe('readStart with Basic auth', () => {
+  const PASSWORD = 'params-test-password-1';
+  const STAGING = { ...START, url: 'https://staging.example.test/shop/?a=1' };
+  const auth = (change: Record<string, unknown> = {}) => ({
+    ...STAGING,
+    [BASIC_AUTH_KEY]: { origin: 'https://staging.example.test:443', username: 'ada', password: PASSWORD, ...change },
+  });
+
+  it('reads the origin, the user and the password', () => {
+    const request = readStart(auth());
+    expect(request.basicAuth?.origin).toBe('https://staging.example.test');
+    expect(request.basicAuth?.username()).toBe('ada');
+    expect(request.basicAuth?.password()).toBe(PASSWORD);
+    expect(readStart({ ...START, [BASIC_AUTH_KEY]: { origin: 'http://localhost:5173', username: 'ada', password: PASSWORD } }).basicAuth?.origin).toBe(
+      'http://localhost:5173',
+    );
+  });
+
+  it('is absent without the key', () => {
+    expect(readStart(START)).not.toHaveProperty('basicAuth');
+  });
+
+  it("refuses an origin that is not the page's, or no origin at all", () => {
+    for (const origin of [
+      'https://other.example.test',
+      'https://staging.example.test:8443',
+      'http://staging.example.test',
+      'https://staging.example.test/shop/',
+      'https://staging.example.test/?x=1',
+      'https://ada:pw@staging.example.test',
+      'ftp://staging.example.test',
+      'not a url',
+      7,
+    ]) {
+      expect(code(() => readStart(auth({ origin })))).toBe(ErrorCode.InvalidParams);
+    }
+  });
+
+  it('holds the user and the password to their bounds', () => {
+    for (const change of [
+      { username: '' },
+      { username: 'a:b' },
+      { username: 'x'.repeat(257) },
+      { username: 'a\nb' },
+      { password: '' },
+      { password: 'x'.repeat(1025) },
+      { password: `${PASSWORD}\r\n` },
+      { password: 1234 },
+      { extra: 'x' },
+    ]) {
+      expect(code(() => readStart(auth(change)))).toBe(ErrorCode.InvalidParams);
+    }
+    expect(code(() => readStart({ ...STAGING, [BASIC_AUTH_KEY]: 'ada:pw' }))).toBe(ErrorCode.InvalidParams);
+  });
+
+  it('never repeats the password in an error', () => {
+    for (const change of [{ password: `${PASSWORD}\u0000` }, { origin: `https://${PASSWORD}.test` }, { username: `${PASSWORD}:` }]) {
+      try {
+        readStart(auth(change));
+        expect.unreachable();
+      } catch (error) {
+        expect((error as Error).message).not.toContain(PASSWORD);
+      }
+    }
+  });
+
+  it('never shows the user or the password when the request is printed', () => {
+    const request = readStart(auth());
+    for (const shown of [JSON.stringify(request), inspect(request, { depth: 10, showHidden: true }), String(request.basicAuth)]) {
+      expect(shown).not.toContain(PASSWORD);
+      expect(shown).not.toContain('ada');
+    }
   });
 });
 

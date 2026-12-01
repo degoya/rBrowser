@@ -58,6 +58,13 @@ fn name_of(view: &ViewInfo) -> String {
     }
 }
 
+/// The device pixel ratio Lighthouse emulates for a view of ratio `view`: held to 0.1 to 10, and
+/// 1 for none - a view whose breakpoint sets no ratio has 0 (RB-100-10).
+fn dpr_of(view: f32) -> f64 {
+    let dpr = f64::from(view);
+    if dpr > 0.0 { dpr.clamp(0.1, 10.0) } else { 1.0 }
+}
+
 /// The targets and the skipped breakpoints of `views`.
 #[must_use]
 pub fn targets(
@@ -101,7 +108,7 @@ pub fn targets(
             url: url.trim().to_owned(),
             width: view.width.clamp(1, MAX_SIZE),
             height: view.height.clamp(1, MAX_SIZE),
-            dpr: f64::from(view.dpr).clamp(0.1, 10.0),
+            dpr: dpr_of(view.dpr),
             mobile: extras
                 .mobile
                 .or(extras.touch)

@@ -154,3 +154,29 @@ fn file_names_are_safe() {
     assert_eq!(odd.file_name(), "view-1");
     assert_eq!(targets[0].file_name(), "mobile");
 }
+
+#[test]
+fn a_view_without_a_pixel_ratio_is_measured_at_one() {
+    // RB-100-10: a breakpoint without a pixel ratio of its own has dpr 0 in its view.
+    let mut views = views();
+    views[0].dpr = 0.0;
+    views[1].dpr = -1.0;
+    let (unset, _) = targets(&views, &Project::default(), &Selection::default());
+    assert!((unset[0].dpr - 1.0).abs() < f64::EPSILON, "0 is no ratio");
+    assert!(
+        (unset[1].dpr - 1.0).abs() < f64::EPSILON,
+        "nor is a negative one"
+    );
+    assert_eq!(
+        unset[0].settings("simulate", &[])["screenEmulation"]["deviceScaleFactor"],
+        1.0
+    );
+    views[0].dpr = 2.5;
+    views[1].dpr = 0.05;
+    let (set, _) = targets(&views, &Project::default(), &Selection::default());
+    assert!((set[0].dpr - 2.5).abs() < f64::EPSILON, "a set ratio stays");
+    assert!(
+        (set[1].dpr - 0.1).abs() < f64::EPSILON,
+        "a tiny one is held to 0.1"
+    );
+}

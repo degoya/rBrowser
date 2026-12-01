@@ -21,6 +21,9 @@ describe('the report history', () => {
   it('labels a run by its start time in UTC', () => {
     expect(runLabel('20261112-100000')).toBe('2026-11-12 10:00:00 UTC');
     expect(runLabel('odd')).toBe('odd');
+    // RB-100-10: a checks job's run names its view after the time.
+    expect(runLabel('20261112-100000-v5')).toBe('2026-11-12 10:00:00 UTC');
+    expect(runLabel('20261112-100000-x5')).toBe('20261112-100000-x5');
   });
 
   it('offers every breakpoint once, in the order the runs name them', () => {

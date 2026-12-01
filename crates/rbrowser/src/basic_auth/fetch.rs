@@ -12,6 +12,10 @@
 //! request of the origin it was made for ([`Authorization::value_for`]); a redirect is answered,
 //! never followed. The value never reaches a `Debug` output, and its token is registered with
 //! `rb_diag`, so no log line can show it.
+//!
+//! The Lighthouse browser of the sidecar takes the same credential by the same rules
+//! ([`OriginCredential`], RB-100-09): the host hands it over with `lighthouse.start`, and the
+//! browser answers a server's challenge of that exact origin only.
 
 use std::fmt;
 
@@ -82,6 +86,51 @@ impl fmt::Debug for Authorization {
         f.debug_struct("Authorization")
             .field("origin", &self.origin.to_string())
             .field("value", &"<masked>")
+            .finish()
+    }
+}
+
+/// The stored credential of an environment's exact origin, handed to the Lighthouse browser of
+/// the sidecar (RB-100-09, `plugins::services::sidecar_auth`), which answers a challenge of that
+/// origin only. A secret: its `Debug` names the origin only, and the password is registered with
+/// `rb_diag` before the value exists.
+#[derive(Clone, PartialEq, Eq)]
+pub struct OriginCredential {
+    origin: AuthOrigin,
+    credential: Credential,
+}
+
+impl OriginCredential {
+    /// `credential` for `origin`.
+    #[must_use]
+    pub fn new(origin: AuthOrigin, credential: Credential) -> Self {
+        rb_diag::register_secret(credential.password());
+        Self { origin, credential }
+    }
+
+    /// The origin the credential belongs to.
+    #[must_use]
+    pub fn origin(&self) -> &AuthOrigin {
+        &self.origin
+    }
+
+    /// `{origin, username, password}`, the origin as `scheme://host:port`: the parameter the
+    /// sidecar reads (`sidecar/src/modules/lighthouse/params.ts`).
+    #[must_use]
+    pub fn to_params(&self) -> serde_json::Value {
+        serde_json::json!({
+            "origin": self.origin.to_string(),
+            "username": self.credential.user(),
+            "password": self.credential.password(),
+        })
+    }
+}
+
+impl fmt::Debug for OriginCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OriginCredential")
+            .field("origin", &self.origin.to_string())
+            .field("credential", &"<masked>")
             .finish()
     }
 }

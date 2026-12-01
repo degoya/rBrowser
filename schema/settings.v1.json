@@ -746,7 +746,7 @@
             },
             "showCredit": {
               "type": "boolean",
-              "description": "The main window's title ends in the credit line \"made with Love by Alexander\nHerling/DEGOYA.digital\".",
+              "description": "The main window's title ends in the credit line \"made with ❤ by Alexander\nHerling / DEGOYA.digital\".",
               "default": true,
               "x-category": "general",
               "x-section": "appearance",

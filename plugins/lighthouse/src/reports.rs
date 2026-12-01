@@ -38,7 +38,7 @@ fn parse(args: &str) -> Result<Args, Failure> {
     if let Some(run) = &parsed.run
         && !is_run_id(run)
     {
-        return Err(bad_args("run: a run id, YYYYMMDD-HHMMSS"));
+        return Err(bad_args("run: a run id, YYYYMMDD-HHMMSS[-v<view>]"));
     }
     if let Some(breakpoint) = &parsed.breakpoint
         && (breakpoint.is_empty() || breakpoint.len() > 64)

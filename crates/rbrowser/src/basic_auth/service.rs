@@ -10,7 +10,7 @@ use rb_config::ProjectConfig;
 
 use super::attempts::Attempts;
 use super::decide::{Challenge, Eligible, Refusal, eligible, environment_origin, shown_origin};
-use super::fetch::{Authorization, fetch_target};
+use super::fetch::{Authorization, OriginCredential, fetch_target};
 use super::origin::{AuthOrigin, OriginError};
 use super::store::{Credential, CredentialStore, StoreError, platform_store, target_name};
 
@@ -117,6 +117,43 @@ impl BasicAuth {
         project: Option<&str>,
         config: &ProjectConfig,
     ) -> Option<Authorization> {
+        let (found, credential) = self.for_origin_of(url, project, config)?;
+        tracing::debug!(
+            environment = %found.environment,
+            origin = %found.origin,
+            "Basic auth: a host fetch carries the stored credential"
+        );
+        Some(Authorization::basic(found.origin, &credential))
+    }
+
+    /// The credential the Lighthouse browser of the sidecar answers a challenge of `url`'s origin
+    /// with (RB-100-09, `crate::plugins::services::sidecar_auth`): by the rules of
+    /// [`Self::for_fetch`] - the environment whose exact origin `url` has, the open project, a
+    /// stored credential, nobody asked. Logged at DEBUG with the environment and origin only.
+    #[must_use]
+    pub fn for_sidecar(
+        &self,
+        url: &str,
+        project: Option<&str>,
+        config: &ProjectConfig,
+    ) -> Option<OriginCredential> {
+        let (found, credential) = self.for_origin_of(url, project, config)?;
+        tracing::debug!(
+            environment = %found.environment,
+            origin = %found.origin,
+            "Basic auth: the Lighthouse browser carries the stored credential"
+        );
+        Some(OriginCredential::new(found.origin, credential))
+    }
+
+    /// The environment whose exact origin `url` has ([`fetch_target`]) and the credential stored
+    /// for it in `project`; its password registered with `rb_diag`.
+    fn for_origin_of(
+        &self,
+        url: &str,
+        project: Option<&str>,
+        config: &ProjectConfig,
+    ) -> Option<(Eligible, Credential)> {
         let found = fetch_target(url, config)?;
         let project = project?;
         let credential = self
@@ -126,12 +163,8 @@ impl BasicAuth {
                 tracing::warn!(%error, "the Basic auth credential could not be read");
             })
             .ok()??;
-        tracing::debug!(
-            environment = %found.environment,
-            origin = %found.origin,
-            "Basic auth: a host fetch carries the stored credential"
-        );
-        Some(Authorization::basic(found.origin, &credential))
+        rb_diag::register_secret(credential.password());
+        Some((found, credential))
     }
 
     /// Stores `credential` for the environment `id` of `config` in the project `project`;

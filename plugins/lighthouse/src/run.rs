@@ -5,19 +5,25 @@
 //! `<run>/<breakpoint>.html` and `.json` - Lighthouse's HTML report and JSON result -,
 //! `<run>/run.json`, the summary the answer is, and `latest.json`, the same summary with the
 //! scores of the run before it (`previous`), which the panel and `lighthouse_status` show. The
-//! run id is the start time in UTC, `YYYYMMDD-HHMMSS`. Older runs stay until the retention
-//! (`lighthouse.keepRuns`) or the history removes them through the host (`crate::reports`).
+//! run id is the start time in UTC, `YYYYMMDD-HHMMSS`; a checks job's run adds its view,
+//! `-v<view>` ([`check_run_id`], RB-100-10). Older runs stay until the retention
+//! (`lighthouse.keepRuns`, applied after each run of the command or the tool - a check answers
+//! findings and cannot ask the host to remove runs, so its runs go at the next of those) or the
+//! history removes them through the host (`crate::reports`).
 //!
-//! A breakpoint that fails (the page does not load, the report is too large) is listed under
-//! `failures` and the run goes on; a cancelled job ends the run with `cancelled: true`.
+//! Measuring and saving is `crate::measure`, the same for the command and the checks. A
+//! breakpoint that fails (the page does not load, the report is too large) is listed under
+//! `failures` and the run goes on; a cancelled job ends the run with `cancelled: true`. A check
+//! saves the same run and ends with the failure instead (a page Lighthouse could not load names
+//! its reason); the checks report its findings, so the check reports none itself.
 
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost};
-use serde_json::{Value, json};
+use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, ViewId};
+use serde_json::Value;
 
-use crate::plan::{self, Selection, Skipped, Target};
+use crate::measure::{self, Plan};
+use crate::plan::{self, Selection};
 use crate::project::Project;
-use crate::sidecar::{self, Ended, MAX_REPORT_BYTES};
-use crate::{PLUGIN_ID, error, lhr, settings};
+use crate::{PLUGIN_ID, error, settings};
 
 /// The version of `run.json`.
 pub const SUMMARY_VERSION: u32 = 1;
@@ -60,78 +66,21 @@ pub fn run_id(unix_seconds: u64) -> String {
     )
 }
 
+/// The id of a check run (RB-100-10): [`run_id`], and `-v<view>` after it for the one view a
+/// checks job measures - the checks run a job per view and several at once, so the views started
+/// in the same second keep runs of their own.
+#[must_use]
+pub fn check_run_id(unix_seconds: u64, view: Option<ViewId>) -> String {
+    match view {
+        Some(view) => format!("{}-v{view}", run_id(unix_seconds)),
+        None => run_id(unix_seconds),
+    }
+}
+
 /// The project-relative path of `name` in the plugin's out folder.
 #[must_use]
 pub fn out_path(name: &str) -> String {
     format!(".rbrowser/out/{PLUGIN_ID}/{name}")
-}
-
-fn skipped_json(skipped: &[Skipped]) -> Vec<Value> {
-    skipped
-        .iter()
-        .map(|skip| {
-            json!({ "breakpoint": skip.breakpoint, "view": skip.view, "engine": skip.engine,
-                "reason": skip.reason })
-        })
-        .collect()
-}
-
-/// Measures one target: its report and its LHR text.
-fn measure(
-    host: &mut dyn PluginHost,
-    target: &Target,
-    throttling: &str,
-    categories: &[String],
-) -> Result<Result<(lhr::Report, String, String), String>, Failure> {
-    let settings = target.settings(throttling, categories);
-    let job = sidecar::start(host, &target.url, &target.breakpoint, &settings)?;
-    let ended = sidecar::wait(host, &job, &target.breakpoint);
-    let outcome = match ended {
-        Ok(Ended::Done {
-            json_bytes,
-            html_bytes,
-            ..
-        }) if json_bytes > MAX_REPORT_BYTES || html_bytes > MAX_REPORT_BYTES => {
-            Ok(Err("too_large".to_owned()))
-        }
-        Ok(Ended::Done { .. }) => {
-            let json = sidecar::report(host, &job, "json");
-            let html = json.and_then(|json| Ok((json, sidecar::report(host, &job, "html")?)));
-            match html {
-                Ok((json, html)) => match lhr::parse(&json) {
-                    Ok(report) => Ok(Ok((report, json, html))),
-                    Err(reason) => Ok(Err(format!("unreadable result: {reason}"))),
-                },
-                Err(failure) => Err(failure),
-            }
-        }
-        Ok(Ended::Failed { message }) => Ok(Err(message)),
-        Ok(Ended::Cancelled) => Err(Failure::new(FailureKind::Cancelled)),
-        Err(failure) => Err(failure),
-    };
-    sidecar::release(host, &job);
-    outcome
-}
-
-/// The `previous` part of a summary: the run id and scores of the summary in `latest.json`.
-fn previous(host: &mut dyn PluginHost) -> Value {
-    let Ok(bytes) = host.project_read(&out_path(LATEST)) else {
-        return Value::Null;
-    };
-    let Ok(latest) = serde_json::from_slice::<Value>(&bytes) else {
-        return Value::Null;
-    };
-    let breakpoints: Vec<Value> = latest["breakpoints"]
-        .as_array()
-        .map_or(&[][..], Vec::as_slice)
-        .iter()
-        .map(|entry| json!({ "breakpoint": entry["breakpoint"], "scores": entry["scores"] }))
-        .collect();
-    json!({ "runId": latest["runId"], "breakpoints": breakpoints })
-}
-
-fn write(host: &mut dyn PluginHost, path: &str, bytes: &[u8]) -> Result<(), Failure> {
-    host.out_write(path, bytes)
 }
 
 /// Runs Lighthouse over the breakpoints `request` selects; answers the summary.
@@ -154,78 +103,41 @@ pub fn run(host: &mut dyn PluginHost, request: &Request) -> Result<Value, Failur
     let categories = plan::categories(request.categories.as_deref(), &project);
     let throttling = settings::throttling(host);
     let started_at = host.now_unix_seconds();
-    let id = run_id(started_at);
-    let previous = previous(host);
-    let total = u32::try_from(targets.len()).unwrap_or(u32::MAX);
-    let mut breakpoints = Vec::new();
-    let mut failures = Vec::new();
-    let mut findings: Vec<Finding> = Vec::new();
-    let mut version = String::new();
-    let mut cancelled = false;
-    for (done, target) in (1..).zip(&targets) {
-        match measure(host, target, throttling, &categories) {
-            Ok(Ok((report, json, html))) => {
-                let name = target.file_name();
-                let (json_path, html_path) =
-                    (format!("{id}/{name}.json"), format!("{id}/{name}.html"));
-                write(host, &json_path, json.as_bytes())?;
-                write(host, &html_path, html.as_bytes())?;
-                let found = lhr::findings(&report, target.view, &target.url, &|_| true);
-                version.clone_from(&report.lighthouse_version);
-                breakpoints.push(json!({
-                    "breakpoint": target.breakpoint, "view": target.view,
-                    "width": target.width, "height": target.height, "dpr": target.dpr,
-                    "formFactor": if target.mobile { "mobile" } else { "desktop" },
-                    "url": target.url, "finalUrl": report.final_url,
-                    "scores": report.scores, "metrics": report.metrics,
-                    "runtimeError": report.runtime_error,
-                    "report": out_path(&html_path), "json": out_path(&json_path),
-                    "findings": found.len(),
-                }));
-                findings.extend(found);
-            }
-            Ok(Err(reason)) => failures.push(
-                json!({ "breakpoint": target.breakpoint, "view": target.view, "reason": reason }),
-            ),
-            Err(failure) if failure.kind == FailureKind::Cancelled => {
-                cancelled = true;
-                break;
-            }
-            Err(failure) if breakpoints.is_empty() && failures.is_empty() => return Err(failure),
-            Err(failure) => failures.push(json!({
-                "breakpoint": target.breakpoint, "view": target.view,
-                "reason": failure.code().unwrap_or("failed"),
-            })),
-        }
-        host.report_progress(done, total);
-    }
-    let summary = json!({
-        "version": SUMMARY_VERSION, "runId": id, "startedAt": started_at,
-        "lighthouseVersion": version, "categories": categories, "throttling": throttling,
-        "url": request.url, "scope": request.scope, "breakpoints": breakpoints,
-        "skipped": skipped_json(&skipped),
-        "failures": failures, "cancelled": cancelled, "previous": previous,
-        "findings": findings.len(),
-    });
-    let text = serde_json::to_vec_pretty(&summary).unwrap_or_default();
-    write(host, &format!("{id}/run.json"), &text)?;
-    write(host, LATEST, &text)?;
+    let every = |_: &str| true;
+    let measured = measure::measure_all(
+        host,
+        &Plan {
+            id: run_id(started_at),
+            started_at,
+            targets: &targets,
+            skipped: &skipped,
+            categories: &categories,
+            throttling,
+            url: request.url.as_deref(),
+            scope: request.scope.as_ref(),
+            enabled: &every,
+            progress: true,
+            latest: true,
+        },
+    )?;
     if request.report
-        && !findings.is_empty()
-        && let Err(failure) = host.report_findings(&findings)
+        && !measured.findings.is_empty()
+        && let Err(failure) = host.report_findings(&measured.findings)
     {
         host.log("warn", &format!("findings not reported: {failure}"));
     }
-    Ok(summary)
+    Ok(measured.summary)
 }
 
 /// `check.run`: Lighthouse in the context's view (every breakpoint without one), its failed
-/// audits of the rules switched on as findings. Nothing is saved; a Firefox or WebKit view has
-/// no findings.
+/// audits of the rules switched on as findings. The measurement is saved as a run like the
+/// command's (RB-100-10, [`check_run_id`]); its findings are the checks' to report. A Firefox or
+/// WebKit view has no findings.
 ///
 /// # Errors
 ///
-/// No sidecar or browser, or the context's view's run failed.
+/// No sidecar or browser, the context's view's run failed, or Lighthouse could not load its
+/// page ([`measure::runtime_failure`]: `errors.page_not_loaded`, `errors.sign_in_required`).
 pub fn check(host: &mut dyn PluginHost, ctx: &CheckContext) -> Result<Vec<Finding>, Failure> {
     let project = Project::read(host);
     let views = host.views()?;
@@ -249,23 +161,40 @@ pub fn check(host: &mut dyn PluginHost, ctx: &CheckContext) -> Result<Vec<Findin
             &format!("{} skipped: {}", skip.breakpoint, skip.reason),
         );
     }
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
     let categories = plan::categories(None, &project);
     let throttling = settings::throttling(host);
+    let started_at = host.now_unix_seconds();
     let enabled = |rule: &str| ctx.rules.iter().any(|on| on == rule);
-    let mut findings = Vec::new();
-    for target in &targets {
-        match measure(host, target, throttling, &categories)? {
-            Ok((report, _, _)) => {
-                findings.extend(lhr::findings(&report, target.view, &target.url, &enabled))
-            }
-            Err(reason) => {
-                return Err(
-                    error(FailureKind::Other, "sidecar_failed").with_param("reason", reason)
-                );
-            }
+    let asked = ctx.asked_url();
+    let measured = measure::measure_all(
+        host,
+        &Plan {
+            id: check_run_id(started_at, ctx.view),
+            started_at,
+            targets: &targets,
+            skipped: &skipped,
+            categories: &categories,
+            throttling,
+            url: asked.as_deref(),
+            scope: None,
+            enabled: &enabled,
+            progress: false,
+            latest: false,
+        },
+    )?;
+    match measured.failure {
+        // Without a view the check measures every breakpoint: the pages that loaded keep their
+        // findings, the others are named in the log and in the saved run.
+        Some(failure) if measured.loaded > 0 && failure.kind != FailureKind::Cancelled => {
+            host.log("warn", &format!("a breakpoint was not measured: {failure}"));
+            Ok(measured.findings)
         }
+        Some(failure) => Err(failure),
+        None => Ok(measured.findings),
     }
-    Ok(findings)
 }
 
 #[cfg(test)]

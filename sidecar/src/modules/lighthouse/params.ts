@@ -2,6 +2,11 @@
 // `lighthouse` plugin through the `sidecar` capability - names the page and the emulation, never
 // a Lighthouse config of its own. A config could load audits and gatherers from any path, so only
 // the settings listed here reach Lighthouse, each held to its bounds; anything else is refused.
+// The one key a plugin cannot set is rBrowser's own `$basicAuth` (RB-100-09): the host removes
+// whatever a plugin put there and sets the credential it stores for the page's exact origin
+// (auth.ts answers with it); it never reaches Lighthouse's config.
+
+import { inspect } from 'node:util';
 
 import { ErrorCode, RpcError } from '../../rpc.ts';
 
@@ -61,11 +66,56 @@ export interface RunSettings {
   onlyCategories: Category[];
 }
 
+/** The key under which rBrowser hands over the Basic auth credential of the page's origin. */
+export const BASIC_AUTH_KEY = '$basicAuth';
+const MAX_ORIGIN = 2048;
+const MAX_USER = 256;
+const MAX_PASSWORD = 1024;
+
+/**
+ * A Basic auth credential for one origin (`scheme://host[:port]`, as `URL.origin` writes it). A
+ * secret: the user and the password are private fields, so neither `JSON.stringify`, `inspect`
+ * nor a template string shows them.
+ */
+export class BasicAuth {
+  readonly origin: string;
+  readonly #username: string;
+  readonly #password: string;
+
+  constructor(origin: string, username: string, password: string) {
+    this.origin = origin;
+    this.#username = username;
+    this.#password = password;
+  }
+
+  username(): string {
+    return this.#username;
+  }
+
+  password(): string {
+    return this.#password;
+  }
+
+  toJSON(): { origin: string } {
+    return { origin: this.origin };
+  }
+
+  toString(): string {
+    return `BasicAuth(${this.origin})`;
+  }
+
+  [inspect.custom](): string {
+    return this.toString();
+  }
+}
+
 export interface StartRequest {
   url: string;
   /** Shown in `lighthouse.status` (the breakpoint). */
   label: string;
   settings: RunSettings;
+  /** The credential of `url`'s origin, set by rBrowser only (RB-100-09). */
+  basicAuth?: BasicAuth;
 }
 
 function invalid(message: string): RpcError {
@@ -180,14 +230,48 @@ function readSettings(value: unknown): RunSettings {
   };
 }
 
-/** `lighthouse.start`: `{ url, settings, label? }`. */
+/**
+ * The credential under [`BASIC_AUTH_KEY`] for the page `url`: `{origin, username, password}`,
+ * the origin exactly `url`'s. No message repeats a value.
+ */
+function readBasicAuth(value: unknown, url: string): BasicAuth {
+  const name = BASIC_AUTH_KEY;
+  const a = object(value, name, ['origin', 'username', 'password']);
+  const raw = text(a.origin, `${name}.origin`, MAX_ORIGIN);
+  let origin: URL;
+  try {
+    origin = new URL(raw);
+  } catch {
+    throw invalid(`${name}.origin is not a URL`);
+  }
+  const bare = origin.pathname === '/' && origin.search === '' && origin.hash === '' && !raw.endsWith('/');
+  if (!bare || origin.username !== '' || origin.password !== '' || origin.origin !== new URL(url).origin) {
+    throw invalid(`${name}.origin must be the origin of url`);
+  }
+  const username = text(a.username, `${name}.username`, MAX_USER);
+  if (username === '' || username.includes(':')) {
+    throw invalid(`${name}.username must not be empty or hold a ':'`);
+  }
+  const password = text(a.password, `${name}.password`, MAX_PASSWORD);
+  if (password === '') {
+    throw invalid(`${name}.password must not be empty`);
+  }
+  return new BasicAuth(origin.origin, username, password);
+}
+
+/** `lighthouse.start`: `{ url, settings, label? }`, and rBrowser's `$basicAuth`. */
 export function readStart(params: unknown): StartRequest {
-  const p = object(params, 'params', ['url', 'settings', 'label', CALLER_KEY]);
-  return {
-    url: readUrl(p.url),
+  const p = object(params, 'params', ['url', 'settings', 'label', CALLER_KEY, BASIC_AUTH_KEY]);
+  const url = readUrl(p.url);
+  const request: StartRequest = {
+    url,
     label: p.label === undefined ? '' : text(p.label, 'label', MAX_LABEL),
     settings: readSettings(p.settings),
   };
+  if (p[BASIC_AUTH_KEY] !== undefined) {
+    request.basicAuth = readBasicAuth(p[BASIC_AUTH_KEY], url);
+  }
+  return request;
 }
 
 /** The `job` of `lighthouse.poll`, `.report` and `.release`. */

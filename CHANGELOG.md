@@ -7,6 +7,49 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-01
+
+The release of everything since 0.9.10: these changes, those of 0.9.11-pre.1 and 0.9.11-pre.2
+repeated here.
+
+### Changed
+
+- The credit line in the main window's title reads `made with ❤ by Alexander Herling / DEGOYA.digital`
+  (RB-094-19).
+
+### Fixed
+
+- Lighthouse measures a page behind Basic auth with the credential stored for its environment's
+  exact origin; other origins and proxies get none (RB-100-09).
+- Lighthouse in the checks saves every measurement as a run per view, so the Lighthouse bar under
+  the views shows it; a page Lighthouse cannot load is a checks failure with its reason; a
+  breakpoint without a pixel ratio is measured at 1, not 0.1 (RB-100-10).
+- A locally built Windows package could ship an older CEF runtime beside the new `rbrowser.dll`
+  and not start; the GitHub release of 0.9.10 was not affected (RB-100-08).
+
+## [0.9.11-pre.2] - 2026-12-01
+
+### Fixed
+
+- Lighthouse measures a page behind Basic auth with the credential stored for its environment's
+  exact origin; other origins and proxies get none, and the password reaches no report, log or
+  plugin (RB-100-09).
+- Lighthouse in the checks: every measurement is saved as a run per view (`<time>-v<view>`), so
+  the Lighthouse bar under the views and the history show it; a page Lighthouse cannot load is a
+  checks failure with its reason (a sign-in named as such) instead of 0 findings; a breakpoint
+  without a pixel ratio is measured at 1, not 0.1 (RB-100-10).
+
+## [0.9.11-pre.1] - 2026-12-01
+
+### Fixed
+
+- A Windows package built on a machine whose build output still held an older CEF runtime
+  shipped that runtime beside a `rbrowser.dll` for the new one, and the app did not start
+  (`Request for unsupported CEF API version 15800`): the package and `scripts/run-windows.sh`
+  now always take bootstrap, `libcef.dll`, the resources and the locales from the pinned CEF
+  distribution in the cache. The 0.9.10 release on GitHub, built on fresh runners, was not
+  affected; the internal 0.9.10 ZIP was (RB-100-08).
+
 ## [0.9.10] - 2026-11-30
 
 ### Changed

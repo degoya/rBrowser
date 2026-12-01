@@ -109,7 +109,7 @@ fn the_title_names_the_project() {
 #[test]
 fn the_title_shows_the_version_and_the_credit_by_their_settings() {
     let version = env!("CARGO_PKG_VERSION");
-    let credit = "made with Love by Alexander Herling/DEGOYA.digital";
+    let credit = "made with ❤ by Alexander Herling / DEGOYA.digital";
     assert_eq!(CREDIT, credit);
     let shop = Some(std::path::Path::new("/home/dev/shop"));
     let cases = [

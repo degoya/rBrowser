@@ -75,11 +75,12 @@ input = { type = "object" }
 
 # MCP `lighthouse_reports` (RB-091-02): the runs on disk (`list`), a report in rBrowser's report
 # window (`open`: the newest run and the active view's breakpoint unless named) and two runs of
-# one breakpoint side by side (`compare`: scores and metrics). Deleting is not offered here.
+# one breakpoint side by side (`compare`: scores and metrics). Deleting is not offered here. A
+# run id is the start in UTC, with `-v<view>` for a checks job's run (RB-100-10).
 [[tools]]
 name = "reports"
 description = "plugin.lighthouse.tools.reports"
-input = { type = "object", properties = { action = { type = "string", enum = ["list", "open", "compare"] }, run = { type = "string", pattern = "^[0-9]{8}-[0-9]{6}$" }, breakpoint = { type = "string", minLength = 1, maxLength = 64 }, runs = { type = "array", minItems = 2, maxItems = 2, items = { type = "string", pattern = "^[0-9]{8}-[0-9]{6}$" } } } }
+input = { type = "object", properties = { action = { type = "string", enum = ["list", "open", "compare"] }, run = { type = "string", pattern = "^[0-9]{8}-[0-9]{6}(-v[0-9]{1,10})?$" }, breakpoint = { type = "string", minLength = 1, maxLength = 64 }, runs = { type = "array", minItems = 2, maxItems = 2, items = { type = "string", pattern = "^[0-9]{8}-[0-9]{6}(-v[0-9]{1,10})?$" } } } }
 
 # plugin.lighthouse.run: the same run over every breakpoint, its findings into the findings panel.
 [[commands]]

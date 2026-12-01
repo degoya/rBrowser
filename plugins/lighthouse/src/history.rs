@@ -48,16 +48,31 @@ pub struct Run {
     pub breakpoints: Vec<Measured>,
 }
 
-/// Whether `name` is a run id, `YYYYMMDD-HHMMSS`.
+/// The most digits of the view id in a checks job's run id, `-v<view>` (a `u32`).
+const MAX_VIEW_DIGITS: usize = 10;
+
+/// Whether `name` is a run id: `YYYYMMDD-HHMMSS`, the start in UTC, and for a checks job's run
+/// `-v<view>` after it (RB-100-10, [`crate::run::check_run_id`]).
 #[must_use]
 pub fn is_run_id(name: &str) -> bool {
-    let bytes = name.as_bytes();
-    bytes.len() == 15
+    let (time, view) = match name.get(15..) {
+        Some("") | None => (name, None),
+        Some(rest) => (&name[..15], Some(rest)),
+    };
+    let bytes = time.as_bytes();
+    let time_ok = bytes.len() == 15
         && bytes[8] == b'-'
         && bytes
             .iter()
             .enumerate()
-            .all(|(at, byte)| at == 8 || byte.is_ascii_digit())
+            .all(|(at, byte)| at == 8 || byte.is_ascii_digit());
+    let view_ok = view.is_none_or(|rest| {
+        rest.strip_prefix("-v").is_some_and(|digits| {
+            (1..=MAX_VIEW_DIGITS).contains(&digits.len())
+                && digits.bytes().all(|byte| byte.is_ascii_digit())
+        })
+    });
+    time_ok && view_ok
 }
 
 /// `path` (project-relative, as `run.json` writes it) below the plugin's out folder, when it is
@@ -229,7 +244,7 @@ pub fn compare(
     if let Some(runs) = runs
         && (runs.len() != 2 || !runs.iter().all(|run| is_run_id(run)))
     {
-        return Err(bad_args("runs: two run ids, YYYYMMDD-HHMMSS"));
+        return Err(bad_args("runs: two run ids, YYYYMMDD-HHMMSS[-v<view>]"));
     }
     let all = list(host);
     let name = match breakpoint {

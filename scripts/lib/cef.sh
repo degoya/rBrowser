@@ -40,41 +40,40 @@ rb_cef_verify() {
     fi
 }
 
-# Assembles the app folder $2 from the build output $1 (target/<triple>/<profile>): bootstrap.exe
-# as rbrowser.exe, rbrowser.dll (and its PDB when there), the CEF runtime (*.dll, *.pak, *.dat,
-# *.bin, the SwiftShader ICD, locales\) and, when $3 holds a build of the shell, $3 as ui\.
-# The cef crate's build script copies the runtime into the build output, but only into the
-# profile its run was shared with: a release-test build after a clippy run (the CI's Windows
-# job) finds none there. The runtime then comes from the extracted distribution in the CEF cache
-# (rb_cef_windows_dir), the files the build script would have copied.
-# Files are copied only when newer, so a second run is quick.
+# Assembles the app folder $2 from the build output $1 (target/<triple>/<profile>): rbrowser.dll
+# (and its PDB when there) from the build output; bootstrap.exe as rbrowser.exe and the CEF runtime
+# (*.dll, *.pak, *.dat, *.bin, the SwiftShader ICD, locales\) from the extracted distribution of
+# the pinned CEF in the cache (rb_cef_windows_dir); and, when $3 holds a build of the shell, $3 as
+# ui\. Never the runtime in the build output: the cef crate's build script copies it there only
+# when the files are missing, so after a CEF update the build output keeps the old one (0.9.10's
+# local package shipped CEF 156.0.26 beside a rbrowser.dll for 158, which CEF refused).
+# A file is copied unless the folder's copy has its size and date (copies keep the date), so a
+# second run is quick and another CEF replaces the runtime even with older file dates.
 rb_stage_app() {
-    local build="$1" app="$2" ui="${3:-}" cef="$1" dist file name
-    dist="$(rb_cef_windows_dir "$(rb_cef_path)")"
-    if [[ ! -f "$build/bootstrap.exe" || ! -f "$build/libcef.dll" ]] \
-        && [[ -f "$dist/bootstrap.exe" && -f "$dist/libcef.dll" ]]; then
-        cef="$dist"
-    fi
+    local build="$1" app="$2" ui="${3:-}" cef file name
+    cef="$(rb_cef_windows_dir "$(rb_cef_path)")"
     if [[ ! -f "$build/rbrowser.dll" ]]; then
         echo "!! $build has no rbrowser.dll: build -p rbrowser for Windows first" >&2
         return 1
     fi
     for name in bootstrap.exe libcef.dll; do
         if [[ ! -f "$cef/$name" ]]; then
-            echo "!! $build has no $name (nor $dist): build -p rbrowser for Windows first" >&2
+            echo "!! $cef has no $name: build -p rbrowser for Windows with CEF_PATH=$(rb_cef_path) first" >&2
             return 1
         fi
     done
     mkdir -p "$app"
-    cp -u "$cef/bootstrap.exe" "$app/rbrowser.exe"
+    rb_copy_changed "$cef/bootstrap.exe" "$app/rbrowser.exe"
     for file in "$cef"/*.dll "$cef"/*.pak "$cef"/*.dat "$cef"/*.bin \
         "$cef/vk_swiftshader_icd.json" "$build/rbrowser.dll" "$build/rbrowser.pdb"; do
         [[ -f "$file" ]] || continue
-        cp -u "$file" "$app/"
+        rb_copy_changed "$file" "$app/${file##*/}"
     done
     if [[ -d "$cef/locales" ]]; then
         mkdir -p "$app/locales"
-        cp -ru "$cef/locales/." "$app/locales/"
+        for file in "$cef"/locales/*; do
+            [[ -f "$file" ]] && rb_copy_changed "$file" "$app/locales/${file##*/}"
+        done
     fi
     if [[ -n "$ui" && -f "$ui/index.html" ]]; then
         rm -rf "$app/ui"
@@ -82,6 +81,15 @@ rb_stage_app() {
     else
         rm -rf "$app/ui"
     fi
+}
+
+# Copies file $1 to $2 unless $2 has the same size and modification time; the copy keeps the date.
+rb_copy_changed() {
+    if [[ -f "$2" && ! "$1" -nt "$2" && ! "$1" -ot "$2" ]] \
+        && [[ "$(wc -c < "$1")" == "$(wc -c < "$2")" ]]; then
+        return 0
+    fi
+    cp --preserve=timestamps "$1" "$2"
 }
 
 # The Windows distribution the cef crate extracted into cache $1: <cache>/<version>/cef_windows_x86_64.

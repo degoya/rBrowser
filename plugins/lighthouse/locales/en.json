@@ -15,6 +15,8 @@
         "no_sidecar": "Lighthouse runs in the Node sidecar, which is not available ({reason}). Check Settings › Engines › Node runtime.",
         "no_targets": "There is no Chromium breakpoint with a web page to run Lighthouse in.",
         "sidecar_failed": "The Node sidecar could not run Lighthouse: {reason}",
+        "page_not_loaded": "Lighthouse could not load the page ({reason}), so it has no scores. The run is kept in the Lighthouse history.",
+        "sign_in_required": "The page asks for a sign-in ({reason}): Lighthouse could not load it, so it has no scores.",
         "timed_out": "Lighthouse took longer than {seconds} s for {breakpoint} and was stopped.",
         "no_reports": "There is no Lighthouse report yet. Run Lighthouse first.",
         "no_report": "Run {run} has no report for {breakpoint}.",
@@ -311,7 +313,7 @@
         "cancel": "Cancels the Lighthouse run going on and every queued breakpoint; answers how many were cancelled.",
         "run": "Runs Lighthouse for every Chromium breakpoint (or those named in breakpoints, or the views of target: \"visible\" for the views the grid shows, a view id, a breakpoint id or a list of view ids and breakpoint ids) with its own emulation, one after another, in a headless browser of its own - the views do not navigate. categories (performance, accessibility, best-practices, seo) overrides the project's checks.lighthouse.categories; url overrides each view's page, on a site the views show unless a person switched on plugins.lighthouseAnyUrl (else plugins.error.sidecar_url_denied). Answers the scores per breakpoint (0-100), the paths of the HTML and JSON reports under .rbrowser/out/lighthouse/, the number of failed audits, and the breakpoints skipped with the reason (Firefox and WebKit).",
         "status": "Answers the Lighthouse run going on (the breakpoint measured, how many wait) and the scores of the last run with the previous run's for comparison.",
-        "reports": "The Lighthouse runs on disk and their reports. action list (the default) answers every run, newest first, with its start time, breakpoints, scores and report paths below .rbrowser/out/lighthouse/; open shows a report in rBrowser's report window (run: YYYYMMDD-HHMMSS, else the newest; breakpoint, else the target view's or the active view's), only in a trusted project; compare answers two runs of one breakpoint (runs: two run ids, else the two newest) with the scores and the metrics FCP, LCP, TBT, CLS and Speed Index, each with its change. Deleting runs is not offered."
+        "reports": "The Lighthouse runs on disk and their reports. action list (the default) answers every run, newest first, with its start time, breakpoints, scores and report paths below .rbrowser/out/lighthouse/; open shows a report in rBrowser's report window (run: YYYYMMDD-HHMMSS, or YYYYMMDD-HHMMSS-v<view> for a run of the checks, else the newest; breakpoint, else the target view's or the active view's), only in a trusted project; compare answers two runs of one breakpoint (runs: two run ids, else the two newest) with the scores and the metrics FCP, LCP, TBT, CLS and Speed Index, each with its change. Deleting runs is not offered."
       }
     }
   }

@@ -17,7 +17,15 @@ fn three_runs() -> FakeHost {
 #[test]
 fn a_run_id_is_the_start_time() {
     assert!(is_run_id(NEW));
+    // RB-100-10: a checks job's run names its view.
+    assert!(is_run_id("20261112-100000-v5"));
+    assert!(is_run_id("20261112-100000-v4294967295"));
     for bad in [
+        "20261112-100000-v",
+        "20261112-100000-5",
+        "20261112-100000-x5",
+        "20261112-100000-v42949672950",
+        "20261112-100000-v5/",
         "",
         "latest.json",
         "20261112-10000",
@@ -176,4 +184,20 @@ fn row<'a>(rows: &'a Value, key: &str, name: &str) -> &'a Value {
     rows.as_array()
         .and_then(|rows| rows.iter().find(|row| row[key] == name))
         .unwrap_or_else(|| panic!("a row {name}"))
+}
+
+#[test]
+fn the_runs_of_a_checks_run_are_listed_beside_the_others() {
+    let mut host = three_runs()
+        .with_run("20261112-100000-v2", &[("desktop", 75)])
+        .with_run("20261112-100000-v1", &[("mobile", 60)]);
+    let ids: Vec<String> = list(&mut host).into_iter().map(|run| run.id).collect();
+    assert_eq!(
+        ids,
+        vec!["20261112-100000-v2", "20261112-100000-v1", NEW, MID, OLD]
+    );
+    let compared = compare(&mut host, Some("mobile"), None).expect("compares");
+    assert_eq!(compared["after"], "20261112-100000-v1");
+    assert_eq!(compared["before"], NEW);
+    assert_eq!(beyond(&mut host, 4), vec![OLD.to_owned()]);
 }

@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
 import { RpcError } from '../../rpc.ts';
+import type { CdpSession } from './auth.ts';
 import { LighthouseCode } from './jobs.ts';
-import { readStart } from './params.ts';
+import { BASIC_AUTH_KEY, readStart } from './params.ts';
 import { type Libraries, browserFinder, configOf, realRunner, systemBrowser } from './real.ts';
 
 const DESKTOP = {
@@ -24,6 +25,9 @@ function request(formFactor: 'mobile' | 'desktop', agent?: string) {
     },
   });
 }
+
+/** A page without a credential opens no CDP session of its own. */
+const unexpectedSession = (): Promise<CdpSession> => Promise.reject(new Error('no session without a credential'));
 
 describe('configOf', () => {
   it("extends Lighthouse's default config with the breakpoint's emulation", () => {
@@ -81,7 +85,7 @@ describe('realRunner', () => {
       launch: async (options) => {
         launched = options;
         return {
-          newPage: async () => ({ page: true }),
+          newPage: async () => ({ page: true, createCDPSession: unexpectedSession }),
           process: () => ({ pid: 7, exitCode: null, signalCode: null }),
           close: async () => {
             calls.push('close');
@@ -116,13 +120,83 @@ describe('realRunner', () => {
     ]);
   });
 
+  // RB-100-09.
+  it("answers the page origin's auth over a session of its own, kept out of Lighthouse's flags, config and the log", async () => {
+    const password = 'real-test-password-1';
+    const calls: string[] = [];
+    const lines: string[] = [];
+    const session: CdpSession = {
+      send: (method, params) => {
+        calls.push(`send ${method} ${method === 'Fetch.enable' ? JSON.stringify(params) : ''}`.trim());
+        // A session that hangs on the way out must not hold the browser's end (review of wave
+        // 100-w2): Fetch.disable never answers here.
+        return method === 'Fetch.disable' ? new Promise<unknown>(() => {}) : Promise.resolve({});
+      },
+      on: () => {},
+      off: () => {},
+      detach: async () => {
+        calls.push('detach');
+      },
+    };
+    const libraries: Libraries = {
+      desktop: DESKTOP,
+      launch: async () => ({
+        newPage: async () => ({
+          createCDPSession: async () => {
+            calls.push('session');
+            return session;
+          },
+        }),
+        process: () => null,
+        close: async () => {
+          calls.push('close');
+        },
+      }),
+      lighthouse: async (_url, flags, config) => {
+        calls.push('run');
+        expect(JSON.stringify({ flags, config })).not.toContain(password);
+        return { report: ['{}', '<html></html>'], lhr: {} };
+      },
+    };
+    const runner = realRunner({
+      findBrowser: () => ({ path: '/chrome', headless: true, source: 'installed' }),
+      load: async () => libraries,
+      killTree: async () => 0,
+      log: (line) => lines.push(line),
+      profiles: { root: tmpdir() },
+      dangling: { open: () => {} },
+    });
+    const start = readStart({
+      url: 'https://staging.example.test/shop/',
+      settings: {
+        formFactor: 'mobile',
+        screenEmulation: { width: 375, height: 800, deviceScaleFactor: 2, mobile: true },
+        throttlingMethod: 'simulate',
+      },
+      [BASIC_AUTH_KEY]: { origin: 'https://staging.example.test:443', username: 'ada', password },
+    });
+    await runner(start, new AbortController().signal);
+    expect(calls).toEqual([
+      'session',
+      'send Fetch.enable {"handleAuthRequests":true,"patterns":[{"urlPattern":"https://staging.example.test/*"}]}',
+      'run',
+      'send Fetch.disable',
+      'close',
+    ]);
+    expect(lines).toContain('lighthouse: Basic auth for https://staging.example.test: answered 0, declined 0');
+    for (const line of lines) {
+      expect(line).not.toContain(password);
+      expect(line).not.toContain('ada');
+    }
+  });
+
   it('closes the browser when the run is cancelled', async () => {
     const calls: string[] = [];
     const controller = new AbortController();
     const libraries: Libraries = {
       desktop: DESKTOP,
       launch: async () => ({
-        newPage: async () => ({}),
+        newPage: async () => ({ createCDPSession: unexpectedSession }),
         process: () => null,
         close: async () => {
           calls.push('close');

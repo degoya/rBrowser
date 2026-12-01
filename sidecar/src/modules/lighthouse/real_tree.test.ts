@@ -54,7 +54,7 @@ function machine(size = 6, hang = false) {
     const proc = { pid: main, exitCode: null as number | null, signalCode: null };
     procs.set(main, proc);
     return {
-      newPage: async () => ({}),
+      newPage: async () => ({ createCDPSession: () => Promise.reject(new Error('no session without a credential')) }),
       process: () => proc,
       close: () =>
         new Promise<void>((resolve) => {

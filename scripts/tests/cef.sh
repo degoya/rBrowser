@@ -56,13 +56,23 @@ expect_true "both macOS archives are pinned to the CEF build" \
 expect "the macOS archives are the Windows build's" "${RB_CEF_ARCHIVE%_windows64_minimal.tar.bz2}" \
     "${RB_CEF_ARCHIVE_MACOS_ARM64%_macosarm64_minimal.tar.bz2}"
 
-# The app folder.
+# The app folder: rbrowser.dll from the build output, the CEF runtime always from the pinned
+# distribution in the CEF cache - a build output can still hold the runtime of an older CEF that
+# an earlier cef crate copied there (0.9.10's local package shipped CEF 156 beside a DLL for 158).
 BUILD="$SCRATCH/build"
 mkdir -p "$BUILD/locales"
 for file in bootstrap.exe bootstrapc.exe rbrowser.dll rbrowser.dll.lib libcef.dll libcef.lib \
     chrome_elf.dll resources.pak icudtl.dat v8_context_snapshot.bin vk_swiftshader_icd.json \
     archive.json rbrowser-nosandbox.exe locales/en-US.pak; do
-    printf '%s' "$file" > "$BUILD/$file"
+    printf 'stale %s' "$file" > "$BUILD/$file"
+done
+printf 'rbrowser.dll' > "$BUILD/rbrowser.dll"
+export CEF_PATH="$SCRATCH/cef-cache"
+DIST="$(rb_cef_windows_dir "$CEF_PATH")"
+mkdir -p "$DIST/locales"
+for file in bootstrap.exe bootstrapc.exe libcef.dll libcef.lib chrome_elf.dll resources.pak \
+    icudtl.dat v8_context_snapshot.bin vk_swiftshader_icd.json archive.json locales/en-US.pak; do
+    printf 'dist %s' "$file" > "$DIST/$file"
 done
 UI="$SCRATCH/ui-dist"
 mkdir -p "$UI/assets"
@@ -71,9 +81,13 @@ printf 'export {}' > "$UI/assets/app.js"
 APP="$SCRATCH/app"
 run_status rb_stage_app "$BUILD" "$APP" "$UI"
 expect_status "the app folder is assembled" 0
-expect "rbrowser.exe is CEF's bootstrap" "bootstrap.exe" "$(cat "$APP/rbrowser.exe")"
-expect_true "the DLL and the runtime are beside it" \
-    '[[ -f $APP/rbrowser.dll && -f $APP/libcef.dll && -f $APP/resources.pak && -f $APP/icudtl.dat && -f $APP/v8_context_snapshot.bin && -f $APP/vk_swiftshader_icd.json && -f $APP/locales/en-US.pak ]]'
+expect "rbrowser.exe is the distribution's bootstrap" "dist bootstrap.exe" "$(cat "$APP/rbrowser.exe")"
+expect "libcef.dll is the distribution's, not the build output's" "dist libcef.dll" \
+    "$(cat "$APP/libcef.dll")"
+expect "the locales are the distribution's" "dist locales/en-US.pak" "$(cat "$APP/locales/en-US.pak")"
+expect "rbrowser.dll is the build's" "rbrowser.dll" "$(cat "$APP/rbrowser.dll")"
+expect_true "the runtime is beside it" \
+    '[[ -f $APP/chrome_elf.dll && -f $APP/resources.pak && -f $APP/icudtl.dat && -f $APP/v8_context_snapshot.bin && -f $APP/vk_swiftshader_icd.json ]]'
 expect_true "the shell is ui\\" '[[ -f $APP/ui/index.html && -f $APP/ui/assets/app.js ]]'
 expect_true "no build leftovers, no second executable" \
     '[[ ! -e $APP/bootstrap.exe && ! -e $APP/bootstrapc.exe && ! -e $APP/rbrowser-nosandbox.exe && ! -e $APP/libcef.lib && ! -e $APP/rbrowser.dll.lib && ! -e $APP/archive.json ]]'
@@ -83,19 +97,20 @@ run_status rb_stage_app "$BUILD" "$APP" "$UI"
 expect_status "a second run updates the folder" 0
 expect_true "without a shell build the folder has no ui\\" '[[ ! -e $APP/ui ]]'
 
-# A build output without the runtime (the build script's copy went to another profile): the
-# runtime comes from the extracted distribution in the CEF cache, rbrowser.dll from the build.
-DIST="$(rb_cef_windows_dir "$SCRATCH/cef-cache")"
-mkdir -p "$DIST/locales" "$SCRATCH/bare"
-for file in bootstrap.exe libcef.dll chrome_elf.dll resources.pak icudtl.dat locales/de.pak; do
-    printf 'dist %s' "$file" > "$DIST/$file"
-done
-printf 'rbrowser.dll' > "$SCRATCH/bare/rbrowser.dll"
-CEF_PATH="$SCRATCH/cef-cache" run_status rb_stage_app "$SCRATCH/bare" "$SCRATCH/app3"
-expect_status "a build without the runtime takes it from the CEF cache" 0
-expect "rbrowser.exe is the distribution's bootstrap" "dist bootstrap.exe" "$(cat "$SCRATCH/app3/rbrowser.exe")"
-expect_true "the DLL from the build, the runtime and locales from the distribution" \
-    '[[ $(cat $SCRATCH/app3/rbrowser.dll) == rbrowser.dll && -f $SCRATCH/app3/libcef.dll && -f $SCRATCH/app3/locales/de.pak ]]'
+# Another CEF in the cache replaces the app folder's runtime although its files are older than the
+# folder's copies (an archive keeps its files' dates).
+printf 'dist 158 libcef.dll' > "$DIST/libcef.dll"
+printf 'dist 158 en-US.pak' > "$DIST/locales/en-US.pak"
+touch -d '2020-01-01' "$DIST/libcef.dll" "$DIST/locales/en-US.pak"
+run_status rb_stage_app "$BUILD" "$APP" "$UI"
+expect_status "a run after a CEF change updates the folder" 0
+expect "the older-dated libcef.dll of the new CEF replaces the old one" "dist 158 libcef.dll" \
+    "$(cat "$APP/libcef.dll")"
+expect "and so do its locales" "dist 158 en-US.pak" "$(cat "$APP/locales/en-US.pak")"
+
+CEF_PATH="$SCRATCH/no-cache" run_status rb_stage_app "$BUILD" "$SCRATCH/app3"
+expect_status "without the extracted distribution the folder is not assembled" 1
+expect_output "the failure names the distribution" "$SCRATCH/no-cache/$RB_CEF_VERSION/cef_windows_x86_64"
 
 rm "$BUILD/rbrowser.dll"
 run_status rb_stage_app "$BUILD" "$SCRATCH/app2"

@@ -8,8 +8,9 @@
 //! starts a Lighthouse job (`lighthouse.start`), polls it until it ends and fetches the JSON
 //! result (LHR) and the HTML report in slices: the sidecar runs Lighthouse in a headless browser
 //! of its own (`sidecar/src/modules/lighthouse/`), so the views never navigate. `lhr` reads the
-//! scores and the failed audits; `run` saves the reports and a summary under
-//! `.rbrowser/out/lighthouse/<run>/` and answers the scores and the paths.
+//! scores and the failed audits; `measure` saves the reports and a summary under
+//! `.rbrowser/out/lighthouse/<run>/`, for the command `run` and for `check.run` alike
+//! (RB-100-10), and `run` answers the scores and the paths.
 //!
 //! **The history** (RB-091-02): `history` lists the runs on disk and compares two of one
 //! breakpoint; `reports` answers the tool `reports` and the commands `open_report` and
@@ -27,6 +28,7 @@ mod guest;
 
 pub mod history;
 pub mod lhr;
+pub mod measure;
 pub mod plan;
 pub mod project;
 pub mod reports;

@@ -33,9 +33,10 @@ export interface Comparison {
   metrics: (CompareRow & { metric: string; unit: string })[];
 }
 
-/** `YYYYMMDD-HHMMSS` as `YYYY-MM-DD HH:MM:SS UTC`; anything else as it is. */
+/** `YYYYMMDD-HHMMSS` - with `-v<view>` after it for a checks job's run (RB-100-10) - as
+ * `YYYY-MM-DD HH:MM:SS UTC`; anything else as it is. */
 export function runLabel(runId: string): string {
-  const parts = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(runId);
+  const parts = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-v\d{1,10})?$/.exec(runId);
   if (!parts) return runId;
   const [, year, month, day, hour, minute, second] = parts;
   return `${year}-${month}-${day} ${hour}:${minute}:${second} UTC`;

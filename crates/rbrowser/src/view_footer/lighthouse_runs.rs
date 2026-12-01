@@ -4,9 +4,10 @@
 //! folder walked from the project root with no link followed, a summary of at most
 //! [`MAX_SUMMARY_BYTES`], the newest [`MAX_RUNS`] runs.
 //!
-//! **When.** At the start, when `ui.viewFooter.lighthouse` or the workspace trust changes, and
+//! **When.** At the start, when `ui.viewFooter.lighthouse` or the workspace trust changes,
 //! after every answer of the Lighthouse plugin - a run, a deleted run, the retention -
-//! (`crate::report_view::take_noted`). A read costs two file times first ([`signature`]: the
+//! (`crate::report_view::take_noted`), and after a checks run with Lighthouse ([`after_checks`]:
+//! each checks job saves its view's measurement as a run, RB-100-10). A read costs two file times first ([`signature`]: the
 //! plugin folder's, which a new or deleted run folder changes, and `latest.json`'s, which every
 //! run writes); the runs are read again only when that mark changed. Off the calling thread,
 //! so reads may run at once and end in any order: a [`Gate`] lets only the newest started read
@@ -50,17 +51,29 @@ fn folder(root: &Path) -> PathBuf {
     root.join(".rbrowser").join("out").join(PLUGIN)
 }
 
-/// Whether `name` is a run id, `YYYYMMDD-HHMMSS`.
+/// Whether `name` is a run id, `YYYYMMDD-HHMMSS`, with `-v<view>` (at most ten digits) after it
+/// for a checks job's run (RB-100-10, `plugins/lighthouse/src/history.rs`).
 fn is_run_id(name: &str) -> bool {
-    let bytes = name.as_bytes();
-    bytes.len() == 15
-        && bytes.iter().enumerate().all(|(at, byte)| {
+    let (time, view) = name.split_at_checked(15).unwrap_or((name, ""));
+    let time_ok = time.len() == 15
+        && time.bytes().enumerate().all(|(at, byte)| {
             if at == 8 {
-                *byte == b'-'
+                byte == b'-'
             } else {
                 byte.is_ascii_digit()
             }
-        })
+        });
+    let view_ok = view.is_empty()
+        || view.strip_prefix("-v").is_some_and(|digits| {
+            (1..=10).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
+        });
+    time_ok && view_ok
+}
+
+/// Whether the check plugins `ran` include the Lighthouse plugin, which saves its measurements
+/// as runs (RB-100-10).
+fn ran_lighthouse(ran: &[String]) -> bool {
+    ran.iter().any(|plugin| plugin == PLUGIN)
 }
 
 /// The mark of the runs of the project at `root`; the default without the plugin's folder.
@@ -245,6 +258,14 @@ pub fn reload(core: &Core) {
             host.set_footer_lighthouse(read.runs);
         }
     });
+}
+
+/// A checks run of the plugins `ran` ended: with Lighthouse among them, its runs are new on disk
+/// and the bar reads them again (RB-100-10).
+pub fn after_checks(core: &Core, ran: &[String]) {
+    if ran_lighthouse(ran) {
+        reload(core);
+    }
 }
 
 /// The report of the run the Lighthouse bar of `view` shows, through the plugin's

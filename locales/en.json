@@ -4660,7 +4660,7 @@
         },
         "titleBar": {
           "showCredit": {
-            "description": "The main window's title ends in the credit line \"made with Love by Alexander Herling/DEGOYA.digital\". When off, the title ends with the product and its version.",
+            "description": "The main window's title ends in the credit line \"made with ❤ by Alexander Herling / DEGOYA.digital\". When off, the title ends with the product and its version.",
             "help": "Shows the credit line at the end of the main window's title, in the title bar and the taskbar. A change applies at once. The windows of Firefox and WebKit, the settings window and the engine comparison keep their own titles.",
             "label": "Credit in the title bar"
           },

@@ -1,6 +1,8 @@
 // A real Lighthouse run in a real headless browser against a page of a local server - opt-in
 // (`RB_LIGHTHOUSE_REAL=1 npm test`), so `npm test` stays hermetic and fast. It needs a browser
-// browser.ts finds (Playwright's headless shell, Chrome, Edge or CHROME_PATH).
+// browser.ts finds (Playwright's headless shell, Chrome, Edge or CHROME_PATH). The Basic auth run
+// (RB-100-09) measures a page behind Basic auth that loads an image of a second origin, also
+// behind Basic auth, which must never see the credential.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,7 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { realLighthouseDeps } from './index.ts';
-import { readStart } from './params.ts';
+import { BASIC_AUTH_KEY, readStart } from './params.ts';
 import { systemBrowser } from './real.ts';
 
 const PAGE = `<!doctype html><html><head><title>rBrowser Lighthouse fixture</title>
@@ -109,5 +111,72 @@ describe.skipIf(!enabled)('a real Lighthouse run', () => {
     }
     expect(descendants()).toBe(before);
     expect(profiles()).toBe(profilesBefore);
+  });
+});
+
+describe.skipIf(!enabled)('a real Lighthouse run behind Basic auth (RB-100-09)', () => {
+  const USER = 'ada';
+  const PASSWORD = 'real-run-password-1';
+  const expected = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
+  /** The Authorization headers the second origin received. */
+  const thirdParty: string[] = [];
+  let pageAnswered = 0;
+  let url = '';
+  let other = '';
+  const challenge = { 'www-authenticate': 'Basic realm="staging"', 'content-type': 'text/plain' };
+  const site = createServer((request, response) => {
+    if (request.headers.authorization !== expected) {
+      response.writeHead(401, challenge);
+      response.end('unauthorized');
+      return;
+    }
+    pageAnswered += 1;
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(PAGE.replace('<h1>', `<img src="${other}pixel.gif" width="1" height="1" alt=""><h1>`));
+  });
+  const cdn = createServer((request, response) => {
+    if (request.headers.authorization !== undefined) {
+      thirdParty.push(request.headers.authorization);
+    }
+    response.writeHead(401, challenge);
+    response.end('unauthorized');
+  });
+
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => cdn.listen(0, '127.0.0.1', resolve));
+    url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
+    // Another origin: the same address on another port.
+    other = `http://127.0.0.1:${(cdn.address() as AddressInfo).port}/`;
+  });
+
+  afterAll(() => {
+    site.close();
+    cdn.close();
+  });
+
+  it('measures the page signed in and sends nothing to the second origin', { timeout: 120_000 }, async () => {
+    const request = readStart({
+      url,
+      settings: {
+        formFactor: 'desktop',
+        screenEmulation: { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false },
+        throttlingMethod: 'simulate',
+        onlyCategories: ['accessibility', 'seo'],
+      },
+      [BASIC_AUTH_KEY]: { origin: url.slice(0, -1), username: USER, password: PASSWORD },
+    });
+    const output = await realLighthouseDeps().runner(request, new AbortController().signal);
+    const lhr = JSON.parse(output.json) as { runtimeError?: unknown; categories: Record<string, { score: number | null }> };
+    expect(lhr.runtimeError).toBeUndefined();
+    expect(output.finalUrl).toBe(url);
+    expect(lhr.categories.accessibility?.score).not.toBeNull();
+    expect(pageAnswered).toBeGreaterThan(0);
+    expect(thirdParty).toEqual([]);
+    // Neither the password nor the header's token reaches the reports.
+    for (const secret of [PASSWORD, expected.slice('Basic '.length)]) {
+      expect(output.json).not.toContain(secret);
+      expect(output.html).not.toContain(secret);
+    }
   });
 });

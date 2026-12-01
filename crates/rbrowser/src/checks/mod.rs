@@ -434,6 +434,8 @@ fn execute(core: &Core, job: Job) -> Result<RunOutcome, NoRuntime> {
         sink.finish(&outcome);
     }
     progress::remember_timings(&outcome);
+    // Lighthouse saves each view's measurement as a run: the bar reads them (RB-100-10).
+    crate::view_footer::lighthouse_runs::after_checks(core, &plugins);
     if let Some(failure) = not_written {
         tracing::warn!(%failure, "the check run was not written");
         core.notify(CoreToShell::Notification(Notification {

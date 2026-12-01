@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { listText, SCENARIOS, selectScenarios } from './scenarios.ts';
 import { isMediaNotice, messagesOf } from './scenarios/rb-099-29.ts';
 import { AUTH_RULE } from './scenarios/rb-099-30.ts';
+import { runMeasurements } from './scenarios/rb-100-10.ts';
 
 describe('the scenarios', () => {
   it('are the first jobs of RB-099-33, each id a job id once', () => {
     const ids = SCENARIOS.map((scenario) => scenario.id);
-    expect(ids).toEqual(['RB-099-25', 'RB-099-28', 'RB-099-29', 'RB-099-30', 'RB-099-31']);
+    expect(ids).toEqual(['RB-099-25', 'RB-099-28', 'RB-099-29', 'RB-099-30', 'RB-099-31', 'RB-100-09', 'RB-100-10']);
     for (const id of ids) expect(id).toMatch(/^RB-\d{3}-\d{2}$/);
   });
 
@@ -51,5 +52,21 @@ describe('the sign-in of RB-099-30', () => {
     for (const text of ['"status": 401', 'www-authenticate: Basic realm="x"', 'missing content-security-policy']) {
       expect(AUTH_RULE.test(text), text).toBe(false);
     }
+  });
+});
+
+describe('the Lighthouse check runs of RB-100-10', () => {
+  const answer = { isError: false, text: '', value: {} };
+  const scored = (runId: string) => ({ runId, breakpoints: [{ breakpoint: 'xl', scores: { performance: 0.9 } }] });
+
+  it('pass with one scored run per view, named after it', () => {
+    const check = { answer, views: [1, 2], added: [scored('20261201-150000-v1'), scored('20261201-150000-v2')], files: [] };
+    expect(runMeasurements(check).every((measurement) => measurement.ok)).toBe(true);
+  });
+
+  it('fail for a view without its run or with a command run in its place', () => {
+    const check = { answer, views: [1, 2], added: [scored('20261201-150000-v1'), scored('20261201-150000')], files: [] };
+    const failing = runMeasurements(check).filter((measurement) => !measurement.ok).map((measurement) => measurement.name);
+    expect(failing).toEqual(['view 2: run with scores']);
   });
 });

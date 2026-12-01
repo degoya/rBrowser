@@ -215,3 +215,40 @@ fn a_mark_is_kept_per_project_and_cleared_with_the_trust() {
     );
     assert!(gate.begin(Path::new("/a"), &mark(1)).is_some());
 }
+
+// RB-100-10: a checks job saves its view's measurement as a run of its own, `<time>-v<view>`.
+#[test]
+fn the_runs_of_a_checks_run_are_read_per_view() {
+    let root = tempfile::tempdir().expect("tempdir");
+    write_run(root.path(), "20261201-120300", "md");
+    write_run(root.path(), "20261201-120300-v2", "sm");
+    write_run(root.path(), "20261201-120300-v5", "lg");
+    // Not a run folder: no view after the `-v`, or a suffix of another kind.
+    write_run(root.path(), "20261201-120300-v", "xs");
+    write_run(root.path(), "20261201-120300-x2", "xs");
+    let runs = read(root.path()).runs;
+    let mut names: Vec<(&str, &str)> = runs
+        .iter()
+        .map(|run| (run.run.as_str(), run.breakpoint.as_str()))
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            ("20261201-120300", "md"),
+            ("20261201-120300-v2", "sm"),
+            ("20261201-120300-v5", "lg"),
+        ]
+    );
+    let newest = crate::view_footer::lighthouse::latest(&runs, "https://example.test/", "sm")
+        .expect("the view's run");
+    assert_eq!(newest.run, "20261201-120300-v2");
+}
+
+#[test]
+fn only_a_checks_run_with_lighthouse_reads_the_runs_again() {
+    let ran = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    assert!(ran_lighthouse(&ran(&["security-headers", "lighthouse"])));
+    assert!(!ran_lighthouse(&ran(&["security-headers"])));
+    assert!(!ran_lighthouse(&[]));
+}

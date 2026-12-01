@@ -8,7 +8,7 @@ use crate::control::Core;
 
 /// The credit line at the end of the main window's title (RB-094-19): the owner's, fixed text,
 /// never translated.
-pub const CREDIT: &str = "made with Love by Alexander Herling/DEGOYA.digital";
+pub const CREDIT: &str = "made with ❤ by Alexander Herling / DEGOYA.digital";
 
 /// Chromium's own sign-in prompt off, so every Basic auth challenge reaches the app's
 /// `GetAuthCredentials` (`cef_app/auth.rs`): with the prompt on, CEF hands a browser's challenge
@@ -56,7 +56,7 @@ pub fn browser_switches(
 
 /// The main window's title: the project's folder name, then the product, its version
 /// (`ui.titleBar.showVersion`, as About shows it) and the credit line
-/// (`ui.titleBar.showCredit`): `shop - rBrowser 0.9.4 - made with Love by ...`.
+/// (`ui.titleBar.showCredit`): `shop - rBrowser 0.9.4 - made with ❤ by ...`.
 pub fn window_title(project: Option<&std::path::Path>, bar: &TitleBarSettings) -> String {
     let name = project.and_then(|root| {
         let written = root.to_string_lossy().replace('/', "\\");

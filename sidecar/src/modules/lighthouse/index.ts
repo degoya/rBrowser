@@ -8,7 +8,8 @@
 // - `lighthouse.release {job}`, `lighthouse.cancel {}`, `lighthouse.status {}`.
 //
 // rBrowser adds `$caller` (the calling plugin's id) to every call; each caller reaches only its own
-// jobs (jobs.ts).
+// jobs (jobs.ts). To `lighthouse.start` it adds `$basicAuth`, the credential it stores for the
+// page's exact origin, when there is one (params.ts, auth.ts; RB-100-09): no answer repeats it.
 
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';

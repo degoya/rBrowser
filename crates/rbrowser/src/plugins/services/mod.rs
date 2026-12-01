@@ -17,7 +17,8 @@
 //!   the user settings - resolved once per change ([`settings`]);
 //! - `findings.report` as a findings run of the plugin's own (`crate::checks::reported`);
 //! - `sidecar` through the app's Node sidecar, only the methods the manifest lists, each call
-//!   naming its plugin ([`with_caller`]).
+//!   naming its plugin ([`with_caller`]); `lighthouse.start` carries the stored Basic auth
+//!   credential of its page's exact origin ([`sidecar_auth`], RB-100-09).
 //!
 //! A project plugin reaches none of them while the workspace is not trusted (review M2 of
 //! Charge 6): its calls are refused before they start (`super::runtime::may_run`), and a call
@@ -32,6 +33,7 @@ pub mod page;
 pub mod progress;
 pub mod resets;
 pub mod settings;
+pub mod sidecar_auth;
 pub mod widths;
 
 use std::collections::BTreeSet;
@@ -440,6 +442,8 @@ impl HostServices for AppServices {
         let params: Value = serde_json::from_str(params).map_err(|_| invalid())?;
         let params = with_caller(params, caller.plugin_id).ok_or_else(invalid)?;
         let sidecar = crate::sidecar::shared().ok_or_else(|| not_available("sidecar"))?;
+        // The stored Basic auth credential of the page's exact origin (RB-100-09).
+        let params = sidecar_auth::sign_within(self.core(), method, params, caller.timeout).await?;
         let call = sidecar.request(method, params);
         match tokio::time::timeout(caller.timeout, call).await {
             Ok(Ok(answer)) => Ok(answer.to_string()),

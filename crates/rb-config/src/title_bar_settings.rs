@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 pub struct TitleBarSettings {
     /// The main window's title shows rBrowser's version after its name, as About shows it.
     pub show_version: bool,
-    /// The main window's title ends in the credit line "made with Love by Alexander
-    /// Herling/DEGOYA.digital".
+    /// The main window's title ends in the credit line "made with ❤ by Alexander
+    /// Herling / DEGOYA.digital".
     pub show_credit: bool,
 }
 

@@ -98,6 +98,39 @@ describe('the lighthouse methods', () => {
     expect(await router.call('lighthouse.cancel', { $caller: 'lighthouse' }, ctx)).toEqual({ cancelled: 1 });
   });
 
+  // RB-100-09: the run gets the credential, no answer repeats it.
+  it('hands the run the credential and never answers with it', async () => {
+    const password = 'index-test-password-1';
+    let seen = '';
+    const router = setup(async (request) => {
+      seen = request.basicAuth?.password() ?? '';
+      return fake(request, new AbortController().signal);
+    });
+    const params = {
+      ...START,
+      $caller: 'lighthouse',
+      $basicAuth: { origin: 'http://localhost:5173', username: 'ada', password },
+    };
+    const started = await router.call('lighthouse.start', params, ctx);
+    const { job } = started as { job: string };
+    const answers = [
+      started,
+      await router.call('lighthouse.status', { $caller: 'lighthouse' }, ctx),
+      await router.call('lighthouse.poll', { job, waitMs: 1000, $caller: 'lighthouse' }, ctx),
+      await router.call('lighthouse.report', { job, format: 'json', $caller: 'lighthouse' }, ctx),
+      await router.call('lighthouse.report', { job, format: 'html', $caller: 'lighthouse' }, ctx),
+    ];
+    expect(seen).toBe(password);
+    for (const answer of answers) {
+      expect(JSON.stringify(answer)).not.toContain(password);
+    }
+    const refused = await router
+      .call('lighthouse.start', { ...params, $basicAuth: { ...params.$basicAuth, origin: 'https://evil.test' } }, ctx)
+      .catch((e: unknown) => e);
+    expect((refused as RpcError).code).toBe(ErrorCode.InvalidParams);
+    expect((refused as RpcError).message).not.toContain(password);
+  });
+
   it('refuses a caller that is no plugin id', async () => {
     const error = await setup()
       .call('lighthouse.status', { $caller: 'a b' }, ctx)

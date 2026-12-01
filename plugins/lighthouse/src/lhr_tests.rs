@@ -157,8 +157,30 @@ fn reads_a_run_that_could_not_measure_the_page() {
         report.runtime_error.as_deref(),
         Some("ERRORED_DOCUMENT_REQUEST")
     );
+    assert_eq!(
+        report.runtime_message.as_deref(),
+        Some("Lighthouse was unable to reliably load the page")
+    );
     assert_eq!(report.scores["performance"], None);
     assert!(report.failed.is_empty());
+}
+
+#[test]
+fn a_runtime_errors_message_names_the_net_error_or_the_status() {
+    let failed = "Lighthouse was unable to reliably load the page you requested. Make sure you \
+        are testing the correct URL. (Details: net::ERR_INVALID_AUTH_CREDENTIALS)";
+    assert_eq!(net_error(failed), Some("net::ERR_INVALID_AUTH_CREDENTIALS"));
+    assert_eq!(status_code(failed), None);
+    let errored =
+        "Lighthouse was unable to reliably load the page you requested. (Status code: 401)";
+    assert_eq!(status_code(errored), Some(401));
+    assert_eq!(net_error(errored), None);
+    assert_eq!(
+        net_error("net::ERR_NAME_NOT_RESOLVED, then more"),
+        Some("net::ERR_NAME_NOT_RESOLVED")
+    );
+    assert_eq!(net_error("net:: nothing"), None);
+    assert_eq!(status_code("(Status code: )"), None);
 }
 
 #[test]

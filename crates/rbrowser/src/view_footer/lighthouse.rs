@@ -91,7 +91,8 @@ pub struct Gauge {
 /// One breakpoint of one run on disk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Measured {
-    /// The run id, `YYYYMMDD-HHMMSS` in UTC: newer sorts later.
+    /// The run id, `YYYYMMDD-HHMMSS` in UTC (`-v<view>` after it for a checks job's run): newer
+    /// sorts later.
     pub run: String,
     /// When the run started, seconds after the Unix epoch.
     pub started_at: Option<u64>,

@@ -8,10 +8,14 @@
 // Lighthouse and puppeteer-core load on the first run only (a dynamic import the bundle leaves
 // alone), so the sidecar starts as fast as before; neither sends anything anywhere
 // (`enableErrorReporting: false`: Lighthouse's Sentry stays unloaded).
+// A page behind Basic auth is measured signed in when rBrowser hands over the credential of its
+// exact origin (RB-100-09): auth.ts answers that origin's challenges over a CDP session of the
+// page, opened before Lighthouse navigates and ended before the browser closes.
 
 import { statSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 
+import { type AuthHandle, type CdpSession, answerBasicAuth } from './auth.ts';
 import { type Browser, type BrowserDeps, describeSearch, maskPath, searchBrowser } from './browser.ts';
 import { type BrowserProcess, type EndDeps, endBrowser, makeProfile, removeProfile } from './end.ts';
 import { LighthouseCode, LighthouseError, type RunOutput, type Runner } from './jobs.ts';
@@ -23,8 +27,13 @@ export interface DesktopPreset {
   emulatedUserAgent: unknown;
 }
 
+/** The page Lighthouse measures (puppeteer's `Page`); a CDP session of its own answers auth. */
+export interface LaunchedPage {
+  createCDPSession(): Promise<CdpSession>;
+}
+
 interface LaunchedBrowser {
-  newPage(): Promise<unknown>;
+  newPage(): Promise<LaunchedPage>;
   close(): Promise<void>;
   /** The browser's main process (puppeteer's `Browser.process()`). */
   process(): BrowserProcess | null;
@@ -191,6 +200,7 @@ async function measure(
   let ending: Promise<void> | null = null;
   const close = () => (ending ??= endBrowser(launched, deps));
   let measuring = false;
+  let auth: AuthHandle | null = null;
   const onAbort = () => {
     if (measuring) {
       deps.dangling.open();
@@ -202,6 +212,9 @@ async function measure(
     // Cancelled while the browser started: no Lighthouse in it.
     signal.throwIfAborted();
     const page = await launched.newPage();
+    if (request.basicAuth !== undefined) {
+      auth = await answerBasicAuth(await page.createCDPSession(), request.basicAuth);
+    }
     const config = configOf(request.settings, libraries.desktop);
     const flags = { logLevel: 'error', enableErrorReporting: false };
     measuring = true;
@@ -220,6 +233,14 @@ async function measure(
     };
   } finally {
     signal.removeEventListener('abort', onAbort);
+    if (auth !== null) {
+      // The origin and the counts only: never the user or the password.
+      const { answered, declined } = auth.counts();
+      deps.log(`lighthouse: Basic auth for ${request.basicAuth?.origin ?? '?'}: answered ${answered}, declined ${declined}`);
+      // Not awaited: a hung session must not hold the browser's end (each CDP call may wait out
+      // puppeteer's protocol timeout); the browser's end ends the session in any case.
+      void auth.stop();
+    }
     await close();
   }
 }

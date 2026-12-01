@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed (RB-100-10): `check.run` saves its measurement as a run like the command `run` (reports,
+  `run.json`, `latest.json`), so the history, the comparison, the retention and the Lighthouse
+  bar under the views see the checks' measurements; a checks job's run id names its view
+  (`YYYYMMDD-HHMMSS-v<view>`), so views measured at once never share a folder (the `reports`
+  tool's `run` and `runs` take it). The findings stay the checks' to report. A page Lighthouse
+  could not load (`runtimeError`) ends the check with `errors.page_not_loaded` (Lighthouse's
+  code and the `net::` error or status) or `errors.sign_in_required` (`net::ERR_INVALID_AUTH_CREDENTIALS`
+  or 401) instead of 0 findings; the saved run keeps its `runtimeError`. A breakpoint without a
+  pixel ratio (the view's 0) is measured at 1, no longer at 0.1. Measuring and saving is one
+  module, `measure`, for the command and the checks.
 - Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
   `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
   other than its view's, still runs it.

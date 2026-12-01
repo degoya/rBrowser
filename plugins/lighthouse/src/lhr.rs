@@ -58,6 +58,9 @@ pub struct Report {
     pub final_url: String,
     /// Lighthouse's code when the page could not be measured (`ERRORED_DOCUMENT_REQUEST`).
     pub runtime_error: Option<String>,
+    /// Lighthouse's message with it, which names the `net::` error or the status
+    /// ([`net_error`], [`status_code`]).
+    pub runtime_message: Option<String>,
     pub form_factor: Option<String>,
     pub width: Option<u64>,
     /// Category id -> score 0 to 100, `None` when Lighthouse gave none.
@@ -184,12 +187,41 @@ pub fn parse(text_of_lhr: &str) -> Result<Report, String> {
         requested_url: text(&lhr["requestedUrl"]).unwrap_or_default(),
         final_url: text(&lhr["finalDisplayedUrl"]).unwrap_or_default(),
         runtime_error: text(&lhr["runtimeError"]["code"]),
+        runtime_message: cut(&lhr["runtimeError"]["message"]),
         form_factor: text(&settings["formFactor"]),
         width: settings["screenEmulation"]["width"].as_u64(),
         scores,
         metrics: crate::history::metrics_of_lhr(&lhr),
         failed,
     })
+}
+
+/// The `net::` error a runtime error's message names (`... (Details: net::ERR_CONNECTION_REFUSED)`).
+#[must_use]
+pub fn net_error(message: &str) -> Option<&str> {
+    const PREFIX: &str = "net::ERR_";
+    let start = message.find(PREFIX)?;
+    let rest = &message[start..];
+    let end = rest[PREFIX.len()..]
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .map_or(rest.len(), |at| PREFIX.len() + at);
+    if end > PREFIX.len() {
+        Some(&rest[..end])
+    } else {
+        None
+    }
+}
+
+/// The HTTP status a runtime error's message names (`... (Status code: 401)`).
+#[must_use]
+pub fn status_code(message: &str) -> Option<u16> {
+    const PREFIX: &str = "Status code: ";
+    let start = message.find(PREFIX)? + PREFIX.len();
+    let digits: String = message[start..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits.parse().ok()
 }
 
 /// The severity of a failed audit.

@@ -144,6 +144,24 @@ impl FakeHost {
         })
     }
 
+    /// A finished job whose LHR says Lighthouse could not load the page: `runtimeError` with
+    /// `code` and `message`, no scores (RB-100-10).
+    pub fn not_loaded(self, code: &str, message: &str) -> Self {
+        let mut lhr: Value =
+            serde_json::from_str(&fixture("lhr-mobile.json")).expect("the fixture is JSON");
+        lhr["runtimeError"] = json!({ "code": code, "message": message });
+        if let Some(categories) = lhr["categories"].as_object_mut() {
+            for category in categories.values_mut() {
+                category["score"] = Value::Null;
+            }
+        }
+        self.then(Outcome::Done {
+            polls: 1,
+            json: lhr.to_string(),
+            html: "<html>report</html>".to_owned(),
+        })
+    }
+
     /// The methods called, in order.
     pub fn methods(&self) -> Vec<&str> {
         self.calls
