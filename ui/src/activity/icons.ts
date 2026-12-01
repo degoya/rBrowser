@@ -35,7 +35,7 @@ export const ACTIVITY_ICONS = {
   /** Copy the presentation's one-time link. */
   activityCopyLink: 'i-lucide-copy',
   /** A new one-time link (`portal.present.new_link`). */
-  activityNewLink: 'i-lucide-link-2',
+  activityNewLink: 'i-lucide-link-horizontal',
   /** End the presentation (`portal.present.stop`). */
   activityEndPresent: 'i-lucide-square',
   /** Pseudo-class states forced on an element (RB-094-16). */

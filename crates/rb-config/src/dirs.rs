@@ -22,10 +22,11 @@ pub const PORTABLE_LOCAL_DIR: &str = "local";
 /// The local folder's name (`%LOCALAPPDATA%\rBrowser`, `$XDG_STATE_HOME/rBrowser`).
 pub const LOCAL_APP_DIR: &str = "rBrowser";
 
-/// The folder of the portable mode: the executable's folder when a file [`PORTABLE_MARKER`]
-/// sits in it, else `None` (RB-010-15).
+/// The folder of the portable mode: the program folder when a file [`PORTABLE_MARKER`] sits in
+/// it, else `None` (RB-010-15). The program is the installation's executable, also when
+/// rBrowser runs from the copy of an own CEF runtime (`rb_util::program`, RB-100-11).
 pub fn portable_root() -> Option<PathBuf> {
-    portable_root_for(std::env::current_exe().ok().as_deref())
+    portable_root_for(rb_util::program::exe().as_deref())
 }
 
 /// [`portable_root`] for the executable at `exe`: its folder when that holds a *file* named

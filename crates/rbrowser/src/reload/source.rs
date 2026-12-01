@@ -268,7 +268,7 @@ pub fn helper_spec(wsl: &WslPath, settings: &WslSettings) -> Result<HelperSpec, 
     let path_error = |error: rb_wsl::path::PathError| StartError::new(error.i18n_key(), &error);
     let distro = settings.distro().unwrap_or(&wsl.distro).to_owned();
     let translator = Translator::new(&distro).map_err(path_error)?;
-    let exe_dir = std::env::current_exe()
+    let exe_dir = rb_util::program::executable()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."));

@@ -1,8 +1,9 @@
 //! The last user settings keys - the shell's strips: the activity bar (RB-090-67), the view
 //! footer and the label strips, then the file name time and the title bar (RB-094-19), the
-//! Safari, Android and iOS engine keys, the portal's presentation over the internet (RB-096-05)
-//! and the framework DevTools - split from `user_keys.rs` (500-line rule); `USER_KEYS` lists
-//! them after the others, joined by [`concat`] at compile time.
+//! Safari, Android and iOS engine keys, the portal's presentation over the internet (RB-096-05),
+//! the framework DevTools and the own CEF runtime (RB-100-11) - split from `user_keys.rs`
+//! (500-line rule); `USER_KEYS` lists them after the others, joined by [`concat`] at compile
+//! time.
 
 use rb_settings::Category;
 
@@ -144,4 +145,7 @@ pub const SHELL_KEYS: &[KeyDef] = &[
         Category::Devtools,
         "framework-devtools",
     ),
+    // A person's own CEF runtime (RB-100-11): a folder whose DLLs run inside rBrowser - the
+    // person's word alone, never MCP's; in Chromium's section after the extensions.
+    protected("engines.chromium.ownRuntime", Category::Engines, "chromium"),
 ];

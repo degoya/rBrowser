@@ -184,6 +184,55 @@
       "stopped": "The CDP proxy stopped."
     }
   },
+  "cefruntime": {
+    "confirm": {
+      "failed": "Not confirmed: the folder or a file of its runtime changed since it was shown. Check them again.",
+      "path": "Folder",
+      "sha256": "SHA-256 of the CEF library",
+      "text": "rBrowser will copy every file of this folder's runtime into its local folder and load it into its own processes at the next start. Confirm only a build you made yourself or trust; you are responsible for the licences of your build. Any changed file of the runtime asks again.",
+      "title": "Use your own CEF runtime?",
+      "use": "Use this runtime"
+    },
+    "confirmed": "Confirmed (SHA-256 {sha256}…). Applies at the next start.",
+    "load_failed": "The state of the own CEF runtime could not be read. Close and open the settings again; the log names the reason.",
+    "notice": {
+      "architecture": "Your own CEF runtime did not start: the framework in {path} is built for {found}, this Mac needs {arch}. rBrowser runs with its bundled CEF {expected}.",
+      "copy_failed": "Your own CEF runtime did not start: its copy could not be made ({error}). rBrowser runs with its bundled CEF {expected}.",
+      "in_use": "Your own CEF runtime did not start: its copy has to be renewed, and another rBrowser window runs from it. Close every rBrowser window and start again. rBrowser runs with its bundled CEF {expected}.",
+      "loop": "Your own CEF runtime did not start: this rBrowser was itself started by a switch to a copy, and never switches twice. rBrowser runs with its bundled CEF {expected}.",
+      "missing": "Your own CEF runtime did not start: {path} lacks {file}. rBrowser runs with its bundled CEF {expected}.",
+      "no_version": "Your own CEF runtime did not start: include/cef_version.h of {path} gives no CEF version. rBrowser runs with its bundled CEF {expected}.",
+      "not_a_folder": "Your own CEF runtime did not start: {path} is no folder. rBrowser runs with its bundled CEF {expected}.",
+      "start_failed": "Your own CEF runtime did not start: its copy did not run ({error}). rBrowser runs with its bundled CEF {expected}.",
+      "stray": "This rBrowser runs from a copy folder without its marker, so it makes and starts no copy. Start rBrowser from its installation.",
+      "unavailable": "Your own CEF runtime did not start: this program cannot run one (on Windows only rbrowser.exe can, not rbrowser-nosandbox.exe). rBrowser runs with its bundled CEF {expected}.",
+      "unconfirmed": "Your own CEF runtime at {path} is not confirmed, or a file of its runtime changed: confirm it in the settings under Own CEF runtime. rBrowser runs with its bundled CEF {expected}.",
+      "unreadable": "Your own CEF runtime did not start: its CEF library cannot be read ({error}). rBrowser runs with its bundled CEF {expected}.",
+      "version": "Your own CEF runtime did not start: {path} is CEF {found}, this rBrowser needs CEF {expected}. Build the new version after an update. rBrowser runs with its bundled CEF.",
+      "writable": "Your own CEF runtime did not start: another user can change {folder}, a folder of the build. Build where only you can write, below your home folder. rBrowser runs with its bundled CEF {expected}."
+    },
+    "problem": {
+      "architecture": "The framework in {path} is built for {found}; this Mac needs {arch}.",
+      "copy_failed": "The copy of {path} could not be made: {error}",
+      "in_use": "The copy of {path} has to be renewed, and another rBrowser window runs from it. Close every rBrowser window and start again.",
+      "loop": "This rBrowser was started by a switch to a copy and does not switch again; the next start does.",
+      "missing": "{path} lacks {file}, which the runtime needs.",
+      "no_version": "{path} has no include/cef_version.h naming a CEF version; point the setting at the root of a CEF binary distribution.",
+      "not_a_folder": "{path} is no folder.",
+      "start_failed": "The copy of {path} did not start: {error}",
+      "stray": "This rBrowser runs from a copy folder without its marker. Start rBrowser from its installation.",
+      "unavailable": "This program cannot run an own CEF runtime (on Windows only rbrowser.exe can, not rbrowser-nosandbox.exe).",
+      "unconfirmed": "{path} is not confirmed yet, or a file of its runtime changed since: confirm it here.",
+      "unreadable": "The CEF library in {path} cannot be read: {error}",
+      "version": "{path} is CEF {found}, but this rBrowser needs exactly CEF {expected}. Build that version.",
+      "writable": "Another user can change {folder}, a folder of the build: its libraries could be replaced. Build where only you can write, below your home folder."
+    },
+    "running": {
+      "bundled": "Running: the bundled CEF {version}.",
+      "own": "Running: your own CEF runtime from {path}."
+    },
+    "unsupported": "An own CEF runtime runs on Windows x64 (from rbrowser.exe), macOS and Linux x64 only; this program always runs the bundled one."
+  },
   "cells": {
     "address": {
       "edit": "edit the address",
@@ -2646,6 +2695,7 @@
       "copy_link": "Copy address",
       "copy_version": "Copy version info",
       "dir": {
+        "cefRuntime": "Own CEF runtime",
         "data": "Settings and trust",
         "local": "Browser profile",
         "logs": "Logs"
@@ -3415,6 +3465,11 @@
               "help": "Folders of Manifest V3 extensions (the folder with manifest.json), loaded where they are. Example: C:\\dev\\vue-devtools\\build. Only add extensions you trust: they run in every page of every Chromium view. Applies at the next start.",
               "label": "Unpacked extensions"
             }
+          },
+          "ownRuntime": {
+            "description": "Windows x64, macOS and Linux x64: the folder of your own build of exactly the CEF version this rBrowser ships (a CEF binary distribution, for example built with H.264 and AAC). Empty runs the bundled runtime. You confirm the folder and the SHA-256 of its CEF library here before its first start; the confirmation covers every file of its runtime. The change takes effect at the next start.",
+            "help": "rBrowser ships and downloads no CEF with proprietary codecs. Build the pinned CEF version yourself (see the handbook page Own CEF runtime) and pick the root of its binary distribution, the folder with include/cef_version.h. rBrowser checks the version, the files and, on macOS, the architecture, asks you to confirm the folder and the SHA-256 of its CEF library, then copies exactly the runtime's files into its local folder, checks the copy against what you confirmed and starts from it. Another version, a missing file or any changed file starts the bundled runtime, and a notice says why. Never set by a project or over MCP. Applies at the next start.",
+            "label": "Own CEF runtime"
           },
           "sandbox": {
             "description": "Run the Chromium processes in the sandbox. Switch it off only when the sandbox fails on this machine. The change takes effect at the next start; while the sandbox is off, the log notes it at every start.",

@@ -2188,6 +2188,19 @@
                 }
               },
               "description": "Chrome extensions from unpacked folders (RB-080-06)."
+            },
+            "ownRuntime": {
+              "type": "string",
+              "description": "Windows x64 only (RB-100-11): the folder of your own build of exactly the CEF version\nthis rBrowser ships - a CEF binary distribution with `Release/`, `Resources/` and\n`include/cef_version.h`, for example one built with H.264 and AAC. Empty runs the bundled\nruntime. Before its first start you confirm the folder and the SHA-256 of its\n`libcef.dll` here; a folder of another version, with a file missing or with a changed\n`libcef.dll` starts the bundled runtime and a notice says why. Applies at the next start.\nNever set by a project or over MCP: the DLL runs inside rBrowser.",
+              "x-category": "engines",
+              "x-section": "chromium",
+              "x-order": 7,
+              "x-scope": [
+                "user"
+              ],
+              "x-protected": true,
+              "x-restart": true,
+              "x-input": "folder"
             }
           },
           "description": "Chromium, the engine of the grid (RB-010-04).",

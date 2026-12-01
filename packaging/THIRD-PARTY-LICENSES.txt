@@ -290,7 +290,7 @@ Rust crates
   servo_arc 0.5.0 (MIT OR Apache-2.0): [5], [4]
   sha1 0.11.0 (MIT OR Apache-2.0): [5], [186]
   sha2 0.10.9 (MIT OR Apache-2.0): [5], [187]
-  sha2 0.11.2 (MIT OR Apache-2.0): [5], [186]
+  sha2 0.11.3 (MIT OR Apache-2.0): [5], [186]
   sharded-slab 0.1.7 (MIT): [121]
   signal-hook-registry 1.4.8 (MIT OR Apache-2.0): [5], [188]
   signature 3.0.0 (Apache-2.0 OR MIT): [5], [70]
@@ -376,10 +376,7 @@ Rust crates
   whatlang 0.18.0 (MIT): [227] - ships no licence file; the standard text
   winapi-util 0.1.11 (Unlicense OR MIT): [7], [181], [9]
   windows-link 0.2.1 (MIT OR Apache-2.0): [228], [229]
-  windows-sys 0.52.0 (MIT OR Apache-2.0): [228], [229]
   windows-sys 0.61.2 (MIT OR Apache-2.0): [228], [229]
-  windows-targets 0.52.6 (MIT OR Apache-2.0): [228], [229]
-  windows_x86_64_msvc 0.52.6 (MIT OR Apache-2.0): [228], [229]
   winnow 1.0.5 (MIT): [4]
   wit-bindgen 0.63.0 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): [5], [48], [4]
   write16 1.0.0 (Apache-2.0 OR MIT): [224], [5], [75]
@@ -1254,7 +1251,7 @@ Used by: aes 0.8.4, arbitrary 1.5.0, arrayvec 0.7.9, async-channel 2.5.0,
   regex-automata 0.4.19, regex-syntax 0.8.12, roxmltree 0.21.2, rustix 1.1.6,
   rustls 0.23.46, scopeguard 1.2.0, security-framework 3.7.0,
   security-framework-sys 2.17.0, servo_arc 0.5.0, sha1 0.11.0, sha2 0.10.9,
-  sha2 0.11.2, signal-hook-registry 1.4.8, signature 3.0.0, siphasher 1.0.4,
+  sha2 0.11.3, signal-hook-registry 1.4.8, signature 3.0.0, siphasher 1.0.4,
   smallvec 1.16.6, socket2 0.6.5, spki 0.8.1, sse-stream 0.2.6,
   stable_deref_trait 1.2.1, static_assertions 1.1.0, string_cache 0.11.0,
   symlink 0.1.0, tendril 0.5.1, thread_local 1.1.10, tinyvec 1.13.3,
@@ -12153,7 +12150,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
 [186] LICENSE-MIT of sha1 0.11.0
-Used by: sha1 0.11.0, sha2 0.11.2
+Used by: sha1 0.11.0, sha2 0.11.3
 -------------------------------------------------------------------------------
 
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -13548,8 +13545,7 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 [228] license-apache-2.0 of windows-link 0.2.1
-Used by: windows-link 0.2.1, windows-sys 0.52.0, windows-sys 0.61.2,
-  windows-targets 0.52.6, windows_x86_64_msvc 0.52.6
+Used by: windows-link 0.2.1, windows-sys 0.61.2
 -------------------------------------------------------------------------------
 
                                  Apache License
@@ -13756,8 +13752,7 @@ Used by: windows-link 0.2.1, windows-sys 0.52.0, windows-sys 0.61.2,
 
 -------------------------------------------------------------------------------
 [229] license-mit of windows-link 0.2.1
-Used by: windows-link 0.2.1, windows-sys 0.52.0, windows-sys 0.61.2,
-  windows-targets 0.52.6, windows_x86_64_msvc 0.52.6, @types/estree 1.0.10,
+Used by: windows-link 0.2.1, windows-sys 0.61.2, @types/estree 1.0.10,
   @types/node 26.6.11, @types/web-bluetooth 0.0.20, @types/web-bluetooth 0.0.21
 -------------------------------------------------------------------------------
 

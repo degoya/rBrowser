@@ -314,3 +314,28 @@ fn the_log_rotation_applies_at_once() {
         assert!(logs[key].get(X_RESTART).is_none(), "{key}");
     }
 }
+
+/// RB-100-11: a person's own CEF runtime is their word alone - user scope, never MCP
+/// (`x-protected`), chosen before CEF starts (`x-restart`), a folder picked with Browse.
+#[test]
+fn the_own_cef_runtime_is_the_persons_folder_for_the_next_start() {
+    let mut user = json!({ "properties": {
+        "engines": { "properties": { "chromium": { "properties": {
+            "sandbox": {}, "ownRuntime": { "type": "string" }
+        } } } }
+    } });
+    let _ = annotate(&mut user, SchemaKind::User, &mut OrderCounters::new());
+    let own = &user["properties"]["engines"]["properties"]["chromium"]["properties"]["ownRuntime"];
+    assert_eq!(own[X_PROTECTED], true);
+    assert_eq!(own[X_RESTART], true);
+    assert_eq!(own[X_SCOPE], json!(["user"]));
+    assert_eq!(own[X_CATEGORY], "engines");
+    assert_eq!(own[X_SECTION], "chromium");
+    assert_eq!(own[X_INPUT], "folder");
+    assert!(
+        !PROJECT_KEYS
+            .iter()
+            .any(|def| def.key == "engines.chromium.ownRuntime"),
+        "never a project key"
+    );
+}

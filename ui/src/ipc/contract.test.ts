@@ -86,6 +86,8 @@ const SHELL_TYPES: Record<ShellToCore['type'], true> = {
   getBasicAuthStatus: true, // RB-094-29
   sitemapStart: true, // RB-099-09
   authPromptReply: true, // RB-099-04
+  getCefRuntime: true, // RB-100-11
+  confirmCefRuntime: true, // RB-100-11
 };
 const CORE_TYPES: Record<CoreToShell['type'], true> = {
   ack: true,
@@ -137,6 +139,7 @@ const CORE_TYPES: Record<CoreToShell['type'], true> = {
   sitemapDiscovery: true, // RB-099-09
   authPrompt: true, // RB-099-04
   authPromptClosed: true,
+  cefRuntime: true, // RB-100-11
 };
 
 describe('the IPC contract fixtures', () => {

@@ -422,3 +422,31 @@ fn an_update_key_is_refused_while_self_update_is_not_built() {
         .is_ok()
     );
 }
+
+/// RB-100-11: an own CEF runtime's folder is code inside rBrowser - `settings_set` over MCP is
+/// refused in every scope, and no project may set it; the person sets it in the window.
+#[test]
+fn the_own_cef_runtime_is_refused_for_mcp_and_for_a_project() {
+    let registry = registry();
+    let docs = documents(project_file(), None);
+    let key = crate::cef_runtime::SETTING_KEY;
+    for scope in [Scope::User, Scope::Project, Scope::Local] {
+        let issues = plan(&registry, &docs, key, &json!("C:/cef"), scope, Caller::Mcp)
+            .expect_err("refused for MCP");
+        assert_eq!(reasons(&issues), [("", reason::PROTECTED)], "{scope:?}");
+    }
+    for scope in [Scope::Project, Scope::Local] {
+        plan(
+            &registry,
+            &docs,
+            key,
+            &json!("C:/cef"),
+            scope,
+            Caller::Shell,
+        )
+        .expect_err("never a project's");
+    }
+    let def = registry.get(key).expect("known");
+    assert!(def.protected_from_mcp);
+    assert_eq!(def.scope_allowed, [Scope::User]);
+}

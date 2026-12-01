@@ -136,8 +136,17 @@ impl ConfiguredLauncher {
     /// beside `rbrowser.exe`, or in `Contents/Resources` of the macOS app bundle (RB-097-01,
     /// [`package_dir`]); the browsers under [`local_base`].
     pub fn beside_executable(settings: SidecarSettings) -> io::Result<Self> {
+        Self::beside(std::env::current_exe()?, settings)
+    }
+
+    /// [`Self::beside_executable`] for the program `exe` (the installation's, also when the app
+    /// runs from the copy of an own CEF runtime, RB-100-11).
+    ///
+    /// # Errors
+    ///
+    /// `exe` has no folder.
+    pub fn beside(mut exe: PathBuf, settings: SidecarSettings) -> io::Result<Self> {
         let layout = Layout::current();
-        let mut exe = std::env::current_exe()?;
         // A link to the bundle's executable (a shell's `rbrowser` on PATH) still finds the bundle.
         if layout == Layout::AppBundle {
             exe = std::fs::canonicalize(&exe).unwrap_or(exe);

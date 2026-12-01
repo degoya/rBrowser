@@ -11,6 +11,7 @@
 //! - [`mask`]: the secrets of URLs and headers masked, one list of names (RB-080-37).
 //! - [`win_name`]: a path segment as Windows reads it, an 8.3 short name.
 //! - [`perf`]: timing counters with percentiles, kept in release builds (RB-090-32).
+//! - [`program`]: the installed program's executable and folder, also from a copy (RB-100-11).
 
 #![warn(unreachable_pub)]
 
@@ -20,6 +21,7 @@ pub mod json_pointer;
 mod lock;
 pub mod mask;
 pub mod perf;
+pub mod program;
 pub mod text;
 pub mod url;
 pub mod win_name;

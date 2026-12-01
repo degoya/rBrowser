@@ -41,6 +41,7 @@ const DIR_KEYS: Record<string, string> = {
   data: 'settings.about.dir.data',
   local: 'settings.about.dir.local',
   logs: 'settings.about.dir.logs',
+  cefRuntime: 'settings.about.dir.cefRuntime', // RB-100-11
 };
 const folders = computed(() =>
   Object.entries(props.info.dirs ?? {}).map(([name, path]) => ({ key: DIR_KEYS[name] ?? name, path })),

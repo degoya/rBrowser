@@ -48,7 +48,7 @@ pub(super) enum Origin {
 pub(super) fn install_kind() -> InstallKind {
     static KIND: OnceLock<InstallKind> = OnceLock::new();
     *KIND.get_or_init(|| {
-        let Some(folder) = std::env::current_exe()
+        let Some(folder) = rb_util::program::executable()
             .ok()
             .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
         else {
@@ -197,7 +197,7 @@ pub(super) fn start_download(core: &Arc<Core>, offer: &Offer, install: bool) {
 
 fn running() -> Result<Running, InstallError> {
     let failed = |detail: String| InstallError::new("update.failed", detail);
-    let executable = std::env::current_exe()
+    let executable = rb_util::program::executable()
         .map_err(|error| failed(format!("the running program is unknown: {error}")))?;
     let data_dir =
         rb_config::local_dir().ok_or_else(|| failed("no local data folder".to_owned()))?;

@@ -5,7 +5,7 @@ A working `feature-plugin` (MIT): the command and MCP tool `count_views` answers
 `web/vite.config.ts` and `web/src/panel/main.ts`), then change the logic.
 
 ```bash
-(cd web && npm ci && npm run build && npm test)       # the panel into panel/dist (Node 26.13.1)
+(cd web && npm ci && npm run build && npm test)       # the panel into panel/dist (Node 26.14.0)
 cargo test                                            # the logic, natively
 cargo build --release --target wasm32-unknown-unknown # the core module
 wasm-tools component new target/wasm32-unknown-unknown/release/rbrowser_plugin_feature_example.wasm \

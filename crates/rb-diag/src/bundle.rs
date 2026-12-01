@@ -50,6 +50,9 @@ pub struct Versions {
     pub cef: Option<String>,
     /// The Chromium inside CEF.
     pub chromium: Option<String>,
+    /// The CEF runtime that runs: `bundled`, or the person's own with its folder (RB-100-11).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cef_runtime: Option<String>,
     /// The installed Firefox.
     pub firefox: Option<String>,
     /// The Node of the sidecar.

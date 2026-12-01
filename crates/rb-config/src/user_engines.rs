@@ -173,6 +173,15 @@ pub struct ChromiumSettings {
     /// Chrome extensions from unpacked folders (RB-080-06).
     #[serde(skip_serializing_if = "crate::shared_settings::is_default")]
     pub extensions: crate::ChromiumExtensionSettings,
+    /// Windows x64 only (RB-100-11): the folder of your own build of exactly the CEF version
+    /// this rBrowser ships - a CEF binary distribution with `Release/`, `Resources/` and
+    /// `include/cef_version.h`, for example one built with H.264 and AAC. Empty runs the bundled
+    /// runtime. Before its first start you confirm the folder and the SHA-256 of its
+    /// `libcef.dll` here; a folder of another version, with a file missing or with a changed
+    /// `libcef.dll` starts the bundled runtime and a notice says why. Applies at the next start.
+    /// Never set by a project or over MCP: the DLL runs inside rBrowser.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub own_runtime: String,
 }
 
 impl Default for ChromiumSettings {
@@ -180,6 +189,7 @@ impl Default for ChromiumSettings {
         Self {
             sandbox: true,
             extensions: crate::ChromiumExtensionSettings::default(),
+            own_runtime: String::new(),
         }
     }
 }

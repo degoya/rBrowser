@@ -293,7 +293,7 @@ panel.onSettings((first) => {
           size="sm"
           :color="checking ? 'neutral' : 'primary'"
           variant="subtle"
-          :icon="checking ? 'i-lucide-circle-stop' : 'i-lucide-link-2'"
+          :icon="checking ? 'i-lucide-circle-stop' : 'i-lucide-link-horizontal'"
           :label="checking ? tx('panel.stop') : tx('panel.checkLinks')"
           @click="checkLinks"
         />

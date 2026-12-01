@@ -39,7 +39,7 @@ pub fn command_exe(
 /// [`command_exe`] for this program.
 #[must_use]
 pub fn command_here() -> PathBuf {
-    let exe = std::env::current_exe().unwrap_or_default();
+    let exe = rb_util::program::executable().unwrap_or_default();
     command_exe(
         &exe,
         rb_config::local_dir().as_deref(),
@@ -63,7 +63,7 @@ pub fn on_start() {
 }
 
 fn install_here() {
-    let (Ok(exe), Some(local)) = (std::env::current_exe(), rb_config::local_dir()) else {
+    let (Ok(exe), Some(local)) = (rb_util::program::executable(), rb_config::local_dir()) else {
         return;
     };
     let Some(folder) = exe.parent() else {

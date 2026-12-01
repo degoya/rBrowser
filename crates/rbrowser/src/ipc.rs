@@ -129,6 +129,12 @@ pub fn dispatch_to(
                 reply(answer.and_then(|answer| encode(&answer)));
             });
         }
+        // The own CEF runtime's state and confirmation hash its library (RB-100-11).
+        Ok(message) if crate::cef_runtime::view::is_request(&message) => {
+            crate::cef_runtime::view::dispatch_off_thread(core, message, move |answer| {
+                reply(answer.and_then(|answer| encode(&answer)));
+            });
+        }
         Ok(ShellToCore::ListFlows) => {
             crate::flows::palette::list_off_thread(core, |answer| {
                 reply(answer.and_then(|answer| encode(&answer)));

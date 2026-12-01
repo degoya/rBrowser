@@ -69,7 +69,8 @@ pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<Command
         Err(error) => return vec![error],
     };
     let settings = settings_of(&core.user_settings());
-    let launcher = ConfiguredLauncher::beside_executable(settings.clone());
+    let launcher = rb_util::program::executable()
+        .and_then(|exe| ConfiguredLauncher::beside(exe, settings.clone()));
     let (restart, update) = match launcher {
         Ok(launcher) => {
             let sidecar = Arc::new(Sidecar::new(launcher, settings.rpc_timeout()));

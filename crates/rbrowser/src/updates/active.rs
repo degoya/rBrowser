@@ -31,7 +31,7 @@ const EXIT_RECOVERY_FAILED: i32 = 1;
 
 pub(super) fn before_window() -> Option<i32> {
     let data = rb_config::local_dir()?;
-    let executable = match std::env::current_exe() {
+    let executable = match rb_util::program::executable() {
         Ok(executable) => executable,
         Err(error) => {
             tracing::warn!(%error, "the running program is unknown; no update recovery");
@@ -106,7 +106,7 @@ pub(super) fn on_start(core: &Core, check: bool) {
     let runtime = core.runtime().clone();
     runtime.spawn_blocking(move || {
         // Only the program the update switched proves it, not a build sharing the data.
-        let proven = match std::env::current_exe() {
+        let proven = match rb_util::program::executable() {
             Ok(exe) => {
                 recover::confirm_started(&data, &exe, VERSION).map_err(|error| format!("{error:#}"))
             }

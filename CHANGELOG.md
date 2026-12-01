@@ -7,6 +7,25 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.12] - 2026-12-01
+
+### Added
+
+- An own CEF runtime on Windows x64, macOS and Linux x64: Settings › Engines › Chromium › Own CEF
+  runtime takes the folder of a CEF build of exactly the pinned version (for example with H.264
+  and AAC). After you confirm its folder and the SHA-256 of its CEF library - the confirmation covers every
+  file of its runtime - rBrowser copies exactly those files into its local folder, checks the
+  copy against what you confirmed and starts from it; another version, a missing or changed
+  file, another architecture or a folder others can write starts the bundled runtime with a
+  notice naming the reason and the expected version. About and the diagnostics name the runtime
+  that runs; MCP cannot set it. rBrowser ships and downloads no such build (RB-100-11).
+
+### Changed
+
+- Dependencies: Rust 1.100.1 (RB-100-07), Node 26.14.0 in the packages and the SDK (RB-100-12),
+  sha2 0.11.3 in place of the withdrawn 0.11.2 (RB-100-05), `@vitejs/plugin-vue` 6.1.0 and the
+  Lucide icons 1.2.163 (RB-100-12).
+
 ## [0.9.11] - 2026-12-01
 
 The release of everything since 0.9.10: these changes, those of 0.9.11-pre.1 and 0.9.11-pre.2

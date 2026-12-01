@@ -99,7 +99,11 @@ pub fn requested() -> bool {
 /// The start of the next rBrowser: `exe` with the arguments of `args` after the program's name.
 fn relaunch_command(exe: &Path, args: impl IntoIterator<Item = OsString>) -> Command {
     let mut command = Command::new(exe);
-    command.args(args.into_iter().skip(1)).no_console_window();
+    command
+        .args(args.into_iter().skip(1))
+        // A restart decides afresh: the own CEF runtime's relaunch mark stays behind (RB-100-11).
+        .env_remove(crate::cef_runtime::start::MARK_ENV)
+        .no_console_window();
     command
 }
 
@@ -121,7 +125,7 @@ fn relaunch_after(requested: bool, stop: impl FnOnce(), start: impl FnOnce()) {
 
 /// Starts this program again with this start's arguments.
 fn start_again() {
-    let exe = match std::env::current_exe() {
+    let exe = match rb_util::program::executable() {
         Ok(exe) => exe,
         Err(error) => {
             tracing::error!(%error, "rBrowser cannot find its program to start again");

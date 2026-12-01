@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.11"
+version = "0.9.12"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -61,7 +61,7 @@ wasmtime = { version = "51.0.0", default-features = false, features = ["anyhow",
 # Package signatures (Ed25519 over the package digest) and the PKCS#8 PEM of a signing key.
 ed25519-dalek = { version = "3.0.0", features = ["pem", "pkcs8"] }
 base64 = "0.23.1"
-sha2 = "0.11.2"
+sha2 = "0.11.3"
 rand = "0.10.4"
 # The manifest (`manifest.toml`, toml above), its versions and the `project-read` globs.
 semver = "1.0.28"

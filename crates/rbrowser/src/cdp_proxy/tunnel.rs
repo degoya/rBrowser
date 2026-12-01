@@ -116,7 +116,7 @@ pub async fn open(
     helper_path: Option<&str>,
     proxy_port: u16,
 ) -> Result<Tunnel, String> {
-    let exe_dir = std::env::current_exe()
+    let exe_dir = rb_util::program::executable()
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned()))
         .unwrap_or_default();

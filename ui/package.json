@@ -1,12 +1,12 @@
 {
   "name": "rbrowser-shell-ui",
   "private": true,
-  "version": "0.9.11",
+  "version": "0.9.12",
   "description": "The rBrowser shell UI: toolbar, cell labels and the IPC client to the Rust core (RB-010-07).",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   },
   "scripts": {
     "dev": "vite",
@@ -22,9 +22,9 @@
     "vue-i18n": "11.4.24"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "1.2.162",
+    "@iconify-json/lucide": "1.2.163",
     "@types/node": "26.6.11",
-    "@vitejs/plugin-vue": "6.0.11",
+    "@vitejs/plugin-vue": "6.1.0",
     "@vue/test-utils": "2.6.0",
     "axe-core": "4.14.1",
     "happy-dom": "21.0.4",

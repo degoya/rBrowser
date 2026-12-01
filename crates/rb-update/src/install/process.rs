@@ -57,6 +57,9 @@ pub fn spawn_detached<S: AsRef<OsStr>>(
     let mut command = Command::new(program);
     command
         .args(args)
+        // The program the updater starts decides afresh whether an own CEF runtime runs
+        // (RB-100-11): a relaunch mark of the window that started the updater stays behind.
+        .env_remove(rb_util::program::RELAUNCH_MARK_ENV)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(output(log)?)

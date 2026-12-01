@@ -102,9 +102,9 @@ RB_CEF_ARCHIVE_LINUX_X64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_lin
 # shellcheck disable=SC2034
 RB_CEF_ARCHIVE_LINUX_X64_SHA256="c0bac72cf0bc15e49940d5e59768c6c83f5a0b883e7ae01b025bf3bb6963db07"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_VERSION="26.13.1"
+RB_NODE_LINUX_X64_VERSION="26.14.0"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_SHA256="5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864"
+RB_NODE_LINUX_X64_SHA256="9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"
 
 # WebKit (RB-040-04, threat model T11): the Windows build of the `webkit` revision that the pinned
 # playwright-core (sidecar/package.json) names in its browsers.json, and our own SHA-256 of its
@@ -162,20 +162,20 @@ RB_WEBKIT_MAC26_ARM64_BYTES="85789503"
 # needs both values here; scripts/package-windows.sh and scripts/tool-versions.sh --check refuse a
 # pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_VERSION="26.13.1"
+RB_NODE_WIN_X64_VERSION="26.14.0"
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_SHA256="e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"
+RB_NODE_WIN_X64_SHA256="3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
 # The Node runtime of the macOS app bundle (RB-097-01): the official darwin-arm64 and darwin-x64
 # tar.gz of the .nvmrc version, each with its SHA-256 from the same SHASUMS256.txt (taken
-# 2026-11-22; its win-x64 line is the pin above). scripts/package-macos.sh stages bin/node and
+# 2026-12-01; its win-x64 line is the pin above). scripts/package-macos.sh stages bin/node and
 # LICENSE into rBrowser.app/Contents/Resources/node; a new .nvmrc needs all three values here, and
 # scripts/tool-versions.sh --check refuses a pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_VERSION="26.13.1"
+RB_NODE_DARWIN_VERSION="26.14.0"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_ARM64_SHA256="aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735"
+RB_NODE_DARWIN_ARM64_SHA256="1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_X64_SHA256="82bb96078a24ca50b9c9a38f2379e6be6d87171fcd400fc14c8934b3bce96e2f"
+RB_NODE_DARWIN_X64_SHA256="beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
 # rcedit (electron/rcedit, MIT): writes the icon and the version resource into CEF's
 # bootstrap.exe, which the package ships as rbrowser.exe (ADR 0001). A Windows program: the package
 # runs it natively (Git Bash) or through WSL interop. The SHA-256 of the release asset

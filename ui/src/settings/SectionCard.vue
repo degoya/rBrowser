@@ -7,7 +7,8 @@
 // the plugin list stands above the keys in the slot `before`. The CDP proxy's and the MCP
 // server's commands stand under their switches (`AutomationActions`, RB-090-63); the MCP setup
 // under the client choice (`McpSettings`, RB-091-09); each environment's Basic auth user and
-// password under the list of environments behind it (`EnvironmentAuth`, RB-094-24).
+// password under the list of environments behind it (`EnvironmentAuth`, RB-094-24); the own CEF
+// runtime's state and confirmation under its folder (`CefRuntime`, RB-100-11).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -16,6 +17,7 @@ import type { IpcClient } from '../ipc/client';
 import type { JsonValue, PathKind, Scope } from '../ipc/protocol';
 import GridPreview from './GridPreview.vue';
 import WebStoreInstall from './WebStoreInstall.vue';
+import CefRuntime from './CefRuntime.vue';
 import AutomationActions from './AutomationActions.vue';
 import EnvironmentAuth from './EnvironmentAuth.vue';
 import { BASIC_AUTH_KEY, ENVIRONMENTS_KEY } from './environmentAuth';
@@ -33,6 +35,8 @@ import type { SettingsStore } from './store';
 
 /** The key the grid preview stands beside. */
 const GRID_KEY = 'layout';
+/** The own CEF runtime's folder; its state and confirmation stand under it (RB-100-11). */
+const CEF_RUNTIME_KEY = 'engines.chromium.ownRuntime';
 /** The switch the Web Store field follows (RB-080-23). */
 const WEB_STORE_KEY = 'engines.chromium.extensions.allowWebStore';
 const BREAKPOINTS_KEY = 'breakpoints';
@@ -182,6 +186,7 @@ function pickerFor(def: SettingDef): (kind: PathKind) => Promise<string | null> 
           />
           <GridPreview v-if="def.key === GRID_KEY" class="px-2 py-3" :layout="valueOf(def)" :names="breakpointNames" />
           <WebStoreInstall v-if="def.key === WEB_STORE_KEY && valueOf(def) === true" class="basis-full px-2 pb-3" :client="client" />
+          <CefRuntime v-if="def.key === CEF_RUNTIME_KEY" class="basis-full px-2 pb-3" :client="client" :value="valueOf(def)" />
           <!-- User and password per environment under the Basic auth list (RB-094-24). -->
           <EnvironmentAuth
             v-if="def.key === BASIC_AUTH_KEY && hasProject"

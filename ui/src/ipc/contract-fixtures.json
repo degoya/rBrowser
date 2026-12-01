@@ -139,7 +139,9 @@
     },
     { "type": "getBasicAuthStatus" },
     { "type": "sitemapStart", "op": "discover" },
-    { "type": "authPromptReply", "id": 3, "signIn": { "user": "ada", "password": "contract-pw-1", "save": true } }
+    { "type": "authPromptReply", "id": 3, "signIn": { "user": "ada", "password": "contract-pw-1", "save": true } },
+    { "type": "getCefRuntime" },
+    { "type": "confirmCefRuntime", "path": "C:/cef/cef_binary_158.0.6_windows64", "sha256": "ab01" }
   ],
   "coreToShell": [
     { "type": "ack" },
@@ -816,6 +818,22 @@
       "refused": false,
       "insecure": false
     },
-    { "type": "authPromptClosed", "id": 3 }
+    { "type": "authPromptClosed", "id": 3 },
+    {
+      "type": "cefRuntime",
+      "supported": true,
+      "expected": "158.0.6+g23f1736+chromium-158.0.8127.89",
+      "running": "bundled",
+      "path": "C:/cef/cef_binary_158.0.6_windows64",
+      "problem": {
+        "key": "cefruntime.problem.version",
+        "args": {
+          "expected": "158.0.6+g23f1736+chromium-158.0.8127.89",
+          "found": "157.0.1",
+          "path": "C:/cef/cef_binary_158.0.6_windows64"
+        }
+      },
+      "confirmed": false
+    }
   ]
 }

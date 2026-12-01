@@ -78,6 +78,8 @@ pub fn request_allowed(origin: QueryOrigin<'_>, known: KnownBrowsers, request: &
             || !crate::bug_report::preview::is_decision_request(request))
         // The MCP setup writes client files: the pages window's only (RB-091-09).
         && (origin.browser == known.pages || !crate::mcp::setup::is_request(request))
+        // An own CEF runtime is confirmed in Settings alone (RB-100-11).
+        && (origin.browser == known.pages || !crate::cef_runtime::view::is_request_text(request))
 }
 
 /// Whether `request` is one of the plugin catalogue's (`pluginPanel` with an `op` starting

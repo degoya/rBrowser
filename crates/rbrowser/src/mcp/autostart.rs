@@ -10,7 +10,7 @@ pub use rb_mcp_bridge::autostart::{WAIT, arguments, wanted};
 /// Starts this program for `root` and waits up to [`WAIT`] until `locator` finds its server.
 /// Whether it was found; a failure is logged, the bridge answers as without an instance.
 pub fn start_and_wait(root: &Path, locator: &Locator) -> bool {
-    match std::env::current_exe() {
+    match rb_util::program::executable() {
         Ok(exe) => rb_mcp_bridge::autostart::start_and_wait(&exe, root, locator),
         Err(error) => {
             tracing::warn!(%error, "rbrowser mcp cannot start rBrowser: no program path");

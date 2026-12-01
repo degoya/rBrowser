@@ -102,7 +102,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@iconify-json/lucide 1.2.162 (ISC)
+@iconify-json/lucide 1.2.163 (ISC)
 
 Lucide - ISC License
 

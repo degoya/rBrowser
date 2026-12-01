@@ -56,6 +56,8 @@ export type * from './basicAuth';
 export type * from './authPrompt';
 import type { AuthPromptEvent, AuthPromptShellMessage } from './authPrompt';
 import type { BasicAuthCoreMessage, BasicAuthShellMessage } from './basicAuth';
+export type * from './cefRuntime';
+import type { CefRuntimeCoreMessage, CefRuntimeShellMessage } from './cefRuntime';
 export type * from './sitemapDiscovery';
 import type { SitemapStartCoreMessage, SitemapStartShellMessage } from './sitemapDiscovery';
 import type { ExtensionEvent, ExtensionRequest } from './extensions';
@@ -298,7 +300,8 @@ export type ShellToCore =
   | McpSetupShellMessage // `./mcpSetup.ts` (RB-091-09)
   | BasicAuthShellMessage // `./basicAuth.ts` (RB-094-29)
   | SitemapStartShellMessage // `./sitemapDiscovery.ts` (RB-099-09)
-  | AuthPromptShellMessage; // `./authPrompt.ts` (RB-099-04)
+  | AuthPromptShellMessage // `./authPrompt.ts` (RB-099-04)
+  | CefRuntimeShellMessage; // `./cefRuntime.ts` (RB-100-11)
 
 // ---- core -> shell ------------------------------------------------------------------------
 
@@ -490,4 +493,5 @@ export type CoreToShell =
   | McpSetupCoreMessage // `./mcpSetup.ts` (RB-091-09)
   | BasicAuthCoreMessage // `./basicAuth.ts` (RB-094-29)
   | SitemapStartCoreMessage // `./sitemapDiscovery.ts` (RB-099-09)
-  | AuthPromptEvent; // `./authPrompt.ts` (RB-099-04)
+  | AuthPromptEvent // `./authPrompt.ts` (RB-099-04)
+  | CefRuntimeCoreMessage; // `./cefRuntime.ts` (RB-100-11)

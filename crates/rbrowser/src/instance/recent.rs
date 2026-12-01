@@ -101,10 +101,12 @@ pub fn open_recent(core: &Core, args: &Value) -> Result<Value, CommandError> {
         tracing::warn!(%error, "rBrowser could not be started for a recent project");
         CommandError::Failed(NOT_STARTED_KEY.to_owned())
     };
-    let exe = std::env::current_exe().map_err(not_started)?;
+    let exe = rb_util::program::executable().map_err(not_started)?;
     let mut child = std::process::Command::new(exe)
         .arg("--project")
         .arg(&target)
+        // A new start decides afresh: the own CEF runtime's relaunch mark stays behind (RB-100-11).
+        .env_remove(crate::cef_runtime::start::MARK_ENV)
         .no_console_window()
         .spawn()
         .map_err(not_started)?;

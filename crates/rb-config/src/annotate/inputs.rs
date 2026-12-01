@@ -85,6 +85,8 @@ pub const USER_INPUTS: &[InputDef] = &[
     file_found("engines.firefox.path"),
     folder("engines.firefox.profileDir"),
     folder("engines.chromium.extensions.unpacked[].path"),
+    // The folder of a person's own CEF distribution (RB-100-11).
+    folder("engines.chromium.ownRuntime"),
     file("wsl.helperPath"),
     file("tools.ffmpegPath"),
     file("engines.android.adbPath"),

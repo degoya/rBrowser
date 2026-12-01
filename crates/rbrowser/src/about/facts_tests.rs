@@ -78,10 +78,25 @@ fn the_folders_are_named_only_when_known() {
         data: Some("C:\\Users\\a\\AppData\\Roaming\\rBrowser".to_owned()),
         local: None,
         logs: Some("C:\\Users\\a\\AppData\\Local\\rBrowser\\logs".to_owned()),
+        cef_runtime: None,
     };
     let facts = facts_from(BUILD, &dirs);
     let names: Vec<&str> = facts.dirs.keys().map(String::as_str).collect();
     assert_eq!(names, ["data", "logs"]);
+}
+
+/// RB-100-11: About names the person's own CEF runtime while it runs, by its folder.
+#[test]
+fn an_own_cef_runtime_is_named_by_its_folder() {
+    let dirs = Dirs {
+        cef_runtime: Some("C:\\cef\\build".to_owned()),
+        ..Dirs::default()
+    };
+    let facts = facts_from(BUILD, &dirs);
+    assert_eq!(
+        facts.dirs.get("cefRuntime").map(String::as_str),
+        Some("C:\\cef\\build")
+    );
 }
 
 #[test]

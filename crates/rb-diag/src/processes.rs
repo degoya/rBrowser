@@ -12,7 +12,9 @@ use serde_json::{Value, json};
 /// The entry of the processes.
 pub const PROCESSES_ENTRY: &str = "processes.json";
 
-/// What runs from the folder of this program now.
+/// What runs from the folder of this program now. When it runs from the copy of an own CEF
+/// runtime (RB-100-11), the copy's folder and the installation's are listed both:
+/// `{ "copy": [...], "installation": [...] }`.
 #[must_use]
 pub fn current() -> Value {
     let Some(folder) = std::env::current_exe()
@@ -21,7 +23,17 @@ pub fn current() -> Value {
     else {
         return json!({ "error": "the program's folder is not known" });
     };
-    entry(rb_process::processes_in(&folder), &folder)
+    let running = entry(rb_process::processes_in(&folder), &folder);
+    match rb_util::program::exe()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        .filter(|installed| *installed != folder)
+    {
+        Some(installed) => json!({
+            "copy": running,
+            "installation": entry(rb_process::processes_in(&installed), &installed),
+        }),
+        None => running,
+    }
 }
 
 /// The entry for a listing of `folder`: the processes, or why there are none.

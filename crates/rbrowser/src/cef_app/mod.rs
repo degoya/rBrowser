@@ -145,6 +145,10 @@ pub fn run_plain() -> i32 {
 /// application becomes one Chromium's message pump can drive. No sandbox in the test build.
 #[cfg(target_os = "macos")]
 pub fn run_plain() -> i32 {
+    // Before the framework loads: a confirmed own CEF runtime runs from its copy (RB-100-11).
+    if let Some(code) = crate::cef_runtime::start::before_framework() {
+        return code;
+    }
     let Some(loader) = load_framework(false) else {
         return 1;
     };
@@ -246,6 +250,7 @@ fn run(
     if child {
         return execute_process(Some(main_args), Some(&mut app), sandbox_info);
     }
+    crate::cef_runtime::start::adopt_installation();
     // The start the timing counter `startup.firstView` counts from (RB-090-32).
     rb_util::perf::mark_start();
     // The terminal of rbrowser.com or the calling shell, until the window opens (RB-010-11).
@@ -265,7 +270,7 @@ fn run(
     // Inside the local folder, so the portable mode moves the logs too (RB-010-15).
     let diag = rb_config::local_dir().map(|dir| rb_diag::DiagPaths::under(&dir));
     let log_settings = settings::log_settings(&user.settings);
-    let _log = diag.as_ref().and_then(|paths| {
+    let mut _log = diag.as_ref().and_then(|paths| {
         rb_diag::init(&rb_diag::LogConfig::new(paths, &log_settings))
             .inspect_err(|error| eprintln!("rBrowser: the log cannot be written: {error}"))
             .ok()
@@ -293,7 +298,7 @@ fn run(
         Err(code) => return code,
     };
 
-    let exe = std::env::current_exe().unwrap_or_default();
+    let exe = rb_util::program::exe().unwrap_or_default();
     if project::is_wsl_share(&exe) {
         tracing::error!(exe = %exe.display(), "rBrowser does not run from the WSL share; copy it to a local folder");
         eprintln!("rbrowser: rBrowser does not run from the WSL share; copy it to a local folder");
@@ -302,6 +307,11 @@ fn run(
     // An interrupted self-update is ended or taken back before any window, and this window takes
     // its share of the instance lock the updater waits on (RB-090-14).
     if let Some(code) = crate::updates::before_window() {
+        return code;
+    }
+    // An own CEF runtime starts from its copy, before CEF initialises (RB-100-11).
+    if let Some(code) = crate::cef_runtime::start::before_cef(&user.settings, sandboxed, &mut _log)
+    {
         return code;
     }
     // Read before CEF starts: the global context and every session's are made with it.

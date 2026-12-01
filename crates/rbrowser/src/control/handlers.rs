@@ -255,6 +255,10 @@ pub fn bundle_input(
         paths: paths.clone(),
         versions: Versions {
             app: crate::cli::VERSION.to_owned(),
+            // Which CEF runtime runs, the bundled one or the person's own (RB-100-11).
+            cef_runtime: Some(crate::cef_runtime::status::describe(
+                &crate::cef_runtime::status::current(),
+            )),
             ..Versions::default()
         },
         config_effective: config.and_then(|config| serde_json::to_value(config).ok()),

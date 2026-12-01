@@ -481,4 +481,15 @@ pub enum ShellToCore {
     SitemapStart(crate::SitemapStartRequest),
     /// The person's answer in rBrowser's sign-in dialog (RB-099-04); answered with `ack`.
     AuthPromptReply(crate::AuthPromptReply),
+    /// The own CEF runtime's state (RB-100-11), from the pages window only; answered with
+    /// `cefRuntime`.
+    GetCefRuntime,
+    /// The person confirms the own CEF runtime at `path` whose `libcef.dll` has `sha256`, as the
+    /// window showed them (RB-100-11), from the pages window only; answered with `cefRuntime`.
+    ConfirmCefRuntime {
+        /// The distribution folder.
+        path: String,
+        /// The SHA-256 of its `libcef.dll`, lower-case hex.
+        sha256: String,
+    },
 }

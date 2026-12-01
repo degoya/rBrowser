@@ -6,6 +6,7 @@ import { galleryCoreMessages } from './contractGalleryMessages';
 import { bugReportCoreMessages } from './contractBugReportMessages';
 import { mcpSetupCoreMessages } from './contractMcpSetupMessages';
 import { basicAuthCoreMessages } from './contractBasicAuthMessages';
+import { cefRuntimeCoreMessages } from './contractCefRuntimeMessages';
 import { sitemapStartCoreMessages } from './contractSitemapStartMessages';
 import { authPromptCoreMessages } from './contractAuthPromptMessages';
 import { recordingCoreMessages } from './contractRecordingMessages';
@@ -418,4 +419,5 @@ export const coreToShell = [
   ...basicAuthCoreMessages, // RB-094-29
   ...sitemapStartCoreMessages, // RB-099-09
   ...authPromptCoreMessages, // RB-099-04
+  ...cefRuntimeCoreMessages, // RB-100-11
 ] satisfies CoreToShell[];

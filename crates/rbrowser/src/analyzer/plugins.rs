@@ -91,7 +91,8 @@ pub struct LoadedPlugins {
 /// The folder of the bundled plugins: `plugins` beside the executable (in the macOS bundle in
 /// `Contents/Resources`, RB-090-15).
 pub fn bundled_dir() -> Option<PathBuf> {
-    crate::bundle::resource_dir(&std::env::current_exe().ok()?).map(|dir| dir.join(BUNDLED_DIR))
+    crate::bundle::resource_dir(&rb_util::program::executable().ok()?)
+        .map(|dir| dir.join(BUNDLED_DIR))
 }
 
 /// Loads every package in `dir` as a bundled plugin, under the rules of `user`.

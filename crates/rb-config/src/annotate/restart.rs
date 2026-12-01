@@ -14,6 +14,9 @@ pub const RESTART_KEYS: &[&str] = &[
     // Extensions load only through `--load-extension` before CEF initialises.
     "engines.chromium.extensions.enabled",
     "engines.chromium.extensions.unpacked",
+    // The CEF runtime is chosen before CEF initialises: the start relaunches into the person's
+    // copy or runs the bundled one (RB-100-11).
+    "engines.chromium.ownRuntime",
     // `CefSettings.persist_session_cookies`, fixed when the request contexts are made.
     "sessions.persistSessionCookies",
     // Chromium command-line switches (`launch::browser_switches`), read once at start.

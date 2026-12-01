@@ -16,14 +16,14 @@
   {
     "id": "node",
     "name": "Node.js",
-    "version": "26.13.1",
+    "version": "26.14.0",
     "license": "MIT",
     "status": "bundled"
   },
   {
     "id": "lucide",
     "name": "Lucide icons (@iconify-json/lucide)",
-    "version": "1.2.162",
+    "version": "1.2.163",
     "license": "ISC",
     "status": "bundled"
   },

@@ -136,6 +136,10 @@ impl Core {
         {
             core.notify(message);
         }
+        // An own CEF runtime that did not start says why (RB-100-11).
+        if let Some(message) = crate::cef_runtime::status::notification() {
+            core.notify(message);
+        }
         // The installed Firefox editions, enumerated once off the UI thread, so the first
         // settings window already lists them (RB-080-32).
         crate::engines::firefox::installed::refresh_in_background(&core);

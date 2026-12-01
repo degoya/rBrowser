@@ -20,6 +20,7 @@ pub mod cdp;
 pub mod cdp_proxy;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 mod cef_app;
+pub mod cef_runtime;
 pub mod cell_info;
 pub mod checks;
 pub mod cli;

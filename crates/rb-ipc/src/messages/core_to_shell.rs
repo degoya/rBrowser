@@ -294,4 +294,7 @@ pub enum CoreToShell {
     /// The pages a sitemap capture would take, as a list and a tree (RB-099-09): the answer to
     /// `sitemapStart` `discover`.
     SitemapDiscovery(crate::SitemapDiscovery),
+    /// The own CEF runtime's state (RB-100-11): the answer to `getCefRuntime` and
+    /// `confirmCefRuntime`.
+    CefRuntime(crate::CefRuntimeState),
 }

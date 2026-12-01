@@ -48,6 +48,8 @@ pub struct Dirs {
     pub local: Option<String>,
     /// The log files.
     pub logs: Option<String>,
+    /// The distribution folder of the person's own CEF runtime while it runs (RB-100-11).
+    pub cef_runtime: Option<String>,
 }
 
 impl Dirs {
@@ -60,6 +62,9 @@ impl Dirs {
                 .as_deref()
                 .map(|dir| display(&rb_diag::DiagPaths::under(dir).logs)),
             local: local.as_deref().map(display),
+            cef_runtime: crate::cef_runtime::status::own_source(
+                &crate::cef_runtime::status::current(),
+            ),
         }
     }
 }
@@ -87,6 +92,7 @@ pub fn facts_from(build: Build<'_>, dirs: &Dirs) -> AboutInfo {
         ("data", &dirs.data),
         ("local", &dirs.local),
         ("logs", &dirs.logs),
+        ("cefRuntime", &dirs.cef_runtime),
     ] {
         if let Some(dir) = dir {
             folders.insert(name.to_owned(), dir.clone());
