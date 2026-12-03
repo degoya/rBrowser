@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use rb_config::trust::ProtectedKind;
 use rb_ipc::CoreToShell;
 use rb_plugin_host::HostServices as _;
 use rb_plugin_types::{Failure, FailureKind, codes};
@@ -78,7 +79,9 @@ pub fn start(core: &Core) {
     }));
 }
 
-fn context(core: &Core) -> Context {
+/// The op's context; `fresh` (a start, [`Op::starts`]) checks the trust from the files, the
+/// others take the shell state's (RB-090-06).
+fn context(core: &Core, fresh: bool) -> Context {
     let host = core.host();
     let config = host.config();
     let state = host.shell_state();
@@ -88,7 +91,13 @@ fn context(core: &Core) -> Context {
     Context {
         api: crate::api_client::ops::Context {
             root: host.project_root(),
-            trusted: state.trusted,
+            // A start from the files: a pull can change a scenario without touching the config
+            // (RB-090-06).
+            trusted: if fresh {
+                crate::trust::trusted_now(core)
+            } else {
+                state.trusted
+            },
             environment: state.environment.clone(),
             environments: config
                 .environments
@@ -237,8 +246,22 @@ impl LoadHost for WindowLoad {
         }
         let state = run_state();
         let working = Arc::clone(&core);
+        // A scenario the panel saves or deletes lies below `.rbrowser/api/load/`: the person's
+        // own write keeps the trust (RB-090-06).
+        let own = origin == Origin::Panel && matches!(op, Op::Save { .. } | Op::Delete { .. });
+        let starts = op.starts();
         let outcome = tokio::task::spawn_blocking(move || {
-            ops::run(op, &context(&working), &state, &process_env)
+            let ctx = context(&working, starts);
+            let run_op = || ops::run(op, &ctx, &state, &process_env);
+            if own {
+                crate::trust::keep_through_own_write(
+                    &working,
+                    &[ProtectedKind::ApiRequests],
+                    run_op,
+                )
+            } else {
+                run_op()
+            }
         })
         .await
         .map_err(|_| Failure::coded(FailureKind::Other, codes::HOST_FAILED))??;

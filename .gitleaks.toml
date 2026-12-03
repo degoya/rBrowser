@@ -30,3 +30,35 @@ paths = [
   '''crates/rb-api-import/fixtures/curl/powershell\.txt''',
   '''crates/rb-api-import/fixtures/curl/chrome-bash\.txt''',
 ]
+
+# Findings in the history only (RB-090-06, `gitleaks git` over every commit): made-up tokens in
+# test files and a job file, and AltGr shortcut names in the reserved-shortcuts list, as they stood
+# in these commits. Commit AND path, so the same file in a later commit is scanned again.
+[[allowlists]]
+description = "RB-090-06: historical test values and shortcut names, by commit and path"
+condition = "AND"
+commits = [
+  "6fc64526478a54f3380345d7ba846a765b14b6d6",
+  "0968c0dd570945bbac5cde4b3ab05a738b182718",
+  "3412d9a42f4d55c1f528b1a9d8beb5b8aac79dce",
+  "a73ef6ad22695cd6f2741bb8df77fa92d2d5c08c",
+  "26760e18ba942ff07cfa1ab2df985e6666d4b31b",
+  "03c39813ce103f071763ec302361d0fe95dd7076",
+  "f02b200ab55ce99783ec473740aa3ac11770542a",
+  "97afcb3f483727a568f72fe5b5f535bd6a6cf26f",
+  "8910421344eeceb9326554e2e225e507a1384c1d",
+  "fcad4eaba195ef4079de3a38ffb8907a2a7d6049",
+  "49aa94507dc4c6f387f250dfb8039265b3a16060",
+  "689c0de99f6657672c70a5576d4641952112be26",
+]
+paths = [
+  '''crates/rbrowser/src/api_client/capture(_ops|_security|_body)?_tests\.rs''',
+  '''crates/rb-safari/src/ios/inventory_tests\.rs''',
+  '''crates/rbrowser/src/bug_report/(mask|facts)_tests\.rs''',
+  '''crates/rbrowser/src/status/mcp_tests\.rs''',
+  '''crates/rbrowser/src/extensions/manifest_tests\.rs''',
+  '''docs/roadmap/jobs/090-03-code-signing-vorbereitet\.md''',
+  '''crates/rb-cdp/src/request_tests\.rs''',
+  '''crates/rb-diag/src/bundle_tests\.rs''',
+  '''crates/rb-commands/data/reserved-shortcuts\.json''',
+]

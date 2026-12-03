@@ -4,6 +4,11 @@
 //! with the file that calls `url_policy` for it, or in [`OWN_CHECK`] with where its URL is held
 //! instead and why. A listed tool the schema does not have yet (one on another branch) is
 //! skipped, so the table holds before and after its merge.
+//!
+//! The scan follows `$ref`s into the tool's `$defs` and `anyOf`/`oneOf`/`allOf`. A free payload
+//! (any JSON value, or an object of any keys) hides its URLs from the scan (RB-090-06, S4: a
+//! recorder step's `action` held a `navigate` URL), so a tool with one is listed too: in
+//! [`POLICED`], [`OWN_CHECK`] or [`FREE_PAYLOAD`] with why nothing in it loads unchecked.
 
 use std::path::Path;
 
@@ -20,6 +25,12 @@ const POLICED: &[(&str, &str)] = &[
     // MCP backend like `navigate`'s (`url_policy::check_command`).
     ("checks_run", "mcp/backend.rs"),
     ("breakpoints_detect", "mcp/backend.rs"),
+    // RB-090-06 (S4): a step's `navigate` and `waitForUrl` URL, in the free `action`/`patch`.
+    ("recorder_step_add", "recorder/steps.rs"),
+    ("recorder_step_update", "recorder/steps.rs"),
+    // RB-090-06 (S4): every step a recording plays for an agent - a file edited by hand, a draft.
+    ("recorder_play", "recorder/play.rs"),
+    ("recorder_step_try", "recorder/play.rs"),
 ];
 
 /// Tools whose URL is held elsewhere, with where and why.
@@ -34,6 +45,56 @@ const OWN_CHECK: &[(&str, &str)] = &[
         "sitemap::plan::source, as sitemap_capture's url: an http(s) site or sitemap, or a \
          project-relative list file inside the project",
     ),
+    (
+        "network_compose",
+        "network_rules::document::parse_request: an http(s) URL only (`web_url`); off until a \
+         person allows compose from MCP",
+    ),
+    (
+        "network_continue",
+        "network_rules::document::parse_edits: an http(s) URL only (`web_url`), and edits only \
+         while mcp.allowEvaluate is on",
+    ),
+    (
+        "network_repeat",
+        "network_rules::document::parse_edits: an http(s) URL only (`web_url`); off until a \
+         person allows compose from MCP",
+    ),
+];
+
+/// Tools with a free payload, and why no URL in it loads unchecked.
+const FREE_PAYLOAD: &[(&str, &str)] = &[
+    (
+        "breakpoint_add",
+        "a breakpoint's fields (size, device, emulation): rb-config's schema, no page in them",
+    ),
+    (
+        "breakpoint_update",
+        "a breakpoint's fields (size, device, emulation): rb-config's schema, no page in them",
+    ),
+    (
+        "emulation_set",
+        "emulation fields (user agent, locale, network, ...): no page in them",
+    ),
+    (
+        "bus_send",
+        "a message the pages' bus delivers to their scripts; nothing is loaded from it",
+    ),
+    (
+        "config_set",
+        "a config value: rb-config's check holds startUrl and environments[].url to http(s), \
+         the analyser takes only http(s) pages (analyzer::run)",
+    ),
+    (
+        "settings_set",
+        "a user setting: the settings' checks; no setting is a page a view loads",
+    ),
+    ("layout_set", "the views' height: a number or `fit`"),
+    (
+        "script_run",
+        "the script's own argument: the script reaches the app only through the MCP tools, each \
+         held here",
+    ),
 ];
 
 fn repo() -> &'static Path {
@@ -45,20 +106,85 @@ fn is_url_name(name: &str) -> bool {
     matches!(name, "url" | "urls" | "href") || name.ends_with("Url") || name.ends_with("Urls")
 }
 
-fn has_url_input(schema: &Value) -> bool {
-    let nested = |value: &Value| has_url_input(value);
-    schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .is_some_and(|properties| {
-            properties
-                .iter()
-                .any(|(name, value)| is_url_name(name) || nested(value))
-        })
-        || schema.get("items").is_some_and(nested)
+/// Whether a property takes free JSON: any value (no type, no structure), or an object of any
+/// keys (`type: object` without `properties`).
+fn is_free(schema: &Value) -> bool {
+    let structured = [
+        "$ref",
+        "properties",
+        "items",
+        "anyOf",
+        "oneOf",
+        "allOf",
+        "enum",
+        "const",
+    ]
+    .iter()
+    .any(|key| schema.get(key).is_some());
+    let object = |kind: &Value| kind == "object";
+    !structured
+        && schema.is_object()
+        && match schema.get("type") {
+            None => true,
+            Some(Value::Array(kinds)) => kinds.iter().any(object),
+            Some(kind) => object(kind),
+        }
 }
 
-fn tools() -> Vec<(String, bool)> {
+/// What the scan finds in a tool's input.
+#[derive(Debug, Default)]
+struct Inputs {
+    /// A property named as a URL.
+    url: bool,
+    /// A property of free JSON.
+    free: bool,
+}
+
+fn scan(schema: &Value, defs: &Value, depth: u8, found: &mut Inputs) {
+    if depth > 16 {
+        return;
+    }
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
+        if let Some(target) = reference
+            .strip_prefix("#/$defs/")
+            .and_then(|name| defs.get(name))
+        {
+            scan(target, defs, depth + 1, found);
+        }
+        return;
+    }
+    if let Some(properties) = schema.get("properties").and_then(Value::as_object) {
+        for (name, value) in properties {
+            found.url |= is_url_name(name);
+            found.free |= is_free(value);
+            scan(value, defs, depth + 1, found);
+        }
+    }
+    for key in ["items", "additionalProperties"] {
+        if let Some(inner) = schema.get(key).filter(|inner| inner.is_object()) {
+            scan(inner, defs, depth + 1, found);
+        }
+    }
+    for key in ["anyOf", "oneOf", "allOf"] {
+        for inner in schema
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            scan(inner, defs, depth + 1, found);
+        }
+    }
+}
+
+fn inputs(schema: &Value) -> Inputs {
+    let mut found = Inputs::default();
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
+    scan(schema, &defs, 0, &mut found);
+    found
+}
+
+fn tools() -> Vec<(String, Inputs)> {
     let text = std::fs::read_to_string(repo().join("schema/mcp-tools.v1.json"))
         .expect("the generated tool list");
     let value: Value = serde_json::from_str(&text).expect("JSON");
@@ -68,30 +194,73 @@ fn tools() -> Vec<(String, bool)> {
         .iter()
         .map(|tool| {
             let name = tool["name"].as_str().unwrap_or_default().to_owned();
-            (name, has_url_input(&tool["inputSchema"]))
+            (name, inputs(&tool["inputSchema"]))
         })
         .collect()
+}
+
+fn listed(name: &str, tables: &[&[(&str, &str)]]) -> bool {
+    tables
+        .iter()
+        .any(|table| table.iter().any(|(tool, _)| *tool == name))
 }
 
 #[test]
 fn every_tool_that_takes_a_url_is_listed() {
     let unlisted: Vec<String> = tools()
         .into_iter()
-        .filter(|(_, url)| *url)
+        .filter(|(name, inputs)| inputs.url && !listed(name, &[POLICED, OWN_CHECK]))
         .map(|(name, _)| name)
-        .filter(|name| {
-            !POLICED.iter().any(|(tool, _)| tool == name)
-                && !OWN_CHECK.iter().any(|(tool, _)| tool == name)
-        })
         .collect();
     assert!(
         unlisted.is_empty(),
         "MCP tools take a URL without passing url_policy or naming their own check: {unlisted:?}"
     );
     assert!(
-        tools().iter().any(|(name, url)| name == "navigate" && *url),
+        tools()
+            .iter()
+            .any(|(name, inputs)| name == "navigate" && inputs.url),
         "the scan finds navigate's url"
     );
+}
+
+/// RB-090-06 (S4): a free payload is no blind spot of the scan.
+#[test]
+fn every_tool_with_a_free_payload_is_listed() {
+    let unlisted: Vec<String> = tools()
+        .into_iter()
+        .filter(|(name, inputs)| inputs.free && !listed(name, &[POLICED, OWN_CHECK, FREE_PAYLOAD]))
+        .map(|(name, _)| name)
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "MCP tools take free JSON that may hold a URL, without naming where it is held: \
+         {unlisted:?}"
+    );
+    let found = |tool: &str| {
+        tools()
+            .into_iter()
+            .any(|(name, inputs)| name == tool && inputs.free)
+    };
+    assert!(
+        found("recorder_step_add"),
+        "the scan sees the step's free action"
+    );
+    assert!(!found("navigate"), "navigate's url is no free payload");
+}
+
+/// The scan follows a `$ref` into the tool's `$defs`.
+#[test]
+fn the_scan_follows_a_reference() {
+    let schema = serde_json::json!({
+        "type": "object",
+        "properties": { "request": { "$ref": "#/$defs/Request" } },
+        "$defs": { "Request": { "type": "object", "properties": { "url": { "type": "string" } } } }
+    });
+    assert!(inputs(&schema).url);
+    assert!(!inputs(&schema).free);
+    let free = serde_json::json!({ "type": "object", "properties": { "action": {} } });
+    assert!(inputs(&free).free);
 }
 
 #[test]

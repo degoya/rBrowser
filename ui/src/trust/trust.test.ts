@@ -48,4 +48,17 @@ describe('the trust store', () => {
   it('names every kind with an i18n key', () => {
     expect(kindKey({ kind: 'mocks', path: '.rbrowser/mocks/a.json' })).toBe('trust.kind.mocks');
   });
+
+  // RB-090-06: the API client's requests, the plugins' host grants and the asset origins.
+  it('names the kinds the security review added', () => {
+    expect(kindKey({ kind: 'apiRequests', path: '.rbrowser/api/users' })).toBe(
+      'trust.kind.apiRequests',
+    );
+    expect(
+      kindKey({ kind: 'hostGrants', path: '.rbrowser/config.local.json#/api-client/allowedHosts' }),
+    ).toBe('trust.kind.hostGrants');
+    expect(kindKey({ kind: 'assetOrigins', path: '/environments/0/assetOrigins' })).toBe(
+      'trust.kind.assetOrigins',
+    );
+  });
 });

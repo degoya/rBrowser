@@ -15,12 +15,28 @@ pub const CREDIT: &str = "made with ❤ by Alexander Herling / DEGOYA.digital";
 /// to the prompt and never asks the handler, so no stored credential could answer (RB-099-04).
 pub const LOGIN_PROMPT_OFF: &str = "disable-chrome-login-prompt";
 
+/// Chromium's mock keychain on macOS (RB-100-19): the key that encrypts cookies and saved logins
+/// in the profile stays in the profile instead of the login keychain ("Chromium Safe Storage"),
+/// so no keychain password prompt meets the person at the start - with the ad hoc signed build
+/// it came again after every update. Basic auth credentials keep the real keychain
+/// (`basic_auth/store_macos.rs`).
+pub const MOCK_KEYCHAIN: &str = "use-mock-keychain";
+
 /// The switches the browser process adds to its command line: the CDP pipe (ADR 0001,
-/// Decision 4; no port), the project's network settings, which apply to this instance only, and
-/// [`LOGIN_PROMPT_OFF`].
+/// Decision 4; no port), the project's network settings, which apply to this instance only,
+/// [`LOGIN_PROMPT_OFF`] and, on macOS, [`MOCK_KEYCHAIN`].
 pub fn browser_switches(
     pipe: Option<&str>,
     network: &NetworkConfig,
+) -> Vec<(String, Option<String>)> {
+    switches_for(pipe, network, cfg!(target_os = "macos"))
+}
+
+/// [`browser_switches`] for the platform given, so every platform's list is tested anywhere.
+fn switches_for(
+    pipe: Option<&str>,
+    network: &NetworkConfig,
+    macos: bool,
 ) -> Vec<(String, Option<String>)> {
     let mut switches = Vec::new();
     if let Some(pipe) = pipe {
@@ -51,6 +67,9 @@ pub fn browser_switches(
         switches.push(("ignore-certificate-errors".to_owned(), None));
     }
     switches.push((LOGIN_PROMPT_OFF.to_owned(), None));
+    if macos {
+        switches.push((MOCK_KEYCHAIN.to_owned(), None));
+    }
     switches
 }
 

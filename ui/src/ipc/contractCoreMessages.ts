@@ -203,6 +203,9 @@ export const coreToShell = [
       projectRoot: 'C:/work/shop',
       trusted: false,
       blocked: [
+        { kind: 'apiRequests', path: '.rbrowser/api/users' },
+        { kind: 'hostGrants', path: '.rbrowser/config.local.json#/api-client/allowedHosts' },
+        { kind: 'assetOrigins', path: '/environments/0/assetOrigins' },
         { kind: 'hostResolverRules', path: '/network/hostResolverRules' },
         { kind: 'plugins', path: '.rbrowser/plugins/audit.rbplugin' },
       ],
@@ -214,6 +217,7 @@ export const coreToShell = [
           projectGlobs: [],
           sidecarMethods: [],
           httpRatePerSecond: 4,
+          pageScripts: ['document-idle'],
           risky: ['evaluate', 'cdp:Network'],
         },
       },

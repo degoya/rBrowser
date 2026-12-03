@@ -197,6 +197,17 @@ fn the_grants_shown_must_be_the_package_s_in_full() {
         ..actual.clone()
     };
     assert!(!same_grants(&actual, &window_image));
+    // RB-090-06 (S2): page scripts the dialog did not show are no consent to them.
+    let scripted = PluginGrantDetails {
+        page_scripts: vec!["document-start".to_owned(), "document-idle".to_owned()],
+        ..actual.clone()
+    };
+    assert!(!same_grants(&scripted, &actual));
+    let reordered = PluginGrantDetails {
+        page_scripts: vec!["document-idle".to_owned(), "document-start".to_owned()],
+        ..actual.clone()
+    };
+    assert!(same_grants(&scripted, &reordered));
 }
 
 /// RB-091-04: the catalogue installs and updates a bundled plugin from a package of the bundle's

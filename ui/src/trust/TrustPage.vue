@@ -51,6 +51,7 @@ const grantsOf = (path: string): PluginGrantDetails | null => {
     grants.projectGlobs.length > 0 ||
     (grants.writeGlobs ?? []).length > 0 ||
     grants.sidecarMethods.length > 0 ||
+    (grants.pageScripts ?? []).length > 0 ||
     grants.httpRatePerSecond !== undefined;
   return any ? grants : null;
 };

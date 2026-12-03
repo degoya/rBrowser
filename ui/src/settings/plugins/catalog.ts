@@ -349,6 +349,8 @@ export function parseReview(message: Json): PackageReview | null {
       ...(Array.isArray(grants.writeGlobs) ? { writeGlobs: texts(grants.writeGlobs) } : {}),
       sidecarMethods: texts(grants.sidecarMethods),
       ...(typeof grants.httpRatePerSecond === 'number' ? { httpRatePerSecond: grants.httpRatePerSecond } : {}),
+      // Echoed in the consent: the core refuses an install whose page scripts were not shown (RB-090-06).
+      ...(Array.isArray(grants.pageScripts) ? { pageScripts: texts(grants.pageScripts) } : {}),
       risky: texts(grants.risky),
     },
     key: {

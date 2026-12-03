@@ -233,6 +233,11 @@ pub struct PluginGrantDetails {
     /// `http.rate_limit_per_second`; `None` without `http`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_rate_per_second: Option<u32>,
+    /// `[[page_scripts]]`: each `run_at` once (`document-start`, `document-end`,
+    /// `document-idle`) - scripts in every view's isolated world, the page's DOM in their hands
+    /// (security review RB-090-06, S2); empty without page scripts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub page_scripts: Vec<String>,
     /// What the dialog highlights: `evaluate`, `cdp:<Domain>` for a domain that controls the
     /// page or reads its traffic, and the capabilities `network-rules`, `console-logs`,
     /// `sidecar`, `project-write` and `consent-probe`.

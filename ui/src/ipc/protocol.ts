@@ -187,6 +187,9 @@ export type ProtectedKind =
   | 'pageScripts'
   | 'extensions'
   | 'ignoreCertificateErrors'
+  | 'apiRequests'
+  | 'hostGrants'
+  | 'assetOrigins'
   | 'proxy';
 
 /** rb-config `trust::BlockedItem`: `path` is relative to the root or a JSON pointer. */

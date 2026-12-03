@@ -18,6 +18,9 @@ pub const CONFIG_DIR: &str = ".rbrowser";
 pub const OUT_DIR: &str = "out";
 /// The machine-local config `project-read` never hands out: it may hold tokens.
 pub const LOCAL_CONFIG_FILE: &str = "config.local.json";
+/// The core's folder below [`OUT_DIR`] of the login states (`session.state_export`), which no
+/// plugin reads.
+pub const STATE_DIR: &str = "state";
 /// The version-control folder `project-write` never writes into, at any depth.
 pub const VCS_DIR: &str = ".git";
 /// The longest path a plugin may name, in characters.
@@ -164,6 +167,39 @@ pub fn is_local_config(segments: &[&str]) -> bool {
 #[must_use]
 pub fn in_config_dir(segments: &[&str]) -> bool {
     segments.len() >= 2 && is_config_dir(segments[0])
+}
+
+/// The folder below `.rbrowser/out/` the project-relative `segments` lie in or name, in any
+/// case: `screenshots` for `.rbrowser/out/screenshots/a.png`, the file's own name for a file
+/// directly in `out/`; `None` outside `.rbrowser/out/` and for that folder itself.
+#[must_use]
+pub fn out_folder<'a>(segments: &[&'a str]) -> Option<&'a str> {
+    match segments {
+        [config, out, folder, ..] if is_config_dir(config) && same_name(out, OUT_DIR) => {
+            Some(*folder)
+        }
+        _ => None,
+    }
+}
+
+/// Whether the project-relative `segments` lie in (or are) the core's login state folder
+/// `.rbrowser/out/state/` - every session's cookies and storage - in any case. No plugin reads it,
+/// whatever its globs (security review RB-090-06, S3).
+#[must_use]
+pub fn in_state_dir(segments: &[&str]) -> bool {
+    out_folder(segments).is_some_and(|folder| same_name(folder, STATE_DIR))
+}
+
+/// Whether a `project-read` glob names `.rbrowser/out/` itself - its first two segments are
+/// `.rbrowser` and `out`, written out: the only way a plugin reads below another folder of
+/// `.rbrowser/out/` than its own (RB-090-06, S3). `**/*.png` or `.rbrowser/**` do not.
+#[must_use]
+pub fn is_out_glob(glob: &str) -> bool {
+    let mut parts = glob.split('/');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(config), Some(out), Some(_)) => is_config_dir(config) && same_name(out, OUT_DIR),
+        _ => false,
+    }
 }
 
 /// Whether the project-relative `segments` lie in a folder `project-write` never writes into,

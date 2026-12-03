@@ -40,14 +40,18 @@ wrap_keyboard_handler! {
             &self,
             _browser: Option<&mut Browser>,
             event: Option<&KeyEvent>,
-            _os_event: OsEvent<'_>,
+            os_event: OsEvent<'_>,
             _is_keyboard_shortcut: Option<&mut c_int>,
         ) -> c_int {
             let source = match self.view {
                 None => KeySource::Shell,
                 Some(_) => KeySource::View,
             };
-            let taken = pre_key(source, event);
+            let taken = if takes_shortcuts(self.view.is_some(), dispatched(&os_event)) {
+                pre_key(source, event)
+            } else {
+                0
+            };
             // What the leader left of Chromium's zoom keys zooms the page (RB-090-20).
             match (taken, self.view, event) {
                 (0, Some(view), Some(event)) => super::page_zoom::on_key(view, event),
@@ -91,6 +95,27 @@ wrap_keyboard_handler! {
     }
 }
 
+/// Whether a key may run rBrowser's shortcuts: always in the shell, in a grid view only when a
+/// person typed it. A key a CDP client dispatched into a view (`Input.dispatchKeyEvent`: MCP's
+/// `press_key`, the sync replay, a Playwright client) reaches the page only, so an agent cannot
+/// run a command through its chord - the human-only ones included (RB-090-06, S13).
+pub(super) fn takes_shortcuts(view: bool, dispatched: bool) -> bool {
+    !(view && dispatched)
+}
+
+/// Whether CEF handed the key without a native event: one dispatched over CDP, never one typed.
+/// Windows hands a typed key's `MSG`; on macOS and Linux a typed key's native event is not yet
+/// confirmed to be present in every session type, so no key counts as dispatched there (RB-100-18).
+#[cfg(windows)]
+fn dispatched(os_event: &OsEvent<'_>) -> bool {
+    os_event.is_none()
+}
+
+#[cfg(not(windows))]
+fn dispatched(_os_event: &OsEvent<'_>) -> bool {
+    false
+}
+
 /// Hands a key-down from `source` to the core; `1` when rBrowser takes it. Also the main
 /// window's fallback for a focus outside every browser (`window.rs`, `on_key_event`).
 pub(super) fn pre_key(source: KeySource, event: Option<&KeyEvent>) -> c_int {
@@ -114,3 +139,7 @@ pub(super) fn pre_key(source: KeySource, event: Option<&KeyEvent>) -> c_int {
     };
     c_int::from(core.on_key_down(source.focus(), key, Instant::now()) || zoom)
 }
+
+#[cfg(test)]
+#[path = "keys_tests.rs"]
+mod tests;

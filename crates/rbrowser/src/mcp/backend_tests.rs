@@ -201,3 +201,73 @@ async fn an_mcp_check_run_keeps_the_fold_and_a_persons_opens_it() {
         .expect("runs without any check plugin");
     assert_eq!(core.user_settings().panels.dock_state, PanelDockState::Open);
 }
+
+/// RB-090-06 (S4): an agent's recorder steps load only what `navigate` may. `recorder_step_add`
+/// and `recorder_step_update` with a file outside the project or a `data:` URL are refused and
+/// write nothing; `recorder_play` refuses a stored recording edited by hand to hold such a step,
+/// and a draft that holds one, before anything plays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mcp_recorder_steps_load_only_what_navigate_may() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let other = tempfile::tempdir().expect("temp dir");
+    let secret = other.path().join("id_rsa");
+    std::fs::write(&secret, "key").expect("a file outside the project");
+    let outside = format!("file://{}", secret.display());
+    let core = core_with_project(dir.path());
+    let store = rb_sync::recorder::RecordingStore::open(
+        dir.path(),
+        &core.host().config().automation.recorder.dir,
+        &[],
+    )
+    .expect("the store");
+    let recording = |name: &str, url: &str| {
+        json!({
+            "version": 1, "name": name, "startedAtMs": 1, "appVersion": "0.9.0",
+            "steps": [{ "id": 1, "action": { "type": "navigate", "url": "https://shop.test/" },
+                        "view": "desktop", "atMs": 0 },
+                      { "id": 2, "action": { "type": "navigate", "url": url },
+                        "view": "desktop", "atMs": 5 }]
+        })
+    };
+    let save = |value: &Value| {
+        let parsed = rb_sync::recorder::from_json(&value.to_string()).expect("a recording");
+        store.save(&parsed).expect("saved")
+    };
+    let shop = recording("shop", "https://shop.test/cart");
+    let path = save(&shop);
+    save(&recording("leak", &outside));
+    let before = std::fs::read_to_string(&path).expect("on disk");
+    let backend = CoreBackend::new(&core, Arc::new(LogStore::default()));
+    for (tool, args) in [
+        (
+            "recorder_step_add",
+            json!({ "recordingId": "shop", "action": { "type": "navigate", "url": outside } }),
+        ),
+        (
+            "recorder_step_add",
+            json!({ "recordingId": "shop",
+                    "action": { "type": "waitForUrl", "url": "data:text/html,x" } }),
+        ),
+        (
+            "recorder_step_update",
+            json!({ "recordingId": "shop", "stepId": 2,
+                    "patch": { "action": { "type": "navigate", "url": outside } } }),
+        ),
+    ] {
+        let refused = backend.host_tool(tool, args).await.expect_err("refused");
+        assert_eq!(refused.code, "args.invalid", "{tool}: {}", refused.message);
+    }
+    assert_eq!(std::fs::read_to_string(&path).expect("on disk"), before);
+    let mut draft = shop.clone();
+    draft["steps"][1]["action"]["url"] = json!(outside);
+    for args in [
+        json!({ "recordingId": "leak" }),
+        json!({ "recordingId": "shop", "draft": draft }),
+    ] {
+        let refused = backend
+            .host_tool("recorder_play", args)
+            .await
+            .expect_err("refused before it plays");
+        assert!(refused.message.contains("step 2"), "{}", refused.message);
+    }
+}

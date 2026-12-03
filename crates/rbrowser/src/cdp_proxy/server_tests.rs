@@ -12,17 +12,18 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 
-type Ws = WebSocketStream<TcpStream>;
+pub(in crate::cdp_proxy) type Ws = WebSocketStream<TcpStream>;
 
-const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+pub(in crate::cdp_proxy) const TOKEN: &str =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-struct Setup {
-    fake: Arc<FakeBrowser>,
+pub(in crate::cdp_proxy) struct Setup {
+    pub(in crate::cdp_proxy) fake: Arc<FakeBrowser>,
     server: Arc<ProxyServer>,
     ended: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
-fn setup() -> Setup {
+pub(in crate::cdp_proxy) fn setup() -> Setup {
     let (fake, router) = FakeBrowser::connect();
     for (id, url) in [
         ("SHELL", crate::shell::SHELL_URL),
@@ -75,7 +76,7 @@ fn bearer() -> String {
     format!("Authorization: Bearer {TOKEN}\r\n")
 }
 
-async fn connect(
+pub(in crate::cdp_proxy) async fn connect(
     url: &str,
     token: Option<&str>,
 ) -> Result<Ws, tokio_tungstenite::tungstenite::Error> {
@@ -95,7 +96,7 @@ async fn connect(
         .map(|(ws, _)| ws)
 }
 
-fn browser_url(setup: &Setup) -> String {
+pub(in crate::cdp_proxy) fn browser_url(setup: &Setup) -> String {
     format!(
         "ws://127.0.0.1:{}/devtools/browser/{}",
         setup.server.port(),
@@ -104,7 +105,7 @@ fn browser_url(setup: &Setup) -> String {
 }
 
 /// Sends `message` and returns the answer with its id, skipping events.
-async fn ask(ws: &mut Ws, message: Value) -> Value {
+pub(in crate::cdp_proxy) async fn ask(ws: &mut Ws, message: Value) -> Value {
     let id = message["id"].clone();
     ws.send(Message::text(message.to_string()))
         .await
@@ -122,7 +123,7 @@ async fn ask(ws: &mut Ws, message: Value) -> Value {
     }
 }
 
-async fn until(mut done: impl FnMut() -> bool) {
+pub(in crate::cdp_proxy) async fn until(mut done: impl FnMut() -> bool) {
     for _ in 0..400 {
         if done() {
             return;

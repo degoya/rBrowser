@@ -750,6 +750,7 @@
   "config": {
     "error": {
       "asset_origin": "An asset origin must be an http origin and nothing more: http://host or http://host:port, without a path, user name or query.",
+      "asset_origin_loopback": "An asset origin must be on this machine: http://localhost, http://127.0.0.1 or http://[::1], with a port if needed.",
       "bookmark_id": "A bookmark needs an id.",
       "bookmark_label": "A bookmark needs a label.",
       "bookmark_path": "A bookmark path must start with a single / and hold no backslash or space; //host is not a path.",
@@ -6667,9 +6668,12 @@
       "title": "This project is not trusted: its flows, plugins, mocks and network overrides are blocked. Show the details."
     },
     "kind": {
+      "apiRequests": "API client request",
+      "assetOrigins": "Portal asset origins",
       "extensions": "Extension recommendations",
       "flows": "Flow",
       "headers": "Request headers",
+      "hostGrants": "Allowed hosts",
       "hostResolverRules": "Host resolver rules",
       "ignoreCertificateErrors": "Ignore certificate errors",
       "mocks": "Mock",
@@ -6692,10 +6696,12 @@
         "evaluate": "Runs scripts in the views: full control of the page, including its network requests and cookies. The address limits of web requests do not hold against it.",
         "globs": "Project files:",
         "http_rate": "Web requests: at most {rate} per second, public addresses and the trusted project's own",
+        "page_scripts": "Runs its own scripts in every page the views open, at:",
         "risky_because": "Risky: {reason}",
         "risky_capability": "Sees or changes every request and console message of the views",
         "risky_cdp": "Controls the page or reads its traffic",
         "risky_label": "Risky",
+        "risky_page_scripts": "Reads and changes every page and can send what it reads away",
         "risky_sidecar": "Runs Lighthouse and Playwright in Node, outside the sandbox. A plugin's Lighthouse runs stay on the sites the views show unless you allow any address.",
         "risky_write": "Writes into your project files, not only into its own output folder",
         "sidecar": "Sidecar methods:",

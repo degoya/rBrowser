@@ -87,3 +87,50 @@ async fn a_bad_hello_is_refused_and_nothing_listens() {
     let read = read.read(&mut answer).await.expect("reads");
     assert!(String::from_utf8_lossy(&answer[..read]).contains("\"type\":\"error\""));
 }
+
+/// A non-loopback IPv4 address of this machine, when it has a route out (no packet is sent:
+/// a UDP `connect` only picks the source address).
+fn outward_address() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect(("192.0.2.1", 9)).ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+}
+
+#[tokio::test]
+async fn the_helper_listens_on_the_loopback_only() {
+    // A free port, a taken one (the fallback) and any port: always 127.0.0.1.
+    let taken = TcpListener::bind("127.0.0.1:0").await.expect("binds");
+    let taken_port = taken.local_addr().expect("address").port();
+    for port in [0, taken_port] {
+        let listener = listen(port).await.expect("listens");
+        let address = listener.local_addr().expect("address");
+        assert_eq!(address.ip(), Ipv4Addr::LOCALHOST, "{port}");
+    }
+    // Through the whole helper: the port it names answers on 127.0.0.1 and on no other address
+    // of this machine.
+    let (ours, theirs) = tokio::io::duplex(1 << 16);
+    let (input, output) = tokio::io::split(theirs);
+    tokio::spawn(serve_cdp_proxy(BufReader::new(input), output, "1", 0));
+    let (read, mut write) = tokio::io::split(ours);
+    let mut read = BufReader::new(read);
+    write
+        .write_all(protocol::encode(&hello(&new_nonce())).as_bytes())
+        .await
+        .expect("writes");
+    let _welcome = next_line(&mut read).await;
+    let Frame::Listening { port } = decode(&next_line(&mut read).await).expect("a frame") else {
+        panic!("no listening frame");
+    };
+    assert!(
+        TcpStream::connect(("127.0.0.1", port)).await.is_ok(),
+        "the loopback answers"
+    );
+    if let Some(outward) = outward_address() {
+        let reached = tokio::time::timeout(LIMIT, TcpStream::connect((outward, port))).await;
+        assert!(
+            !matches!(reached, Ok(Ok(_))),
+            "the helper's port answers on {outward}"
+        );
+    }
+}

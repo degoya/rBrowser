@@ -97,9 +97,12 @@ pub fn run(core: &Core, raw: &Value) -> Result<Value, CommandError> {
     )
     .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
     let answer = json!({ "recordingId": args.recording_id, "stepId": args.step_id });
+    // `recorder_start`'s `continueFrom` plays as an agent (RB-090-06, S4); the mark is this
+    // thread's, so it is read before the work moves.
+    let policed = crate::mcp::origin::is_mcp();
     let runtime = core.runtime().clone();
     runtime.spawn_blocking(move || {
-        if let Err(error) = continue_now(&core, &args, views) {
+        if let Err(error) = continue_now(&core, &args, views, policed) {
             tracing::warn!(
                 error = crate::flows::report::reason(&error).as_str(),
                 "a recording could not continue"
@@ -115,9 +118,11 @@ fn continue_now(
     core: &Arc<Core>,
     args: &Args,
     views: Option<Vec<rb_engine::ViewId>>,
+    policed: bool,
 ) -> Result<(), String> {
     let part = Part {
         up_to: Some(args.step_id),
+        policed,
         ..Part::default()
     };
     let (name, flow) = prepare(

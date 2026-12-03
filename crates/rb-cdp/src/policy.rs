@@ -18,6 +18,11 @@
 //! **The app's own surface** is refused ([`verdict`] names why): closing or crashing the
 //! browser, making or closing targets outside the grid, a second browser session or a page
 //! binding that would see past the filter, non-flat sessions, port forwarding.
+//!
+//! **Request interception is a page's** (RB-090-06): on the browser session it would see the
+//! requests of every target, rBrowser's own `rbrowser://` pages among them, and could answer
+//! them with content of its own; [`browser_verdict`] refuses it there. A page's session (a
+//! child, or a page connection's root) intercepts its own page.
 
 /// What happens to a client's command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +90,22 @@ const REFUSED: &[(&str, &str)] = &[
     ),
     ("Tethering.bind", "rBrowser opens no ports for clients"),
 ];
+
+/// Refused on the browser session alone: request interception.
+const BROWSER_SESSION_REFUSED: &[&str] = &["Fetch.enable", "Network.setRequestInterception"];
+
+/// What happens to `method` on the client's browser session: [`verdict`], and request
+/// interception refused.
+#[must_use]
+pub fn browser_verdict(method: &str) -> Verdict {
+    if BROWSER_SESSION_REFUSED.contains(&method) {
+        return Verdict::Refuse(
+            "request interception is a page's through rBrowser's proxy: enable it on the \
+             page's session",
+        );
+    }
+    verdict(method)
+}
 
 /// What happens to `method`.
 #[must_use]

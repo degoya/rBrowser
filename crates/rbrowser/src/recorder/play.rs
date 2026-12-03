@@ -23,6 +23,9 @@
 //! - `recorder_play` (a host tool): `{ recordingId?, views?, pace?, wait? }`, the result as `flow_run`
 //!   answers it - per view passed, failed, skipped or timed out - or the `runId` at once with
 //!   `wait: false`.
+//! - RB-090-06 (S4): what an agent plays (`recorder_play`, `recorder_step_try`, a command an MCP
+//!   tool runs) loads only what MCP's `navigate` may: every played step's URL goes through
+//!   `crate::mcp::url_policy` before the run starts, as the file or the draft holds it.
 
 use std::sync::Arc;
 
@@ -91,6 +94,8 @@ pub struct Part {
     pub up_to: Option<u32>,
     /// The panel's draft instead of the file.
     pub draft: Option<Value>,
+    /// An agent plays it: every step's URL is held to MCP's URL policy (RB-090-06, S4).
+    pub policed: bool,
 }
 
 /// The steps of `recording` that `part` plays: never the ones switched off, except a step tried
@@ -220,6 +225,12 @@ pub fn prepare(
         None => store.load(&id).map_err(export::store_failed)?,
     };
     let recording = select(&recording, part)?;
+    // A stored file may have been edited by hand, a draft is the caller's own: an agent's play
+    // loads only what MCP's `navigate` may (RB-090-06, S4).
+    if part.policed {
+        crate::mcp::url_policy::check_recording(&recording, Some(root.as_path()))
+            .map_err(CommandError::InvalidArgs)?;
+    }
     let file = store.path_of(&id).map_or_else(
         |_| format!("{id}.json"),
         |path| export::relative(&root, &path),
@@ -261,6 +272,7 @@ pub fn run(core: &Core, raw: &Value) -> Result<Value, CommandError> {
         only_step,
         up_to: None,
         draft,
+        policed: crate::mcp::origin::is_mcp(),
     };
     let core = core
         .arc()
@@ -311,6 +323,7 @@ pub async fn tool(core: &Arc<Core>, raw: Value) -> Result<Value, ToolFailure> {
         only_step,
         up_to: None,
         draft,
+        policed: true,
     };
     let views = resolve_views(&core.host().views(), views.as_ref().unwrap_or(&Value::Null))
         .map_err(|error| flow_failure(&error))?;

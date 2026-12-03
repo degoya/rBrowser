@@ -326,3 +326,34 @@ fn an_environment_deleted_and_another_renamed_onto_its_name_in_one_save() {
     };
     assert_eq!(save(&ctx, &store, deleted).expect("saved").0, json!({}));
 }
+
+/// RB-090-06: the environment file is written inside `guard` (the window's own-write trust
+/// keep), the private values outside it - their settings write checks the trust itself.
+#[test]
+fn only_the_file_write_runs_inside_the_guard() {
+    let (dir, _) = project();
+    let order = std::cell::RefCell::new(Vec::new());
+    commit_guarded(
+        Some(dir.path()),
+        &Value::Null,
+        Some(&json!({ "dev": { "token": "t" } })),
+        Some(&json!({ "dev": {} })),
+        |_| {
+            order.borrow_mut().push("keep");
+            Ok(())
+        },
+        |write| {
+            order.borrow_mut().push("guard");
+            let written = write();
+            order.borrow_mut().push("guarded");
+            written
+        },
+    )
+    .expect("committed");
+    assert_eq!(*order.borrow(), ["keep", "guard", "guarded"]);
+    assert!(
+        dir.path()
+            .join(".rbrowser/api/http-client.env.json")
+            .is_file()
+    );
+}

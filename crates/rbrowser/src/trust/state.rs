@@ -2,9 +2,10 @@
 //! that writes [`crate::host::shell_state::ShellState::trusted`], the open prompts and the
 //! person's decisions.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
 use rb_config::trust::{
@@ -27,6 +28,41 @@ pub const RESTART_NOTICE_KEY: &str = "trust.notice.network_restart";
 
 /// How many prompts stay answerable; older ones are forgotten.
 const MAX_OPEN_PROMPTS: usize = 16;
+
+/// One trust check at a time, process-wide (RB-090-36 review): the start's check runs off the UI
+/// thread and a config change or a decision may come meanwhile; two at once would both see the
+/// trust change and reload the plugins and prompt twice. An own write holds it from before its
+/// write to after the decision moved (RB-090-06), so no check sees the project half written.
+static CHECKS: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    /// Whether this thread holds [`CHECKS`]: a check on the thread of an own write runs inside it.
+    static HOLDING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// [`CHECKS`], held until it drops.
+pub(super) struct OneCheck {
+    held: Option<MutexGuard<'static, ()>>,
+}
+
+impl Drop for OneCheck {
+    fn drop(&mut self) {
+        if self.held.is_some() {
+            HOLDING.with(|holding| holding.set(false));
+        }
+    }
+}
+
+/// Takes [`CHECKS`], waiting for a check or an own write on another thread; on a thread that
+/// holds it already, nothing more.
+pub(super) fn one_check() -> OneCheck {
+    if HOLDING.with(Cell::get) {
+        return OneCheck { held: None };
+    }
+    let held = lock(&CHECKS);
+    HOLDING.with(|holding| holding.set(true));
+    OneCheck { held: Some(held) }
+}
 
 /// A question shown to the person: the root and the hash of exactly what was listed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,11 +117,7 @@ pub fn current(core: &Core) -> Option<(PathBuf, TrustState)> {
 /// view gets its emulation again (project headers come or go), the project plugins run or stop
 /// and, if network keys are among the parts, the person learns they change at the next start.
 pub fn refresh(core: &Core) -> Option<(PathBuf, TrustState)> {
-    // One check at a time (RB-090-36 review): the start's check runs off the UI thread and a
-    // config change or a decision may come meanwhile; two at once would both see the trust
-    // change and reload the plugins and prompt twice.
-    static ONE_CHECK: Mutex<()> = Mutex::new(());
-    let _one_at_a_time = lock(&ONE_CHECK);
+    let _one_at_a_time = one_check();
     let (root, state) = current(core)?;
     let host = core.host();
     let before = host.shell_state().trusted;
@@ -115,6 +147,21 @@ pub fn refresh(core: &Core) -> Option<(PathBuf, TrustState)> {
         }
     }
     Some((root, state))
+}
+
+/// The open project's trust as its files are now (RB-090-06), for the API client and the load
+/// test, which run the project's own requests: a pull can change `.rbrowser/api/` without
+/// touching the config, which no watcher reports. The shell state follows, and when the project
+/// was trusted and is not any more, the banner asks again.
+pub fn trusted_now(core: &Core) -> bool {
+    let before = core.host().shell_state().trusted;
+    let Some((root, state)) = refresh(core) else {
+        return false;
+    };
+    if before && !state.trusted {
+        prompt_if_needed(core, &root, &state);
+    }
+    state.trusted
 }
 
 fn has_network_keys(state: &TrustState) -> bool {

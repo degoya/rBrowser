@@ -80,6 +80,13 @@ pub enum Op {
 }
 
 impl Op {
+    /// Whether the op starts a run: it checks the workspace trust from the files, not from the
+    /// shell state, since a pull can change a scenario without touching the config (RB-090-06).
+    #[must_use]
+    pub const fn starts(&self) -> bool {
+        matches!(self, Self::Start { .. })
+    }
+
     /// The op's id, for a failure.
     #[must_use]
     pub const fn id(&self) -> &'static str {

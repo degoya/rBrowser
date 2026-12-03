@@ -246,3 +246,35 @@ fn a_missing_config_is_an_io_error_and_a_non_object_an_issue() {
         other => panic!("expected an issue, got {other:?}"),
     }
 }
+
+/// Code review of RB-090-06, item 4: a project saved before asset origins had to be on this
+/// machine (`http://host.docker.internal:5173`, RB-090-65) still loads; the entry is dropped
+/// with a warning that names it, the loopback ones stay.
+#[test]
+fn an_asset_origin_off_this_machine_is_dropped_with_a_warning() {
+    let dir = copy_fixture("project");
+    write_local(
+        &dir,
+        r#"{ "environments": [{ "id": "local", "url": "http://localhost:5173",
+             "assetOrigins": ["http://host.docker.internal:5173", "http://localhost:5174"] }] }"#,
+    );
+    let loaded = load_project(dir.path()).expect("loads");
+    let local = loaded
+        .config
+        .environments
+        .iter()
+        .find(|env| env.id == "local")
+        .expect("the environment loads");
+    assert_eq!(local.asset_origins, ["http://localhost:5174"]);
+    let dropped: Vec<&ConfigIssue> = loaded
+        .warnings
+        .iter()
+        .filter(|w| w.key == crate::ASSET_ORIGIN_LOOPBACK_KEY)
+        .collect();
+    assert_eq!(dropped.len(), 1, "{:?}", loaded.warnings);
+    assert!(
+        dropped[0]
+            .message
+            .contains("http://host.docker.internal:5173")
+    );
+}

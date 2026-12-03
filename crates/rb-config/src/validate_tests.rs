@@ -235,3 +235,67 @@ fn a_bare_http_origin_is_recognised() {
     assert!(!is_http_origin("http://local host"));
     assert!(!is_http_origin("ht"));
 }
+
+/// S7 (RB-090-06): the portal forwards an asset origin to the devices, so it lies on this
+/// machine - the rule of the portal's own offer: `localhost`, `127.0.0.1` or `[::1]`. One off
+/// this machine is dropped at load with a warning (code review item 4: an older config still
+/// loads), never an error.
+#[test]
+fn an_asset_origin_off_this_machine_is_dropped_with_a_warning() {
+    let mut value = base();
+    value["environments"] = json!([{
+        "id": "local",
+        "url": "http://localhost:8000",
+        "assetOrigins": [
+            "http://localhost:5173",
+            "http://LocalHost",
+            "http://127.0.0.1:5174/",
+            "http://[::1]:5173",
+            "http://192.168.1.4:5173",
+            "http://host.docker.internal:5173",
+            "http://localhost.evil.example:5173",
+            "http://127.0.0.2:5173",
+            "http://[::2]:5173"
+        ]
+    }]);
+    let warnings = strip_foreign_asset_origins(&mut value);
+    let found: Vec<(String, String)> = warnings
+        .iter()
+        .map(|issue| (issue.path.clone(), issue.key.clone()))
+        .collect();
+    let expected: Vec<(String, String)> = (4..9)
+        .map(|index| {
+            (
+                format!("/environments/0/assetOrigins/{index}"),
+                ASSET_ORIGIN_LOOPBACK_KEY.to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(found, expected);
+    assert!(
+        warnings[1]
+            .message
+            .contains("http://host.docker.internal:5173")
+    );
+    let config = validate(value).expect("the rest validates");
+    assert_eq!(
+        config.environments[0].asset_origins,
+        [
+            "http://localhost:5173",
+            "http://LocalHost",
+            "http://127.0.0.1:5174/",
+            "http://[::1]:5173"
+        ]
+    );
+}
+
+#[test]
+fn a_loopback_http_origin_is_recognised() {
+    assert!(is_loopback_http_origin("http://localhost:5173"));
+    assert!(is_loopback_http_origin("http://127.0.0.1"));
+    assert!(is_loopback_http_origin("http://[::1]:5173/"));
+    assert!(!is_loopback_http_origin("http://10.0.0.1:5173"));
+    assert!(!is_loopback_http_origin("http://localhost@evil.example"));
+    assert!(!is_loopback_http_origin("https://localhost:5173"));
+    assert!(!is_loopback_http_origin("http://[::1]evil:5173"));
+}

@@ -18,6 +18,7 @@ use std::sync::{Arc, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use rb_config::trust::ProtectedKind;
 use rb_engine::{ViewHost as _, ViewId};
 use rb_plugin_types::{Failure, FailureKind, codes};
 use serde_json::{Value, json};
@@ -107,14 +108,22 @@ pub fn settings_of(values: &serde_json::Map<String, Value>) -> Settings {
     }
 }
 
-fn context(core: &Core) -> Context {
+/// The op's context; `fresh` (an op that sends, [`Op::sends`]) checks the trust from the files,
+/// the others take the shell state's (RB-090-06).
+fn context(core: &Core, fresh: bool) -> Context {
     let host = core.host();
     let config = host.config();
     let state = host.shell_state();
     let values = crate::plugins::services::shared().plugin_values(PLUGIN_ID);
     Context {
         root: host.project_root(),
-        trusted: state.trusted,
+        // A send from the files, not the shell state: a pull can add a request without
+        // touching the config (RB-090-06).
+        trusted: if fresh {
+            crate::trust::trusted_now(core)
+        } else {
+            state.trusted
+        },
         environment: state.environment.clone(),
         environments: config
             .environments
@@ -216,6 +225,30 @@ async fn gathered(core: &Core, one: &CaptureRef) -> Option<Captured> {
     })
 }
 
+/// Whether `op` may write below `.rbrowser/api/`: every op but those that only read, send or
+/// allow a host (a grant keeps the trust on its own way, `crate::trust::settings_kinds`).
+/// One counted wrongly asks the person again; it never trusts more.
+fn writes_requests(op: &Op) -> bool {
+    !matches!(
+        op,
+        Op::State
+            | Op::List
+            | Op::Load { .. }
+            | Op::Send { .. }
+            | Op::Run { .. }
+            | Op::Allow { .. }
+            | Op::History
+            | Op::RunCollection { .. }
+            | Op::Report
+            | Op::Bench { .. }
+            | Op::Code { .. }
+            | Op::Export { .. }
+            | Op::Variables
+            | Op::SetSecret { .. }
+            | Op::Secrets { .. }
+    )
+}
+
 /// The op `capture` for a caller `origin`: only the panel keeps values (as the setting
 /// `api-client.captureSecrets` says) and opens the editor.
 async fn capture(
@@ -236,14 +269,26 @@ async fn capture(
     let panel = origin == Origin::Panel;
     let working = Arc::clone(&core);
     let (answer, opened) = tokio::task::spawn_blocking(move || {
-        let ctx = context(&working);
+        let ctx = context(&working, false);
         let values = crate::plugins::services::shared().plugin_values(PLUGIN_ID);
         let wanted = Wanted {
             save,
             open: open && panel,
             keep: panel && capture_ops::mode_of(&values) == SecretMode::Private,
         };
-        let mut taken = capture_ops::run(&ctx, captured, wanted)?;
+        // Only the panel's save is the person's own write; a tool's asks again at once
+        // (RB-090-06).
+        let mut taken = if save && panel {
+            crate::trust::keep_through_own_write(&working, &[ProtectedKind::ApiRequests], || {
+                capture_ops::run(&ctx, captured, wanted)
+            })?
+        } else {
+            let taken = capture_ops::run(&ctx, captured, wanted);
+            if save {
+                crate::trust::on_config_changed(&working);
+            }
+            taken?
+        };
         if let Some(secrets) = taken.secrets.take()
             && keep_secrets(&working, &secrets).is_err()
         {
@@ -291,9 +336,16 @@ impl ApiHost for WindowApi {
         };
         // The panel's `state` takes the draft an open left for it (RB-096-08), and its tab.
         let draft = origin == Origin::Panel && matches!(op, Op::State);
+        let panel = origin == Origin::Panel;
         let mut answer = tokio::task::spawn_blocking(move || {
-            let ctx = context(&core);
-            let outcome = ops::run(op, &ctx, &NetworkSender, &process_env)?;
+            let ctx = context(&core, op.sends());
+            let own = panel && writes_requests(&op);
+            let run = || ops::run(op, &ctx, &NetworkSender, &process_env);
+            let outcome = if own {
+                crate::trust::keep_through_own_write(&core, &[ProtectedKind::ApiRequests], run)?
+            } else {
+                run()?
+            };
             if let Some(hosts) = &outcome.allowed_hosts {
                 keep_hosts(&core, hosts)?;
             }
@@ -304,12 +356,25 @@ impl ApiHost for WindowApi {
             } else {
                 json!({})
             };
-            variables::commit(
+            // The environment file lies below `.rbrowser/api/` (RB-090-06): its write alone
+            // keeps the trust; the private values' settings write checks it on its own.
+            variables::commit_guarded(
                 ctx.root.as_deref(),
                 &previous,
                 outcome.secrets.as_ref(),
                 outcome.env_file.as_ref(),
                 |secrets| keep_secrets(&core, secrets),
+                |write| {
+                    if panel {
+                        crate::trust::keep_through_own_write(
+                            &core,
+                            &[ProtectedKind::ApiRequests],
+                            write,
+                        )
+                    } else {
+                        write()
+                    }
+                },
             )?;
             if let Some(findings) = outcome.findings {
                 crate::checks::reported::publish(&core, PLUGIN_ID, findings);

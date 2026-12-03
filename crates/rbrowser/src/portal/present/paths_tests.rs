@@ -241,3 +241,32 @@ fn the_base_is_the_path_of_the_environment_the_page_is_on() {
         "/app"
     );
 }
+
+/// S8 (RB-090-06): a servlet container reads `/x/..;/admin` as `/admin` and drops a segment's
+/// `;` parameters, so a segment is compared without them and `..;` is refused; matrix
+/// parameters and names that merely begin with `..` stay allowed (code review item 6).
+#[test]
+fn a_segments_parameters_do_not_pass_a_deny_rule() {
+    let rules = rules("/", &[], &["/admin"]);
+    for path in [
+        "/x/..;/admin",
+        "/x/%2E%2E;/admin",
+        "/x/..%3B/admin",
+        "/x/.;x=1/admin",
+        "/admin;jsessionid=1",
+        "/admin%3Bx=1/users",
+        "/ADMIN;a=b",
+    ] {
+        assert!(!rules.allows(path), "{path:?}");
+    }
+    assert_eq!(normalize("/x/..;/admin"), None);
+    assert_eq!(normalize("/admin;jsessionid=1").as_deref(), Some("/admin"));
+    for path in [
+        "/products;color=red",
+        "/..config.json",
+        "/shop/a.b/c",
+        "/x/;/y",
+    ] {
+        assert!(rules.allows(path), "{path:?}");
+    }
+}

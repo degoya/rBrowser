@@ -133,8 +133,9 @@ pub struct Environment {
     )]
     pub reload_interval_sec: Option<u64>,
     /// Further `http` origins the page loads its assets from - a Vite dev server beside a PHP
-    /// app (`http://localhost:5173`): origins only, no path. The portal forwards them for a
-    /// device while this environment is shown (RB-090-65).
+    /// app (`http://localhost:5173`): origins only, no path, on this machine (`localhost`,
+    /// `127.0.0.1`, `[::1]`). The portal forwards them for a device while this environment is
+    /// shown (RB-090-65), in a trusted workspace only (RB-090-06).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asset_origins: Vec<String>,
 }

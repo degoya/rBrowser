@@ -7,9 +7,13 @@
 //!
 //! The project config loads through [`load_config`], so the trust-gated network keys apply
 //! only to a trusted workspace; they are switches of the browser process and change at the
-//! next start. The plugin loader asks [`ProjectTrust`].
+//! next start. The plugin loader asks [`ProjectTrust`]. The API client and the load test check
+//! the files again before every op ([`trusted_now`]): a pull can change `.rbrowser/api/` without
+//! touching the config. The app's own writes of a protected part for a person keep the
+//! decision ([`keep_through_own_write`], RB-090-06).
 
 pub(crate) mod grants;
+mod own_write;
 mod state;
 mod workspace;
 
@@ -26,7 +30,8 @@ use crate::control::Core;
 use crate::host::Host;
 use crate::ipc::Failure;
 
-pub use state::{RESTART_NOTICE_KEY, rfc3339, store_path};
+pub use own_write::{keep_through_own_write, settings_kinds};
+pub use state::{RESTART_NOTICE_KEY, rfc3339, store_path, trusted_now};
 pub use workspace::ProjectTrust;
 
 /// Runs the command `id` when it is this module's (`trust.*`); `None` otherwise.

@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::Mutex;
 
 use rb_engine::ViewId;
 
@@ -20,9 +21,12 @@ fn shot(view: u32, path: &str) -> ShotAnswer {
     }
 }
 
-// One test: the record is one per process.
+/// The record is one per process: the tests that set it take turns.
+static RECORD: Mutex<()> = Mutex::new(());
+
 #[test]
 fn the_files_of_the_last_screenshots_are_read_by_index_within_the_limit() {
+    let _turn = rb_util::lock(&RECORD);
     let dir = tempfile::tempdir().expect("temp dir");
     let root = dir.path();
     assert!(screenshots(Some(root)).is_none());
@@ -69,24 +73,59 @@ fn the_files_of_the_last_screenshots_are_read_by_index_within_the_limit() {
             .code,
         "screenshots.none"
     );
-    // A link put in its place is not followed, even to a PNG.
-    #[cfg(unix)]
-    {
-        let elsewhere = root.join("elsewhere.png");
-        fs::write(&elsewhere, &png).expect("written");
-        fs::remove_file(&first).expect("removed");
-        std::os::unix::fs::symlink(&elsewhere, &first).expect("a link");
-        assert_eq!(
-            screenshot_png(Some(root), 0, 1024)
-                .expect_err("a link")
-                .code,
-            "screenshots.none"
-        );
-    }
     fs::remove_file(first).expect("removed");
     assert_eq!(
         screenshot_png(Some(root), 0, 1024).expect_err("gone").code,
         "screenshots.none"
     );
     assert!(screenshots(None).is_none(), "no project, nothing");
+}
+
+/// A link put in the place of a screenshot file is refused before anything is opened: not
+/// followed to a PNG, to one larger than the limit (no `answer.too_large`, so its size was never
+/// asked) or to one nobody may read (no "gone", so no open was tried) - 0 bytes of its target are
+/// read (RB-090-06).
+#[cfg(unix)]
+#[test]
+fn a_linked_screenshot_file_is_refused_and_its_target_never_read() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let _turn = rb_util::lock(&RECORD);
+    let dir = tempfile::tempdir().expect("temp dir");
+    let root = dir.path();
+    let shot_file = root.join("mobile.png");
+    let small = root.join("elsewhere.png");
+    let large = root.join("large.png");
+    let unreadable = root.join("unreadable.png");
+    let png = [PNG_SIGNATURE.as_slice(), b"IHDR".as_slice()].concat();
+    fs::write(&small, &png).expect("written");
+    fs::write(&large, [png.as_slice(), &[0_u8; 4096][..]].concat()).expect("written");
+    fs::write(&unreadable, &png).expect("written");
+    fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).expect("no access");
+    latest::remember(
+        root,
+        &ScreenshotAnswer {
+            shots: vec![shot(1, &shot_file.to_string_lossy())],
+            overview: None,
+            folder: Some(root.to_string_lossy().into_owned()),
+        },
+    );
+    for target in [&small, &large, &unreadable] {
+        let _ = fs::remove_file(&shot_file);
+        std::os::unix::fs::symlink(target, &shot_file).expect("a link");
+        let refused = screenshot_png(Some(root), 0, 1024).expect_err("a link");
+        assert_eq!(refused.code, "screenshots.none", "{}", target.display());
+        assert!(
+            refused.message.contains("no longer a plain file"),
+            "{}: {}",
+            target.display(),
+            refused.message
+        );
+    }
+    fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o600)).expect("access again");
+    assert_eq!(
+        fs::read(&small).expect("the target"),
+        png,
+        "the target is unchanged"
+    );
 }

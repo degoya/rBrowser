@@ -79,6 +79,20 @@ describe('the plugin catalogue', () => {
     expect(parseReview({ value: { review: { id: 'x' } } })).toBeNull();
   });
 
+  it('keeps the page scripts of a review, so the consent names them (RB-090-06, S2)', () => {
+    const scripted = structuredClone(SAMPLE_REVIEW);
+    Object.assign(scripted.value.review.grants, {
+      pageScripts: ['document-start'],
+      risky: ['page-scripts', 'cdp:DOM'],
+    });
+    const review = parseReview(scripted);
+    if (review === null) throw new Error('the review reads');
+    expect(review.grants.pageScripts).toEqual(['document-start']);
+    expect(installRequest(review, false).consent.grants.pageScripts).toEqual(['document-start']);
+    const plain = parseReview(SAMPLE_REVIEW);
+    expect(plain?.grants.pageScripts).toBeUndefined();
+  });
+
   it('tells a changed key from a trusted one', () => {
     const key = { keyId: 'k', fingerprint: 'ab'.repeat(32), trusted: true, previousFingerprint: null };
     expect(keyNeedsConfirmation(key)).toBe(false);

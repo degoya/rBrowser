@@ -28,6 +28,9 @@ pub const START_URL_KEY: &str = "config.error.start_url";
 pub const ENVIRONMENT_URL_KEY: &str = "config.error.environment_url";
 /// The i18n key of an `environments[].assetOrigins` entry that is no bare `http` origin.
 pub const ASSET_ORIGIN_KEY: &str = "config.error.asset_origin";
+/// The i18n key of the warning for an asset origin that is not on this machine, dropped at load
+/// (RB-090-06).
+pub const ASSET_ORIGIN_LOOPBACK_KEY: &str = "config.error.asset_origin_loopback";
 
 /// Deserializes and checks the merged config value.
 pub fn validate(value: Value) -> Result<ProjectConfig, ConfigError> {
@@ -292,6 +295,83 @@ pub fn is_http_origin(value: &str) -> bool {
     };
     let authority = rest.strip_suffix('/').unwrap_or(rest);
     is_web_url(value) && !authority.is_empty() && !authority.contains(['/', '?', '#', '@'])
+}
+
+/// The hosts an asset origin may name: this machine's, as the portal's offer takes them
+/// (RB-090-71, RB-090-06).
+const LOOPBACK_HOSTS: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
+
+/// Whether `value` is a bare `http` origin ([`is_http_origin`]) of `localhost`, `127.0.0.1` or
+/// `[::1]`: what `environments[].assetOrigins` takes, since the portal forwards it to the
+/// devices beside the page (RB-090-06).
+pub fn is_loopback_http_origin(value: &str) -> bool {
+    if !is_http_origin(value) {
+        return false;
+    }
+    let Some(rest) = value.get(7..) else {
+        return false;
+    };
+    let authority = rest.strip_suffix('/').unwrap_or(rest);
+    let host = if authority.starts_with('[') {
+        match authority.find(']') {
+            Some(end) => match authority.split_at(end + 1) {
+                (host, "") => host,
+                (host, port) if port.starts_with(':') => host,
+                _ => return false,
+            },
+            None => return false,
+        }
+    } else {
+        authority
+            .split_once(':')
+            .map_or(authority, |(host, _)| host)
+    };
+    LOOPBACK_HOSTS
+        .iter()
+        .any(|loopback| host.eq_ignore_ascii_case(loopback))
+}
+
+/// Drops every `environments[].assetOrigins` entry of the merged config that is a bare `http`
+/// origin off this machine, with a warning naming it (RB-090-06): a config of RB-090-65 may hold
+/// `http://host.docker.internal:5173`, and it still loads; the portal never forwards such an
+/// origin. Any other entry is left to the validation.
+pub(crate) fn strip_foreign_asset_origins(merged: &mut Value) -> Vec<ConfigIssue> {
+    let mut warnings = Vec::new();
+    let environments = merged.get_mut("environments").and_then(Value::as_array_mut);
+    for (index, environment) in environments.into_iter().flatten().enumerate() {
+        let id = environment
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let Some(origins) = environment
+            .get_mut("assetOrigins")
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        let mut entry = 0;
+        origins.retain(|origin| {
+            let at = entry;
+            entry += 1;
+            let Some(text) = origin.as_str() else {
+                return true;
+            };
+            if !is_http_origin(text) || is_loopback_http_origin(text) {
+                return true;
+            }
+            warnings.push(issue(
+                format!("/environments/{index}/assetOrigins/{at}"),
+                ASSET_ORIGIN_LOOPBACK_KEY,
+                format!(
+                    "environment `{id}`: the asset origin `{text}` is not on this machine \
+                     (localhost, 127.0.0.1 or [::1]) and is ignored"
+                ),
+            ));
+            false
+        });
+    }
+    warnings
 }
 
 fn issue(path: String, key: &str, message: String) -> ConfigIssue {

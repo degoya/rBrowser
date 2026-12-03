@@ -41,7 +41,8 @@ fn a_readable_id_is_required_and_reverse_dns_is_refused() {
 }
 
 /// The core's own folders under `.rbrowser/out/` are no plugin's `out-write` area: a plugin
-/// named like one would write into the core's output without trust (security review RB-110-12).
+/// named like one would write into the core's output without trust (security review RB-110-12;
+/// `state` and `sitemap-discover` RB-090-06, S9: a plugin `state` overwrote the login states).
 #[test]
 fn the_cores_out_folders_are_reserved_ids() {
     for id in [
@@ -53,6 +54,8 @@ fn the_cores_out_folders_are_reserved_ids() {
         "recordings",
         "reports",
         "screenshots",
+        "sitemap-discover",
+        "state",
         "video",
     ] {
         assert!(RESERVED_IDS.contains(&id), "{id}");
@@ -261,4 +264,23 @@ fn only_a_check_plugin_declares_that_it_follows_url() {
     assert!(error.starts_with("follows_url"), "{error}");
     let both = ManifestBuilder::default().kinds(&["feature-plugin", "check-plugin"]);
     assert!(parse_manifest(with_top_level(&both, "follows_url = true").as_bytes()).is_ok());
+}
+
+/// Security review RB-090-06 (S2): page scripts run in every view's isolated world - the page's
+/// DOM in their hands - so they are part of what a manifest asks for, beside `[capabilities]`:
+/// the trust dialog, the catalogue and an update's comparison read them from the grants.
+#[test]
+fn page_scripts_are_part_of_the_grants() {
+    let plain = parse_manifest(text(&ManifestBuilder::default()).as_bytes()).expect("valid");
+    assert!(plain.grants.page_scripts.is_empty());
+    let scripted = ManifestBuilder::default().tables(
+        "\n[[page_scripts]]\npath = \"page/a.js\"\nrun_at = \"document-start\"\n\
+         \n[[page_scripts]]\npath = \"page/b.js\"\n",
+    );
+    let scripted = parse_manifest(text(&scripted).as_bytes()).expect("valid");
+    assert_eq!(
+        scripted.grants.page_scripts,
+        ["document-start", "document-idle"]
+    );
+    assert_ne!(scripted.grants, plain.grants, "more is asked for");
 }

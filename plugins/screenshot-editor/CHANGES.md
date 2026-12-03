@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Security (RB-090-06): `project-read` names the images below `.rbrowser/out/` it opens
+  (`.rbrowser/out/**/*.png`); the host no longer lets a plugin read another plugin's output
+  without such a glob, and never the login states in `out/state/`.
 - Ctrl + wheel over the image zooms it around the pointer (RB-099-34), in the steps of + and -
   (a touchpad pinch's small turns summed to one); it never zooms the page, and with it the shell.
 - Changed (RB-110-19): a copy the clipboard refuses names the browser's error (`NotAllowedError`)

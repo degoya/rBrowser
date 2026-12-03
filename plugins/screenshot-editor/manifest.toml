@@ -23,13 +23,15 @@ license = "GPL-3.0-or-later"
 [locales]
 en = "locales/en.json"
 
-# project-read: the images below `.rbrowser/out/` and the saved annotations (no glob: nothing
-# outside `.rbrowser/`, never `config.local.json`; the component opens `.rbrowser/out/**/*.png`
-# only), an image over one read in ranges (`project-range`, RB-099-24). out-write: the edited
+# project-read: the images below `.rbrowser/out/` - the folders of the core and other plugins
+# only through the glob `.rbrowser/out/**/*.png`, which names them (RB-090-06; never the login
+# states of `out/state/`) - and the saved annotations in its own folder (nothing outside
+# `.rbrowser/`, never `config.local.json`), an image over one read in ranges (`project-range`,
+# RB-099-24). out-write: the edited
 # image (written in parts and committed at once, `out-stream`) and its annotations, below
 # `.rbrowser/out/screenshot-editor/` only. No views, no CDP: the editor works on files.
 [capabilities]
-project-read = true
+project-read = { globs = [".rbrowser/out/**/*.png"] }
 out-write = true
 
 # Every image the capture writes (RB-099-24: 65535 rows, 256 megapixels - 1 GiB as RGBA) is

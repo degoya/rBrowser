@@ -204,3 +204,36 @@ fn every_asset_origin_is_listened_on_once() {
     );
     assert!(listened(&Vec::new()).is_empty());
 }
+
+/// S7 (RB-090-06): whatever the config says, the portal forwards only an asset origin on this
+/// machine - the rule of its own offer.
+#[test]
+fn an_asset_origin_off_this_machine_is_never_forwarded() {
+    let list = [(
+        "http://localhost:8000",
+        strings(&[
+            "http://192.168.1.4:5173",
+            "http://evil.example",
+            "http://127.0.0.2:5173",
+            "http://localhost:5173",
+        ]),
+    )];
+    assert_eq!(
+        envs(&list),
+        vec![(
+            "http://localhost:8000".to_owned(),
+            strings(&["http://localhost:5173"])
+        )]
+    );
+}
+
+/// S7 (RB-090-06): an untrusted project's asset origins are not forwarded at all - a clone
+/// could name any port of this machine; they wait for the person's trust like the other
+/// protected parts.
+#[test]
+fn an_untrusted_project_forwards_no_asset_origin() {
+    let list = [("http://localhost:8000", strings(&["http://localhost:5173"]))];
+    let environments = || list.iter().map(|(url, assets)| (*url, assets.as_slice()));
+    assert!(forwarded_asset_origins(environments(), false).is_empty());
+    assert_eq!(forwarded_asset_origins(environments(), true), envs(&list));
+}

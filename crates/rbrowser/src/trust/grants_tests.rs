@@ -46,6 +46,22 @@ fn project_write_is_risky_and_its_globs_are_shown() {
     assert_eq!(shown.risky, ["project-write"]);
 }
 
+/// Security review RB-090-06 (S2): page scripts run in every view and read its DOM - shown like
+/// a grant (each `run_at` once) and highlighted like `evaluate`.
+#[test]
+fn page_scripts_are_shown_and_risky() {
+    let mut asked = grants(&[]);
+    asked.page_scripts = vec![
+        "document-idle".to_owned(),
+        "document-start".to_owned(),
+        "document-idle".to_owned(),
+    ];
+    let shown = details(&asked);
+    assert_eq!(shown.page_scripts, ["document-idle", "document-start"]);
+    assert_eq!(shown.risky, ["page-scripts"]);
+    assert!(details(&grants(&[])).page_scripts.is_empty());
+}
+
 #[test]
 fn settings_without_their_capability_are_not_shown() {
     let mut asked = grants(&[Capability::Views]);

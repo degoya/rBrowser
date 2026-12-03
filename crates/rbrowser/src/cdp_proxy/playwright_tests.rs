@@ -107,7 +107,9 @@ async fn playwright_connects_with_the_token_sees_only_the_views_and_leaves_their
         report["refused"],
         json!({"none": true, "wrongHeader": true, "wrongPath": true})
     );
-    assert_eq!(fake.sent("Target.attachToBrowserTarget").len(), 3);
+    // Each of the three connections: the client's browser session and the connection's watch
+    // over the targets (RB-090-06).
+    assert_eq!(fake.sent("Target.attachToBrowserTarget").len(), 6);
     // Header, path and socket form: one context with exactly the views - no shell, settings
     // window or DevTools, which the auto-attach announced and the proxy detached again.
     let views = json!({"contexts": 1, "pages": ["https://a.test/", "https://b.test/"]});

@@ -57,7 +57,15 @@ pub fn edit_project_file(
     if let Err(issues) = checked {
         return rejected(issues);
     }
-    if let Err(error) = rb_config::write_config_file(&root, file, &document) {
+    let write = || rb_config::write_config_file(&root, file, &document);
+    // A person's edit: an asset origin added keeps the trust decision (RB-090-06).
+    let kinds = crate::trust::settings_kinds(key, false);
+    let written = if kinds.is_empty() {
+        write()
+    } else {
+        crate::trust::keep_through_own_write(core, &kinds, write)
+    };
+    if let Err(error) = written {
         tracing::warn!(%error, "a project file could not be written");
         return rejected(refused(reason::NOT_SAVED));
     }

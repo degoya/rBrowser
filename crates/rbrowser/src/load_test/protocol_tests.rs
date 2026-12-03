@@ -136,3 +136,20 @@ fn only_the_panel_opens_the_api_client() {
     assert!(permitted(&Op::OpenApiClient, Origin::Command).is_err());
     assert!(permitted(&Op::OpenApiClient, Origin::Tool).is_err());
 }
+
+/// RB-090-06: starting a run checks the trust from the files; reading ops take the shell's.
+#[test]
+fn only_a_start_checks_the_trust_from_the_files() {
+    let op = |value: serde_json::Value| -> Op { serde_json::from_value(value).expect("an op") };
+    let start = json!({ "op": "start", "id": "a.json",
+        "confirm": { "targets": ["localhost"], "users": 1, "rps": 1.0, "durationS": 1 } });
+    assert!(op(start).starts());
+    for reads in [
+        json!({ "op": "state" }),
+        json!({ "op": "status" }),
+        json!({ "op": "reports" }),
+        json!({ "op": "stop" }),
+    ] {
+        assert!(!op(reads.clone()).starts(), "{reads}");
+    }
+}

@@ -298,6 +298,16 @@ fn the_declared_grants_are_read_without_verifying_the_package() {
     assert_eq!(grants.project_globs, ["src/**/*.css"]);
     assert_eq!(grants.sidecar_methods, ["lighthouse.run"]);
     assert!(super::declared_capabilities(&path).contains(&Capability::Cdp));
+    assert!(grants.page_scripts.is_empty());
+
+    // Page scripts are shown in the trust dialog like a capability (RB-090-06, S2).
+    let scripted = ManifestBuilder::default()
+        .tables("\n[[page_scripts]]\npath = \"page/a.js\"\nrun_at = \"document-start\"\n")
+        .text(&signing_key(1));
+    let package = crate::test_support::zip_package(&[("manifest.toml", scripted.as_bytes())]);
+    std::fs::write(&path, package).expect("package");
+    let grants = super::declared_grants(&path).expect("reads");
+    assert_eq!(grants.page_scripts, ["document-start"]);
 
     std::fs::write(&path, b"no zip").expect("broken");
     assert!(super::declared_grants(&path).is_none());

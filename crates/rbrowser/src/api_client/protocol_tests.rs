@@ -211,3 +211,26 @@ fn collections_variables_and_private_values_are_changed_from_the_panel_only() {
     let deleted = json!({ OFFER_KEY: { "op": "deleteFolder" } }).to_string();
     assert!(requested(&deleted).expect("asks").is_err());
 }
+
+/// RB-090-06: the ops that send check the trust from the files; reading ones take the shell's.
+#[test]
+fn only_the_sending_ops_check_the_trust_from_the_files() {
+    let op = |value: serde_json::Value| -> Op { serde_json::from_value(value).expect("an op") };
+    for sends in [
+        json!({ "op": "run", "id": "users/list.http" }),
+        json!({ "op": "runCollection" }),
+        json!({ "op": "bench", "id": "users/list.http" }),
+    ] {
+        assert!(op(sends.clone()).sends(), "{sends}");
+    }
+    for reads in [
+        json!({ "op": "state" }),
+        json!({ "op": "list" }),
+        json!({ "op": "history" }),
+        json!({ "op": "report" }),
+        json!({ "op": "variables" }),
+        json!({ "op": "load", "id": "users/list.http" }),
+    ] {
+        assert!(!op(reads.clone()).sends(), "{reads}");
+    }
+}

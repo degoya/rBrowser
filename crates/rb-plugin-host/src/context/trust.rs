@@ -1,6 +1,6 @@
 //! Workspace trust for `project.read` and `project.list` (RB-070-04), and for every
 //! `project-write` (RB-110-13), which writes nothing into an untrusted project: the folders workspace trust
-//! hashes - `.rbrowser/{flows,snippets,plugins,mocks,scripts}/`, code a project checks in - are
+//! hashes - `.rbrowser/{flows,snippets,plugins,mocks,scripts,api}/`, code a project checks in - are
 //! read by no plugin while the open workspace is untrusted, a bundled one included, so a plugin
 //! that runs such code (the `snippets` plugin) cannot be handed it before a person trusted the
 //! project. The folders are `rb_config::trust::PROTECTED_DIRS`, the list the trust hash covers.

@@ -2833,7 +2833,7 @@
         "Ctrl+Shift+Space , N"
       ],
       "mcp": {
-        "omitted": "ui-only: a person connects an AI client and confirms every file it writes"
+        "omitted": "a person's dialog: a person connects an AI client and confirms every file it writes"
       }
     },
     {

@@ -8,7 +8,7 @@ import { runMeasurements } from './scenarios/rb-100-10.ts';
 describe('the scenarios', () => {
   it('are the first jobs of RB-099-33, each id a job id once', () => {
     const ids = SCENARIOS.map((scenario) => scenario.id);
-    expect(ids).toEqual(['RB-099-25', 'RB-099-28', 'RB-099-29', 'RB-099-30', 'RB-099-31', 'RB-100-09', 'RB-100-10']);
+    expect(ids).toEqual(['RB-090-06', 'RB-099-25', 'RB-099-28', 'RB-099-29', 'RB-099-30', 'RB-099-31', 'RB-100-09', 'RB-100-10']);
     for (const id of ids) expect(id).toMatch(/^RB-\d{3}-\d{2}$/);
   });
 
@@ -21,7 +21,7 @@ describe('the scenarios', () => {
 
   it('are picked by id in the order asked, in any case', () => {
     expect(selectScenarios(['rb-099-30', 'RB-099-28']).map((scenario) => scenario.id)).toEqual(['RB-099-30', 'RB-099-28']);
-    expect(() => selectScenarios(['RB-099-99'])).toThrow(/unknown scenario RB-099-99 \(known: RB-099-25/);
+    expect(() => selectScenarios(['RB-099-99'])).toThrow(/unknown scenario RB-099-99 \(known: RB-090-06, RB-099-25/);
   });
 
   it('are listed with what they cover and what the owner judges', () => {
@@ -68,5 +68,14 @@ describe('the Lighthouse check runs of RB-100-10', () => {
     const check = { answer, views: [1, 2], added: [scored('20261201-150000-v1'), scored('20261201-150000')], files: [] };
     const failing = runMeasurements(check).filter((measurement) => !measurement.ok).map((measurement) => measurement.name);
     expect(failing).toEqual(['view 2: run with scores']);
+  });
+});
+
+describe('RB-090-06 shortcut probe', () => {
+  it('names the views whose breakpoint changed', async () => {
+    const { breakpointsOf, changed } = await import('./scenarios/rb-090-06.ts');
+    const before = breakpointsOf([{ id: 1, breakpoint: 'xl' }, { id: 2, breakpoint: 'tablet' }]);
+    expect(changed(before, breakpointsOf([{ id: 1, breakpoint: 'xl' }, { id: 2, breakpoint: 'tablet' }]))).toEqual([]);
+    expect(changed(before, breakpointsOf([{ id: 1, breakpoint: 'mobile' }, { id: 2, breakpoint: 'tablet' }]))).toEqual(['1']);
   });
 });

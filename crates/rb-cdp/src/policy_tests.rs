@@ -66,3 +66,29 @@ fn what_could_reach_the_shell_or_the_app_is_refused_with_a_reason() {
         }
     }
 }
+
+/// RB-090-06 (S11): request interception on the browser session would see every target's
+/// requests, rBrowser's own `rbrowser://` pages among them, and could answer them with a page of
+/// its own; it is refused there and stays a page session's.
+#[test]
+fn request_interception_is_refused_on_the_browser_session_only() {
+    for method in ["Fetch.enable", "Network.setRequestInterception"] {
+        assert!(
+            matches!(browser_verdict(method), Verdict::Refuse(reason) if !reason.is_empty()),
+            "{method}"
+        );
+        assert_eq!(verdict(method), Verdict::Forward, "{method} on a page");
+    }
+    for method in [
+        "Browser.getVersion",
+        "Target.setAutoAttach",
+        "Fetch.disable",
+    ] {
+        assert_eq!(browser_verdict(method), Verdict::Forward, "{method}");
+    }
+    assert_eq!(browser_verdict("Browser.close"), verdict("Browser.close"));
+    assert_eq!(
+        browser_verdict("Browser.setDownloadBehavior"),
+        Verdict::Owned
+    );
+}

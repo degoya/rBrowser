@@ -410,3 +410,7 @@ async fn sync_view(host: &Weak<Host>, pages: &Weak<PluginPages>, view: ViewId) {
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "out_folders_tests.rs"]
+mod out_folders_tests;

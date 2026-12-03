@@ -5,7 +5,9 @@
 //! (`Ctrl+T` is the browser's), conflicts with another command - before anything changes, and
 //! the change goes through the editor's own path, so the registry and the settings file stay in
 //! step. User scope only: shortcuts are a person's, never a project's. A command MCP may not run
-//! (`omitted("protected: ...")`: trust, plugins, MCP itself) cannot be rebound over MCP either.
+//! cannot be rebound over MCP either ([`rebindable`], RB-090-06): only one omitted as a display
+//! or UI affordance (`ui-only`, `display ...`) is; a chord on a person's command - trust, a
+//! presentation on the internet, credentials, a download - is one keystroke from it.
 
 use rb_commands::McpCoverage;
 use rb_ipc::{BindingCheck, CoreToShell};
@@ -138,15 +140,28 @@ pub fn set(core: &Core, key: &str, value: &Value, scope: SettingScope) -> Result
         .map_err(|(id, (_, message))| unknown(&id, &message))
 }
 
-/// The commands MCP may not run (`omitted("protected: ...")`): their bindings are not MCP's
-/// either.
+/// Whether MCP may change the bindings of a command with `coverage` (RB-090-06, S10): one an
+/// MCP tool covers, or one omitted only as a display or UI affordance - its reason starts with
+/// `ui-only` or `display`. Every other omitted command (`protected:`, `secrets:`, `human-only:`,
+/// a person's decision or dialog, a reason of no known kind) is a person's, and so is its chord.
+#[must_use]
+pub fn rebindable(coverage: &McpCoverage) -> bool {
+    match coverage {
+        McpCoverage::Covered(_) => true,
+        McpCoverage::Omitted(reason) => {
+            reason.starts_with("ui-only") || reason.starts_with("display")
+        }
+    }
+}
+
+/// The commands whose bindings are not MCP's ([`rebindable`]).
 fn protected_commands(core: &Core) -> Vec<String> {
     let CoreToShell::Commands { commands, .. } = core.commands() else {
         return Vec::new();
     };
     commands
         .into_iter()
-        .filter(|info| matches!(&info.mcp, McpCoverage::Omitted(reason) if reason.starts_with("protected")))
+        .filter(|info| !rebindable(&info.mcp))
         .map(|info| info.id)
         .collect()
 }

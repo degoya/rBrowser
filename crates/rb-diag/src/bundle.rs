@@ -146,6 +146,22 @@ pub fn free_bundle_path(paths: &DiagPaths, now: SystemTime) -> PathBuf {
         .unwrap_or(first)
 }
 
+/// `value` with every string masked by the secrets registered at run time
+/// ([`crate::redact::register_secret`]: the MCP and CDP tokens, a Basic-auth password) - they
+/// may sit under any key, a start URL's query or a note, where [`redact_json`] does not look.
+fn mask_registered(value: &Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(crate::redact::redact(text)),
+        Value::Array(items) => Value::Array(items.iter().map(mask_registered).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, child)| (key.clone(), mask_registered(child)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// Writes the ZIP to `out` (its folder is created). An existing file is never overwritten:
 /// `out` must not exist yet.
 pub fn write_bundle(input: &BundleInput, out: &Path) -> Result<BundleReport, DiagError> {
@@ -158,12 +174,13 @@ pub fn write_bundle(input: &BundleInput, out: &Path) -> Result<BundleReport, Dia
         Some(config) => {
             let redacted = redact_json(config);
             redacted.removed.iter().for_each(|value| secrets.add(value));
-            redacted.value
+            mask_registered(&redacted.value)
         }
         None => Value::Null,
     };
     let plugins = redact_json(&input.plugins);
     plugins.removed.iter().for_each(|value| secrets.add(value));
+    let plugins_value = mask_registered(&plugins.value);
     let logs = list_files(&input.paths.logs).map_err(fail)?;
     let dumps = newest_dumps(&input.paths.crash_dumps, input.max_crash_dumps).map_err(fail)?;
 
@@ -220,7 +237,7 @@ pub fn write_bundle(input: &BundleInput, out: &Path) -> Result<BundleReport, Dia
     add(
         &mut zip,
         PLUGINS_ENTRY.to_owned(),
-        &json(&plugins.value).map_err(fail)?,
+        &json(&plugins_value).map_err(fail)?,
     )
     .map_err(fail)?;
     add(

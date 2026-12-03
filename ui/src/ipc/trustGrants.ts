@@ -15,8 +15,13 @@ export interface PluginGrantDetails {
   /** Requests per second; absent without `http`. */
   httpRatePerSecond?: number;
   /**
-   * What the dialog highlights: `evaluate`, `cdp:<Domain>`, `network-rules`, `console-logs`,
-   * `sidecar`, `project-write`, `consent-probe`, `api-client`, `load-test`.
+   * `[[page_scripts]]`, each `run_at` once: scripts in every view, the page's DOM in their hands
+   * (security review RB-090-06, S2); absent without page scripts.
+   */
+  pageScripts?: string[];
+  /**
+   * What the dialog highlights: `evaluate`, `page-scripts`, `cdp:<Domain>`, `network-rules`,
+   * `console-logs`, `sidecar`, `project-write`, `consent-probe`, `api-client`, `load-test`.
    */
   risky: string[];
 }

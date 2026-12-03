@@ -237,6 +237,18 @@ pub struct ImportFile {
 }
 
 impl Op {
+    /// Whether the op sends requests - the panel's or the project's saved ones: it checks the
+    /// workspace trust from the files, not from the shell state, since a pull can change
+    /// `.rbrowser/api/` without touching the config (RB-090-06). The other ops read the shell
+    /// state.
+    #[must_use]
+    pub const fn sends(&self) -> bool {
+        matches!(
+            self,
+            Self::Send { .. } | Self::Run { .. } | Self::RunCollection { .. } | Self::Bench { .. }
+        )
+    }
+
     /// The op's id, for a failure.
     #[must_use]
     pub const fn id(&self) -> &'static str {

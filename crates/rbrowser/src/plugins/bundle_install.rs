@@ -84,6 +84,7 @@ pub fn grants_within(new: &PluginGrantDetails, old: &PluginGrantDetails) -> bool
         && subset(&new.project_globs, &old.project_globs)
         && subset(&new.write_globs, &old.write_globs)
         && subset(&new.sidecar_methods, &old.sidecar_methods)
+        && subset(&new.page_scripts, &old.page_scripts)
         && subset(&new.risky, &old.risky)
         && match (new.http_rate_per_second, old.http_rate_per_second) {
             (None, _) => true,

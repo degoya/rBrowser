@@ -182,7 +182,25 @@ pub fn commit(
     previous: &Value,
     secrets: Option<&Value>,
     file: Option<&Value>,
+    keep: impl FnMut(&Value) -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    commit_guarded(root, previous, secrets, file, keep, |write| write())
+}
+
+/// [`commit`] with the file's write run by `guard` (RB-090-06: the window keeps the workspace
+/// trust through a person's own write below `.rbrowser/api/`); the private values are kept
+/// outside it.
+///
+/// # Errors
+///
+/// As [`commit`].
+pub fn commit_guarded(
+    root: Option<&Path>,
+    previous: &Value,
+    secrets: Option<&Value>,
+    file: Option<&Value>,
     mut keep: impl FnMut(&Value) -> Result<(), Failure>,
+    guard: impl FnOnce(&dyn Fn() -> Result<(), Failure>) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
     if let Some(secrets) = secrets {
         keep(secrets)?;
@@ -190,9 +208,10 @@ pub fn commit(
     let Some(file) = file else {
         return Ok(());
     };
-    let written = root
-        .ok_or_else(|| error(FailureKind::NotFound, "no_project"))
-        .and_then(|root| Store::new(root).write_env_json(file));
+    let written = guard(&|| {
+        root.ok_or_else(|| error(FailureKind::NotFound, "no_project"))
+            .and_then(|root| Store::new(root).write_env_json(file))
+    });
     if let Err(failure) = written {
         if secrets.is_some()
             && let Err(back) = keep(previous)

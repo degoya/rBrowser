@@ -1,9 +1,11 @@
 //! What MCP's `navigate` may load (batch-3 security review, finding 3): `http:` and `https:`,
 //! and a `file:` URL of a file inside the open project. The same holds for the pages MCP hands
 //! the check plugins (`checks_run`) and the breakpoint analyser (`breakpoints_detect`,
-//! RB-094-10) and the page `compare_engines` renders. The address bar and the CLI keep the
-//! wider list of `host::nav` (`file:` anywhere, `about:`, `data:`, `chrome:`, `view-source:`):
-//! a person chose those; an agent would read local files or Chromium's internal pages with them.
+//! RB-094-10) and the page `compare_engines` renders, and for a recorder step's URL
+//! (`navigate`, `waitForUrl`) an agent adds, changes or plays (RB-090-06). The address bar and
+//! the CLI keep the wider list of `host::nav` (`file:` anywhere, `about:`, `data:`, `chrome:`,
+//! `view-source:`): a person chose those; an agent would read local files or Chromium's
+//! internal pages with them.
 //!
 //! A `file:` URL is decoded into its path as the browser reads it (a backslash is a slash, and
 //! `file://C:\site` names a drive, RB-090-30) and refused before the file system is touched when
@@ -16,6 +18,7 @@
 use std::path::{Component, Path};
 
 use rb_commands::CommandError;
+use rb_sync::recorder::{Action, Recording};
 use serde_json::Value;
 
 /// The command MCP's `navigate` runs per target.
@@ -96,6 +99,56 @@ pub fn check(url: &str, project_root: Option<&Path>) -> Result<String, String> {
              `{scheme}:` is refused"
         )),
     }
+}
+
+/// The URL a recorded step loads (RB-090-06, S4): a `navigate`'s, and a `waitForUrl`'s - a
+/// breakpoint the navigation skipped is taken there with `page.goto`. An URL check only
+/// compares. Every kind is named, so a new one with a URL is decided here.
+#[must_use]
+pub fn loaded_url(action: &Action) -> Option<&str> {
+    match action {
+        Action::Navigate { url } | Action::WaitForUrl { url } => Some(url),
+        Action::Click { .. }
+        | Action::Dblclick { .. }
+        | Action::Fill { .. }
+        | Action::Press { .. }
+        | Action::Select { .. }
+        | Action::Check { .. }
+        | Action::Uncheck { .. }
+        | Action::Hover { .. }
+        | Action::Scroll { .. }
+        | Action::WaitFor { .. }
+        | Action::Wait { .. }
+        | Action::Assert { .. } => None,
+    }
+}
+
+/// Refuses a recorder step an agent adds or changes when the URL it loads is one [`check`]
+/// refuses (`recorder_step_add`, `recorder_step_update`).
+///
+/// # Errors
+///
+/// [`check`]'s reason.
+pub fn check_action(action: &Action, project_root: Option<&Path>) -> Result<(), String> {
+    if let Some(url) = loaded_url(action) {
+        check(url, project_root)?;
+    }
+    Ok(())
+}
+
+/// Refuses a recording an agent plays (`recorder_play`, `recorder_step_try`, `recorder_start`'s
+/// `continueFrom`) when one of its steps loads a URL [`check`] refuses: a stored file may have
+/// been edited by hand, a draft is the caller's own.
+///
+/// # Errors
+///
+/// The first such step's id and [`check`]'s reason.
+pub fn check_recording(recording: &Recording, project_root: Option<&Path>) -> Result<(), String> {
+    for step in &recording.steps {
+        check_action(&step.action, project_root)
+            .map_err(|reason| format!("step {}: {reason}", step.id))?;
+    }
+    Ok(())
 }
 
 fn check_file(url: &str, project_root: Option<&Path>) -> Result<(), String> {

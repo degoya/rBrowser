@@ -19,7 +19,9 @@
 //! as a recorded click names it ([`super::pick_locator`]) and puts it into the action. An added
 //! step's pause is `automation.recorder.insertedStepPauseMs` unless `pauseMs` says otherwise.
 //! A secret field's fill is the recorder's own: an agent's add or update neither adds one nor
-//! changes one ([`SECRET_CODE`]), and every edit holds the store's write lock.
+//! changes one ([`SECRET_CODE`]), and every edit holds the store's write lock. A step's
+//! `navigate` or `waitForUrl` URL is held to MCP's URL policy (`crate::mcp::url_policy`,
+//! RB-090-06): http(s), or a file inside the project.
 
 use rb_commands::CommandError;
 use rb_engine::{ViewHost as _, ViewId};
@@ -238,6 +240,7 @@ fn add(core: &Core, raw: &Value) -> Result<Value, StepError> {
     let action: Action = serde_json::from_value(action).map_err(invalid)?;
     // An agent adds no secret fill (RB-092-01 security review).
     edit::check_secret(0, None, &action).map_err(refused)?;
+    loads_only_what_navigate_may(core, &action)?;
     let pause_ms = args.pause_ms.or_else(|| {
         let ms = core
             .host()
@@ -298,11 +301,22 @@ fn action_has_no_element(holder: Option<&Value>) -> bool {
         == Some("url")
 }
 
+/// A step's `navigate` or `waitForUrl` URL is one MCP's `navigate` may load (RB-090-06, S4):
+/// only agents name a recording here - the Recorder panel saves its draft whole.
+fn loads_only_what_navigate_may(core: &Core, action: &Action) -> Result<(), StepError> {
+    let root = core.host().project_root();
+    crate::mcp::url_policy::check_action(action, root.as_deref())
+        .map_err(|reason| StepError::Command(CommandError::InvalidArgs(reason)))
+}
+
 fn update(core: &Core, raw: &Value) -> Result<Value, StepError> {
     let args: StepArgs = parse(raw)?;
     let patch = args
         .patch
         .ok_or_else(|| invalid("`patch` names what changes"))?;
+    if let Some(action) = &patch.action {
+        loads_only_what_navigate_may(core, action)?;
+    }
     edit_file(core, &args.recording_id, |recording| {
         if let Some(action) = &patch.action {
             // An agent changes no secret fill and makes none (RB-092-01 security review).

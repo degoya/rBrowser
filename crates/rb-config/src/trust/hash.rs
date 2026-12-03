@@ -1,23 +1,27 @@
 //! The protected parts of a project and their content hash (RB-010-09).
 //!
-//! The parts: every entry of `.rbrowser/{flows,snippets,plugins,mocks,scripts}/`, the request
-//! headers of `config.json` and of `config.local.json` (`emulation.headers`,
-//! `breakpoints[].headers`; a clone can commit the local file too), the `extensions` of both,
-//! and the trust-gated network keys ([`crate::TRUST_GATED_KEYS`]) of `config.json` and
-//! `config.local.json` - in `config.json` only those the local-only rule leaves
-//! (`hostResolverRules`), since trust never lifts that rule.
+//! The parts: every entry of `.rbrowser/{flows,snippets,plugins,mocks,scripts,api}/`, the
+//! request headers of `config.json` and of `config.local.json` (`emulation.headers`,
+//! `breakpoints[].headers`; a clone can commit the local file too), the `extensions` and the
+//! environments' `assetOrigins` of both, the trust-gated network keys
+//! ([`crate::TRUST_GATED_KEYS`]) of `config.json` and `config.local.json` - in `config.json` only
+//! those the local-only rule leaves (`hostResolverRules`), since trust never lifts that rule -
+//! and the plugins' host grants of `config.local.json` ([`HOST_GRANT_KEYS`]; RB-090-06).
 //!
 //! The hash covers exactly these parts: every file below a protected folder by its relative
 //! path and the SHA-256 of its bytes, every config value in a canonical form (keys sorted)
-//! named by what it is, a breakpoint's headers by the breakpoint's `id`. So reformatting
-//! `config.json`, editing or reordering breakpoints, the layout or the environments leave the
-//! hash alone; any change to a protected part changes it.
+//! named by what it is, a breakpoint's headers by the breakpoint's `id`, an environment's asset
+//! origins by the environment's `id`. So reformatting `config.json`, editing or reordering
+//! breakpoints, the layout or the environments' other fields leave the hash alone; any change
+//! to a protected part changes it. A project without a part a later build protects keeps its
+//! hash: a new part adds entries, it changes none.
 //!
 //! A link (a symbolic link, on Windows also a junction) counts by the content it leads to when
 //! that lies inside the project; one that leads out of it, nowhere or to neither a file nor a
 //! folder is [`Protected::unpinned`]: no hash can pin what it loads, so such a project is never
 //! trusted.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -32,13 +36,20 @@ use crate::load::RawFiles;
 use crate::{CONFIG_DIR, ConfigError, LOCAL_CONFIG_FILE, LOCAL_ONLY_KEYS, TRUST_GATED_KEYS};
 
 /// The protected folders inside [`CONFIG_DIR`].
-pub const PROTECTED_DIRS: [(ProtectedKind, &str); 5] = [
+pub const PROTECTED_DIRS: [(ProtectedKind, &str); 6] = [
     (ProtectedKind::Flows, "flows"),
     (ProtectedKind::Snippets, "snippets"),
     (ProtectedKind::Plugins, "plugins"),
     (ProtectedKind::Mocks, "mocks"),
     (ProtectedKind::PageScripts, "scripts"),
+    // The API client's requests, environments and load scenarios (RB-096-01, RB-090-06).
+    (ProtectedKind::ApiRequests, "api"),
 ];
+
+/// The plugins' host grants (`x-local-only` in their settings schemas): read from
+/// `config.local.json` only, where a clone can commit them as well (RB-090-06). A test holds the
+/// list to the bundled plugins' schemas.
+pub const HOST_GRANT_KEYS: [&str; 2] = ["api-client.allowedHosts", "load-test.allowedHosts"];
 
 /// What the hash starts with; a new hash scheme changes it, so old decisions ask again.
 const HASH_DOMAIN: &[u8] = b"rbrowser-workspace-trust-v1\n";
@@ -53,6 +64,9 @@ pub struct Protected {
     /// Links below a protected folder whose content the hash cannot cover (relative paths with
     /// `/`, sorted).
     pub unpinned: Vec<String>,
+    /// A digest of the parts of each kind the project has (lower-case hex SHA-256): what an
+    /// own write of one kind holds the others to (`super::own_write`).
+    pub by_kind: BTreeMap<ProtectedKind, String>,
 }
 
 /// Collects the protected parts of the project at `root` whose files read as `raw`.
@@ -67,7 +81,9 @@ pub fn protected(root: &Path, raw: &RawFiles) -> Result<Protected, ConfigError> 
     collector.project(&raw.project);
     if let Some(local) = &raw.local {
         collector.headers(local, true);
+        collector.asset_origins(local, true);
         collector.gated(local, true);
+        collector.host_grants(local);
         if let Some(extensions) = local.get("extensions").filter(|v| active(v)) {
             collector.value(
                 ProtectedKind::Extensions,
@@ -109,8 +125,8 @@ fn local_path(pointer: &str) -> String {
 #[derive(Default)]
 struct Collector {
     blocked: Vec<BlockedItem>,
-    /// (name, content) pairs the hash is built from.
-    entries: Vec<(String, Vec<u8>)>,
+    /// (name, content, kind) the hash is built from; the name starts with the kind.
+    entries: Vec<(String, Vec<u8>, ProtectedKind)>,
     /// The project root, canonical; `None` when it does not resolve - then no link is followed.
     root: Option<PathBuf>,
     /// The canonical folders being walked, outermost first: a link back into one is a cycle.
@@ -125,7 +141,8 @@ impl Collector {
     }
 
     fn entry(&mut self, kind: ProtectedKind, name: &str, content: Vec<u8>) {
-        self.entries.push((format!("{kind:?}\u{0}{name}"), content));
+        self.entries
+            .push((format!("{kind:?}\u{0}{name}"), content, kind));
     }
 
     fn value(&mut self, kind: ProtectedKind, path: String, name: &str, value: &Value) {
@@ -134,9 +151,10 @@ impl Collector {
         self.block(kind, path);
     }
 
-    /// `config.json`: its headers, extensions and the gated keys it may set.
+    /// `config.json`: its headers, extensions, asset origins and the gated keys it may set.
     fn project(&mut self, project: &Value) {
         self.headers(project, false);
+        self.asset_origins(project, false);
         if let Some(extensions) = project.get("extensions").filter(|v| active(v)) {
             self.value(
                 ProtectedKind::Extensions,
@@ -185,6 +203,50 @@ impl Collector {
                 path(&format!("/breakpoints/{index}/headers")),
                 &format!("{file_name} breakpoints[{id}].headers"),
                 headers,
+            );
+        }
+    }
+
+    /// The environments' `assetOrigins` of one file, each by its environment's `id`: the portal
+    /// forwards them to the devices (RB-090-65, RB-090-06).
+    fn asset_origins(&mut self, file: &Value, local: bool) {
+        let file_name = if local {
+            LOCAL_CONFIG_FILE
+        } else {
+            crate::CONFIG_FILE
+        };
+        let environments = file.get("environments").and_then(Value::as_array);
+        for (index, environment) in environments.into_iter().flatten().enumerate() {
+            let Some(origins) = environment.get("assetOrigins").filter(|v| active(v)) else {
+                continue;
+            };
+            let id = environment
+                .get("id")
+                .and_then(Value::as_str)
+                .map_or_else(|| format!("#{index}"), str::to_owned);
+            let pointer = format!("/environments/{index}/assetOrigins");
+            let path = if local { local_path(&pointer) } else { pointer };
+            self.value(
+                ProtectedKind::AssetOrigins,
+                path,
+                &format!("{file_name} environments[{id}].assetOrigins"),
+                origins,
+            );
+        }
+    }
+
+    /// The plugins' host grants of `config.local.json` ([`HOST_GRANT_KEYS`]).
+    fn host_grants(&mut self, local: &Value) {
+        for key in HOST_GRANT_KEYS {
+            let pointer = format!("/{}", key.replace('.', "/"));
+            let Some(value) = local.pointer(&pointer).filter(|v| active(v)) else {
+                continue;
+            };
+            self.value(
+                ProtectedKind::HostGrants,
+                local_path(&pointer),
+                &format!("{LOCAL_CONFIG_FILE} {key}"),
+                value,
             );
         }
     }
@@ -318,21 +380,31 @@ impl Collector {
                 blocked: self.blocked,
                 hash: String::new(),
                 unpinned: self.unpinned,
+                by_kind: BTreeMap::new(),
             };
         }
+        // The name leads and names the kind, so the kind never decides the order.
         self.entries.sort();
         let mut hasher = Sha256::new();
         hasher.update(HASH_DOMAIN);
-        for (name, content) in &self.entries {
+        let mut kinds: BTreeMap<ProtectedKind, Sha256> = BTreeMap::new();
+        for (name, content, kind) in &self.entries {
+            let of_kind = kinds.entry(*kind).or_default();
             for part in [name.as_bytes(), content.as_slice()] {
                 hasher.update((part.len() as u64).to_le_bytes());
                 hasher.update(part);
+                of_kind.update((part.len() as u64).to_le_bytes());
+                of_kind.update(part);
             }
         }
         Protected {
             blocked: self.blocked,
             hash: hex(&hasher.finalize()),
             unpinned: self.unpinned,
+            by_kind: kinds
+                .into_iter()
+                .map(|(kind, digest)| (kind, hex(&digest.finalize())))
+                .collect(),
         }
     }
 }

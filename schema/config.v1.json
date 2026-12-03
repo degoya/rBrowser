@@ -59,7 +59,7 @@
             "minimum": 0
           },
           "assetOrigins": {
-            "description": "Further `http` origins the page loads its assets from - a Vite dev server beside a PHP\napp (`http://localhost:5173`): origins only, no path. The portal forwards them for a\ndevice while this environment is shown (RB-090-65).",
+            "description": "Further `http` origins the page loads its assets from - a Vite dev server beside a PHP\napp (`http://localhost:5173`): origins only, no path, on this machine (`localhost`,\n`127.0.0.1`, `[::1]`). The portal forwards them for a device while this environment is\nshown (RB-090-65), in a trusted workspace only (RB-090-06).",
             "type": "array",
             "items": {
               "type": "string"

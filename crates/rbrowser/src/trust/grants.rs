@@ -1,15 +1,20 @@
 //! What the trust dialog shows of a project plugin before the person trusts it: the capabilities
 //! its manifest declares and their details - CDP domains, `project-read` globs, sidecar methods,
-//! the HTTP rate, `evaluate` - with the risky ones named for highlighting (review finding M1 of
+//! the HTTP rate, `evaluate`, page scripts (RB-090-06) - with the risky ones named for highlighting (review finding M1 of
 //! Charge 6; `network-rules` and `console-logs` since L3 of Charge 7). Read from the package without verifying or trusting it; shown, never granted.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rb_config::trust::{BlockedItem, ProtectedKind};
 use rb_ipc::PluginGrantDetails;
 use rb_plugin_host::Grants;
 use rb_plugin_types::Capability;
+
+/// The risky part a plugin's `[[page_scripts]]` are named by: scripts in every view's isolated
+/// world read and change the page's DOM and can send it away by navigation, like `evaluate`
+/// (security review RB-090-06, S2).
+pub const PAGE_SCRIPTS: &str = "page-scripts";
 
 /// CDP domains that control the page or read its traffic: highlighted in the dialog. With any of
 /// them - or with `evaluate` - a plugin has the page in its hands, its network included.
@@ -83,9 +88,20 @@ pub fn details(grants: &Grants) -> PluginGrantDetails {
     } else {
         Vec::new()
     };
+    // Each `run_at` once, sorted: what the dialog shows and an update is compared by.
+    let page_scripts: Vec<String> = grants
+        .page_scripts
+        .iter()
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     let mut risky = Vec::new();
     if evaluate {
         risky.push("evaluate".to_owned());
+    }
+    if !page_scripts.is_empty() {
+        risky.push(PAGE_SCRIPTS.to_owned());
     }
     risky.extend(
         cdp_domains
@@ -120,6 +136,7 @@ pub fn details(grants: &Grants) -> PluginGrantDetails {
             .has(Capability::Http)
             .then_some(grants.http_rate_per_second),
         window_image: grants.has(Capability::Cdp) && grants.cdp_window_image,
+        page_scripts,
         cdp_domains,
         risky,
     }

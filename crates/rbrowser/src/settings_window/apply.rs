@@ -186,18 +186,36 @@ pub fn set_setting(
                     Ok(writes) => writes,
                     Err(issues) => return rejected(key, issues),
                 };
-            for (target, content) in &writes {
-                if let Err(error) = rb_config::write_config_file(root, *target, content) {
-                    tracing::warn!(%error, "a setting could not be written");
-                    return rejected(key, write::refused(reason::NOT_SAVED));
+            let write_all = || {
+                for (target, content) in &writes {
+                    if let Err(error) = rb_config::write_config_file(root, *target, content) {
+                        tracing::warn!(%error, "a setting could not be written");
+                        return false;
+                    }
                 }
+                // In effect at once, not only when the watcher sees the write - it sees none
+                // over a WSL share (RB-094-23): the grid follows (`layout.gap`), the menus list
+                // a new environment. No values: the write may take other keys along
+                // (RB-090-61), the pages read them again.
+                super::env_rename::follow_in_effect(core, &renamed);
+                super::env_rename::rename_api_environments(root, &renamed);
+                true
+            };
+            // A person's host grant or asset origin keeps the trust decision (RB-090-06), for
+            // exactly what the key changes; an MCP caller's write asks again.
+            let kinds = if caller == Caller::Shell {
+                crate::trust::settings_kinds(key, !renamed.is_empty())
+            } else {
+                Vec::new()
+            };
+            let written = if kinds.is_empty() {
+                write_all()
+            } else {
+                crate::trust::keep_through_own_write(core, &kinds, write_all)
+            };
+            if !written {
+                return rejected(key, write::refused(reason::NOT_SAVED));
             }
-            // In effect at once, not only when the watcher sees the write - it sees none over a
-            // WSL share (RB-094-23): the grid follows (`layout.gap`), the menus list a new
-            // environment. No values: the write may take other keys along (RB-090-61), the
-            // pages read them again.
-            super::env_rename::follow_in_effect(core, &renamed);
-            super::env_rename::rename_api_environments(root, &renamed);
             crate::project_reload::after_write(core);
             changed(core, vec![key.to_owned()]);
             CoreToShell::Ack

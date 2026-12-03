@@ -52,6 +52,11 @@ fn the_same_or_fewer_grants_are_within_more_are_not() {
             sidecar_methods: vec!["lighthouse.run".to_owned()],
             ..grants()
         },
+        // RB-090-06 (S2): an update that adds page scripts is not installed by itself.
+        PluginGrantDetails {
+            page_scripts: vec!["document-idle".to_owned()],
+            ..grants()
+        },
     ] {
         assert!(!grants_within(&wider, &shipped), "{wider:?}");
     }
@@ -60,6 +65,23 @@ fn the_same_or_fewer_grants_are_within_more_are_not() {
         ..grants()
     };
     assert!(!grants_within(&shipped, &no_http), "http on top");
+}
+
+/// RB-090-06 (S2): page scripts at a new `run_at` - `document-start`, before the page's own
+/// scripts - ask for more than the ones shipped; the same ones do not.
+#[test]
+fn page_scripts_are_within_only_at_the_shipped_run_ats() {
+    let shipped = PluginGrantDetails {
+        page_scripts: vec!["document-idle".to_owned()],
+        ..grants()
+    };
+    assert!(grants_within(&shipped, &shipped));
+    assert!(grants_within(&grants(), &shipped), "fewer");
+    let earlier = PluginGrantDetails {
+        page_scripts: vec!["document-idle".to_owned(), "document-start".to_owned()],
+        ..grants()
+    };
+    assert!(!grants_within(&earlier, &shipped));
 }
 
 /// The wizard's request: between 1 and 256 plugin ids, each once, in its order.

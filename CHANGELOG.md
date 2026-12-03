@@ -7,6 +7,43 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.13] - 2026-12-03
+
+### Fixed
+
+- macOS: rBrowser starts without the keychain prompt "Chromium Safe Storage", which came again
+  after every update and held the window until answered. The browser profile keeps the key of its
+  cookie encryption itself (Chromium's mock keychain); cookies saved by an earlier version on the
+  Mac are not read again, so sites ask for their login once more. Basic auth credentials stay in
+  the Keychain (RB-100-19).
+
+### Security
+
+- Workspace trust covers the API client's requests (`.rbrowser/api/`), the allowed hosts of the API
+  client and the load test in a checked-in `config.local.json`, and the environments'
+  `assetOrigins`: a pull that changes them asks again. The API client and the load test check the
+  trust from the files right before they send or start; your own saves, imports and allowed hosts
+  keep the decision, an MCP client's or another tool's ask again. A project that already has such
+  parts asks for trust once more (RB-090-06).
+- An asset origin must be on this machine (`localhost`, `127.0.0.1`, `[::1]`); one elsewhere is
+  dropped when the project loads, with a warning naming it. The presentation compares path segments
+  without their `;` parameters and refuses `..;` (RB-090-06).
+- Plugin page scripts count as a right: the trust dialog and the catalogue's review show them
+  highlighted, and an update that adds them is not installed by itself. Reading `.rbrowser/` no
+  longer reaches another plugin's output in `.rbrowser/out/` without a glob naming it, and never
+  the login states in `out/state/`; `state` and `sitemap-discover` are reserved plugin ids
+  (RB-090-06).
+- A key an MCP client or a CDP client presses in a view (`press_key`, `Input.dispatchKeyEvent`) no
+  longer runs rBrowser's shortcuts on Windows; it reaches the page only (RB-090-06).
+- MCP: recorder steps an agent adds, updates or plays load only what `navigate` may load (no
+  `file:` outside the project, no `data:`); an agent may change the shortcut of a display or UI
+  command only, never of a human-only one (RB-090-06).
+- CDP proxy: request interception is refused on the browser session; a view a client holds that
+  turns to a hidden page (an extension's) is taken from the client, which is told; a paused request
+  for a hidden URL is failed (RB-090-06).
+- The diagnostics ZIP masks the secrets registered at run time (MCP and CDP tokens, Basic-auth
+  passwords) in its config and plugin entries too, not only in the logs (RB-090-06).
+
 ## [0.9.12] - 2026-12-01
 
 ### Added

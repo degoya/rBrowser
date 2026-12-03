@@ -31,6 +31,9 @@ const KIND_KEYS: Record<string, string> = {
   extensions: 'trust.kind.extensions',
   ignoreCertificateErrors: 'trust.kind.ignoreCertificateErrors',
   proxy: 'trust.kind.proxy',
+  apiRequests: 'trust.kind.apiRequests',
+  hostGrants: 'trust.kind.hostGrants',
+  assetOrigins: 'trust.kind.assetOrigins',
 };
 
 /** The i18n key naming a blocked part's kind; an unknown kind shows as itself. */

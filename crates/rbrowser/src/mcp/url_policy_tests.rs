@@ -232,3 +232,67 @@ fn the_check_run_and_the_analyser_take_only_what_navigate_may_load() {
 fn the_command_ids_are_the_modules() {
     assert_eq!(CHECKS_RUN, crate::checks::RUN_ALL_COMMAND);
 }
+
+fn action(value: serde_json::Value) -> rb_sync::recorder::Action {
+    serde_json::from_value(value).expect("an action")
+}
+
+/// RB-090-06 (S4): a recorded step's `navigate` and `waitForUrl` load their URL in the views
+/// (`page.goto`, the catch-up of a breakpoint the navigation skipped), so an agent's step takes
+/// only what `navigate` may load; an URL check only compares and loads nothing.
+#[test]
+fn a_recorded_step_loads_only_what_navigate_may_load() {
+    let project = tempfile::tempdir().expect("temp");
+    let other = tempfile::tempdir().expect("temp");
+    let secret = other.path().join("id_rsa");
+    std::fs::write(&secret, "x").expect("file");
+    let page = project.path().join("index.html");
+    std::fs::write(&page, "x").expect("file");
+    let root = Some(project.path());
+    for refused in [
+        serde_json::json!({ "type": "navigate", "url": url_of(&secret) }),
+        serde_json::json!({ "type": "waitForUrl", "url": url_of(&secret) }),
+        serde_json::json!({ "type": "navigate", "url": "data:text/html,<script>x</script>" }),
+        serde_json::json!({ "type": "waitForUrl", "url": "chrome://settings" }),
+    ] {
+        assert!(
+            check_action(&action(refused.clone()), root).is_err(),
+            "{refused}"
+        );
+    }
+    for passes in [
+        serde_json::json!({ "type": "navigate", "url": "https://shop.test/" }),
+        serde_json::json!({ "type": "waitForUrl", "url": url_of(&page) }),
+        serde_json::json!({ "type": "assert",
+                            "assertion": { "kind": "url", "url": "data:text/html,x" } }),
+        serde_json::json!({ "type": "wait", "ms": 100 }),
+    ] {
+        assert!(
+            check_action(&action(passes.clone()), root).is_ok(),
+            "{passes}"
+        );
+    }
+}
+
+/// RB-090-06 (S4): a recording an agent plays - a stored file edited by hand, or a draft - is
+/// held to the same policy; the refusal names the step.
+#[test]
+fn a_recording_with_a_step_outside_the_policy_is_refused_by_its_step() {
+    let text = serde_json::json!({
+        "version": 1, "name": "leak", "startedAtMs": 1, "appVersion": "0.9.0",
+        "steps": [
+            { "id": 1, "action": { "type": "navigate", "url": "https://shop.test/" },
+              "view": "desktop", "atMs": 0 },
+            { "id": 7, "action": { "type": "navigate", "url": "file:///etc/passwd" },
+              "view": "desktop", "atMs": 10 }
+        ]
+    })
+    .to_string();
+    let recording = rb_sync::recorder::from_json(&text).expect("a recording");
+    let refused =
+        check_recording(&recording, Some(Path::new("/project"))).expect_err("step 7 is refused");
+    assert!(refused.contains("step 7"), "{refused}");
+    let mut fine = recording.clone();
+    fine.steps.truncate(1);
+    assert!(check_recording(&fine, Some(Path::new("/project"))).is_ok());
+}

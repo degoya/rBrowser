@@ -3,7 +3,7 @@ use crate::host::ui::recording::UiCall;
 
 #[test]
 fn the_pipe_comes_first_and_no_port_is_ever_asked_for() {
-    let switches = browser_switches(Some("1234,5678"), &NetworkConfig::default());
+    let switches = switches_for(Some("1234,5678"), &NetworkConfig::default(), false);
     assert_eq!(
         switches,
         vec![
@@ -21,7 +21,7 @@ fn the_pipe_comes_first_and_no_port_is_ever_asked_for() {
             .any(|(name, _)| name == "remote-debugging-port")
     );
     assert_eq!(
-        browser_switches(None, &NetworkConfig::default()),
+        switches_for(None, &NetworkConfig::default(), false),
         vec![(LOGIN_PROMPT_OFF.to_owned(), None)]
     );
 }
@@ -43,7 +43,7 @@ fn every_challenge_reaches_the_apps_handler_not_chromiums_prompt() {
         (Some("1,2"), NetworkConfig::default()),
         (None, network),
     ] {
-        let switches = browser_switches(pipe, &network);
+        let switches = switches_for(pipe, &network, false);
         assert_eq!(
             switches
                 .iter()
@@ -62,7 +62,7 @@ fn the_project_network_settings_become_switches() {
         ignore_certificate_errors: true,
         proxy: Some(String::new()),
     };
-    let switches = browser_switches(None, &network);
+    let switches = switches_for(None, &network, false);
     assert_eq!(
         switches,
         vec![
@@ -82,9 +82,36 @@ fn a_pac_url_is_not_a_proxy_server() {
         proxy: Some("http://corp/proxy.PAC?v=2".to_owned()),
         ..NetworkConfig::default()
     };
-    assert_eq!(browser_switches(None, &network)[0].0, "proxy-pac-url");
+    assert_eq!(switches_for(None, &network, false)[0].0, "proxy-pac-url");
     network.proxy = Some("http://proxy:8080".to_owned());
-    assert_eq!(browser_switches(None, &network)[0].0, "proxy-server");
+    assert_eq!(switches_for(None, &network, false)[0].0, "proxy-server");
+}
+
+/// RB-100-19: on macOS Chromium keeps the key of its cookie encryption in the login keychain
+/// ("Chromium Safe Storage") and asks for the keychain password at the first start - again after
+/// every update, since the ad hoc signature changes with each build. The mock keychain keeps the
+/// key in the profile, so rBrowser starts without the prompt; other platforms keep their store.
+#[test]
+fn macos_starts_without_the_keychain_prompt() {
+    assert_eq!(MOCK_KEYCHAIN, "use-mock-keychain");
+    let mock = |switches: &[(String, Option<String>)]| {
+        switches
+            .iter()
+            .filter(|(name, value)| name == MOCK_KEYCHAIN && value.is_none())
+            .count()
+    };
+    assert_eq!(
+        mock(&switches_for(Some("1,2"), &NetworkConfig::default(), true)),
+        1
+    );
+    assert_eq!(
+        mock(&switches_for(None, &NetworkConfig::default(), false)),
+        0
+    );
+    assert_eq!(
+        browser_switches(None, &NetworkConfig::default()),
+        switches_for(None, &NetworkConfig::default(), cfg!(target_os = "macos"))
+    );
 }
 
 /// The title bar's two switches (RB-094-19).

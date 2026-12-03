@@ -6,7 +6,9 @@
 //! when the target is hidden or unknown; a call after it does not wait for that check and may
 //! reach the pipe first (the client matches answers by id). When
 //! the client leaves, its sessions are detached and the app re-applies the emulation of every
-//! view it attached; a rotated token ends the connection at once.
+//! view it attached; a rotated token ends the connection at once. Beside the client's session the
+//! connection keeps a browser session of its own that discovers the targets ([`watch`]), so a
+//! target the client holds that navigates to a hidden URL is taken from it (RB-090-06).
 
 use std::sync::Arc;
 
@@ -41,8 +43,8 @@ where
     let mut events = router.subscribe_raw();
     let mut revoked = server.revocations();
     let (mut sink, mut stream) = ws.split();
-    let mut client = match open(&router, filter, &endpoint).await {
-        Ok(client) => client,
+    let (mut client, watching) = match open(&router, filter, &endpoint).await {
+        Ok(opened) => opened,
         Err(reason) => {
             let close = CloseFrame {
                 code: CloseCode::Policy,
@@ -56,6 +58,8 @@ where
     let (replies, mut answered) = mpsc::unbounded_channel::<Reply>();
     let mut outbox = Vec::new();
     let mut gone = false;
+    // Events were dropped since the last look at the held targets (RB-090-06).
+    let mut lagged = false;
     loop {
         tokio::select! {
             changed = revoked.changed() => {
@@ -68,7 +72,7 @@ where
                     match client.read_message(text.as_str(), scale.as_ref()) {
                         FromClient::Call(call) => {
                             if let Some(reply) = dispatch(&router, filter, call, &replies).await {
-                                gone |= drain(&mut events, &mut client, &router, filter, &mut outbox);
+                                gone |= drain(&mut events, &mut client, &router, filter, &mut outbox, &mut lagged);
                                 outbox.push(client.answer(&reply.0, call_result(reply.1), filter));
                             }
                         }
@@ -81,32 +85,37 @@ where
             },
             Some((call, reply)) = answered.recv() => {
                 // Every event the browser sent before this answer goes first.
-                gone |= drain(&mut events, &mut client, &router, filter, &mut outbox);
+                gone |= drain(&mut events, &mut client, &router, filter, &mut outbox, &mut lagged);
                 outbox.push(client.answer(&call, call_result(reply), filter));
             }
             event = events.recv() => match event {
                 Ok(event) => gone |= relay(&event, &mut client, &router, filter, &mut outbox),
                 Err(RecvError::Lagged(missed)) => {
                     tracing::warn!(missed, "a CDP proxy client fell behind; events were dropped");
+                    lagged = true;
                 }
                 Err(RecvError::Closed) => break,
             },
+        }
+        if std::mem::take(&mut lagged) {
+            gone |= recheck(&router, &mut client, filter, &mut outbox).await;
         }
         if flush(&mut sink, &mut outbox).await.is_err() || gone {
             break;
         }
     }
     let _ = sink.close().await;
-    close(&router, &client).await;
+    close(&router, &client, &watching).await;
     (server.hooks.on_end)(client.touched());
 }
 
-/// The client's root session for `endpoint`; the reason when there is none.
+/// The client's root session for `endpoint` and the connection's [`watch`]; the reason when
+/// there is none.
 async fn open(
     router: &Arc<CdpRouter>,
     filter: &dyn rb_cdp::TargetFilter,
     endpoint: &Endpoint,
-) -> Result<ClientSession, &'static str> {
+) -> Result<(ClientSession, String), &'static str> {
     let attached = match endpoint {
         Endpoint::Browser => router
             .call("Target.attachToBrowserTarget", json!({}), None)
@@ -132,10 +141,57 @@ async fn open(
         .and_then(Value::as_str)
         .ok_or("no session")?
         .to_owned();
-    Ok(match endpoint {
+    let watching = match watch(router).await {
+        Ok(watching) => watching,
+        Err(reason) => {
+            detach(router, &session, None).await;
+            return Err(reason);
+        }
+    };
+    let client = match endpoint {
         Endpoint::Page(target) => ClientSession::page(session, target.clone()),
         _ => ClientSession::browser(session),
-    })
+    };
+    Ok((client, watching))
+}
+
+/// A browser session of the connection's own that discovers the targets (RB-090-06): a target
+/// the client holds that turns hidden later - a view navigated to an extension's page - reaches
+/// [`ClientSession::read_event`] even when the client asked for no target events. It is never
+/// the client's: its events are no session of the client's and are not forwarded.
+async fn watch(router: &CdpRouter) -> Result<String, &'static str> {
+    let attached = router
+        .call("Target.attachToBrowserTarget", json!({}), None)
+        .await
+        .map_err(|_| "no browser session")?;
+    let session = attached
+        .get("sessionId")
+        .and_then(Value::as_str)
+        .ok_or("no session")?
+        .to_owned();
+    let discover = router
+        .call(
+            "Target.setDiscoverTargets",
+            json!({ "discover": true }),
+            Some(&session),
+        )
+        .await;
+    if discover.is_err() {
+        detach(router, &session, None).await;
+        return Err("the targets cannot be watched");
+    }
+    Ok(session)
+}
+
+/// Detaches `session` on `on` (the app's own connection when `None`), whatever the answer.
+async fn detach(router: &CdpRouter, session: &str, on: Option<&str>) {
+    let _ = router
+        .call(
+            "Target.detachFromTarget",
+            json!({ "sessionId": session }),
+            on,
+        )
+        .await;
 }
 
 /// Whether `target` exists and no rule hides it.
@@ -201,13 +257,15 @@ fn call_result(reply: Result<Value, EngineError>) -> Result<Value, CallError> {
     })
 }
 
-/// Takes the events already received; `true` when the client's session is gone.
+/// Takes the events already received; `true` when the client's session is gone. `lagged` is
+/// set when events were dropped.
 fn drain(
     events: &mut broadcast::Receiver<Arc<CdpEvent>>,
     client: &mut ClientSession,
     router: &Arc<CdpRouter>,
     filter: &dyn rb_cdp::TargetFilter,
     outbox: &mut Vec<Value>,
+    lagged: &mut bool,
 ) -> bool {
     let mut gone = false;
     loop {
@@ -218,6 +276,7 @@ fn drain(
                     missed,
                     "a CDP proxy client fell behind; events were dropped"
                 );
+                *lagged = true;
             }
             Err(TryRecvError::Empty | TryRecvError::Closed) => return gone,
         }
@@ -232,12 +291,51 @@ fn relay(
     filter: &dyn rb_cdp::TargetFilter,
     outbox: &mut Vec<Value>,
 ) -> bool {
-    match client.read_event(
+    let outcome = client.read_event(
         &event.method,
         &event.params,
         event.session_id.as_deref(),
         filter,
-    ) {
+    );
+    deliver(outcome, client, router, outbox)
+}
+
+/// After events were dropped (RB-090-06): a dropped `targetInfoChanged` lets nothing hidden past,
+/// so the info of every target the client holds is asked for again and judged as that event
+/// would have been. `true` when the client's page turned hidden.
+async fn recheck(
+    router: &Arc<CdpRouter>,
+    client: &mut ClientSession,
+    filter: &dyn rb_cdp::TargetFilter,
+    outbox: &mut Vec<Value>,
+) -> bool {
+    let mut gone = false;
+    for target in client.held_targets() {
+        // A target gone meanwhile ends its sessions by itself.
+        let Ok(reply) = router
+            .call("Target.getTargetInfo", json!({ "targetId": target }), None)
+            .await
+        else {
+            continue;
+        };
+        if let Some(outcome) = reply
+            .get("targetInfo")
+            .and_then(|info| client.revoke_hidden(info, filter))
+        {
+            gone |= deliver(outcome, client, router, outbox);
+        }
+    }
+    gone
+}
+
+/// Carries out what an event became; `true` when the client's session is gone.
+fn deliver(
+    outcome: ToClient,
+    client: &ClientSession,
+    router: &Arc<CdpRouter>,
+    outbox: &mut Vec<Value>,
+) -> bool {
+    match outcome {
         ToClient::Forward(message) => outbox.push(message),
         ToClient::Skip => {}
         ToClient::DetachHidden { on, session } => {
@@ -255,27 +353,46 @@ fn relay(
                 }
             });
         }
+        ToClient::Revoke {
+            detach: sessions,
+            events,
+        } => {
+            tracing::info!(
+                sessions = sessions.len(),
+                "a CDP proxy client's target turned hidden; its session was taken"
+            );
+            outbox.extend(events);
+            let router = router.clone();
+            let root = client.root().to_owned();
+            tokio::spawn(async move {
+                for session in sessions {
+                    detach(&router, &session, Some(&root)).await;
+                }
+            });
+        }
+        ToClient::Block { on, method, params } => {
+            tracing::info!("a CDP proxy client's paused request for a hidden URL was failed");
+            let router = router.clone();
+            tokio::spawn(async move {
+                if let Err(error) = router.call(&method, params, Some(&on)).await {
+                    tracing::debug!(%error, "a paused request for a hidden URL was not failed");
+                }
+            });
+        }
         ToClient::Gone => return true,
     }
     false
 }
 
-/// Detaches the client's sessions, children first.
-async fn close(router: &CdpRouter, client: &ClientSession) {
+/// Detaches the client's sessions, children first, and the connection's [`watch`].
+async fn close(router: &CdpRouter, client: &ClientSession, watching: &str) {
     for child in client.children() {
-        let _ = router
-            .call(
-                "Target.detachFromTarget",
-                json!({ "sessionId": child }),
-                Some(client.root()),
-            )
-            .await;
+        detach(router, &child, Some(client.root())).await;
     }
-    let _ = router
-        .call(
-            "Target.detachFromTarget",
-            json!({ "sessionId": client.root() }),
-            None,
-        )
-        .await;
+    detach(router, client.root(), None).await;
+    detach(router, watching, None).await;
 }
+
+#[cfg(test)]
+#[path = "connection_tests.rs"]
+mod tests;

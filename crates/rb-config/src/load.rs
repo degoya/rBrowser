@@ -80,6 +80,8 @@ pub(crate) fn finish(
     warnings.extend(crate::retired::strip_retired(&mut merged));
     // A bad bookmark is dropped with a warning; the rest of the config stays in force.
     warnings.extend(crate::bookmarks::strip_invalid(&mut merged));
+    // So is an asset origin off this machine, which the portal never forwards (RB-090-06).
+    warnings.extend(crate::validate::strip_foreign_asset_origins(&mut merged));
     // A value outside a schema's choice is kept, and named (RB-080-72).
     warnings.extend(crate::allowed::not_allowed(project_schema(), &merged));
     let config = validate(merged)?;

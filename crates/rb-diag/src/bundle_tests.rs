@@ -221,3 +221,86 @@ fn an_unwritable_target_is_a_bundle_error() {
     let error = write_bundle(&input(dir.path(), None), &blocker.join("d.zip")).expect_err("error");
     assert_eq!(error.i18n_key(), "diagnostics.error.bundleNotWritable");
 }
+
+/// Secrets the running process registers with the redaction registry: the MCP token
+/// (`rb-mcp`), the CDP proxy token and a Basic-auth password (`rbrowser`'s `basic_auth`).
+const MCP_TOKEN: &str = "mcp0runtime0token0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f607";
+const CDP_TOKEN: &str = "cdp1runtime1token1f0e1d2c3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f78";
+const BASIC_PASSWORD: &str = "basic-runtime-pw-5150";
+/// A value nobody registered: it stays, so the masking below is the registry's.
+const PLAIN: &str = "plain-visible-value-0042";
+
+fn register_runtime_secrets() {
+    for secret in [MCP_TOKEN, CDP_TOKEN, BASIC_PASSWORD] {
+        crate::redact::register_secret(secret);
+    }
+}
+
+/// Every ZIP entry that carries `secret`.
+fn carriers(zip: &BTreeMap<String, Vec<u8>>, secret: &str) -> Vec<String> {
+    zip.iter()
+        .filter(|(_, bytes)| String::from_utf8_lossy(bytes).contains(secret))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+/// A token registered at run time appears in no entry of the ZIP: not in its logs - the
+/// core's, a rotated one, CEF's - and not in its config (RB-090-06). Under a secret's name in
+/// the config it is masked by name (`a_secret_of_config_local_json_is_nowhere_in_the_zip`).
+#[test]
+fn a_secret_registered_at_run_time_is_nowhere_in_the_zips_logs_and_config() {
+    register_runtime_secrets();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let paths = DiagPaths::under(dir.path());
+    std::fs::create_dir_all(&paths.logs).expect("logs");
+    let lines = format!(
+        "mcp listening with {MCP_TOKEN} beside {PLAIN}\n\
+         cdp proxy up, {CDP_TOKEN}\n\
+         basic auth for shop.test answered {BASIC_PASSWORD}\n"
+    );
+    std::fs::write(paths.log_file(), &lines).expect("log");
+    std::fs::write(paths.logs.join("rbrowser.1.log"), &lines).expect("rotated log");
+    std::fs::write(paths.cef_log_file(), &lines).expect("cef log");
+    // The config names none of them: what masks the logs is the registry alone, not a value
+    // the config's masking removed.
+    let config = json!({ "startUrl": "https://shop.test", "mcp": { "port": 4100 } });
+    let out = dir.path().join("d.zip");
+    write_bundle(&input(dir.path(), Some(config)), &out).expect("bundle");
+    let zip = entries(&out);
+    for name in ["logs/rbrowser.log", "logs/rbrowser.1.log", "logs/cef.log"] {
+        assert!(zip.contains_key(name), "{name} is in the ZIP");
+    }
+    for secret in [MCP_TOKEN, CDP_TOKEN, BASIC_PASSWORD] {
+        assert_eq!(carriers(&zip, secret), Vec::<String>::new(), "{secret}");
+    }
+    assert!(
+        String::from_utf8_lossy(&zip["logs/rbrowser.log"]).contains(PLAIN),
+        "an unregistered value is not masked"
+    );
+    let config: Value = serde_json::from_slice(&zip["config.effective.json"]).expect("json");
+    assert_eq!(config["startUrl"], json!("https://shop.test"));
+}
+
+/// The registry's promise (`register_secret`: "no diagnostics ZIP shows it") for the JSON
+/// entries too: a registered token under a name that is no secret's - a start URL's query, a
+/// plugin's entry - is masked as in the logs.
+/// (RB-090-06: `redact_json` alone knew secret names and patterns, not the registered secrets.)
+#[test]
+fn a_secret_registered_at_run_time_is_masked_in_the_zips_json_entries_too() {
+    register_runtime_secrets();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let paths = DiagPaths::under(dir.path());
+    std::fs::create_dir_all(&paths.logs).expect("logs");
+    let config = json!({
+        "startUrl": format!("https://shop.test/?preview={CDP_TOKEN}"),
+        "environments": [{ "name": "stage", "note": BASIC_PASSWORD }]
+    });
+    let mut input = input(dir.path(), Some(config));
+    input.plugins = json!([{ "id": "seo", "version": "1.0.0", "lastEndpoint": MCP_TOKEN }]);
+    let out = dir.path().join("d.zip");
+    write_bundle(&input, &out).expect("bundle");
+    let zip = entries(&out);
+    for secret in [MCP_TOKEN, CDP_TOKEN, BASIC_PASSWORD] {
+        assert_eq!(carriers(&zip, secret), Vec::<String>::new(), "{secret}");
+    }
+}

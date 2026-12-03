@@ -18,7 +18,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
 
 use super::interface::{InterfaceError, listen_address};
-use super::origins::{allowlist, asset_origins};
+use super::origins::{allowlist, forwarded_asset_origins};
 use super::qr::QrMatrix;
 use super::server::{Options, PortalServer};
 use super::state::DeviceStatus;
@@ -362,13 +362,15 @@ async fn follow(host: Weak<Host>, server: Weak<PortalServer>, feeds: Feeds) {
 /// listeners first, so the page's rewrite knows them), for the devices.
 pub(super) fn refresh_page(host: &Host, server: &PortalServer) {
     let config = host.config();
-    // The presentation's tunnel reaches its own listener only (RB-096-05).
+    // The presentation's tunnel reaches its own listener only (RB-096-05); an untrusted
+    // project's asset origins wait for trust (RB-090-06; the shell state's change refreshes).
     if !server.is_public() {
-        server.set_assets(asset_origins(
+        server.set_assets(forwarded_asset_origins(
             config
                 .environments
                 .iter()
                 .map(|env| (env.url.as_str(), env.asset_origins.as_slice())),
+            host.shell_state().trusted,
         ));
     }
     let origins = allowlist(

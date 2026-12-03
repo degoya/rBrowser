@@ -168,6 +168,7 @@ pub fn same_grants(actual: &PluginGrantDetails, shown: &PluginGrantDetails) -> b
             &mut details.project_globs,
             &mut details.write_globs,
             &mut details.sidecar_methods,
+            &mut details.page_scripts,
             &mut details.risky,
         ] {
             list.sort();

@@ -263,10 +263,18 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<PluginManifest> {
     {
         bail!("settings.schema must be \"{SETTINGS_SCHEMA_MEMBER}\"");
     }
+    let version = semver::Version::parse(&raw.version)
+        .with_context(|| format!("version {} is no SemVer version", raw.version))?;
+    let mut grants = Grants::parse(&raw.capabilities)?;
+    // Page scripts count as a grant (security review RB-090-06, S2).
+    grants.page_scripts = raw
+        .page_scripts
+        .iter()
+        .map(|script| script.run_at.clone())
+        .collect();
     let manifest = PluginManifest {
-        version: semver::Version::parse(&raw.version)
-            .with_context(|| format!("version {} is no SemVer version", raw.version))?,
-        grants: Grants::parse(&raw.capabilities)?,
+        version,
+        grants,
         id: raw.id,
         name: raw.name,
         api_version: raw.api_version,

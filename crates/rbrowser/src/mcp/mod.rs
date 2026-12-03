@@ -85,7 +85,7 @@ const COMMANDS: [(&str, [char; 2], &str); 3] = [
     (
         SETUP,
         [',', 'N'],
-        "ui-only: a person connects an AI client and confirms every file it writes",
+        "a person's dialog: a person connects an AI client and confirms every file it writes",
     ),
 ];
 

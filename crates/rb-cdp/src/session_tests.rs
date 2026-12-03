@@ -11,14 +11,14 @@ fn no_scale(_: &str) -> Option<f64> {
     None
 }
 
-fn call(session: &ClientSession, message: Value) -> Call {
+pub(super) fn call(session: &ClientSession, message: Value) -> Call {
     match session.read_message(&message.to_string(), &no_scale) {
         FromClient::Call(call) => call,
         other => panic!("no call: {other:?}"),
     }
 }
 
-fn answer(session: &ClientSession, message: Value) -> Value {
+pub(super) fn answer(session: &ClientSession, message: Value) -> Value {
     match session.read_message(&message.to_string(), &no_scale) {
         FromClient::Answer(answer) => answer,
         other => panic!("no answer: {other:?}"),
@@ -26,7 +26,7 @@ fn answer(session: &ClientSession, message: Value) -> Value {
 }
 
 /// A browser session with the child `C1` on target `V1`.
-fn with_child() -> ClientSession {
+pub(super) fn with_child() -> ClientSession {
     let mut session = ClientSession::browser("ROOT".to_owned());
     let attach = call(
         &session,

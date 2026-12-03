@@ -155,3 +155,66 @@ async fn a_batch_that_fails_halfway_changes_nothing() {
     assert!(core.user_settings().shortcuts.bindings.is_empty());
     assert_eq!(core.commands(), before, "the registry is as it was");
 }
+
+/// RB-090-06 (S10): every command omitted from MCP for a reason other than a display or UI one
+/// - `protected:`, `secrets:`, `human-only:`, a person's decision or dialog, a download only
+/// the person starts - is a person's: MCP can neither bind a chord to it nor rebind it. The walk
+/// covers every registered command, so a new omitted one falls under the rule by its reason.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_display_or_ui_command_omitted_from_mcp_is_mcps_to_rebind() {
+    use rb_commands::McpCoverage;
+    let core = core();
+    let backend = CoreBackend::new(&core, Arc::new(LogStore::default()));
+    let rb_ipc::CoreToShell::Commands { commands, .. } = core.commands() else {
+        panic!("the commands answer");
+    };
+    for id in [
+        "portal.present.start",
+        "portal.add_asset_origin",
+        "environment.auth",
+        "session.state_export",
+        "session.state_import",
+        "engines.update",
+        "mcp.setup",
+    ] {
+        let info = commands
+            .iter()
+            .find(|info| info.id == id)
+            .unwrap_or_else(|| panic!("{id} is registered"));
+        assert!(!super::rebindable(&info.mcp), "{id}: {:?}", info.mcp);
+    }
+    for (id, reason) in [
+        (
+            "mcp.copy_config",
+            "ui-only: a line for the person's agent configuration",
+        ),
+        (
+            "status.history",
+            "display only; status_messages reads the messages",
+        ),
+    ] {
+        assert!(
+            super::rebindable(&McpCoverage::Omitted(reason.to_owned())),
+            "{id}"
+        );
+    }
+    assert!(super::rebindable(&McpCoverage::Covered(
+        "navigate".to_owned()
+    )));
+    for info in &commands {
+        let result = backend.set_setting(
+            &format!("shortcuts.bindings.{}", info.id),
+            &json!(["Ctrl+Shift+Space , Q"]),
+            SettingScope::User,
+        );
+        let protected =
+            matches!(&result, Err(failure) if failure.code == "settings.rejected.protected");
+        assert_eq!(
+            protected,
+            !super::rebindable(&info.mcp),
+            "{}: {:?}",
+            info.id,
+            info.mcp
+        );
+    }
+}

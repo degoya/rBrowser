@@ -13,14 +13,21 @@
 //! - `Target.getTargets` and every `Target.*` event lose the hidden targets; a hidden target the
 //!   client's auto-attach attached is detached again silently ([`ToClient::DetachHidden`]),
 //!   which also releases `waitForDebuggerOnStart`;
-//! - `Input.*` on a page session is scaled to its view ([`crate::input`]).
+//! - `Input.*` on a page session is scaled to its view ([`crate::input`]);
+//! - request interception only on a page's session ([`crate::policy::browser_verdict`]);
+//! - a target the client holds that turns hidden later - a view navigated to an extension's
+//!   page - is taken from it ([`ToClient::Revoke`], the page connection ends), whichever session
+//!   the browser says so on: the connection keeps a browser session of its own that discovers
+//!   the targets for this (RB-090-06);
+//! - a request the client's interception paused for a hidden URL is failed, never shown
+//!   ([`ToClient::Block`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
 use crate::input::scale_input;
-use crate::policy::{Verdict, verdict};
+use crate::policy::{Verdict, browser_verdict, verdict};
 use crate::target_filter::{TargetFilter, hides_info};
 
 /// CDP's server error: a refused or failed call.
@@ -86,6 +93,25 @@ pub enum ToClient {
         on: String,
         /// The hidden target's new session.
         session: String,
+    },
+    /// Child sessions whose target turned hidden: detach each of `detach` on the client's root
+    /// session - they are no longer the client's - and send the client `events`, a
+    /// `Target.detachedFromTarget` per session, so it drops them (the browser's own is hidden).
+    Revoke {
+        /// The sessions to detach.
+        detach: Vec<String>,
+        /// The messages for the client.
+        events: Vec<Value>,
+    },
+    /// A request the client's interception paused for a hidden URL: never shown to the client;
+    /// send `method` with `params` on the session `on`, which fails it (RB-090-06).
+    Block {
+        /// The session the request was paused on.
+        on: String,
+        /// `Fetch.failRequest` or `Network.continueInterceptedRequest`.
+        method: String,
+        /// The request's id and the error reason.
+        params: Value,
     },
     /// The client's root session is gone: the connection ends.
     Gone,
@@ -177,7 +203,13 @@ impl ClientSession {
                 None => return refuse(NO_SESSION, "Session with given id not found."),
             },
         };
-        match verdict(method) {
+        // `target` is `None` on the browser session alone.
+        let judged = if target.is_none() {
+            browser_verdict(method)
+        } else {
+            verdict(method)
+        };
+        match judged {
             Verdict::Forward => {}
             Verdict::Owned => {
                 return FromClient::Answer(success(&id, child.as_deref(), json!({})));
@@ -279,6 +311,57 @@ impl ClientSession {
         true
     }
 
+    /// The targets the client holds: its page's, and every child session's, each once. A
+    /// connection that fell behind on the events asks for their info again and judges it with
+    /// [`Self::revoke_hidden`] (RB-090-06).
+    #[must_use]
+    pub fn held_targets(&self) -> Vec<String> {
+        let held: BTreeSet<String> = self
+            .root_target
+            .iter()
+            .chain(self.children.values())
+            .cloned()
+            .collect();
+        held.into_iter().collect()
+    }
+
+    /// A target the client holds - its page, or a child session's - whose new `info` is hidden:
+    /// the page connection ends, the child sessions are taken from it and the target is hidden
+    /// from now on (RB-090-06); without this a target was judged only when it was attached.
+    pub fn revoke_hidden(&mut self, info: &Value, filter: &dyn TargetFilter) -> Option<ToClient> {
+        let target = info.get("targetId").and_then(Value::as_str)?;
+        if !hides_info(filter, info) {
+            return None;
+        }
+        if self.root_target.as_deref() == Some(target) {
+            return Some(ToClient::Gone);
+        }
+        let sessions: Vec<String> = self
+            .children
+            .iter()
+            .filter(|(_, held)| held.as_str() == target)
+            .map(|(session, _)| session.clone())
+            .collect();
+        if sessions.is_empty() {
+            return None;
+        }
+        for session in &sessions {
+            self.children.remove(session);
+        }
+        self.hidden.insert(target.to_owned());
+        let events = sessions
+            .iter()
+            .map(|session| {
+                json!({ "method": "Target.detachedFromTarget",
+                        "params": { "sessionId": session, "targetId": target } })
+            })
+            .collect();
+        Some(ToClient::Revoke {
+            detach: sessions,
+            events,
+        })
+    }
+
     /// Reads one browser event: `method` with `params`, from `session` (`None` for the app's
     /// own browser-level connection).
     pub fn read_event(
@@ -289,6 +372,12 @@ impl ClientSession {
         filter: &dyn TargetFilter,
     ) -> ToClient {
         let announced = params.get("sessionId").and_then(Value::as_str);
+        if method == "Target.targetInfoChanged"
+            && let Some(info) = params.get("targetInfo")
+            && let Some(revoked) = self.revoke_hidden(info, filter)
+        {
+            return revoked;
+        }
         let Some(session) = session else {
             let gone =
                 method == "Target.detachedFromTarget" && announced == Some(self.root.as_str());
@@ -297,6 +386,9 @@ impl ClientSession {
         let own = session == self.root;
         if !own && !self.children.contains_key(session) {
             return ToClient::Skip;
+        }
+        if let Some(blocked) = blocked_request(method, params, session, filter) {
+            return blocked;
         }
         if let Some(info) = params.get("targetInfo")
             && !self.judge(info, filter)
@@ -340,6 +432,33 @@ impl ClientSession {
     }
 }
 
+/// A paused request (`Fetch.requestPaused`, the older `Network.requestIntercepted`) whose URL
+/// the filter hides, as the call that fails it on `session` (RB-090-06).
+fn blocked_request(
+    method: &str,
+    params: &Value,
+    session: &str,
+    filter: &dyn TargetFilter,
+) -> Option<ToClient> {
+    let (id_key, fail) = match method {
+        "Fetch.requestPaused" => ("requestId", "Fetch.failRequest"),
+        "Network.requestIntercepted" => ("interceptionId", "Network.continueInterceptedRequest"),
+        _ => return None,
+    };
+    let url = params.pointer("/request/url").and_then(Value::as_str)?;
+    if !filter.is_hidden("", url) {
+        return None;
+    }
+    let mut failed = Map::new();
+    failed.insert(id_key.to_owned(), params.get(id_key)?.clone());
+    failed.insert("errorReason".to_owned(), json!("BlockedByClient"));
+    Some(ToClient::Block {
+        on: session.to_owned(),
+        method: fail.to_owned(),
+        params: Value::Object(failed),
+    })
+}
+
 fn success(id: &Value, child: Option<&str>, result: Value) -> Value {
     let mut message = json!({ "id": id, "result": result });
     if let Some(child) = child {
@@ -359,3 +478,7 @@ fn error(id: &Value, child: Option<&str>, code: i64, text: &str) -> Value {
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "session_revoke_tests.rs"]
+mod revoke_tests;

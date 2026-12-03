@@ -200,3 +200,7 @@ pub fn cli(port: Option<u16>, distro: Option<&str>, user: &UserSettings) -> i32 
     runtime.shutdown_background();
     code
 }
+
+#[cfg(test)]
+#[path = "tunnel_tests.rs"]
+mod tests;

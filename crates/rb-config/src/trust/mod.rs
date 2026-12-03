@@ -12,16 +12,19 @@
 //! project config itself loads through [`load_project_trusted`], which applies the trust-gated
 //! network keys ([`crate::TRUST_GATED_KEYS`]) only to a trusted workspace. A caller treats an
 //! error as "not trusted". What is protected and how the hash is built: [`hash`]; the store on
-//! disk, changed under a file lock: [`store`].
+//! disk, changed under a file lock: [`store`]; the app's own writes of a trusted project's
+//! protected parts, which keep its decision: [`own_write`].
 
 mod hash;
+mod own_write;
 mod store;
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-pub use hash::PROTECTED_DIRS;
+pub use hash::{HOST_GRANT_KEYS, PROTECTED_DIRS};
+pub use own_write::{OwnWrite, after_own_write, before_own_write};
 
 use crate::{ConfigError, LoadedConfig};
 
@@ -54,6 +57,15 @@ pub enum ProtectedKind {
     IgnoreCertificateErrors,
     /// `network.proxy` of `config.local.json` (local-only in `config.json`).
     Proxy,
+    /// The API client's requests, environments and load scenarios, `.rbrowser/api/`
+    /// (RB-096-01, RB-090-06).
+    ApiRequests,
+    /// The plugins' host grants of `config.local.json` (`api-client.allowedHosts`,
+    /// `load-test.allowedHosts`; [`HOST_GRANT_KEYS`], RB-090-06).
+    HostGrants,
+    /// The environments' `assetOrigins`, which the portal forwards to the devices (RB-090-65,
+    /// RB-090-06).
+    AssetOrigins,
 }
 
 /// One protected part the project has.
@@ -235,17 +247,33 @@ fn state_of(
     raw: &crate::load::RawFiles,
     store: &TrustStore,
 ) -> Result<TrustState, ConfigError> {
+    state_and_kinds(root, raw, store).map(|(state, _)| state)
+}
+
+/// [`state_of`] and the digest of each kind of part ([`hash::Protected::by_kind`]).
+fn state_and_kinds(
+    root: &Path,
+    raw: &crate::load::RawFiles,
+    store: &TrustStore,
+) -> Result<
+    (
+        TrustState,
+        std::collections::BTreeMap<ProtectedKind, String>,
+    ),
+    ConfigError,
+> {
     let protected = hash::protected(root, raw)?;
     let trusted = protected.unpinned.is_empty()
         && store
             .record(root)
             .is_some_and(|record| record.hash == protected.hash);
-    Ok(TrustState {
+    let state = TrustState {
         trusted,
         hash: protected.hash,
         blocked: protected.blocked,
         unpinned: protected.unpinned,
-    })
+    };
+    Ok((state, protected.by_kind))
 }
 
 #[cfg(test)]

@@ -215,8 +215,8 @@ pub use user_view::{
 };
 pub use user_vitals::{ResourcesSettings, VitalThreshold, VitalThresholds, VitalsSettings};
 pub use validate::{
-    ASSET_ORIGIN_KEY, DEFAULT_SESSION, ENVIRONMENT_URL_KEY, MAX_BREAKPOINT_SIZE, START_URL_KEY,
-    check, is_http_origin,
+    ASSET_ORIGIN_KEY, ASSET_ORIGIN_LOOPBACK_KEY, DEFAULT_SESSION, ENVIRONMENT_URL_KEY,
+    MAX_BREAKPOINT_SIZE, START_URL_KEY, check, is_http_origin, is_loopback_http_origin,
 };
 pub use video_settings::{ToolsSettings, VideoConfig};
 pub use view_footer_settings::{FooterAlign, FooterField, FooterWrap, ViewFooterSettings};

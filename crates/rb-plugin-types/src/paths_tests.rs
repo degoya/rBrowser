@@ -1,4 +1,7 @@
-use super::{PathRefusal, in_config_dir, is_local_config, is_write_protected, relative_segments};
+use super::{
+    PathRefusal, in_config_dir, in_state_dir, is_local_config, is_out_glob, is_write_protected,
+    out_folder, relative_segments,
+};
 use crate::codes;
 
 #[test]
@@ -129,5 +132,60 @@ fn version_control_and_the_config_folder_are_never_written() {
         &[".github", "x.todo"],
     ] {
         assert!(!is_write_protected(segments), "{segments:?}");
+    }
+}
+
+#[test]
+fn the_folder_below_out_is_found_whatever_its_case() {
+    assert_eq!(
+        out_folder(&[".rbrowser", "out", "screenshots", "a.png"]),
+        Some("screenshots")
+    );
+    assert_eq!(out_folder(&[".RBROWSER", "OUT", "x.png"]), Some("x.png"));
+    assert_eq!(out_folder(&[".rbrowser", "out"]), None);
+    assert_eq!(out_folder(&[".rbrowser", "flows", "a", "b"]), None);
+    assert_eq!(out_folder(&["out", "state", "default.json"]), None);
+}
+
+/// Security review RB-090-06 (S3): the login states below `.rbrowser/out/state/` are found in
+/// any spelling Windows opens as that folder.
+#[test]
+fn the_session_state_folder_is_found_in_any_case() {
+    for segments in [
+        &[".rbrowser", "out", "state", "default.json"][..],
+        &[".RBROWSER", "OUT", "STATE", "default.json"],
+        &[".rbrowser", "Out", "State"],
+        &[".rbrowſer", "out", "ſtate", "x.json"],
+    ] {
+        assert!(in_state_dir(segments), "{segments:?}");
+    }
+    for segments in [
+        &[".rbrowser", "out", "states", "x.json"][..],
+        &[".rbrowser", "out", "sample", "state", "x.json"],
+        &[".rbrowser", "state", "x.json"],
+        &["out", "state", "x.json"],
+    ] {
+        assert!(!in_state_dir(segments), "{segments:?}");
+    }
+}
+
+#[test]
+fn only_a_glob_that_starts_with_the_out_folder_names_it() {
+    for glob in [
+        ".rbrowser/out/**/*.png",
+        ".rbrowser/out/screenshots/*.png",
+        ".RBROWSER/Out/x.json",
+    ] {
+        assert!(is_out_glob(glob), "{glob}");
+    }
+    for glob in [
+        "**/*.png",
+        "**",
+        ".rbrowser/**",
+        ".rbrowser/*/x.png",
+        ".rbrowser/out",
+        "src/.rbrowser/out/x.png",
+    ] {
+        assert!(!is_out_glob(glob), "{glob}");
     }
 }

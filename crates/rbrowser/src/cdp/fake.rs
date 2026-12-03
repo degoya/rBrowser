@@ -65,6 +65,15 @@ impl FakeBrowser {
         lock(&self.targets).push((target_id.to_owned(), url.to_owned()));
     }
 
+    /// Points the target `target_id` at `url` (a navigation the browser made, RB-090-06).
+    pub(crate) fn set_target_url(&self, target_id: &str, url: &str) {
+        for (id, held) in lock(&self.targets).iter_mut() {
+            if id == target_id {
+                url.clone_into(held);
+            }
+        }
+    }
+
     /// The target of a page session this fake handed out.
     pub(crate) fn target_of(&self, session: &str) -> Option<String> {
         lock(&self.pages).get(session).cloned()

@@ -5,10 +5,12 @@
 //! Every path is read in one normal form before it is compared: percent-decoded, ASCII lower
 //! case, empty segments folded. A path that a server could read as another file is refused
 //! outright: an encoded slash or backslash, a backslash, a NUL or another control character,
-//! a `.` or `..` segment (a browser resolves those before it sends a request), an 8.3 short
-//! name (`GIT~1`, which a Windows dev server may read as `.git`), bytes that are no UTF-8. An
-//! allowed path covers its segments (`/shop` allows `/shop/cart`, not `/shopping`); a denied path
-//! is a plain prefix (`/.env` denies `/.env.local` too). A denied path whose first segment begins
+//! a `.` or `..` segment (a browser resolves those before it sends a request; also `..;`, which a
+//! servlet container reads as `..`), an 8.3 short name (`GIT~1`, which a Windows dev server may
+//! read as `.git`), bytes that are no UTF-8. A segment is compared without its `;` parameters,
+//! which a servlet container drops (`/admin;jsessionid=1` is `/admin` to a deny rule;
+//! RB-090-06). An allowed path covers its segments (`/shop` allows `/shop/cart`, not
+//! `/shopping`); a denied path is a plain prefix (`/.env` denies `/.env.local` too). A denied path whose first segment begins
 //! with `.` or `__` names a marker - a dot file or folder, a dev server's editor launch - and is a
 //! plain prefix at every segment, not only from the root: `/sub/.git` is as secret as `/.git`, and
 //! a dev server under a base answers its editor launch below it. Inside a segment a marker matches
@@ -93,7 +95,11 @@ pub fn normalize(path: &str) -> Option<String> {
     }
     let mut segments = Vec::new();
     for segment in decoded.split('/') {
-        match segment {
+        // A servlet container drops a segment's `;` parameters (`/admin;jsessionid=1` is
+        // `/admin`, `/x/..;/admin` is `/admin`): a segment is compared without them, and one
+        // that is `.` or `..` without them is refused (RB-090-06). The request goes on as sent.
+        let bare = segment.split(';').next().unwrap_or(segment);
+        match bare {
             "" => {}
             "." | ".." => return None,
             other if rb_util::win_name::is_short_name(other) => return None,

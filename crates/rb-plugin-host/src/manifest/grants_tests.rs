@@ -190,3 +190,21 @@ fn project_write_needs_each_of_its_globs_among_the_read_globs() {
     // `project-write = false` asks for nothing, so needs nothing.
     assert!(parse("project-write = false").is_ok());
 }
+
+/// Security review RB-090-06 (S3): only a glob that names `.rbrowser/out/` opens another
+/// plugin's output folder; `**/*.json` matches the path but names nothing.
+#[test]
+fn only_a_glob_naming_the_out_folder_reaches_into_it() {
+    let grants =
+        parse("project-read = { globs = [\"**/*.json\", \".rbrowser/out/screenshots/*.png\"] }")
+            .expect("grants");
+    assert!(grants.glob_matches(".rbrowser/out/other/report.json"));
+    assert!(!grants.out_glob_matches(".rbrowser/out/other/report.json"));
+    assert!(grants.out_glob_matches(".rbrowser/out/screenshots/shot.png"));
+    assert!(!grants.out_glob_matches(".rbrowser/out/other/shot.png"));
+    assert!(
+        !parse("project-read = true")
+            .expect("grants")
+            .out_glob_matches(".rbrowser/out/a/b.png")
+    );
+}

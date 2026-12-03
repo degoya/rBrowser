@@ -118,8 +118,8 @@ pub type AssetOrigins = Vec<(String, Vec<String>)>;
 
 /// The asset origins of `environments` (each its URL and its `assetOrigins`): per environment
 /// origin the canonical `http` origins, once each, in order. An entry with credentials, a path,
-/// another scheme or the environment's own origin is left out; environments of one origin share
-/// their lists.
+/// another scheme, a host off this machine or the environment's own origin is left out;
+/// environments of one origin share their lists.
 pub fn asset_origins<'a>(
     environments: impl IntoIterator<Item = (&'a str, &'a [String])>,
 ) -> AssetOrigins {
@@ -139,7 +139,8 @@ pub fn asset_origins<'a>(
             }
         };
         for asset in assets {
-            if !rb_config::is_http_origin(asset) || has_credentials(asset) {
+            // On this machine only (RB-090-06), as the config's own check and the offer hold it.
+            if !rb_config::is_loopback_http_origin(asset) || has_credentials(asset) {
                 continue;
             }
             let Some(upstream) = Upstream::parse(asset) else {
@@ -153,6 +154,19 @@ pub fn asset_origins<'a>(
     }
     out.retain(|(_, assets)| !assets.is_empty());
     out
+}
+
+/// The asset origins the portal forwards for a project trusted as `trusted` says: an
+/// untrusted project's none - they are a protected part of the workspace trust (RB-090-06).
+pub fn forwarded_asset_origins<'a>(
+    environments: impl IntoIterator<Item = (&'a str, &'a [String])>,
+    trusted: bool,
+) -> AssetOrigins {
+    if trusted {
+        asset_origins(environments)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Every asset origin of `assets`, once each, in order: one listener each.

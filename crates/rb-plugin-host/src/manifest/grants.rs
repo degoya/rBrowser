@@ -44,6 +44,11 @@ pub struct Grants {
     pub sidecar_methods: Vec<String>,
     /// `project-write.globs`, as written.
     pub write_globs: Vec<String>,
+    /// The `run_at` of each `[[page_scripts]]` entry, in the manifest's order: scripts in every
+    /// view's isolated world, the page's DOM in their hands, so a grant like `evaluate` though
+    /// the manifest lists them outside `[capabilities]` (security review RB-090-06, S2). Set by
+    /// the manifest's parse, not by [`Grants::parse`].
+    pub page_scripts: Vec<String>,
     globs: GlobSet,
     write_set: GlobSet,
 }
@@ -58,6 +63,7 @@ impl Default for Grants {
             project_globs: Vec::new(),
             sidecar_methods: Vec::new(),
             write_globs: Vec::new(),
+            page_scripts: Vec::new(),
             globs: GlobSet::empty(),
             write_set: GlobSet::empty(),
         }
@@ -73,6 +79,7 @@ impl PartialEq for Grants {
             && self.project_globs == other.project_globs
             && self.sidecar_methods == other.sidecar_methods
             && self.write_globs == other.write_globs
+            && self.page_scripts == other.page_scripts
     }
 }
 
@@ -163,6 +170,18 @@ impl Grants {
     #[must_use]
     pub fn glob_matches(&self, relative: &str) -> bool {
         self.globs.is_match(relative)
+    }
+
+    /// Whether a project-relative path (`/`-joined segments) matches a glob that names
+    /// `.rbrowser/out/` itself ([`paths::is_out_glob`]): the only way into another folder of
+    /// `.rbrowser/out/` than the plugin's own (security review RB-090-06, S3).
+    #[must_use]
+    pub fn out_glob_matches(&self, relative: &str) -> bool {
+        self.globs.matches(relative).into_iter().any(|index| {
+            self.project_globs
+                .get(index)
+                .is_some_and(|glob| paths::is_out_glob(glob))
+        })
     }
 
     /// Whether a project-relative path (`/`-joined segments) matches a `project-write` glob (and

@@ -12,6 +12,8 @@ use crate::manifest::Grants;
 use crate::test_support::ScriptedServices;
 
 const BOTH: &str = "project-read = true\nout-write = true";
+/// Another folder of `.rbrowser/out/` reads only through a glob naming it (RB-090-06, S3).
+const SHOTS: &str = "project-read = { globs = [\".rbrowser/out/*.png\"] }";
 
 fn plugin(table: &str, root: &Path) -> PluginContext {
     let grants = Grants::parse(&toml::from_str(table).expect("toml")).expect("grants");
@@ -53,7 +55,7 @@ async fn a_file_over_one_read_is_read_in_ranges() {
     std::fs::create_dir_all(&out).expect("folder");
     let big: Vec<u8> = (0..MAX_IO_BYTES + 100).map(|i| (i % 251) as u8).collect();
     std::fs::write(out.join("shot.png"), &big).expect("write");
-    let context = plugin(BOTH, project.path());
+    let context = plugin(SHOTS, project.path());
     let whole = context
         .project_read(".rbrowser/out/shot.png")
         .await
@@ -113,13 +115,15 @@ async fn a_range_follows_no_link() {
     let project = tempfile::tempdir().expect("tempdir");
     let elsewhere = tempfile::tempdir().expect("tempdir");
     std::fs::write(elsewhere.path().join("key"), b"secret").expect("write");
+    std::fs::create_dir_all(elsewhere.path().join("sample")).expect("folder");
+    std::fs::write(elsewhere.path().join("sample/key"), b"secret").expect("write");
     let rbrowser = project.path().join(".rbrowser");
     std::fs::create_dir_all(&rbrowser).expect("folder");
     std::os::unix::fs::symlink(elsewhere.path().join("key"), rbrowser.join("key.png"))
         .expect("link");
     std::os::unix::fs::symlink(elsewhere.path(), rbrowser.join("out")).expect("link");
     let context = plugin(BOTH, project.path());
-    for path in [".rbrowser/key.png", ".rbrowser/out/key"] {
+    for path in [".rbrowser/key.png", ".rbrowser/out/sample/key"] {
         let refused = context
             .project_read_range(path, 0, 6)
             .await

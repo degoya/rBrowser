@@ -197,7 +197,8 @@ impl PluginContext {
     }
 
     /// `project.read`: `.rbrowser/` (never `config.local.json`, the trust-protected folders only
-    /// under workspace trust, [`trust`]) and the manifest's globs.
+    /// under workspace trust, [`trust`]; of `.rbrowser/out/` the plugin's own folder, another one
+    /// only through a glob naming it, the login states never) and the manifest's globs.
     pub(crate) async fn project_read(&self, path: &str) -> Result<Vec<u8>, Failure> {
         self.require(Capability::ProjectRead)?;
         let root = self.root()?;
@@ -221,6 +222,9 @@ impl PluginContext {
         let in_config = segments
             .first()
             .is_some_and(|first| paths::is_config_dir(first));
+        if in_config && !self.out_listable(&segments, &segments.join("/")) {
+            return Err(not_granted(dir));
+        }
         let entries = files::list(&root, &segments, dir).await?;
         let prefix = segments.join("/");
         let names: Vec<String> = entries
@@ -234,6 +238,11 @@ impl PluginContext {
                 let child: Vec<&str> = relative.split('/').collect();
                 if in_config {
                     !paths::is_local_config(&child)
+                        && if *is_dir {
+                            self.out_listable(&child, &relative)
+                        } else {
+                            self.out_readable(&child, &relative)
+                        }
                 } else if *is_dir {
                     (segments.is_empty() && paths::is_config_dir(name))
                         || self.glob_reaches(&relative)
@@ -335,32 +344,67 @@ impl PluginContext {
     fn check_readable(&self, path: &str, segments: &[&str]) -> Result<(), Failure> {
         let relative = segments.join("/");
         let granted = if paths::in_config_dir(segments) {
-            !paths::is_local_config(segments)
+            !paths::is_local_config(segments) && self.out_readable(segments, &relative)
         } else {
             self.grants.glob_matches(&relative)
         };
         if granted {
             Ok(())
         } else {
-            Err(
-                Failure::coded(FailureKind::AccessDenied, codes::PATH_NOT_GRANTED)
-                    .with_param("path", path.chars().take(200).collect::<String>()),
-            )
+            Err(not_granted(path))
         }
     }
 
-    /// Whether a glob may match something below the folder `relative`: its literal start (the
-    /// part before the first wildcard) and the folder lie on one path.
-    fn glob_reaches(&self, relative: &str) -> bool {
-        self.grants.project_globs.iter().any(|glob| {
-            let literal: String = glob
-                .chars()
-                .take_while(|c| !matches!(c, '*' | '?' | '[' | '{'))
-                .collect();
-            let folder = format!("{relative}/");
-            literal.starts_with(&folder) || folder.starts_with(&literal)
+    /// The rule of `.rbrowser/out/` (security review RB-090-06, S3) for the project-relative
+    /// `segments`: `Some(true)` outside it and in the plugin's own folder, `Some(false)` in the
+    /// login states' folder, `None` in another folder - a glob naming `.rbrowser/out/` decides.
+    fn out_rule(&self, segments: &[&str]) -> Option<bool> {
+        match paths::out_folder(segments) {
+            None => Some(true),
+            Some(_) if paths::in_state_dir(segments) => Some(false),
+            Some(folder) if paths::same_name(folder, &self.plugin_id) => Some(true),
+            Some(_) => None,
+        }
+    }
+
+    /// Whether the file `segments` (`relative`) inside `.rbrowser/` passes [`Self::out_rule`].
+    fn out_readable(&self, segments: &[&str], relative: &str) -> bool {
+        self.out_rule(segments)
+            .unwrap_or_else(|| self.grants.out_glob_matches(relative))
+    }
+
+    /// Whether the folder `segments` (`relative`) inside `.rbrowser/` passes [`Self::out_rule`]:
+    /// another folder of `.rbrowser/out/` is listed only when a glob naming it reaches it.
+    fn out_listable(&self, segments: &[&str], relative: &str) -> bool {
+        self.out_rule(segments).unwrap_or_else(|| {
+            let named = self.grants.project_globs.iter();
+            reaches(named.filter(|glob| paths::is_out_glob(glob)), relative)
         })
     }
+
+    /// Whether a glob may match something below the folder `relative`.
+    fn glob_reaches(&self, relative: &str) -> bool {
+        reaches(self.grants.project_globs.iter(), relative)
+    }
+}
+
+/// Whether one of `globs` may match something below the folder `relative`: its literal start (the
+/// part before the first wildcard) and the folder lie on one path.
+fn reaches<'a>(mut globs: impl Iterator<Item = &'a String>, relative: &str) -> bool {
+    let folder = format!("{relative}/");
+    globs.any(|glob| {
+        let literal: String = glob
+            .chars()
+            .take_while(|c| !matches!(c, '*' | '?' | '[' | '{'))
+            .collect();
+        literal.starts_with(&folder) || folder.starts_with(&literal)
+    })
+}
+
+/// `plugins.error.path_not_granted`, naming `path`.
+fn not_granted(path: &str) -> Failure {
+    Failure::coded(FailureKind::AccessDenied, codes::PATH_NOT_GRANTED)
+        .with_param("path", path.chars().take(200).collect::<String>())
 }
 
 fn bounded_json(answer: String) -> Result<String, Failure> {
@@ -382,3 +426,7 @@ mod services_tests;
 #[cfg(test)]
 #[path = "context_write_tests.rs"]
 mod write_tests;
+
+#[cfg(test)]
+#[path = "context_out_tests.rs"]
+mod out_tests;
