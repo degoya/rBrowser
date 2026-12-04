@@ -30,8 +30,10 @@ use crate::control::Core;
 use crate::host::Host;
 use crate::ipc::Failure;
 
-pub use own_write::{keep_through_own_write, settings_kinds};
-pub use state::{RESTART_NOTICE_KEY, rfc3339, store_path, trusted_now};
+pub use own_write::{
+    keep_through_own_edit, keep_through_own_write, names_own_origins, settings_kinds,
+};
+pub use state::{RESTART_NOTICE_KEY, recorded_origins, rfc3339, store_path, trusted_now};
 pub use workspace::ProjectTrust;
 
 /// Runs the command `id` when it is this module's (`trust.*`); `None` otherwise.

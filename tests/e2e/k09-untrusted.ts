@@ -1,13 +1,15 @@
 // K9 (RB-010-09): an untrusted project runs no flows, plugins, snippets or mocks and applies no
 // network overrides; the UI lists what is blocked. The project is a fresh copy of
 // tests/fixtures/untrusted-project (its proxy and host rules point at 203.0.113.7, its headers
-// add X-Untrusted, its plugin, flow, page script, snippet and mock exist) in a run whose trust
-// store is empty. Checked as a client sees it: project_info, flow_run refused, the plugin listed as
+// add X-Untrusted, its plugin package, flow, page script, snippet and mock exist) in a run whose
+// trust store is empty. Checked as a client sees it: project_info, flow_run refused, the plugin listed as
 // blocked (the list the Plugins settings show), the pages loading from the fixture server (no
 // proxy, no host rule) without the header, and neither the page script nor the snippet run.
 
 import { measure, outcome } from './lib/case.ts';
 import type { Case } from './lib/case.ts';
+import { projectPlugin } from './lib/checks.ts';
+import type { PluginRow } from './lib/checks.ts';
 import { needSession } from './lib/context.ts';
 
 /** The untrusted project's start URL is on the fixture server's second port. */
@@ -26,8 +28,8 @@ export const k09: Case = {
     const flows = await session.mcp.value<{ trusted?: boolean }>('flow_list');
     const run = await session.mcp.call('flow_run', { name: 'login', target: 'all' });
     const refused = run.isError && run.text.includes('flows.untrusted');
-    const plugins = await session.mcp.value<{ plugins?: { id?: string; state?: string }[] }>('plugins_list');
-    const greeter = plugins.plugins?.find((plugin) => plugin.id === 'greeter');
+    const plugins = await session.mcp.value<{ plugins?: PluginRow[] }>('plugins_list');
+    const greeter = projectPlugin(plugins.plugins, 'greeter.rbplugin');
     const since = Date.now();
     await session.navigateAll(PAGE);
     const titles = await session.evaluateAll<string>('document.title');

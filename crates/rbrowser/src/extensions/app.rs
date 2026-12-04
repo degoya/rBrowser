@@ -1,7 +1,8 @@
-//! The extensions in the running app: the notice about folders the start did not load, a
-//! trusted project's offer, adding a folder to the person's list (the settings window's write,
-//! so the file, the settings in effect and every open settings page follow), and the state
-//! `extension_list` answers. Nothing here installs without the person's own command.
+//! The extensions in the running app: the notice about folders the start did not load (those
+//! whose files changed since the person added them apart, RB-100-14), a trusted project's offer,
+//! adding a folder to the person's list (pinned, then the settings window's write, so the file,
+//! the settings in effect and every open settings page follow), and the state `extension_list`
+//! answers. Nothing here installs without the person's own command.
 
 use std::sync::Mutex;
 
@@ -10,8 +11,9 @@ use rb_settings::Scope;
 use serde_json::{Value, json};
 
 use super::folder::{FolderError, check};
+use super::pin;
 use super::recommend::{Offer, fingerprint, offers, should_offer, with_folder};
-use super::start::{self, StartPlan, needs_restart};
+use super::start::{self, Skipped, StartPlan, asks_again, needs_restart};
 use super::web;
 use crate::cdp::lock;
 use crate::control::Core;
@@ -25,6 +27,9 @@ pub const RECOMMENDED_KEY: &str = "extensions.notice.recommended";
 pub const STORE_ONLY_KEY: &str = "extensions.notice.store_only";
 /// The notice: folders the start did not load.
 pub const SKIPPED_KEY: &str = "extensions.notice.skipped";
+/// The notice: folders the start did not load because their files are not the ones the person
+/// confirmed (RB-100-14).
+pub const ASKS_AGAIN_KEY: &str = "extensions.notice.asks_again";
 /// The notice: a folder was added.
 pub const ADDED_KEY: &str = "extensions.notice.added";
 /// The notice: a trusted project's folders were added.
@@ -54,21 +59,64 @@ pub fn notice(level: NotificationLevel, key: &str, args: &[(&str, String)]) -> C
 
 /// The core is up: the folders the start refused are named once, then the project's offer.
 pub fn on_start(core: &Core) {
-    let started = start::started();
-    if !started.skipped.is_empty() {
-        let list = started
-            .skipped
+    for note in skipped_notices(&start::started()) {
+        core.notify(note);
+    }
+    offer(core);
+}
+
+/// The notices about the folders `started` did not load: the broken ones with their reasons,
+/// and apart those whose files changed since the person added them (or were never confirmed),
+/// which load again once added again.
+pub fn skipped_notices(started: &StartPlan) -> Vec<CoreToShell> {
+    let (again, broken): (Vec<&Skipped>, Vec<&Skipped>) = started
+        .skipped
+        .iter()
+        .partition(|skipped| skipped.error.asks_again());
+    let mut notes = Vec::new();
+    if !broken.is_empty() {
+        let list = broken
             .iter()
             .map(|skipped| format!("{} ({})", skipped.path, skipped.error))
             .collect::<Vec<_>>()
             .join("; ");
-        core.notify(notice(
+        notes.push(notice(
             NotificationLevel::Warning,
             SKIPPED_KEY,
-            &[("count", started.skipped.len().to_string()), ("list", list)],
+            &[("count", broken.len().to_string()), ("list", list)],
         ));
     }
-    offer(core);
+    if !again.is_empty() {
+        let list = again
+            .iter()
+            .map(|skipped| skipped.path.clone())
+            .collect::<Vec<_>>()
+            .join(", ");
+        notes.push(notice(
+            NotificationLevel::Warning,
+            ASKS_AGAIN_KEY,
+            &[("count", again.len().to_string()), ("list", list)],
+        ));
+    }
+    notes
+}
+
+/// The person wrote their list of folders (RB-100-14): a new folder is pinned as it is now,
+/// one taken out forgotten ([`pin::list_changed`]).
+pub fn on_list_written(
+    before: &[rb_config::UnpackedExtension],
+    now: &[rb_config::UnpackedExtension],
+) {
+    if before == now {
+        return;
+    }
+    for (path, error) in pin::list_changed(before, now) {
+        tracing::warn!(
+            %path,
+            code = error.code(),
+            "an added extension folder is not confirmed: {error}"
+        );
+    }
 }
 
 /// The config or the trust changed: the offer again, shown only when it changed.
@@ -84,11 +132,13 @@ fn current_offers(core: &Core) -> Option<(std::path::PathBuf, Vec<Offer>)> {
     if !should_offer(host.shell_state().trusted, &settings) {
         return None;
     }
+    let started = start::started();
     let found = offers(
         &root,
         &host.config().extensions,
         &settings,
         &web::installed_ids(),
+        |folder| asks_again(&started, folder, pin::confirmed_since_start),
     );
     Some((root, found))
 }
@@ -144,14 +194,17 @@ fn offer(core: &Core) {
     }
 }
 
-/// Adds the folder at `path` to the person's list (or switches its entry back on); answers the
-/// extension's name. The caller is the person's command, never MCP.
+/// Adds the folder at `path` to the person's list (or switches its entry back on), its files
+/// pinned as they are now (RB-100-14: a later change stops it loading until it is added again);
+/// answers the extension's name. The caller is the person's command, never MCP.
 ///
 /// # Errors
 ///
-/// The folder is no extension rBrowser loads, or the settings refused the write.
+/// The folder is no extension rBrowser loads (a link in it, too large included), its pin
+/// cannot be saved, or the settings refused the write.
 pub fn add_folder(core: &Core, path: &str) -> Result<String, String> {
     let found = check(path).map_err(|error: FolderError| error.to_string())?;
+    pin::pin(&found.folder).map_err(|error| error.to_string())?;
     let folder = found.folder.to_string_lossy().into_owned();
     let current = core.user_settings().engines.chromium.extensions.unpacked;
     let list =
@@ -300,6 +353,12 @@ pub fn status_answer(
                     row["version"] = json!(found.manifest.version);
                     if let Some(id) = found.manifest.id {
                         row["id"] = json!(id);
+                    }
+                    // Why the next start does not load it: its files changed (RB-100-14).
+                    let skipped = now.skipped.iter().find(|skip| skip.path == entry.path);
+                    if let Some(error) = skipped.map(|skip| &skip.error) {
+                        row["error"] =
+                            json!({ "code": error.code(), "message": error.to_string() });
                     }
                 }
                 Err(error) => {

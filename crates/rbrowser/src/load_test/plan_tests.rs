@@ -27,6 +27,11 @@ fn context(root: &std::path::Path) -> Context {
             now: 1_700_000_000,
         },
         start_url: Some("https://shop.example.com/".into()),
+        // What the trust decision recorded (RB-100-16).
+        own_origins: vec![
+            "https://shop.example.com:443".into(),
+            "https://staging.example.com:443".into(),
+        ],
         limits: Limits::default(),
         confirmed: Vec::new(),
     }
@@ -127,6 +132,32 @@ fn a_foreign_host_runs_only_after_the_person_confirmed_it() {
             .ctx
             .allowed_hosts
             .contains(&"other.example.net".to_owned())
+    );
+}
+
+/// RB-100-16: an environment a pull points at a LAN host after the trust decision is no own
+/// host: the run waits for the person's confirmation like for any other host.
+#[test]
+fn an_environment_moved_after_the_decision_needs_confirmation() {
+    let dir = project(&["{{baseUrl}}/list"], ONE);
+    let mut ctx = context(dir.path());
+    ctx.api.environments = vec![("staging".into(), "http://192.168.1.20:8080".into())];
+    let planned = plan(&ctx, dir.path(), "s.json", &no_env).expect("planned");
+    assert_eq!(
+        planned.summary.targets,
+        vec![TargetHost {
+            host: "192.168.1.20".into(),
+            standing: Standing::Unconfirmed
+        }]
+    );
+    assert_eq!(planned.summary.unconfirmed, vec!["192.168.1.20".to_owned()]);
+    let confirm = planned.summary.confirm.clone();
+    let failure = launch(&ctx, dir.path(), planned, &confirm, &no_env)
+        .err()
+        .expect("refused");
+    assert_eq!(
+        failure.code(),
+        Some("plugin.load-test.errors.host_not_confirmed")
     );
 }
 

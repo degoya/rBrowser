@@ -51,15 +51,20 @@ export function installOf(dir: string, mode: Mode): AppInstall {
   };
 }
 
-/** The portable mode on, `data\` emptied and the seeded settings written. */
-export function prepareData(install: AppInstall): void {
+/**
+ * The portable mode on, `data\` emptied and the seeded settings written; with `devPlugins` (a
+ * package whose plugins are unsigned, as e2e.yml builds it) `plugins.developmentMode` on, the one
+ * way such a package's plugins load.
+ */
+export function prepareData(install: AppInstall, { devPlugins = false }: { devPlugins?: boolean } = {}): void {
   if (!existsSync(join(install.dir, STAGE_MARKER))) {
     throw new Error(`${install.dir} was not staged by scripts/e2e-windows.sh (no ${STAGE_MARKER}): its data stays`);
   }
   writeFileSync(join(install.dir, 'portable'), '');
   rmSync(install.data, { recursive: true, force: true });
   mkdirSync(install.data, { recursive: true });
-  writeFileSync(join(install.data, 'settings.json'), `${JSON.stringify(SEED_SETTINGS, null, 2)}\n`);
+  const settings = devPlugins ? { ...SEED_SETTINGS, plugins: { developmentMode: true } } : SEED_SETTINGS;
+  writeFileSync(join(install.data, 'settings.json'), `${JSON.stringify(settings, null, 2)}\n`);
 }
 
 /**

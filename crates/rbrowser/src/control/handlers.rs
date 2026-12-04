@@ -182,9 +182,10 @@ fn ui_command(id: &str) -> CoreToShell {
     }
 }
 
-/// `diagnostics.create`: from the shell (no arguments) the Save dialog and the ZIP where the
-/// person chose (`diag_save`, RB-080-73); with arguments (MCP) rb-diag's handler over the current
-/// config into the diagnostics folder, then a notice with the path.
+/// `diagnostics.create`: from the shell (no arguments, or the box's `crashDumps`) the Save dialog
+/// and the ZIP where the person chose (`diag_save`, RB-080-73), crash dumps only when the box
+/// was ticked (RB-100-15); MCP's call and any other arguments rb-diag's handler over the current
+/// config into the diagnostics folder, never with a dump, then a notice with the path.
 fn diagnostics_handler(core: Weak<Core>, diag: Option<DiagPaths>) -> Handler {
     let Some(paths) = diag else {
         return Arc::new(|_| {
@@ -213,8 +214,13 @@ fn diagnostics_handler(core: Weak<Core>, diag: Option<DiagPaths>) -> Handler {
     let inner = rb_diag::command::handler(input.clone());
     Arc::new(move |args: Value| {
         // The shell (button, palette, shortcut) asks where to save (RB-080-73); MCP names its
-        // arguments and writes to the diagnostics folder.
-        if args.is_null() {
+        // arguments and writes to the diagnostics folder, never with a crash dump (RB-100-15).
+        let person = if crate::mcp::origin::is_mcp() {
+            None
+        } else {
+            super::diag_save::person_request(&args)
+        };
+        if let Some(with_crash_dumps) = person {
             let core = core
                 .upgrade()
                 .ok_or_else(|| CommandError::Failed("the core is gone".to_owned()))?;
@@ -222,6 +228,7 @@ fn diagnostics_handler(core: Weak<Core>, diag: Option<DiagPaths>) -> Handler {
             let write: super::diag_save::WriteZip = Arc::new(move |path: &std::path::Path| {
                 let args = rb_diag::DiagnosticsArgs {
                     out: Some(path.to_path_buf()),
+                    with_crash_dumps,
                 };
                 rb_diag::command::run_cli(&args, &input())
                     .map(|_| ())
@@ -269,8 +276,9 @@ pub fn bundle_input(
     }
 }
 
-/// `rbrowser diagnostics [--out <zip>]`: writes the ZIP for the project at `project` (or none)
-/// and prints its path; returns the exit code.
+/// `rbrowser diagnostics [--out <zip>] [--with-crash-dumps]`: writes the ZIP for the project at
+/// `project` (or none) and prints its path; returns the exit code. Crash dumps only with the flag
+/// (RB-100-15).
 pub fn diagnostics_cli(args: &rb_diag::DiagnosticsArgs, project: Option<&std::path::Path>) -> i32 {
     // Inside the local folder, so the portable mode moves it too (RB-010-15).
     let Some(paths) = rb_config::local_dir().map(|dir| DiagPaths::under(&dir)) else {

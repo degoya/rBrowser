@@ -82,7 +82,7 @@ async function run(options: Options): Promise<number> {
     return 2;
   }
   const install = installOf(resolve(options.app), options.mode);
-  prepareData(install);
+  prepareData(install, { devPlugins: options.devPlugins });
   const reportFile = resolve(ROOT, options.report);
   const logs = join(dirname(reportFile), 'logs');
   const screenshots = join(dirname(reportFile), 'screenshots');

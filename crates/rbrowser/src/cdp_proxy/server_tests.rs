@@ -23,6 +23,18 @@ pub(in crate::cdp_proxy) struct Setup {
     ended: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
+impl Setup {
+    /// The proxy's port.
+    pub(in crate::cdp_proxy) fn port(&self) -> u16 {
+        self.server.port()
+    }
+
+    /// The router the proxy relays onto.
+    pub(in crate::cdp_proxy) fn router(&self) -> &Arc<CdpRouter> {
+        &self.server.router
+    }
+}
+
 pub(in crate::cdp_proxy) fn setup() -> Setup {
     let (fake, router) = FakeBrowser::connect();
     for (id, url) in [

@@ -166,7 +166,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ------------------------------------------------------------------------
 
-@unhead/vue 3.4.3 (MIT)
+@unhead/vue 3.5.5 (MIT)
 
 MIT License
 
@@ -426,7 +426,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-tailwind-merge 3.7.1 (MIT)
+tailwind-merge 3.7.3 (MIT)
 
 MIT License
 
@@ -530,7 +530,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-unhead 3.4.3 (MIT)
+unhead 3.5.5 (MIT)
 
 MIT License
 

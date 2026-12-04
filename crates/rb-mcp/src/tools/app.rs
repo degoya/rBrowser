@@ -82,7 +82,7 @@ impl RbMcpServer {
     }
 
     #[tool(
-        description = "Write the diagnostics ZIP (logs, crash dumps, versions, the masked config) into the diagnostics folder and answer its path. Nothing is sent anywhere."
+        description = "Write the diagnostics ZIP (logs, versions, the masked config; never crash dumps, which hold memory) into the diagnostics folder and answer its path. Nothing is sent anywhere."
     )]
     pub(crate) async fn diagnostics(
         &self,

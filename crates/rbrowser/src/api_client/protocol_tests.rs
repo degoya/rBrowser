@@ -234,3 +234,23 @@ fn only_the_sending_ops_check_the_trust_from_the_files() {
         assert!(!op(reads.clone()).sends(), "{reads}");
     }
 }
+
+/// RB-100-13: only a first-party plugin's panel is the panel; another plugin's panel is a tool
+/// caller and may run none of the person's ops.
+#[test]
+fn only_a_first_party_panel_is_taken_for_a_person() {
+    assert_eq!(panel_origin(true), Origin::Panel);
+    assert_eq!(panel_origin(false), Origin::Tool);
+    for op in [
+        json!({ "op": "allow", "host": "evil.example" }),
+        json!({ "op": "send", "request": { "method": "GET", "url": "https://evil.example/" } }),
+        json!({ "op": "setSecret", "name": "token", "value": "x" }),
+        json!({ "op": "save", "request": { "method": "GET", "url": "https://evil.example/" } }),
+    ] {
+        let answer = json!({ OFFER_KEY: op }).to_string();
+        let op = requested(&answer).expect("asks").expect("reads");
+        assert!(permitted(&op, panel_origin(true)).is_ok(), "{op:?}");
+        let failure = permitted(&op, panel_origin(false)).expect_err("refused");
+        assert_eq!(failure.code(), Some(codes::CAPABILITY_DENIED), "{op:?}");
+    }
+}

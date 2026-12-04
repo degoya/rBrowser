@@ -96,6 +96,9 @@ pub const SETTINGS_SECTION: &str = "plugins.error.settings_section";
 pub const SETTINGS_ANNOTATION: &str = "plugins.error.settings_annotation";
 /// A project plugin in a workspace the person has not trusted.
 pub const UNTRUSTED_WORKSPACE: &str = "plugins.error.untrusted_workspace";
+/// A package from the person's folder or the project with the id of a first-party plugin, not
+/// signed with rBrowser's release key (RB-100-17); `id` names it.
+pub const FIRST_PARTY_ID: &str = "plugins.error.first_party_id";
 
 /// Another plugin has the view at a width of its own (a width lease, RB-093-01); `view` names it.
 pub const VIEW_LEASED: &str = "plugins.error.view_leased";
@@ -145,6 +148,7 @@ pub const ALL: &[&str] = &[
     SETTINGS_SECTION,
     SETTINGS_ANNOTATION,
     UNTRUSTED_WORKSPACE,
+    FIRST_PARTY_ID,
     VIEW_LEASED,
     SHORTCUT_UNBOUND,
 ];

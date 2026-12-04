@@ -139,6 +139,8 @@ pub fn set_setting(
             crate::devtools::on_settings_changed(core);
             // Docked plugin panels follow `panels.dock` and `panels.dockSize` (RB-080-57).
             crate::panel_dock::on_settings_changed(core);
+            // A folder new in the person's extension list is pinned as it is now (RB-100-14).
+            crate::extensions::on_settings_written(&before, &core.user_settings());
             if !saved {
                 core.notify(CoreToShell::Notification(Notification {
                     level: NotificationLevel::Warning,
@@ -202,16 +204,12 @@ pub fn set_setting(
                 true
             };
             // A person's host grant or asset origin keeps the trust decision (RB-090-06), for
-            // exactly what the key changes; an MCP caller's write asks again.
-            let kinds = if caller == Caller::Shell {
-                crate::trust::settings_kinds(key, !renamed.is_empty())
+            // exactly what the key changes, and an origin the person enters is the project's own
+            // (RB-100-16); an MCP caller's write asks again and records no origin.
+            let written = if caller == Caller::Shell {
+                crate::trust::keep_through_own_edit(core, key, !renamed.is_empty(), write_all)
             } else {
-                Vec::new()
-            };
-            let written = if kinds.is_empty() {
                 write_all()
-            } else {
-                crate::trust::keep_through_own_write(core, &kinds, write_all)
             };
             if !written {
                 return rejected(key, write::refused(reason::NOT_SAVED));

@@ -43,6 +43,45 @@ pub enum FolderError {
     /// A project's path that leaves the project.
     #[error("the path is not a folder inside the project")]
     OutsideProject,
+    /// A link (or a Windows junction) inside the folder: it could lead anywhere (RB-100-14).
+    #[error("the folder holds a link ({0}); an extension folder with links is not loaded")]
+    Link(String),
+    /// More entries or bytes than rBrowser confirms ([`super::pin::Limits::DEFAULT`]).
+    #[error(
+        "the folder holds more than {entries} files or {mib} MiB, more than rBrowser \
+         confirms; name the extension's build folder",
+        entries = super::pin::Limits::DEFAULT.entries,
+        mib = super::pin::Limits::DEFAULT.bytes / (1024 * 1024)
+    )]
+    FolderTooLarge,
+    /// A file in the folder cannot be read.
+    #[error("a file in the folder cannot be read: {0}")]
+    FolderUnreadable(String),
+    /// The confirmation of the folder cannot be saved.
+    #[error("the folder's confirmation cannot be saved: {0}")]
+    PinNotSaved(String),
+    /// In the list, but never confirmed by adding it (a hand edit of the settings file, or an
+    /// entry from before RB-100-14).
+    #[error(
+        "the folder was not confirmed; add it again (Extensions: load an unpacked extension) \
+         to load it"
+    )]
+    Unconfirmed,
+    /// Its files changed since the person added it.
+    #[error(
+        "the folder's files changed since it was added; check them and add it again \
+         (Extensions: load an unpacked extension) to load it"
+    )]
+    Changed,
+    /// rBrowser's copy of the folder, which Chromium loads, cannot be made (RB-100-14).
+    #[error("the extension's copy cannot be made: {0}")]
+    CopyFailed(String),
+    /// Another running rBrowser loads the previous copy of the folder.
+    #[error(
+        "another running rBrowser loads the previous version of this folder; close it, then \
+         start again to load the confirmed one"
+    )]
+    CopyInUse,
 }
 
 impl FolderError {
@@ -57,7 +96,21 @@ impl FolderError {
             Self::Unreadable(_) => "extensions.manifest_unreadable",
             Self::Manifest(error) => error.code(),
             Self::OutsideProject => "extensions.path_outside_project",
+            Self::Link(_) => "extensions.folder_has_link",
+            Self::FolderTooLarge => "extensions.folder_too_large",
+            Self::FolderUnreadable(_) => "extensions.folder_unreadable",
+            Self::PinNotSaved(_) => "extensions.pin_not_saved",
+            Self::Unconfirmed => "extensions.folder_unconfirmed",
+            Self::Changed => "extensions.folder_changed",
+            Self::CopyFailed(_) => "extensions.copy_failed",
+            Self::CopyInUse => "extensions.copy_in_use",
         }
+    }
+
+    /// Whether the folder waits for the person's word again (RB-100-14): its files are not the
+    /// ones they confirmed.
+    pub fn asks_again(&self) -> bool {
+        matches!(self, Self::Unconfirmed | Self::Changed)
     }
 }
 

@@ -60,4 +60,31 @@ describe('save diagnostics', () => {
       'The ZIP could not be saved; the status bar says why.',
     );
   });
+
+  // RB-100-15: a crash dump is memory - passwords, tokens; it goes in only when asked, per ZIP.
+  it('takes no crash dumps unless the box is ticked, and only for that ZIP', async () => {
+    const { wrapper, core } = await open();
+    const box = wrapper.get('[data-testid="diagnostics-crash-dumps"]');
+    expect(box.attributes('role')).toBe('checkbox');
+    expect(box.attributes('aria-checked')).toBe('false');
+
+    await wrapper.get('[data-testid="diagnostics-save"]').trigger('click');
+    await settle();
+    expect(core.sent).toContainEqual({ type: 'runCommand', id: 'diagnostics.create' });
+    core.emit({ type: 'diagnosticsSaved', failed: false });
+    await settle();
+
+    await wrapper.get('[data-testid="diagnostics-crash-dumps"]').trigger('click');
+    await settle();
+    await wrapper.get('[data-testid="diagnostics-save"]').trigger('click');
+    await settle();
+    expect(core.sent).toContainEqual({
+      type: 'runCommand',
+      id: 'diagnostics.create',
+      args: { crashDumps: true },
+    });
+    expect(wrapper.get('[data-testid="diagnostics-crash-dumps"]').attributes('aria-checked')).toBe('false');
+    const asked = core.sent.filter((message) => message.type === 'runCommand');
+    expect(asked).toHaveLength(2);
+  });
 });

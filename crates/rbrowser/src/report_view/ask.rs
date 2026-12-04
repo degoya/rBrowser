@@ -1,10 +1,9 @@
 //! A plugin's answer asks for its reports (RB-091-02): `{"$report": {"open": "<run>/<file>.html",
 //! "window": "single" | "perReport", "remove": ["<run>", ...]}}`. The paths are relative to the
 //! plugin's own `.rbrowser/out/<plugin-id>/`; [`super::guard`] checks them before anything
-//! happens. Only the bundled plugins of [`PLUGINS`] may ask - a project or user plugin of the same
-//! id cannot - and the key never reaches the caller (the panel, the command, MCP).
+//! happens. Only the first-party plugins of [`PLUGINS`] may ask (RB-100-17: signed with the
+//! release key, or the bundle's own) - a project or user plugin of the same id cannot - and the key never reaches the caller (the panel, the command, MCP).
 
-use rb_plugin_host::PluginSource;
 use serde_json::Value;
 
 /// The answer key.
@@ -34,10 +33,10 @@ pub struct Ask {
     pub remove: Vec<String>,
 }
 
-/// Whether plugin `plugin` from `source` may ask.
+/// Whether plugin `plugin`, first-party or not, may ask.
 #[must_use]
-pub fn may_ask(plugin: &str, source: PluginSource) -> bool {
-    source == PluginSource::Bundled && PLUGINS.contains(&plugin)
+pub fn may_ask(plugin: &str, first_party: bool) -> bool {
+    first_party && PLUGINS.contains(&plugin)
 }
 
 /// `answer` without [`REPORT_KEY`], and what it asked for when well formed.

@@ -188,12 +188,12 @@ fn take_asked(core: &Core, runtime: &PluginRuntime, plugin: &str, answer: Value)
     let Some(ask) = ask else {
         return (answer, false);
     };
-    let source = runtime
+    let first_party = runtime
         .plugins()
         .iter()
         .find(|served| served.id == plugin)
-        .map(|served| served.source);
-    if !source.is_some_and(|source| ask::may_ask(plugin, source)) {
+        .is_some_and(|served| served.first_party);
+    if !ask::may_ask(plugin, first_party) {
         tracing::debug!(
             plugin_id = plugin,
             "a plugin asked for its reports and may not; ignored"

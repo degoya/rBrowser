@@ -300,6 +300,19 @@ wrap_request_handler! {
                 tracing::warn!("a navigation of the settings window off its pages was refused");
                 return 1;
             }
+            // A plugin panel's frame, and every frame below it, stays on panel files: a `data:`
+            // or `blob:` document would no longer be known as a panel's (RB-100-17).
+            let panel_left = !main
+                && frame.as_ref().is_some_and(|frame| {
+                    crate::plugins::panels::panel_navigation_refused(
+                        super::render::frame_urls(frame).iter().map(String::as_str),
+                        &url,
+                    )
+                });
+            if panel_left {
+                tracing::warn!("a plugin panel's navigation off its panel files was refused");
+                return 1;
+            }
             router().on_before_browse(
                 browser.map(|browser| browser.clone()),
                 frame.map(|frame| frame.clone()),

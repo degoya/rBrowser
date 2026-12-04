@@ -355,9 +355,10 @@ fn run(
         &launch.0.config.network,
     );
     // The person's unpacked extensions and the installed Web Store ones, checked now and
-    // loaded for the instance (RB-080-06, RB-080-23).
+    // loaded for the instance (RB-080-06, RB-080-23); the person's from rBrowser's copies of
+    // their confirmed files (RB-100-14).
     let extensions =
-        crate::extensions::start::current_plan(&launch.0.setup.user.engines.chromium.extensions);
+        crate::extensions::start::launch_plan(&launch.0.setup.user.engines.chromium.extensions);
     switches.extend(crate::extensions::start::switches(&extensions));
     crate::extensions::start::record(extensions);
     if SWITCHES.set(switches).is_err() {

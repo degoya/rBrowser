@@ -162,6 +162,9 @@ pub fn load_sources(sources: &Sources, user: &UserSettings) -> LoadedPlugins {
         // Each plugin its own health (RB-090-59), never one for all.
         healths,
         disabled,
+        // A first-party id from the person's folder or the project only under the release key
+        // (RB-100-17).
+        first_party: rb_plugin_host::FirstParty::release(crate::plugins::first_party::ids()),
     };
     let mut registry = Registry::new();
     let report = match block_on(load_all(sources, &context, &mut registry)) {

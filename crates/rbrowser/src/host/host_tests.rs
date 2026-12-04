@@ -292,6 +292,36 @@ async fn cdp_input_is_scaled_to_the_view() {
     );
 }
 
+/// RB-100-18: a key the core sends into a view (MCP `press_key`, the replay) marks that view
+/// while the browser handles it, and no other; the answer ends the mark.
+#[tokio::test]
+async fn a_key_sent_into_a_view_is_in_flight_until_answered() {
+    let setup = setup(fixture());
+    attach_first(&setup, 360).await;
+    assert!(!setup.host.key_in_flight(ViewId(1)));
+    setup.fake.hold("Input.dispatchKeyEvent", None);
+    let key = {
+        let host = setup.host.clone();
+        tokio::spawn(async move {
+            host.cdp_send(
+                ViewId(1),
+                "Input.dispatchKeyEvent",
+                json!({"type": "rawKeyDown", "key": "3", "modifiers": 10}),
+            )
+            .await
+        })
+    };
+    until(|| !setup.fake.sent("Input.dispatchKeyEvent").is_empty()).await;
+    assert!(setup.host.key_in_flight(ViewId(1)));
+    assert!(
+        !setup.host.key_in_flight(ViewId(2)),
+        "another view types on"
+    );
+    setup.fake.release();
+    key.await.expect("ran").expect("answered");
+    assert!(!setup.host.key_in_flight(ViewId(1)));
+}
+
 #[tokio::test]
 async fn zoom_and_focus_commands_act_on_the_active_view() {
     let setup = setup(fixture());

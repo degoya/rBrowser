@@ -14,6 +14,7 @@
 // scripts/lib/perf-k1.mjs (the click latency, K1).
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const HELP =
   'set RBROWSER_CDP_URL (and RBROWSER_CDP_TOKEN), or RBROWSER_CDP_ENDPOINT to a file with the answer of the MCP tool cdp_endpoint';
@@ -220,7 +221,8 @@ async function measure(options) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a program: compared as URLs, so a Windows path or one with a space matches too.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const options = args(process.argv.slice(2));
     const run = await measure(options);

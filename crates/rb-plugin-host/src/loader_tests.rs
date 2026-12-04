@@ -44,6 +44,7 @@ fn context<'a>(verifier: &'a PluginVerifier, trust: &'a dyn WorkspaceTrust) -> L
         options: PluginOptions::default(),
         healths: &HEALTHS,
         disabled: BTreeSet::new(),
+        first_party: crate::FirstParty::default(),
     }
 }
 

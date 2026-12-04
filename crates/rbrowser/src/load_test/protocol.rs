@@ -9,7 +9,8 @@
 //!   op if the origin may ([`permitted`]) and calls the same tool or command once more with the
 //!   op's answer under [`RESULT_KEY`] and without the offer ([`with_result`]).
 //!
-//! The origins (a review condition of the job): only the panel - a person in front of it -
+//! The origins (a review condition of the job): only the panel - a person in front of it, so a
+//! first-party plugin's panel alone (`crate::api_client::protocol::panel_origin`, RB-100-13) -
 //! saves, confirms a host, previews and starts a run, and opens the API client panel
 //! (RB-096-09); a command (a key, the activity bar's Stop) may stop it; a tool call (MCP) only
 //! reads the reports - it can neither start, change nor stop a run, nor confirm a host.

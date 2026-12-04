@@ -136,6 +136,30 @@ impl Host {
         self.state().views.get(&view)?.target_id.clone()
     }
 
+    /// Whether a key sent over CDP may be reaching `view` right now (RB-100-18): one the core or
+    /// a CDP client dispatched to its page, or one that cannot be placed on a view. Cheap while
+    /// no key is in flight; the key handler asks it for every key of a view.
+    pub fn key_in_flight(&self, view: ViewId) -> bool {
+        let marks = self.cdp.key_marks();
+        if marks.is_idle() {
+            return false;
+        }
+        let (own, views) = {
+            let state = self.state();
+            let own = state
+                .views
+                .get(&view)
+                .and_then(|entry| entry.target_id.clone());
+            let views: Vec<String> = state
+                .views
+                .values()
+                .filter_map(|entry| entry.target_id.clone())
+                .collect();
+            (own, views)
+        };
+        marks.marks_view(own.as_deref(), &views)
+    }
+
     /// What a screenshot needs of `view` (RB-050-03): its session, the device metrics the host
     /// sent (to send them again after the capture), the breakpoint's height and whether the
     /// view is hidden; `None` before the attach.

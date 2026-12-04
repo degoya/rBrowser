@@ -14,8 +14,8 @@ async fn the_plugins_follow_a_decision_and_a_revocation_at_once() {
     s.decide(TrustDecision::Trust).expect("trusts");
     assert_eq!(
         services.local_now().len(),
-        2,
-        "startUrl and the environment"
+        1,
+        "the one origin of startUrl and the environment"
     );
     run_command(&s.core, "trust.revoke", &Value::Null)
         .expect("claimed")

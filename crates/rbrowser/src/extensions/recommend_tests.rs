@@ -41,6 +41,7 @@ fn a_project_folder_is_offered_with_its_name() {
         &[by_path("tools/my-extension")],
         &ChromiumExtensionSettings::default(),
         &[],
+        |_| false,
     );
     assert_eq!(
         offers,
@@ -63,7 +64,31 @@ fn a_folder_the_person_has_already_is_not_offered_again() {
         }],
         ..ChromiumExtensionSettings::default()
     };
-    assert!(offers(dir.path(), &[by_path("ext")], &installed, &[]).is_empty());
+    assert!(offers(dir.path(), &[by_path("ext")], &installed, &[], |_| false).is_empty());
+}
+
+/// RB-100-14: a folder in the person's list whose files changed since they added it is offered
+/// again - adding it again is their word on the new files.
+#[test]
+fn a_listed_folder_that_asks_again_is_offered_again() {
+    let dir = tempfile::tempdir().expect("dir");
+    let folder = extension(dir.path(), "ext", "Mine");
+    let installed = ChromiumExtensionSettings {
+        unpacked: vec![UnpackedExtension {
+            path: folder.clone(),
+            enabled: true,
+        }],
+        ..ChromiumExtensionSettings::default()
+    };
+    let asked = |path: &Path| path.to_string_lossy().eq_ignore_ascii_case(&folder);
+    assert_eq!(
+        offers(dir.path(), &[by_path("ext")], &installed, &[], asked),
+        [Offer::Folder {
+            written: "ext".to_owned(),
+            folder: folder.clone().into(),
+            name: "Mine".to_owned(),
+        }]
+    );
 }
 
 #[test]
@@ -77,6 +102,7 @@ fn a_path_out_of_the_project_or_no_extension_is_refused_not_offered() {
         &[by_path("../outside"), by_path("empty")],
         &ChromiumExtensionSettings::default(),
         &[],
+        |_| false,
     );
     assert_eq!(
         offers,
@@ -119,6 +145,7 @@ fn web_store_entries_are_named_with_their_id_when_it_is_one() {
         ],
         &ChromiumExtensionSettings::default(),
         &[],
+        |_| false,
     );
     assert_eq!(
         offers,
@@ -151,6 +178,7 @@ fn an_installed_web_store_extension_is_not_offered() {
         &[by_id("nhdogjmejiglipccpnnnanhbledajbpd")],
         &ChromiumExtensionSettings::default(),
         &["nhdogjmejiglipccpnnnanhbledajbpd".to_owned()],
+        |_| false,
     );
     assert!(offers.is_empty());
 }

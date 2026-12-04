@@ -59,6 +59,7 @@ fn served(id: &str, component: Arc<dyn Component>, script: Option<&str>) -> Plug
     Plugin {
         id: id.to_owned(),
         source: PluginSource::Bundled,
+        first_party: true,
         component,
         bridge: script.map(|script| bridge(id, script)),
         console: false,

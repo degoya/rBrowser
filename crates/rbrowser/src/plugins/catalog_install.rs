@@ -10,7 +10,8 @@
 //! fingerprint was confirmed in its own step. A confirmed new key is pinned in
 //! `plugins.trustedKeys`, as the settings window would pin it. RB-091-04 lifted the lock on
 //! bundled plugins: the catalogue updates them too, from a package signed by the bundle's key -
-//! one with a bundled plugin's id under another key is refused ([`refuse_foreign`]) - and an
+//! one with a bundled plugin's id under another key is refused ([`refuse_foreign`]; a
+//! first-party id the bundle lacks under any key but the release key, RB-100-17) - and an
 //! install of a bundled plugin chooses it, so its copy stands in for the bundled package. An
 //! install, update or removal takes effect live (RB-092-06, [`super::super::live::reload`]); the
 //! answer says `restart: true` only when no load can run.
@@ -21,7 +22,8 @@ use std::path::PathBuf;
 use rb_config::{TrustedPluginKey, UserSettings};
 use rb_ipc::{CoreToShell, IpcErrorCode, PluginGrantDetails};
 use rb_plugin_host::{
-    CatalogStore, Consent, HttpFetcher, IndexEntry, PinnedKey, Prepared, RepositoryError, Shipped,
+    CatalogStore, Consent, FirstParty, HttpFetcher, IndexEntry, PinnedKey, Prepared,
+    RepositoryError, Shipped,
 };
 use rb_settings::Scope;
 use serde::Deserialize;
@@ -65,7 +67,12 @@ pub struct ConsentRequest {
 pub fn review(core: &Core, repository: &str, id: &str, version: &str) -> Result<Value, Failure> {
     let user = core.user_settings();
     let (prepared, _, _, _) = fetch_and_prepare(&user, repository, id, version)?;
-    refuse_foreign(id, &prepared.key().fingerprint, &bundled_keys())?;
+    refuse_foreign(
+        id,
+        &prepared.key().fingerprint,
+        &bundled_keys(),
+        &first_party(),
+    )?;
     let capabilities: Vec<&str> = prepared.capability_ids().into_iter().collect();
     Ok(json!({ "value": { "review": {
         "repository": repository,
@@ -88,7 +95,12 @@ pub fn install(core: &Core, request: InstallRequest) -> Result<Value, Failure> {
     let (prepared, bytes, entry, store) =
         fetch_and_prepare(&user, &request.repository, &request.id, &request.version)?;
     let bundled = bundled_keys();
-    refuse_foreign(&request.id, &prepared.key().fingerprint, &bundled)?;
+    refuse_foreign(
+        &request.id,
+        &prepared.key().fingerprint,
+        &bundled,
+        &first_party(),
+    )?;
     // The full grants, not only the capability ids (security review M1).
     if !same_grants(&grants_of(&prepared), &request.consent.grants) {
         return Err(refusal(RepositoryError::ConsentMismatch));
@@ -192,7 +204,8 @@ pub fn remove(core: &Core, id: &str) -> Result<Value, Failure> {
 
 /// Refuses a package of `id` signed by the key of `fingerprint` when `bundled` ships `id` under
 /// another key: it could never stand in for the bundled plugin, and a repository may not take a
-/// first-party plugin's id (RB-091-04).
+/// first-party plugin's id (RB-091-04). A first-party id the bundle does not ship installs only
+/// under a release key (`first_party`, RB-100-17): the load would refuse it otherwise.
 ///
 /// # Errors
 ///
@@ -201,11 +214,13 @@ pub fn refuse_foreign(
     id: &str,
     fingerprint: &str,
     bundled: &BTreeMap<String, String>,
+    first_party: &FirstParty,
 ) -> Result<(), Failure> {
-    if bundled
-        .get(id)
-        .is_some_and(|shipped| shipped != fingerprint)
-    {
+    let foreign = match bundled.get(id) {
+        Some(shipped) => shipped != fingerprint,
+        None => first_party.reserves(id) && !first_party.is_release_key(fingerprint),
+    };
+    if foreign {
         tracing::info!(
             plugin_id = id,
             "a package with a bundled plugin's id under another key is not installed"
@@ -213,6 +228,11 @@ pub fn refuse_foreign(
         return Err((IpcErrorCode::BadRequest, FOREIGN_CODE.to_owned()));
     }
     Ok(())
+}
+
+/// The first-party ids under the release keys (RB-100-17).
+fn first_party() -> FirstParty {
+    FirstParty::release(crate::plugins::first_party::ids())
 }
 
 /// The key fingerprint of every bundled plugin, chosen or not, by id; waits for the load (a

@@ -30,6 +30,7 @@ fn context(root: &std::path::Path) -> Context {
             now: 1_700_000_000,
         },
         start_url: None,
+        own_origins: vec!["http://localhost:3000".into()],
         limits: Limits::default(),
         confirmed: Vec::new(),
     }

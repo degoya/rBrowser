@@ -144,6 +144,90 @@ fn the_csp_allows_no_network_and_the_header_sandboxes() {
     assert!(PANEL_CSP_HEADER.ends_with("; sandbox allow-scripts"));
 }
 
+/// RB-100-17: the CSP does not govern DNS prefetching; a panel document switches it off before
+/// any of its own elements, and its response says so too.
+#[test]
+fn a_panel_document_and_its_headers_switch_dns_prefetching_off() {
+    let document = String::from_utf8(with_csp(b"<p>hi</p>")).expect("utf-8");
+    let csp = document
+        .find("http-equiv=\"Content-Security-Policy\"")
+        .expect("csp meta");
+    let prefetch = document
+        .find("<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">")
+        .expect("dns prefetch meta");
+    let own = document.find("<p>hi</p>").expect("the plugin's content");
+    assert!(csp < own && prefetch < own, "{document}");
+    assert!(
+        PANEL_HEADERS.contains(&("Content-Security-Policy", PANEL_CSP_HEADER)),
+        "{PANEL_HEADERS:?}"
+    );
+    assert!(
+        PANEL_HEADERS.contains(&("X-DNS-Prefetch-Control", "off")),
+        "{PANEL_HEADERS:?}"
+    );
+}
+
+/// RB-100-17: `connect-src` does not govern WebRTC; a panel frame and every frame below it (an
+/// `about:blank` child shares the panel's origin and would hand back a fresh constructor) lose
+/// the WebRTC constructors, the shell page and the views keep theirs.
+#[test]
+fn webrtc_is_taken_from_a_panel_frame_and_every_frame_below_it() {
+    let shell = "rbrowser://ui/settings.html#/panels";
+    let panel = "rbrowser://plugin/hello-panel/panel/index.html";
+    assert!(in_panel([panel, shell]));
+    assert!(in_panel(["about:blank", panel, shell]));
+    assert!(in_panel(["about:srcdoc", "about:blank", panel, shell]));
+    assert!(in_panel(["RBROWSER://PLUGIN/hello-panel/panel/index.html"]));
+    assert!(!in_panel([shell]));
+    assert!(!in_panel(["about:blank", shell]));
+    assert!(!in_panel([
+        "https://example.com/",
+        "https://example.com/rbrowser://plugin/x"
+    ]));
+    assert!(!in_panel(["rbrowser://plugins/x/index.html"]));
+    assert!(!in_panel(std::iter::empty::<&str>()));
+    for name in ["RTCPeerConnection", "webkitRTCPeerConnection"] {
+        assert!(WEBRTC_GLOBALS.contains(&name), "{name}");
+    }
+}
+
+/// RB-100-17 (review): a panel cannot swap its document for one whose URL no longer says it is
+/// a panel (`data:`, `blob:`, `about:blank`, the web) - that document would keep WebRTC. Its
+/// frame, and every frame below it, goes only to a panel's file; the shell's own frames and
+/// the first load of a panel's frame are not this rule's.
+#[test]
+fn a_panel_frame_may_navigate_only_to_a_panel_file() {
+    let shell = "rbrowser://ui/settings.html#/panels";
+    let panel = "rbrowser://plugin/hello-panel/panel/index.html";
+    for target in [
+        "data:text/html,<script>new RTCPeerConnection()</script>",
+        "blob:null/5f0e9a52-1d0c-4c39-9a0c-7b1f0f6f3c11",
+        "about:blank",
+        "about:srcdoc",
+        "https://example.com/",
+        "rbrowser://ui/settings.html#/panels",
+        "javascript:void(0)",
+    ] {
+        assert!(panel_navigation_refused([panel, shell], target), "{target}");
+        assert!(
+            panel_navigation_refused(["about:blank", panel, shell], target),
+            "a child of a panel: {target}"
+        );
+    }
+    assert!(!panel_navigation_refused(
+        [panel, shell],
+        "rbrowser://plugin/hello-panel/panel/other.html"
+    ));
+    assert!(!panel_navigation_refused(
+        ["about:blank", shell],
+        "rbrowser://plugin/hello-panel/panel/index.html"
+    ));
+    assert!(!panel_navigation_refused(
+        ["rbrowser://ui/settings.html#/settings"],
+        "rbrowser://ui/settings.html#/about"
+    ));
+}
+
 #[test]
 fn panel_requests_parse_and_unknown_ones_are_refused() {
     let list: PanelRequest = serde_json::from_value(json!({ "op": "list" })).expect("list");

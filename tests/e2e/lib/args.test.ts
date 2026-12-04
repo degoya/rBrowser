@@ -12,6 +12,7 @@ describe('parseArgs', () => {
       list: false,
       mode: 'wsl',
       keep: false,
+      devPlugins: false,
       app: null,
       report: 'artifacts/e2e/report.json',
     });
@@ -33,6 +34,10 @@ describe('parseArgs', () => {
       known,
     );
     expect(options).toMatchObject({ mode: 'native', keep: true, list: true, report: 'x/r.json', app: '/c/app', work: 'w' });
+  });
+
+  it('takes --dev-plugins for a package with unsigned plugins', () => {
+    expect(parseArgs(['--dev-plugins'], known).devPlugins).toBe(true);
   });
 
   it('allows only firefox and webkit to be missing', () => {

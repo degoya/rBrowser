@@ -9,13 +9,19 @@
 //!
 //! A ZIP the dialog may replace is written beside it first and moved over it, so a failed write
 //! never leaves the old one half overwritten.
+//!
+//! Crash dumps go in only when the person ticks the box beside the button (RB-100-15): it sends
+//! `{"crashDumps": true}` ([`person_request`]), and only the pages window may send that
+//! ([`is_dumps_request`], `settings_window::guard`). The palette and the shortcut save without
+//! them; MCP's call never reaches the dialog (`crate::mcp::origin::is_mcp`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use rb_diag::bundle::bundle_file_name;
-use rb_ipc::{CoreToShell, Notification, NotificationLevel, PathKind};
+use rb_ipc::{CoreToShell, Notification, NotificationLevel, PathKind, ShellToCore, parse_request};
+use serde_json::Value;
 
 use super::Core;
 use crate::cdp::lock;
@@ -32,6 +38,33 @@ pub const SAVING_KEY: &str = "diagnostics.saving";
 
 /// Writes the ZIP to a path that does not exist yet; the error as text for the person.
 pub type WriteZip = Arc<dyn Fn(&Path) -> Result<(), String> + Send + Sync>;
+
+/// The argument of the box "Include crash dumps" (RB-100-15).
+pub const CRASH_DUMPS_ARG: &str = "crashDumps";
+
+/// A person's ask from the shell, and whether it takes crash dumps (RB-100-15): `null` (the
+/// button, the palette, the shortcut) saves without them, `{"crashDumps": <bool>}` (the button
+/// with its box) as the box says. `None` for any other arguments: MCP's, which name `out`, write
+/// into the diagnostics folder and never take a dump.
+#[must_use]
+pub fn person_request(args: &Value) -> Option<bool> {
+    match args {
+        Value::Null => Some(false),
+        Value::Object(map) if map.len() == 1 => map.get(CRASH_DUMPS_ARG).and_then(Value::as_bool),
+        _ => None,
+    }
+}
+
+/// Whether `request` asks for a ZIP with crash dumps: `runCommand` of `diagnostics.create` with
+/// the box ticked. Only the pages window - Settings and About - may send it.
+#[must_use]
+pub fn is_dumps_request(request: &str) -> bool {
+    matches!(
+        parse_request(request),
+        Ok(ShellToCore::RunCommand { id, args })
+            if id == rb_diag::command::COMMAND_ID && person_request(&args) == Some(true)
+    )
+}
 
 /// The ZIP saved last, the one "Show in folder" opens.
 static LAST: Mutex<Option<PathBuf>> = Mutex::new(None);

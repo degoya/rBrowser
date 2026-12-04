@@ -317,3 +317,7 @@ mod tests;
 #[cfg(test)]
 #[path = "playwright_tests.rs"]
 mod playwright_tests;
+
+#[cfg(test)]
+#[path = "key_marks_tests.rs"]
+mod key_marks_tests;

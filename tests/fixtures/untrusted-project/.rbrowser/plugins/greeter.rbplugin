@@ -1,0 +1,2 @@
+# Not a real package. An untrusted project's plugin package is refused before it is read,
+# so this placeholder is enough for K9: plugins_list shows it blocked, by its file.

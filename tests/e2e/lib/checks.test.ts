@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { diffKeys, findingKey, parseSnapshot, viewsOf, workspaceVersion } from './checks.ts';
+import { diffKeys, findingKey, parseSnapshot, projectPlugin, viewsOf, workspaceVersion } from './checks.ts';
 
 describe('viewsOf (K5)', () => {
   it('reads id, width and height of each breakpoint, as expected-static.json lists them', () => {
@@ -66,5 +66,22 @@ describe('workspaceVersion (M12)', () => {
     const toml = '[workspace.dependencies]\nversion = "1.0.0"\n\n[workspace.package]\nedition = "2024"\nversion = "0.9.9-pre.2"\n';
     expect(workspaceVersion(toml)).toBe('0.9.9-pre.2');
     expect(workspaceVersion('[package]\nversion = "1"\n')).toBe('');
+  });
+});
+
+describe('projectPlugin (K9)', () => {
+  it('finds the project package by its file: an untrusted one carries no id', () => {
+    const rows = [
+      { id: 'seo', source: 'bundled', state: 'active' },
+      { file: 'greeter.rbplugin', source: 'user', state: 'error' },
+      { file: 'greeter.rbplugin', source: 'project', state: 'blocked' },
+    ];
+    expect(projectPlugin(rows, 'greeter.rbplugin')).toEqual({ file: 'greeter.rbplugin', source: 'project', state: 'blocked' });
+  });
+
+  it('finds nothing by id or of another source', () => {
+    expect(projectPlugin([{ id: 'greeter', source: 'project', state: 'blocked' }], 'greeter')).toBeUndefined();
+    expect(projectPlugin([{ file: 'greeter.rbplugin', source: 'bundled', state: 'error' }], 'greeter.rbplugin')).toBeUndefined();
+    expect(projectPlugin(undefined, 'greeter.rbplugin')).toBeUndefined();
   });
 });

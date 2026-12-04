@@ -117,8 +117,12 @@ fn only_a_trusted_project_opens_its_own_origins_to_the_plugins() {
         "environments": [{ "id": "cloud", "url": "http://169.254.169.254" }],
     }))
     .expect("config");
-    assert!(local_origins(&config, false).is_empty());
-    assert_eq!(local_origins(&config, true), project_origins(&config));
+    let recorded = super::origin_texts(&project_origins(&config));
+    assert!(local_origins(&config, false, &recorded).is_empty());
+    assert_eq!(
+        local_origins(&config, true, &recorded),
+        project_origins(&config)
+    );
 }
 
 #[test]

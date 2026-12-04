@@ -158,7 +158,9 @@ wrap_window_delegate! {
             let in_browser = window
                 .and_then(|window| window.focused_view())
                 .is_some_and(|view| view.as_browser_view().is_some());
-            if in_browser {
+            // A key sent over CDP that its page left unhandled ends here too: while one is in
+            // flight no key of the window runs a shortcut (RB-100-18).
+            if in_browser || super::keys::dispatched_key_in_flight() {
                 return 0;
             }
             super::keys::pre_key(KeySource::Shell, event)

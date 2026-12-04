@@ -42,6 +42,7 @@ async fn a_request_the_page_gave_up_leaves_the_queue() {
     let plugin = Plugin {
         id: "hello".to_owned(),
         source: PluginSource::Bundled,
+        first_party: true,
         component: Arc::clone(&hanging) as Arc<dyn Component>,
         bridge: None,
         console: false,
@@ -110,6 +111,7 @@ async fn a_panel_call_that_waits_says_so_to_the_panels() {
         let plugin = Plugin {
             id: "fonts".to_owned(),
             source: PluginSource::Bundled,
+            first_party: true,
             component: Arc::new(Busy(busy)),
             bridge: None,
             console: false,

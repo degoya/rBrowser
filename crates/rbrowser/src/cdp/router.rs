@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::frame::encode;
+use super::key_marks::{KeyMarks, is_key_method};
 
 /// How long a command may take before its caller gets an error.
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -40,6 +41,8 @@ type Reply = Result<Value, EngineError>;
 
 struct Pending {
     method: String,
+    /// The target of a `Target.attachToTarget`, placed with the session it answers.
+    attaches: Option<String>,
     reply: oneshot::Sender<Reply>,
 }
 
@@ -87,6 +90,8 @@ pub struct CdpRouter {
     raw: broadcast::Sender<Arc<CdpEvent>>,
     taps: Mutex<Vec<TapEnd>>,
     closed: AtomicBool,
+    /// The keys in flight, for `OnPreKeyEvent` (RB-100-18).
+    key_marks: KeyMarks,
 }
 
 impl CdpRouter {
@@ -102,6 +107,7 @@ impl CdpRouter {
             raw,
             taps: Mutex::new(Vec::new()),
             closed: AtomicBool::new(false),
+            key_marks: KeyMarks::default(),
         })
     }
 
@@ -122,13 +128,21 @@ impl CdpRouter {
         }
         let frame = encode(&message).map_err(|error| EngineError::Invalid(error.to_string()))?;
         let (reply, answer) = oneshot::channel();
+        let attaches = message["params"]["targetId"]
+            .as_str()
+            .filter(|_| method == "Target.attachToTarget")
+            .map(str::to_owned);
         lock(&self.pending).insert(
             id,
             Pending {
                 method: method.to_owned(),
+                attaches,
                 reply,
             },
         );
+        // A key is marked before it is written and until this call ends - answered, timed out,
+        // closed or cancelled - so a lost answer cannot keep it (RB-100-18).
+        let _mark = is_key_method(method).then(|| self.key_marks.begin(id, session));
         if let Err(error) = self.transport.send(frame) {
             lock(&self.pending).remove(&id);
             return Err(error);
@@ -155,6 +169,12 @@ impl CdpRouter {
             let Some(pending) = lock(&self.pending).remove(&id) else {
                 return;
             };
+            if let (Some(target), Some(session)) = (
+                &pending.attaches,
+                message.pointer("/result/sessionId").and_then(Value::as_str),
+            ) {
+                self.key_marks.attached(session, target);
+            }
             // The result is taken, not copied (RB-099-19): the message is ours, and a large
             // answer (a DOM tree, a screenshot) is not cloned on the reader's thread.
             let reply = match message.get("error") {
@@ -193,6 +213,7 @@ impl CdpRouter {
             },
             session_id,
         });
+        self.key_marks.observe(&event.method, &event.params);
         lock(&self.taps).retain(|tap| {
             if !tap.methods.iter().any(|method| *method == event.method) {
                 return true;
@@ -217,9 +238,15 @@ impl CdpRouter {
     /// calls too.
     pub fn on_closed(&self) {
         self.closed.store(true, Ordering::Release);
+        self.key_marks.forget_sessions();
         for (_, pending) in lock(&self.pending).drain() {
             let _ = pending.reply.send(Err(EngineError::Closed));
         }
+    }
+
+    /// The keys in flight on this connection (RB-100-18).
+    pub fn key_marks(&self) -> &KeyMarks {
+        &self.key_marks
     }
 
     /// Whether the connection is gone.

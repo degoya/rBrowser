@@ -1299,6 +1299,7 @@
       "added": "Extension {name} added. It loads into the Chromium views at the next start of rBrowser.",
       "added_recommended": "{count, plural, one {# recommended extension added. It loads} other {# recommended extensions added. They load}} into the Chromium views at the next start of rBrowser.",
       "added_recommended_partly": "{added, plural, one {# recommended extension} other {# recommended extensions}} added, {failed} not - the first: {first}. What was added loads into the Chromium views at the next start of rBrowser.",
+      "asks_again": "{count, plural, one {# extension folder was} other {# extension folders were}} not loaded: the files are not the ones you confirmed when adding them ({list}). Check them, then add them again with Extensions: load an unpacked extension (Ctrl+Shift+Space X O) or, for a project's folder, Extensions: add the project's recommendations (Ctrl+Shift+Space X A).",
       "checking": "Checking {count, plural, one {# extension} other {# extensions}} for updates in the Chrome Web Store…",
       "installed": "Extension {name} {version} was installed from the Chrome Web Store. It loads into the Chromium views at the next start of rBrowser.",
       "nothing_installed": "No extension is installed from the Chrome Web Store.",
@@ -2097,6 +2098,7 @@
       "crashed": "The plugin {id} crashed: {reason}",
       "denied": "The plugin reaches for {import}, which no plugin may use.",
       "duplicate_id": "A plugin with the id {id} is already loaded.",
+      "first_party_id": "The plugin {id} has the id of a plugin that ships with rBrowser but is not signed with rBrowser's key; it was not loaded.",
       "host_failed": "rBrowser could not run the plugin call. The log has the details.",
       "http_failed": "The request failed.",
       "http_url_denied": "The plugin may only fetch http and https addresses, not {url}.",
@@ -2799,11 +2801,13 @@
     "copy_key": "Copy the key {key}",
     "diagnostics": {
       "asking": "Choose where to save the ZIP…",
+      "crash_dumps": "Include crash dumps",
+      "crash_dumps_hint": "Only for this ZIP. A crash dump is a copy of memory and may hold passwords, cookies and tokens; nothing in it is masked. Share the ZIP only with people you trust.",
       "failed": "The ZIP could not be saved; the status bar says why.",
       "save": "Save diagnostics…",
       "saved": "Saved to {path}",
       "show": "Show in folder",
-      "what": "A ZIP of the logs, the versions, the config with its secrets masked and the newest crash dumps (as many as the setting below allows), to attach to a bug report. Nothing is sent anywhere."
+      "what": "A ZIP of the logs, the versions and the config with its secrets masked, to attach to a bug report; crash dumps only when you tick the box below. Nothing is sent anywhere."
     },
     "empty_category": "Nothing to set here yet.",
     "eyebrow": "Settings",
@@ -3769,8 +3773,8 @@
       },
       "logs": {
         "crashDumpsInBundle": {
-          "description": "How many of the newest crash dumps the diagnostics ZIP includes. 0 includes none. Dumps can hold page content.",
-          "help": "How many of the newest crash dumps the diagnostics ZIP includes; 0 includes none. A dump can hold page content, so lower it before sharing the ZIP outside the team.",
+          "description": "The most crash dumps a diagnostics ZIP takes when you tick Include crash dumps. 0 takes none.",
+          "help": "Crash dumps go into a diagnostics ZIP only when you tick Include crash dumps beside Save diagnostics, never through MCP. This caps how many of the newest are taken; 0 takes none. A dump can hold passwords, cookies and tokens.",
           "label": "Crash dumps in the diagnostics ZIP"
         },
         "level": {

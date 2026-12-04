@@ -13,6 +13,7 @@ pub fn plugins_of(loaded: &[LoadedEntry]) -> Vec<Plugin> {
             Plugin {
                 id: manifest.id.clone(),
                 source: entry.source,
+                first_party: entry.first_party,
                 component: Arc::new(entry.plugin.clone()),
                 bridge: PageBridge::new(manifest, |path| files.get(path).cloned()).map(Arc::new),
                 console: manifest

@@ -15,7 +15,7 @@ use std::time::Instant;
 use cef::*;
 use rb_engine::ViewId;
 
-use super::views::core;
+use super::views::{core, host};
 use crate::control::KeyDown;
 use crate::devtools::focus::KeySource;
 
@@ -47,7 +47,11 @@ wrap_keyboard_handler! {
                 None => KeySource::Shell,
                 Some(_) => KeySource::View,
             };
-            let taken = if takes_shortcuts(self.view.is_some(), dispatched(&os_event)) {
+            let in_flight = self.view.is_some_and(|view| {
+                host().is_some_and(|host| host.key_in_flight(view))
+            });
+            let native = no_native_event(&os_event);
+            let taken = if takes_shortcuts(self.view.is_some(), native, in_flight) {
                 pre_key(source, event)
             } else {
                 0
@@ -98,22 +102,33 @@ wrap_keyboard_handler! {
 /// Whether a key may run rBrowser's shortcuts: always in the shell, in a grid view only when a
 /// person typed it. A key a CDP client dispatched into a view (`Input.dispatchKeyEvent`: MCP's
 /// `press_key`, the sync replay, a Playwright client) reaches the page only, so an agent cannot
-/// run a command through its chord - the human-only ones included (RB-090-06, S13).
-pub(super) fn takes_shortcuts(view: bool, dispatched: bool) -> bool {
-    !(view && dispatched)
+/// run a command through its chord - the human-only ones included (RB-090-06, S13). A key counts
+/// as dispatched while a key sent over CDP to the view is in flight (`in_flight`, every
+/// platform, RB-100-18: the router marks it until the browser answered, and the browser answers
+/// only after this handler ran), and on Windows also when CEF hands it without a native event.
+pub(super) fn takes_shortcuts(view: bool, no_native_event: bool, in_flight: bool) -> bool {
+    !(view && (no_native_event || in_flight))
 }
 
-/// Whether CEF handed the key without a native event: one dispatched over CDP, never one typed.
-/// Windows hands a typed key's `MSG`; on macOS and Linux a typed key's native event is not yet
-/// confirmed to be present in every session type, so no key counts as dispatched there (RB-100-18).
+/// Whether CEF handed the key without a native event: on Windows one dispatched over CDP, never
+/// one typed. Not a sign elsewhere: on macOS Chromium builds an `NSEvent` for a dispatched key
+/// with a native key code (`NativeInputEventBuilder`), and on Linux a typed key's `XEvent` is
+/// not confirmed under Wayland/Ozone - there only the in-flight mark counts (RB-100-18).
 #[cfg(windows)]
-fn dispatched(os_event: &OsEvent<'_>) -> bool {
+fn no_native_event(os_event: &OsEvent<'_>) -> bool {
     os_event.is_none()
 }
 
 #[cfg(not(windows))]
-fn dispatched(_os_event: &OsEvent<'_>) -> bool {
+fn no_native_event(_os_event: &OsEvent<'_>) -> bool {
     false
+}
+
+/// Whether any key sent over CDP is in flight (RB-100-18): the main window's fallback for a key
+/// no browser handled takes no shortcut meanwhile, since a dispatched key a page left unhandled
+/// reaches it after the browser's own handler.
+pub(super) fn dispatched_key_in_flight() -> bool {
+    core().is_some_and(|core| !core.host().cdp().key_marks().is_idle())
 }
 
 /// Hands a key-down from `source` to the core; `1` when rBrowser takes it. Also the main

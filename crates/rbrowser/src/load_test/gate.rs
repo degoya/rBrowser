@@ -1,6 +1,7 @@
 //! Where a load test may send (RB-096-07, a review condition): only to systems that are the
 //! person's. Without asking: the hosts of the trusted project's own origins (`startUrl`, the
-//! `environments`) and this machine (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`); any
+//! `environments`) that its trust decision recorded ([`recorded_only`], RB-100-16 - an
+//! environment a pull points at another host later asks like any host) and this machine (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`); any
 //! other host only after the person confirmed in the panel, for that host, that it is theirs or
 //! that they may test it. The confirmation is kept in `config.local.json` as
 //! `load-test.allowedHosts` - this project, this machine, never checked in, `x-protected` so no
@@ -16,6 +17,7 @@ use std::net::Ipv4Addr;
 use serde::Serialize;
 
 use crate::api_client::grants::{host_of, normalized};
+use crate::plugins::services::net::Origin;
 
 /// The settings key of the confirmed hosts.
 pub const ALLOWED_HOSTS_KEY: &str = "load-test.allowedHosts";
@@ -34,6 +36,21 @@ pub enum Standing {
     Confirmed,
     /// Any other: not before the person confirms it.
     Unconfirmed,
+}
+
+/// The `urls` whose origin the project's trust decision `recorded` (RB-100-16): the URLs are
+/// not in the trust hash, so one that came after the decision is not the person's own until they
+/// trust again; it needs their confirmation like any other host.
+#[must_use]
+pub fn recorded_only(urls: &[String], recorded: &[String]) -> Vec<String> {
+    let recorded: Vec<Origin> = recorded
+        .iter()
+        .filter_map(|text| Origin::of(text))
+        .collect();
+    urls.iter()
+        .filter(|url| Origin::of(url).is_some_and(|origin| recorded.contains(&origin)))
+        .cloned()
+        .collect()
 }
 
 /// The hosts of one project.

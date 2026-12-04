@@ -5,7 +5,8 @@
 //!
 //! Entries: `logs/<file>` (every file of the log folder, masked; CEF's logs with their last
 //! 5 MiB only, RB-099-07), `crashdumps/<file>.dmp` (the
-//! newest `max_crash_dumps` of the Crashpad database), `versions.json`, `config.effective.json`
+//! newest `max_crash_dumps` of the Crashpad database, unmasked: only when the person asked for
+//! them, RB-100-15 - the caller passes 0 otherwise), `versions.json`, `config.effective.json`
 //! (masked; `null` without a project), `plugins.json`, `perf.json` (the timing counters,
 //! RB-090-32) and `processes.json` (what runs from the program folder, RB-099-32). A value
 //! masked in the config (a header
@@ -98,7 +99,8 @@ pub struct BundleInput {
     pub plugins: Value,
     /// The timing counters of the app (`rb_util::perf`, RB-090-32): names and durations only.
     pub perf: Value,
-    /// The newest crash dumps to take (setting `logs.crashDumpsInBundle`).
+    /// The newest crash dumps to take (setting `logs.crashDumpsInBundle`); `run_cli` makes it 0
+    /// unless the person asked for dumps (RB-100-15).
     pub max_crash_dumps: usize,
 }
 

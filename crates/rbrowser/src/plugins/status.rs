@@ -12,15 +12,16 @@
 //! whose answer posted a notice that was shown gets no generic "done".
 //!
 //! `host` posts (`rb_plugin_host::PostTarget::Host`) go on only from a command's answer of a
-//! bundled plugin (review S3) - never from a tool, a page request or a plugin of the same id
-//! installed by a user or a project.
+//! first-party plugin (review S3; RB-100-17: signed with the release key, or the bundle's own
+//! unsigned package) - never from a tool, a page request or a plugin of the same id installed by
+//! a user or a project.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rb_ipc::{Notification, NotificationLevel};
-use rb_plugin_host::{PluginSource, PostTarget};
+use rb_plugin_host::PostTarget;
 use serde_json::Value;
 
 use super::runtime::{PanelSink, Plugin};
@@ -95,9 +96,7 @@ pub(super) fn side_post(
             }
             None => false,
         },
-        PostTarget::Host
-            if plugin.source == PluginSource::Bundled && from.runs_host(&plugin.id, message) =>
-        {
+        PostTarget::Host if plugin.first_party && from.runs_host(&plugin.id, message) => {
             (sinks.host)(&plugin.id, message);
             false
         }

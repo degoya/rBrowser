@@ -88,16 +88,17 @@ fn context(core: &Core, fresh: bool) -> Context {
     let services = crate::plugins::services::shared();
     let api_values = services.plugin_values(crate::api_client::PLUGIN_ID);
     let values = services.plugin_values(PLUGIN_ID);
+    // A start from the files: a pull can change a scenario without touching the config
+    // (RB-090-06).
+    let trusted = if fresh {
+        crate::trust::trusted_now(core)
+    } else {
+        state.trusted
+    };
     Context {
         api: crate::api_client::ops::Context {
             root: host.project_root(),
-            // A start from the files: a pull can change a scenario without touching the config
-            // (RB-090-06).
-            trusted: if fresh {
-                crate::trust::trusted_now(core)
-            } else {
-                state.trusted
-            },
+            trusted,
             environment: state.environment.clone(),
             environments: config
                 .environments
@@ -116,6 +117,12 @@ fn context(core: &Core, fresh: bool) -> Context {
                 .map_or(0, |since| since.as_secs()),
         },
         start_url: config.start_url.clone(),
+        // Only the origins the trust decision recorded are own hosts (RB-100-16).
+        own_origins: if trusted {
+            crate::trust::recorded_origins(core)
+        } else {
+            Vec::new()
+        },
         limits: Limits::of(&values),
         confirmed: list_of(values.get(ALLOWED_HOSTS_KEY)),
     }

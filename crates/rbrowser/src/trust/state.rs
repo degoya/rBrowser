@@ -64,11 +64,13 @@ pub(super) fn one_check() -> OneCheck {
     OneCheck { held: Some(held) }
 }
 
-/// A question shown to the person: the root and the hash of exactly what was listed.
+/// A question shown to the person: the root and the hash of exactly what was listed, and the
+/// project's own origins at that moment, which trusting records (RB-100-16).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct OpenPrompt {
     root: PathBuf,
     hash: String,
+    origins: Vec<String>,
 }
 
 struct Prompts {
@@ -197,7 +199,10 @@ pub fn prompt_on_request(core: &Core, root: &Path, state: &TrustState) {
 }
 
 fn send_prompt(core: &Core, root: &Path, state: &TrustState) {
-    let prompt_id = open_prompt(root, &state.hash);
+    let origins = crate::plugins::services::origin_texts(
+        &crate::plugins::services::project_origins(&core.host().config()),
+    );
+    let prompt_id = open_prompt(root, &state.hash, origins);
     core.notify(CoreToShell::TrustPrompt(TrustPrompt {
         prompt_id,
         project_root: root.to_string_lossy().into_owned(),
@@ -205,10 +210,11 @@ fn send_prompt(core: &Core, root: &Path, state: &TrustState) {
     }));
 }
 
-fn open_prompt(root: &Path, hash: &str) -> u32 {
+fn open_prompt(root: &Path, hash: &str, origins: Vec<String>) -> u32 {
     let wanted = OpenPrompt {
         root: root.to_path_buf(),
         hash: hash.to_owned(),
+        origins,
     };
     let mut prompts = lock(&PROMPTS);
     if let Some((id, _)) = prompts.open.iter().find(|(_, open)| **open == wanted) {
@@ -224,8 +230,8 @@ fn open_prompt(root: &Path, hash: &str) -> u32 {
 }
 
 /// The dialog's answer (`trustDecision`), the only way trust is granted. Trusting stores the
-/// root with the hash of what the prompt listed; if the parts changed since, the check asks
-/// again at once.
+/// root with the hash of what the prompt listed and the project's own origins of the prompt
+/// (RB-100-16); if the parts changed since, the check asks again at once.
 pub fn decide(core: &Core, prompt_id: u32, decision: TrustDecision) -> Result<(), Failure> {
     let prompt = lock(&PROMPTS).open.remove(&prompt_id).ok_or_else(|| {
         (
@@ -262,13 +268,27 @@ pub fn decide(core: &Core, prompt_id: u32, decision: TrustDecision) -> Result<()
     })?;
     let decided_at = rfc3339(SystemTime::now());
     update_trust_store(&path, |store| {
-        store.grant(&prompt.root, &prompt.hash, &decided_at);
+        store.grant_with_origins(&prompt.root, &prompt.hash, &decided_at, prompt.origins);
     })
     .map_err(|error| (IpcErrorCode::Internal, error.to_string()))?;
     if let Some((root, state)) = refresh(core) {
         prompt_if_needed(core, &root, &state);
     }
+    // The recorded origins may change without the trust (a decision on a trusted project).
+    crate::plugins::services::shared().project_changed(core);
     Ok(())
+}
+
+/// The own origins the open project's trust decision recorded (RB-100-16); none without a
+/// project or a decision. Whether the decision still holds is the shell state's `trusted`.
+pub fn recorded_origins(core: &Core) -> Vec<String> {
+    let Some(root) = core.host().project_root() else {
+        return Vec::new();
+    };
+    load_store(store_path(core).as_deref())
+        .record(&root)
+        .map(|record| record.origins.clone())
+        .unwrap_or_default()
 }
 
 /// Withdraws the trust of the project at `root`; when it is the open one, its protected parts

@@ -118,6 +118,18 @@ pub struct TrustRecord {
     pub hash: String,
     /// When, RFC 3339 UTC.
     pub decided_at: String,
+    /// The project's own origins at the decision (`scheme://host:port` of `startUrl` and the
+    /// environments' URLs; RB-100-16): the only ones the trust opens to the plugins' `http` and
+    /// the load test. They are not in the hash - an environment's URL changes without asking -
+    /// so one a pull adds later stays foreign until the person trusts again. A record written
+    /// before they were recorded has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub origins: Vec<String>,
+    /// Whether the decision was made with its origins recorded (RB-100-16). A record written
+    /// before (the field absent) trusts nothing: the person is asked once more, so no origin a
+    /// pull brought before the update counts as the project's own unseen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub origins_recorded: bool,
 }
 
 /// The trust store, [`TRUST_FILE`]: written under a file lock (several instances).
@@ -139,16 +151,69 @@ impl TrustStore {
             .find(|record| root_key(&record.root) == key)
     }
 
-    /// Trusts the project at `root` with the protected parts of `hash` (the
-    /// [`TrustState::hash`] the person was shown), replacing an earlier decision for it.
-    /// Called only for the shell dialog's `trustDecision`.
+    /// Trusts the project at `root` with the protected parts of `hash`, replacing an earlier
+    /// decision for it and keeping that decision's own origins: what an own write uses to move
+    /// the person's decision to the new hash ([`after_own_write`]). A first decision records no
+    /// origin; the dialog's uses [`TrustStore::grant_with_origins`].
     pub fn grant(&mut self, root: &Path, hash: &str, decided_at: &str) {
+        let (origins, recorded) = self.record(root).map_or((Vec::new(), true), |record| {
+            (record.origins.clone(), record.origins_recorded)
+        });
+        self.grant_with_origins(root, hash, decided_at, origins);
+        if !recorded && let Some(record) = self.records.last_mut() {
+            record.origins_recorded = false;
+        }
+    }
+
+    /// Trusts the project at `root` with the protected parts of `hash` (the
+    /// [`TrustState::hash`] the person was shown) and its own `origins` of that moment
+    /// (RB-100-16), replacing an earlier decision for it. Called only for the shell dialog's
+    /// `trustDecision`.
+    pub fn grant_with_origins(
+        &mut self,
+        root: &Path,
+        hash: &str,
+        decided_at: &str,
+        mut origins: Vec<String>,
+    ) {
+        origins.sort();
+        origins.dedup();
         self.revoke(root);
         self.records.push(TrustRecord {
             root: root.to_string_lossy().into_owned(),
             hash: hash.to_owned(),
             decided_at: decided_at.to_owned(),
+            origins,
+            origins_recorded: true,
         });
+    }
+
+    /// The person's own edit of the trusted project's origins at `root` - an environment's URL
+    /// in the settings window (RB-100-16): `before` and `after` are the project's origins around
+    /// the write. The origins the edit brought are recorded, those it removed dropped; one that
+    /// was there before unrecorded (a pull) stays foreign. Answers whether the record changed;
+    /// `false` without a decision for `root`.
+    pub fn follow_own_edit(&mut self, root: &Path, before: &[String], after: &[String]) -> bool {
+        let key = root_key(&root.to_string_lossy());
+        let Some(record) = self
+            .records
+            .iter_mut()
+            .find(|record| root_key(&record.root) == key)
+        else {
+            return false;
+        };
+        let mut origins: Vec<String> = record
+            .origins
+            .iter()
+            .filter(|origin| after.contains(origin))
+            .chain(after.iter().filter(|origin| !before.contains(origin)))
+            .cloned()
+            .collect();
+        origins.sort();
+        origins.dedup();
+        let changed = origins != record.origins;
+        record.origins = origins;
+        changed
     }
 
     /// Withdraws the decision for `root`; `false` when there was none.
@@ -266,7 +331,7 @@ fn state_and_kinds(
     let trusted = protected.unpinned.is_empty()
         && store
             .record(root)
-            .is_some_and(|record| record.hash == protected.hash);
+            .is_some_and(|record| record.origins_recorded && record.hash == protected.hash);
     let state = TrustState {
         trusted,
         hash: protected.hash,

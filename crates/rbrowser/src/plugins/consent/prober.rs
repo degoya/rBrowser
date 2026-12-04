@@ -16,7 +16,7 @@ use super::call::Prober;
 use super::cdp::CdpDriver;
 use super::run::probe;
 use crate::control::Core;
-use crate::plugins::services::local_origins;
+use crate::plugins::services::own_origins;
 
 /// The window's probes: one at a time.
 pub struct HostProber {
@@ -46,7 +46,8 @@ impl Prober for HostProber {
         let host = Arc::clone(core.host());
         let admission = Admission {
             any: core.user_settings().plugins.consent_probe_any_url,
-            own: local_origins(&host.config(), host.shell_state().trusted),
+            // The origins the trust decision recorded (RB-100-16).
+            own: own_origins(&core),
         };
         drop(core);
         if admission.check(&request.url).await.is_err() {

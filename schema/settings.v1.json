@@ -3923,7 +3923,7 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0,
-          "description": "The newest crash dumps the diagnostics bundle takes; 0 takes none.",
+          "description": "The most crash dumps a diagnostics ZIP takes when the person asks for them; 0 takes none.",
           "maximum": 20,
           "default": 3,
           "x-category": "advanced",

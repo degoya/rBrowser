@@ -12,6 +12,8 @@ export interface Options {
   mode: Mode;
   /** Leave the last app running and the work folder in place. */
   keep: boolean;
+  /** The package's plugins are unsigned (the CI build): the run's settings switch the development mode on. */
+  devPlugins: boolean;
   /** The engines whose absence skips their criterion instead of failing it. */
   allowMissing: Set<Engine>;
   /** The staged app folder (rbrowser.exe, rbrowser.com, the `portable` marker). */
@@ -28,6 +30,7 @@ export function parseArgs(argv: readonly string[], known: readonly string[]): Op
     list: false,
     mode: 'wsl',
     keep: false,
+    devPlugins: false,
     allowMissing: new Set(),
     app: null,
     report: 'artifacts/e2e/report.json',
@@ -54,6 +57,9 @@ export function parseArgs(argv: readonly string[], known: readonly string[]): Op
         break;
       case '--keep':
         options.keep = true;
+        break;
+      case '--dev-plugins':
+        options.devPlugins = true;
         break;
       case '--allow-missing':
         for (const engine of value().split(',')) {

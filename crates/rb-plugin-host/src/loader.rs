@@ -22,6 +22,7 @@ use rb_plugin_types::{Capability, Failure, FailureKind, PluginKind, codes, paths
 
 use crate::{
     commands::plugin_command_defs,
+    first_party::FirstParty,
     health::PluginHealths,
     loader_choice::{Candidate, Declared, choose},
     manifest::PluginManifest,
@@ -99,6 +100,10 @@ pub struct LoadedEntry {
     pub ui_files: Arc<BTreeMap<String, Vec<u8>>>,
     /// Whether the package is signed (`false`: unsigned, accepted in development mode).
     pub signed: bool,
+    /// Whether it is first-party ([`FirstParty::is_first_party`], RB-100-13): signed with a
+    /// release key, or the bundle's own unsigned package. Rights the application gives a plugin
+    /// id - a panel taken for a person, the host actions - go to it alone.
+    pub first_party: bool,
 }
 
 /// One verified package the person switched off (`plugins.disabled`): not loaded, but listed in
@@ -146,6 +151,9 @@ pub struct LoadContext<'a> {
     pub healths: &'a PluginHealths,
     /// The ids the person disabled (`plugins.disabled`); skipped, their settings kept.
     pub disabled: BTreeSet<String>,
+    /// The first-party ids and release keys (RB-100-17): such an id loads from the person's
+    /// folder or the project only signed with a release key.
+    pub first_party: FirstParty,
 }
 
 /// The `.rbplugin` files of `sources`, in loading order.
@@ -243,7 +251,7 @@ pub async fn load_all(
             });
             continue;
         }
-        let outcome = load_one(&path, context, registry).await;
+        let outcome = load_one(source, &path, context, registry).await;
         let Some(bundled) = fallback else {
             record(&mut report, source, path, outcome);
             continue;
@@ -251,8 +259,8 @@ pub async fn load_all(
         // A copy standing in for its bundled package (RB-091-04, review 2): verified first. A
         // refused copy - tampered, broken, for a newer app - leaves the bundled package to load;
         // one that loads is first-party only when it is signed (the declared key is the bundle's,
-        // the verifier held the signature to it), an unsigned development copy is an ordinary
-        // user plugin.
+        // the verifier held the signature to it). An unsigned development copy of a first-party
+        // id is refused (`plugins.error.first_party_id`, RB-100-17) and the bundled one loads.
         match outcome {
             Err(_) => {
                 tracing::warn!(
@@ -260,7 +268,7 @@ pub async fn load_all(
                     "a newer copy of a bundled plugin was refused; the bundled one loads"
                 );
                 record(&mut report, source, path, outcome);
-                let outcome = load_one(&bundled, context, registry).await;
+                let outcome = load_one(PluginSource::Bundled, &bundled, context, registry).await;
                 record(&mut report, PluginSource::Bundled, bundled, outcome);
             }
             Ok(ref loaded) => {
@@ -289,7 +297,7 @@ fn record(
 ) {
     match outcome {
         Ok(Outcome::Loaded(loaded)) => {
-            let (plugin, notices, ui_files, signed) = *loaded;
+            let (plugin, notices, ui_files, signed, first_party) = *loaded;
             report.loaded.push(LoadedEntry {
                 source,
                 path,
@@ -297,6 +305,7 @@ fn record(
                 notices,
                 ui_files: Arc::new(ui_files),
                 signed,
+                first_party,
             });
         }
         Ok(Outcome::Disabled(manifest, signed)) => report.disabled.push(DisabledEntry {
@@ -326,7 +335,15 @@ fn record(
 /// The failure, the key a person may confirm, and whether the package is signed when it
 /// verified.
 type LoadFailure = (Failure, Option<(String, String)>, Option<bool>);
-type Loaded = (LoadedPlugin, Vec<Failure>, BTreeMap<String, Vec<u8>>, bool);
+/// The plugin, its notices, its `page/` and `panel/` members, whether it is signed and whether it
+/// is first-party.
+type Loaded = (
+    LoadedPlugin,
+    Vec<Failure>,
+    BTreeMap<String, Vec<u8>>,
+    bool,
+    bool,
+);
 
 /// What became of one verified package.
 enum Outcome {
@@ -336,14 +353,23 @@ enum Outcome {
 }
 
 async fn load_one(
+    source: PluginSource,
     path: &Path,
     context: &LoadContext<'_>,
     registry: &mut Registry,
 ) -> Result<Outcome, LoadFailure> {
+    let first = &context.first_party;
     let package = context
         .verifier
         .verify_file(path)
         .map_err(|error| match error {
+            // A first-party id under a key nobody trusts is refused for the id: no key to
+            // confirm is offered for it (RB-100-17).
+            VerifyError::UntrustedKey { id, .. }
+                if source != PluginSource::Bundled && first.reserves(&id) =>
+            {
+                (FirstParty::refusal(&id), None, None)
+            }
             VerifyError::UntrustedKey {
                 key_id,
                 fingerprint,
@@ -357,6 +383,14 @@ async fn load_one(
             VerifyError::Other(error) => (refusal_failure(&error), None, None),
         })?;
     let signed = package.signature.is_some();
+    if !first.admits(source, &package.manifest, signed) {
+        return Err((
+            FirstParty::refusal(&package.manifest.id),
+            None,
+            Some(signed),
+        ));
+    }
+    let first_party = first.is_first_party(source, &package.manifest, signed);
     if context.disabled.contains(&package.manifest.id) {
         return Ok(Outcome::Disabled(Box::new(package.manifest), signed));
     }
@@ -370,7 +404,13 @@ async fn load_one(
     }
     loaded
         .map(|(plugin, notices)| {
-            Outcome::Loaded(Box::new((plugin, notices, package.ui_files(), signed)))
+            Outcome::Loaded(Box::new((
+                plugin,
+                notices,
+                package.ui_files(),
+                signed,
+                first_party,
+            )))
         })
         .map_err(|failure| (failure, None, Some(signed)))
 }

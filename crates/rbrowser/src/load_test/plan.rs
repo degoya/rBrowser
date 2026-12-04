@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::engine::Plan;
 use super::error;
-use super::gate::{Gate, Standing};
+use super::gate::{Gate, Standing, recorded_only};
 use super::profile::{Limits, check_limits, rate_of};
 use super::protocol::Confirm;
 use super::report::Meta;
@@ -34,22 +34,26 @@ pub struct Context {
     pub api: ApiContext,
     /// The project's `startUrl`.
     pub start_url: Option<String>,
+    /// The own origins the project's trust decision recorded (RB-100-16): of `startUrl` and the
+    /// environments only these are own hosts.
+    pub own_origins: Vec<String>,
     pub limits: Limits,
     /// `load-test.allowedHosts`.
     pub confirmed: Vec<String>,
 }
 
 impl Context {
-    /// The gate of the project: its own origins, the confirmed hosts.
+    /// The gate of the project: its own origins the trust decision recorded, the confirmed
+    /// hosts.
     #[must_use]
     pub fn gate(&self) -> Gate {
-        let own: Vec<String> = self
+        let urls: Vec<String> = self
             .start_url
             .iter()
             .cloned()
             .chain(self.api.environments.iter().map(|(_, url)| url.clone()))
             .collect();
-        Gate::new(&own, &self.confirmed)
+        Gate::new(&recorded_only(&urls, &self.own_origins), &self.confirmed)
     }
 }
 

@@ -35,6 +35,9 @@ use crate::load_test::protocol as load_protocol;
 pub struct Plugin {
     pub id: String,
     pub source: PluginSource,
+    /// First-party (`rb_plugin_host::LoadedEntry::first_party`, RB-100-13): its panel is taken
+    /// for a person ([`api_protocol::panel_origin`]), and it alone runs the host actions.
+    pub first_party: bool,
     pub component: Arc<dyn Component>,
     /// Its page scripts; `None` without any.
     pub bridge: Option<Arc<PageBridge>>,
@@ -195,7 +198,8 @@ impl PluginRuntime {
         super::panel_limit::bounded(self.run_command(plugin, command, args).await?, limit)
     }
 
-    /// The tool form of [`PluginRuntime::panel_run_command`].
+    /// The tool form of [`PluginRuntime::panel_run_command`]; only a first-party plugin's panel
+    /// calls as the panel, another's as a tool (RB-100-13, [`api_protocol::panel_origin`]).
     ///
     /// # Errors
     ///
@@ -208,9 +212,9 @@ impl PluginRuntime {
         limit: usize,
     ) -> Result<Value, Failure> {
         self.say_waiting(plugin);
-        let answer = self
-            .call_tool_from(plugin, tool, args, Origin::Panel)
-            .await?;
+        let first_party = self.served(plugin).is_some_and(|served| served.first_party);
+        let origin = api_protocol::panel_origin(first_party);
+        let answer = self.call_tool_from(plugin, tool, args, origin).await?;
         super::panel_limit::bounded(answer, limit)
     }
 
@@ -442,3 +446,7 @@ mod wait_tests;
 #[cfg(test)]
 #[path = "runtime_health_tests.rs"]
 mod health_tests;
+
+#[cfg(test)]
+#[path = "runtime_origin_tests.rs"]
+mod origin_tests;

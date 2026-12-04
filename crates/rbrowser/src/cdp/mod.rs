@@ -7,10 +7,12 @@
 #[cfg(test)]
 pub(crate) mod fake;
 mod frame;
+mod key_marks;
 mod router;
 mod writer;
 
 pub use frame::{FrameDecoder, encode};
+pub use key_marks::KeyMarks;
 pub(crate) use router::lock;
 pub use router::{CdpEvent, CdpRouter, CdpTransport, Tap};
 pub use writer::ThreadWriter;

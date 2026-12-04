@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use rb_plugin_host::PluginSource;
 use rb_plugin_types::Failure;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -163,11 +164,22 @@ fn serve(answer: &Value, source: PluginSource, status: bool) -> (Seen, Seen, Arc
     serve_as("status-test", answer, source, status)
 }
 
-/// [`serve`] for the plugin `id`.
+/// [`serve`] for the plugin `id`; first-party when bundled.
 fn serve_as(
     id: &str,
     answer: &Value,
     source: PluginSource,
+    status: bool,
+) -> (Seen, Seen, Arc<PluginRuntime>) {
+    serve_first(id, answer, source, source == PluginSource::Bundled, status)
+}
+
+/// [`serve_as`], first-party or not (RB-100-17).
+fn serve_first(
+    id: &str,
+    answer: &Value,
+    source: PluginSource,
+    first_party: bool,
     status: bool,
 ) -> (Seen, Seen, Arc<PluginRuntime>) {
     register();
@@ -186,6 +198,7 @@ fn serve_as(
     let plugin = Plugin {
         id: id.to_owned(),
         source,
+        first_party,
         component: Arc::new(Fixed {
             answer: answer.to_string(),
         }),
@@ -335,6 +348,44 @@ async fn the_form_autofills_fill_report_runs_from_its_tool_too_but_never_from_a_
         .await
         .expect("answers");
     assert!(lock(&actions).is_empty());
+}
+
+/// RB-100-17: a host action is the first-party plugin's - not a bundled package of its id that
+/// another key signed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_post_of_a_bundled_package_that_is_not_first_party_runs_nothing() {
+    let answer = posting(
+        "host",
+        json!({ "action": "record_fill", "view": 1, "fields": [] }),
+    );
+    let (_, actions, runtime) = serve_first(
+        "form-autofill",
+        &answer,
+        PluginSource::Bundled,
+        false,
+        false,
+    );
+    runtime
+        .run_command("form-autofill", "fill_valid", &json!({}))
+        .await
+        .expect("answers");
+    runtime
+        .call_tool("form-autofill", "fill", &json!({}))
+        .await
+        .expect("answers");
+    assert!(lock(&actions).is_empty());
+    // Signed with the release key from the person's folder, it is the first-party plugin.
+    let (_, actions, runtime) =
+        serve_first("form-autofill", &answer, PluginSource::User, true, false);
+    runtime.set_enabled(&std::collections::BTreeSet::new(), true);
+    runtime
+        .call_tool("form-autofill", "fill", &json!({}))
+        .await
+        .expect("answers");
+    assert_eq!(
+        lock(&actions).clone(),
+        vec![("form-autofill".to_owned(), "record_fill".to_owned())]
+    );
 }
 
 /// The bundled plugins' folder: `plugins/` of the checkout.

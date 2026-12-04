@@ -67,9 +67,9 @@ fn a_malformed_ask_asks_for_nothing() {
 }
 
 #[test]
-fn only_a_bundled_plugin_of_the_list_may_ask() {
-    assert!(may_ask("lighthouse", PluginSource::Bundled));
-    assert!(!may_ask("lighthouse", PluginSource::Project));
-    assert!(!may_ask("lighthouse", PluginSource::User));
-    assert!(!may_ask("coverage", PluginSource::Bundled));
+fn only_a_first_party_plugin_of_the_list_may_ask() {
+    // RB-100-17: the first-party `lighthouse`, not a package of its id another key signed.
+    assert!(may_ask("lighthouse", true));
+    assert!(!may_ask("lighthouse", false));
+    assert!(!may_ask("coverage", true));
 }

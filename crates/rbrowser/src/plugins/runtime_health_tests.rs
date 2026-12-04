@@ -59,6 +59,7 @@ fn served(id: &str, component: Arc<Gated>) -> Plugin {
     Plugin {
         id: id.to_owned(),
         source: PluginSource::Bundled,
+        first_party: true,
         component,
         bridge: None,
         console: false,

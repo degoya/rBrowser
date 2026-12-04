@@ -53,10 +53,10 @@ run_status "$SCRIPT" --app "$SCRATCH/none"
 expect_status "an app folder without rbrowser.exe" 2
 expect_output "it names what is missing" "holds no rbrowser.exe and rbrowser.com"
 
-run_status "$SCRIPT" --app "$app" --only K4 --keep --allow-missing firefox
+run_status "$SCRIPT" --app "$app" --only K4 --keep --allow-missing firefox --dev-plugins
 expect_status "a run that passes" 0
 expect_output "the runner gets the staged folder and the options" \
-    "runner: --app $RB_E2E_STAGE_DIR/app --only K4 --keep --allow-missing firefox"
+    "runner: --app $RB_E2E_STAGE_DIR/app --only K4 --keep --allow-missing firefox --dev-plugins"
 expect_true "the app is copied" '[[ -f "$RB_E2E_STAGE_DIR/app/locales/en-US.pak" ]]'
 expect_true "the staged folder carries the marker" '[[ -f "$RB_E2E_STAGE_DIR/app/.rbrowser-e2e" ]]'
 

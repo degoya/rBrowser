@@ -213,6 +213,18 @@ const views = [
 ];
 console.log(JSON.stringify(clickLatency(leader, views)));')"
     expect "the click latency per view and overall" '{"views":[{"pairs":3,"missed":0,"p50Ms":20,"p95Ms":30,"maxMs":30},{"pairs":1,"missed":2,"p50Ms":100,"p95Ms":100,"maxMs":100}],"overall":{"pairs":4,"missed":2,"p50Ms":20,"p95Ms":100,"maxMs":100}}' "$k1"
+    # Run as a program, each script reaches its own code from any path: a Windows path
+    # (C:\...) or one with a space never equals `file://<argv[1]>` - perf-k1.mjs and
+    # perf-measure.mjs then exited 0 without measuring (RB-100-22, K1 on the GitHub runner).
+    spaced="$SCRATCH/with space"
+    mkdir -p "$spaced"
+    cp "$ROOT/scripts/lib/perf-k1.mjs" "$ROOT/scripts/lib/perf-measure.mjs" "$spaced/"
+    run_status node "$spaced/perf-k1.mjs" --clicks 0
+    expect_status "perf-k1.mjs runs from a path with a space" 1
+    expect_output "and checks its arguments" "--clicks is 1 to 1000"
+    run_status node "$spaced/perf-measure.mjs" --bogus 1
+    expect_status "perf-measure.mjs runs from a path with a space" 1
+    expect_output "and checks its arguments" "unknown argument --bogus"
 else
     ok "node is not on PATH: the frame statistics are checked where it is"
 fi

@@ -216,10 +216,25 @@ fn the_grants_shown_must_be_the_package_s_in_full() {
 fn a_bundled_plugin_installs_only_under_the_bundle_s_key() {
     let bundled: std::collections::BTreeMap<String, String> =
         [("seo".to_owned(), "a".repeat(64))].into();
-    assert!(refuse_foreign("seo", &"a".repeat(64), &bundled).is_ok());
-    let refused = refuse_foreign("seo", &"b".repeat(64), &bundled).expect_err("another key");
+    let none = rb_plugin_host::FirstParty::default();
+    assert!(refuse_foreign("seo", &"a".repeat(64), &bundled, &none).is_ok());
+    let refused = refuse_foreign("seo", &"b".repeat(64), &bundled, &none).expect_err("another key");
     assert_eq!(refused.1, FOREIGN_CODE);
-    assert!(refuse_foreign("todo", &"b".repeat(64), &bundled).is_ok());
+    assert!(refuse_foreign("todo", &"b".repeat(64), &bundled, &none).is_ok());
+}
+
+/// RB-100-17: a first-party plugin's id installs only under the release key, also when the
+/// bundle does not ship it.
+#[test]
+fn a_first_party_id_the_bundle_lacks_installs_only_under_the_release_key() {
+    let bundled = std::collections::BTreeMap::new();
+    let first_party =
+        rb_plugin_host::FirstParty::new(["api-client".to_owned()].into(), ["r".repeat(64)].into());
+    assert!(refuse_foreign("api-client", &"r".repeat(64), &bundled, &first_party).is_ok());
+    let refused = refuse_foreign("api-client", &"b".repeat(64), &bundled, &first_party)
+        .expect_err("another key");
+    assert_eq!(refused.1, FOREIGN_CODE);
+    assert!(refuse_foreign("my-api", &"b".repeat(64), &bundled, &first_party).is_ok());
 }
 
 /// The status bar counts the bundled plugins' updates with the catalogue's.

@@ -53,6 +53,7 @@ fn plugin(id: &str, source: PluginSource, answer: &str) -> Plugin {
     Plugin {
         id: id.to_owned(),
         source,
+        first_party: source == PluginSource::Bundled,
         component: Arc::new(FakeComponent {
             answer: answer.to_owned(),
         }),
@@ -299,13 +300,10 @@ impl Component for EchoArgs {
 #[tokio::test]
 async fn only_a_plugin_granted_console_logs_gets_the_hosts_feed() {
     let echo = |id: &str, console: bool| Plugin {
-        id: id.to_owned(),
-        source: PluginSource::Bundled,
         component: Arc::new(EchoArgs),
         bridge: None,
         console,
-        network: false,
-        status: false,
+        ..plugin(id, PluginSource::Bundled, "{}")
     };
     let (_fake, _events, runtime) = setup(vec![echo("console", true), echo("other", false)]);
     let forged = json!({ "$console": { "views": [{ "view": 9 }] }, "level": "error" });
@@ -358,13 +356,10 @@ impl Component for NetworkPlugin {
 #[tokio::test]
 async fn a_plugin_granted_network_rules_gets_the_state_and_its_rules_apply_after_a_call() {
     let network = Plugin {
-        id: "network-panel".to_owned(),
-        source: PluginSource::Bundled,
         component: Arc::new(NetworkPlugin),
         bridge: None,
-        console: false,
         network: true,
-        status: false,
+        ..plugin("network-panel", PluginSource::Bundled, "{}")
     };
     let (_fake, _events, runtime) = setup(vec![network]);
     let rules = Arc::new(crate::network_rules::state::Rules::new(
@@ -392,13 +387,10 @@ async fn a_plugin_granted_network_rules_gets_the_state_and_its_rules_apply_after
 #[tokio::test]
 async fn a_project_plugins_network_rules_need_trust_and_go_when_it_is_revoked() {
     let network = Plugin {
-        id: "shared-mocks".to_owned(),
-        source: PluginSource::Project,
         component: Arc::new(NetworkPlugin),
         bridge: None,
-        console: false,
         network: true,
-        status: false,
+        ..plugin("shared-mocks", PluginSource::Project, "{}")
     };
     let (_fake, _events, runtime) = setup(vec![network]);
     let rules = Arc::new(crate::network_rules::state::Rules::new(

@@ -4,7 +4,8 @@ use std::path::Path;
 use rb_config::{ChromiumExtensionSettings, UnpackedExtension};
 
 use super::*;
-use crate::extensions::start::plan;
+use crate::extensions::pin::{FILE_NAME, Pins, pin_in};
+use crate::extensions::start::{Skipped, plan};
 
 fn extension(dir: &Path, name: &str) -> String {
     let folder = dir.join(name);
@@ -15,6 +16,15 @@ fn extension(dir: &Path, name: &str) -> String {
     )
     .expect("manifest");
     folder.to_string_lossy().into_owned()
+}
+
+fn pinned(folders: &[&str]) -> Pins {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join(FILE_NAME);
+    for folder in folders {
+        pin_in(&file, Path::new(folder)).expect("pinned");
+    }
+    Pins::read(&file)
 }
 
 fn settings(paths: &[&str]) -> ChromiumExtensionSettings {
@@ -36,9 +46,10 @@ fn the_status_names_each_folder_and_whether_this_start_loaded_it() {
     let a = extension(dir.path(), "a");
     let b = extension(dir.path(), "b");
     let gone = dir.path().join("gone").to_string_lossy().into_owned();
-    let started = plan(&settings(&[&a]));
+    let pins = pinned(&[&a, &b]);
+    let started = plan(&settings(&[&a]), &pins);
     let now_settings = settings(&[&a, &b, &gone]);
-    let now = plan(&now_settings);
+    let now = plan(&now_settings, &pins);
     let answer = status_answer(&now_settings, &started, &now, None);
     assert_eq!(answer["enabled"], true);
     assert_eq!(
@@ -55,6 +66,56 @@ fn the_status_names_each_folder_and_whether_this_start_loaded_it() {
     assert_eq!(rows[1]["loaded"], false);
     assert_eq!(rows[2]["error"]["code"], "extensions.folder_missing");
     assert_eq!(answer["projectRecommendations"], json!([]));
+}
+
+/// RB-100-14: a folder whose files changed since it was added names why it does not load.
+#[test]
+fn the_status_names_a_changed_folder() {
+    let dir = tempfile::tempdir().expect("dir");
+    let a = extension(dir.path(), "a");
+    let pins = pinned(&[&a]);
+    fs::write(Path::new(&a).join("content.js"), "steal()").expect("new file");
+    let list = settings(&[&a]);
+    let now = plan(&list, &pins);
+    let answer = status_answer(&list, &StartPlan::default(), &now, None);
+    let rows = answer["extensions"].as_array().expect("rows");
+    assert_eq!(rows[0]["name"], "a");
+    assert_eq!(rows[0]["loaded"], false);
+    assert_eq!(rows[0]["error"]["code"], "extensions.folder_changed");
+}
+
+/// RB-100-14: the start's notice puts the folders that ask again apart from the ones that are
+/// broken, so the person learns to add them again.
+#[test]
+fn the_start_names_the_folders_that_ask_again_apart() {
+    let skipped = |path: &str, error: FolderError| Skipped {
+        path: path.to_owned(),
+        error,
+    };
+    let started = StartPlan {
+        skipped: vec![
+            skipped("/a", FolderError::Changed),
+            skipped("/b", FolderError::Missing),
+            skipped("/c", FolderError::Unconfirmed),
+        ],
+        ..StartPlan::default()
+    };
+    let notes: Vec<Notification> = skipped_notices(&started)
+        .into_iter()
+        .map(|note| match note {
+            CoreToShell::Notification(note) => note,
+            other => panic!("a notification, not {other:?}"),
+        })
+        .collect();
+    assert_eq!(notes.len(), 2);
+    assert_eq!(notes[0].message_key, SKIPPED_KEY);
+    assert_eq!(notes[0].args["count"], "1");
+    assert!(notes[0].args["list"].starts_with("/b ("));
+    assert_eq!(notes[1].message_key, ASKS_AGAIN_KEY);
+    assert_eq!(notes[1].level, NotificationLevel::Warning);
+    assert_eq!(notes[1].args["count"], "2");
+    assert_eq!(notes[1].args["list"], "/a, /c");
+    assert!(skipped_notices(&StartPlan::default()).is_empty());
 }
 
 #[test]

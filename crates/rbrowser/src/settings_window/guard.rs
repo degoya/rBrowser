@@ -80,6 +80,9 @@ pub fn request_allowed(origin: QueryOrigin<'_>, known: KnownBrowsers, request: &
         && (origin.browser == known.pages || !crate::mcp::setup::is_request(request))
         // An own CEF runtime is confirmed in Settings alone (RB-100-11).
         && (origin.browser == known.pages || !crate::cef_runtime::view::is_request_text(request))
+        // A diagnostics ZIP with crash dumps: the box beside the button in Settings and About
+        // (RB-100-15).
+        && (origin.browser == known.pages || !crate::control::diag_save::is_dumps_request(request))
 }
 
 /// Whether `request` is one of the plugin catalogue's (`pluginPanel` with an `op` starting

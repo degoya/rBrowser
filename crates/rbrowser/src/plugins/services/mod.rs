@@ -9,7 +9,8 @@
 //! - `report-progress` as the activity bar's plugins entry while the plugin's calls run,
 //!   throttled ([`progress`], RB-093-01);
 //! - `http` through a transport that resolves every name itself and connects only to public
-//!   addresses, or to a trusted project's own origins ([`http`], [`net`]), signed in with the
+//!   addresses, or to a trusted project's own origins - those its trust decision recorded,
+//!   RB-100-16 ([`http`], [`net`], [`origins`]) - signed in with the
 //!   stored Basic auth credential of an environment's exact origin (RB-099-30);
 //! - `project-read` and `out-write` below the open project ([`AppServices::project_root`]); the
 //!   trust-protected folders only while the shell's workspace trust holds;
@@ -29,6 +30,7 @@
 
 pub mod http;
 pub mod net;
+pub mod origins;
 pub mod page;
 pub mod progress;
 pub mod resets;
@@ -48,7 +50,7 @@ use serde_json::Value;
 
 use crate::control::Core;
 use http::LocalOrigins;
-use net::Origin;
+pub use origins::{local_origins, origin_texts, own_origins, project_origins};
 
 /// The services of this process.
 static SHARED: OnceLock<Arc<AppServices>> = OnceLock::new();
@@ -126,11 +128,10 @@ impl AppServices {
         self.project_changed(core);
     }
 
-    /// The project, its config or its trust changed: the origins of a trusted project are the
-    /// local ones a plugin may fetch ([`local_origins`]).
+    /// The project, its config or its trust changed: the origins of a trusted project that its
+    /// trust decision recorded are the local ones a plugin may fetch ([`own_origins`]).
     pub fn project_changed(&self, core: &Core) {
-        let host = core.host();
-        let origins = local_origins(&host.config(), host.shell_state().trusted);
+        let origins = own_origins(core);
         if let Ok(mut local) = self.local.write() {
             *local = origins;
         }
@@ -145,7 +146,7 @@ impl AppServices {
 
     /// The local origins in effect.
     #[cfg(test)]
-    pub fn local_now(&self) -> Vec<Origin> {
+    pub fn local_now(&self) -> Vec<net::Origin> {
         self.local
             .read()
             .map(|local| local.clone())
@@ -255,34 +256,6 @@ impl AppServices {
             local: read(rb_config::ConfigFile::Local),
         }
     }
-}
-
-/// The origins a plugin may fetch on a non-public address: the project's own
-/// ([`project_origins`]) once the workspace is trusted, none before - an untrusted project's
-/// config could name any local service (review finding L2 of Charge 6).
-#[must_use]
-pub fn local_origins(config: &rb_config::ProjectConfig, trusted: bool) -> Vec<Origin> {
-    if trusted {
-        project_origins(config)
-    } else {
-        Vec::new()
-    }
-}
-
-/// The origins of the project's `startUrl` and environments.
-#[must_use]
-pub fn project_origins(config: &rb_config::ProjectConfig) -> Vec<Origin> {
-    config
-        .start_url
-        .iter()
-        .chain(
-            config
-                .environments
-                .iter()
-                .map(|environment| &environment.url),
-        )
-        .filter_map(|url| Origin::of(url))
-        .collect()
 }
 
 /// The Basic auth header a plugin's fetch of `url` carries in `core`'s project: the credential

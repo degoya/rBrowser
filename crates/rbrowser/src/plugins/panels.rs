@@ -30,6 +30,43 @@ pub const PANEL_CSP_HEADER: &str = "default-src 'none'; script-src 'self' 'unsaf
      style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; \
      media-src 'self' data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; \
      form-action 'none'; base-uri 'none'; sandbox allow-scripts";
+/// The response headers of every panel file (RB-100-17): the sandboxing CSP, and DNS
+/// prefetching off - the CSP does not govern it, so a `<a href>` to a made-up host would leak
+/// its name to the resolver otherwise.
+pub const PANEL_HEADERS: [(&str, &str); 2] = [
+    ("Content-Security-Policy", PANEL_CSP_HEADER),
+    ("X-DNS-Prefetch-Control", "off"),
+];
+/// The globals a panel frame loses when its script context is made (RB-100-17): `connect-src`
+/// does not govern WebRTC, whose ICE candidates (STUN, TURN) reach any host. A panel has no use
+/// for a peer connection; without the constructors it cannot make one.
+pub const WEBRTC_GLOBALS: [&str; 3] = [
+    "RTCPeerConnection",
+    "webkitRTCPeerConnection",
+    "RTCIceTransport",
+];
+
+/// Whether a navigation to `target` of a frame in a shell page's browser is refused
+/// (RB-100-17): a panel's frame - `chain`, its URL and then each ancestor's, holds a panel's
+/// document - goes only to a panel's file. Otherwise a panel could swap its document for a
+/// `data:` or `blob:` one whose URL no longer says it is a panel, and that one would keep
+/// WebRTC ([`in_panel`]).
+pub fn panel_navigation_refused<'a>(
+    chain: impl IntoIterator<Item = &'a str>,
+    target: &str,
+) -> bool {
+    in_panel(chain) && !in_panel([target])
+}
+
+/// Whether a script context belongs to a panel: `urls` are its frame's URL, then each
+/// ancestor's. A frame below a panel counts too - an `about:blank` child shares the panel's
+/// origin and would hand it a fresh realm with every constructor.
+pub fn in_panel<'a>(urls: impl IntoIterator<Item = &'a str>) -> bool {
+    urls.into_iter().any(|url| {
+        url.get(..PANEL_ORIGIN.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(PANEL_ORIGIN))
+    })
+}
 
 /// One panel the shell offers.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -78,12 +115,15 @@ pub fn panels_of<'a>(
 }
 
 /// `html` with the CSP meta element in front of everything, so the parser puts it first in the
-/// head and it holds before any of the plugin's elements.
+/// head and it holds before any of the plugin's elements; DNS prefetching off beside it
+/// (RB-100-17: once off, a later element cannot switch it on again).
 #[must_use]
 pub fn with_csp(html: &[u8]) -> Vec<u8> {
-    let mut document =
-        format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{PANEL_CSP}\">\n")
-            .into_bytes();
+    let mut document = format!(
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"{PANEL_CSP}\">\n\
+         <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\n"
+    )
+    .into_bytes();
     document.extend_from_slice(html);
     document
 }

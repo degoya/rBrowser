@@ -55,3 +55,19 @@ export function workspaceVersion(cargoToml: string): string {
   const section = cargoToml.split(/^\[workspace\.package\]$/m)[1] ?? '';
   return /^version\s*=\s*"([^"]+)"/m.exec(section)?.[1] ?? '';
 }
+
+/** A row of `plugins_list`: a refused package has no id, only its file (RB-080-51). */
+export interface PluginRow {
+  id?: string;
+  file?: string;
+  source?: string;
+  state?: string;
+}
+
+/**
+ * The project's plugin package `file` in `plugins_list`. An untrusted project's package is refused
+ * before it is read, so its row has no id - only the file it was found as.
+ */
+export function projectPlugin(rows: readonly PluginRow[] | undefined, file: string): PluginRow | undefined {
+  return rows?.find((row) => row.source === 'project' && row.file === file);
+}

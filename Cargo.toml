@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.14"
+version = "0.9.15"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -33,7 +33,7 @@ indexmap = { version = "2.14.2", features = ["serde"] }
 # FSEvents on macOS (RB-090-15; without the feature notify 8 does not build there).
 notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
 # The MCP server (rb-mcp): HTTP on 127.0.0.1 plus stdio forwarding from WSL.
-rmcp = { version = "3.12.0", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
+rmcp = { version = "3.12.1", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
 # The JSON Schema of the project config and the settings (rb-config).
 schemars = { version = "1.2.3", features = ["indexmap2"] }
 serde = { version = "1.0.229", features = ["derive"] }

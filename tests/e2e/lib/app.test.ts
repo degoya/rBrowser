@@ -39,6 +39,14 @@ describe('prepareData', () => {
     expect(settings).toEqual(SEED_SETTINGS);
   });
 
+  it('switches the development mode on only for a package with unsigned plugins', () => {
+    const dir = staged();
+    prepareData(installOf(dir, 'native'), { devPlugins: true });
+    const settings = JSON.parse(readFileSync(join(dir, 'data', 'settings.json'), 'utf8'));
+    expect(settings).toEqual({ ...SEED_SETTINGS, plugins: { developmentMode: true } });
+    expect(SEED_SETTINGS).not.toHaveProperty('plugins');
+  });
+
   it('turns on what the run drives and nothing that could reach out', () => {
     expect(SEED_SETTINGS).toMatchObject({
       version: 1,

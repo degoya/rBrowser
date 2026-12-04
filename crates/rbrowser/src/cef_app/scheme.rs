@@ -67,11 +67,13 @@ wrap_scheme_handler_factory! {
             let bytes = file.bytes();
             let stream = stream_reader_create_for_data(bytes.as_ptr().cast_mut(), bytes.len())?;
             let mut headers = string_multimap_alloc()?;
-            string_multimap_append(
-                Some(&mut headers),
-                Some(&CefString::from("Content-Security-Policy")),
-                Some(&CefString::from(panels::PANEL_CSP_HEADER)),
-            );
+            for (name, value) in panels::PANEL_HEADERS {
+                string_multimap_append(
+                    Some(&mut headers),
+                    Some(&CefString::from(name)),
+                    Some(&CefString::from(value)),
+                );
+            }
             Some(StreamResourceHandler::new(
                 200,
                 "OK".to_owned(),

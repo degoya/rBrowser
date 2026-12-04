@@ -12,6 +12,7 @@
 // helpers this uses. No message here carries the token.
 
 import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { browserSocket, connect, endpoint, evaluate } from './perf-measure.mjs';
 
 // Between two clicks: a replay and its queue drain, so one click does not wait for the last.
@@ -172,7 +173,8 @@ async function measure(options) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a program: compared as URLs, so a Windows path or one with a space matches too.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const options = args(process.argv.slice(2));
     const run = await measure(options);

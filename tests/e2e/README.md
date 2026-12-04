@@ -14,6 +14,7 @@ scripts/e2e-windows.sh --package <zip>         # another package; --app <dir> an
 scripts/e2e-windows.sh --native                # Git Bash on Windows (the windows-2025 runner)
 scripts/e2e-windows.sh --allow-missing firefox # no Firefox: K11 skipped, not failed
 scripts/e2e-windows.sh --keep                  # the last app stays open for a look
+scripts/e2e-windows.sh --dev-plugins           # unsigned plugins (build-plugins.sh --unsigned): development mode on
 ```
 
 Exit 0: every criterion passed (or was allowed to skip); 1: one failed; 2: the run could not

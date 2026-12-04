@@ -132,3 +132,150 @@ async fn a_request_dropped_unanswered_still_answers() {
     assert!(events[1].contains(r#""failed":true"#));
     assert!(events[2].contains("C:/d.zip"));
 }
+
+/// RB-100-15: only `null` and the box's `{"crashDumps": <bool>}` are a person's ask; anything
+/// else - MCP's `out` - is not, and no extra key smuggles the box in.
+#[test]
+fn only_the_boxs_argument_asks_for_crash_dumps() {
+    use serde_json::json;
+    assert_eq!(person_request(&Value::Null), Some(false));
+    assert_eq!(person_request(&json!({ "crashDumps": false })), Some(false));
+    assert_eq!(person_request(&json!({ "crashDumps": true })), Some(true));
+    for args in [
+        json!({}),
+        json!({ "out": "d.zip" }),
+        json!({ "crashDumps": true, "out": "d.zip" }),
+        json!({ "crashDumps": "yes" }),
+        json!([true]),
+        json!(true),
+    ] {
+        assert_eq!(person_request(&args), None, "{args}");
+    }
+}
+
+/// RB-100-15: the ask with crash dumps comes from the pages window (Settings, About) only.
+#[test]
+fn only_the_pages_window_asks_for_crash_dumps() {
+    use crate::settings_window::guard::{KnownBrowsers, QueryOrigin, request_allowed};
+    let known = KnownBrowsers {
+        shell: 1,
+        pages: 7,
+        palette: 11,
+        panels: 13,
+        panels_dock: 21,
+        history: 15,
+        status_bar: 17,
+        board: 19,
+        gallery: 23,
+    };
+    let sends = |browser: i32, request: &str| {
+        request_allowed(
+            QueryOrigin {
+                browser,
+                main_frame: true,
+                url: "rbrowser://ui/settings.html#/settings/advanced",
+            },
+            known,
+            request,
+        )
+    };
+    let dumps = r#"{"type":"runCommand","id":"diagnostics.create","args":{"crashDumps":true}}"#;
+    let plain = r#"{"type":"runCommand","id":"diagnostics.create"}"#;
+    assert!(is_dumps_request(dumps));
+    assert!(!is_dumps_request(plain));
+    assert!(sends(known.pages, dumps));
+    for other in [known.shell, known.palette, known.panels, known.history] {
+        assert!(!sends(other, dumps), "browser {other}");
+        assert!(sends(other, plain), "browser {other} saves without dumps");
+    }
+}
+
+/// Two crash dumps in the Crashpad database below `root`.
+fn with_dumps(root: &Path) {
+    let reports = rb_diag::DiagPaths::under(root).crash_dumps.join("reports");
+    std::fs::create_dir_all(&reports).expect("reports");
+    std::fs::write(reports.join("a.dmp"), "memory with a token").expect("dump");
+    std::fs::write(reports.join("b.dmp"), "memory with a cookie").expect("dump");
+}
+
+/// A core whose diagnostics folder lies below `root`, `logs.crashDumpsInBundle` at its default 3.
+fn core_with_diag(ui: &Arc<RecordingUi>, root: &Path) -> Arc<Core> {
+    let (_fake, router) = FakeBrowser::connect();
+    let host = Host::new(ui.clone(), router, Handle::current());
+    host.open_config(default_config(), None).expect("opens");
+    let setup = CoreSetup {
+        diag: Some(rb_diag::DiagPaths::under(root)),
+        ..CoreSetup::default()
+    };
+    Core::new(host, ui.clone(), Handle::current(), setup)
+}
+
+/// Whether the ZIP at `path` holds a crash dump: its entry names are stored as they are.
+fn holds_a_dump(path: &Path) -> bool {
+    let bytes = std::fs::read(path).expect("the ZIP");
+    String::from_utf8_lossy(&bytes).contains("crashdumps/a.dmp")
+}
+
+/// RB-100-15: MCP's `diagnostics` gets no dialog and no dump, even with the box's argument.
+#[tokio::test]
+async fn mcp_never_gets_a_crash_dump() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    with_dumps(dir.path());
+    let ui = Arc::new(RecordingUi::default());
+    let core = core_with_diag(&ui, dir.path());
+    for args in [
+        serde_json::json!({ "crashDumps": true }),
+        serde_json::json!({}),
+    ] {
+        let answer = crate::mcp::origin::as_mcp(|| {
+            core.run_command(rb_diag::command::COMMAND_ID, args.clone())
+        })
+        .expect("written");
+        let path = answer["path"].as_str().expect("a path");
+        assert!(!holds_a_dump(Path::new(path)), "{args}");
+        let entries = answer["entries"].to_string();
+        assert!(!entries.contains("crashdumps/"), "{args}: {entries}");
+    }
+    assert!(
+        !ui.calls()
+            .iter()
+            .any(|call| matches!(call, UiCall::PickPath(_))),
+        "no dialog for an agent"
+    );
+}
+
+/// Waits until `count` saves were answered.
+async fn saved(ui: &RecordingUi, count: usize) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while shell_events(ui).len() < count && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(shell_events(ui).len(), count, "the save was answered");
+}
+
+/// RB-100-15: the person's save takes crash dumps only with the box ticked.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_persons_save_takes_dumps_only_with_the_box() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    with_dumps(dir.path());
+    let ui = Arc::new(RecordingUi::default());
+    let core = core_with_diag(&ui, dir.path());
+
+    let plain = dir.path().join("plain.zip");
+    *lock(&ui.picked) = Some(plain.clone());
+    core.run_command(rb_diag::command::COMMAND_ID, Value::Null)
+        .expect("asked");
+    saved(&ui, 1).await;
+    assert!(plain.is_file());
+    assert!(!holds_a_dump(&plain), "the button alone takes none");
+
+    let ticked = dir.path().join("ticked.zip");
+    *lock(&ui.picked) = Some(ticked.clone());
+    core.run_command(
+        rb_diag::command::COMMAND_ID,
+        serde_json::json!({ "crashDumps": true }),
+    )
+    .expect("asked");
+    saved(&ui, 2).await;
+    assert!(holds_a_dump(&ticked), "the box ticked takes them");
+}

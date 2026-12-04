@@ -86,6 +86,8 @@ fn the_wire_form_is_camel_case() {
         root: "C:/work/shop".to_owned(),
         hash: String::new(),
         decided_at: "2026-11-10T12:00:00Z".to_owned(),
+        origins: Vec::new(),
+        origins_recorded: true,
     };
     assert_eq!(
         serde_json::to_value(&record).expect("serializes")["decidedAt"],
@@ -119,6 +121,7 @@ fn the_untrusted_fixture_blocks_every_protected_part_and_loads_the_rest() {
             (ProtectedKind::Flows, ".rbrowser/flows/login.ts"),
             (ProtectedKind::Snippets, ".rbrowser/snippets/title.js"),
             (ProtectedKind::Plugins, ".rbrowser/plugins/greeter"),
+            (ProtectedKind::Plugins, ".rbrowser/plugins/greeter.rbplugin"),
             (ProtectedKind::Mocks, ".rbrowser/mocks/cart.json"),
             (ProtectedKind::Headers, "/breakpoints/1/headers"),
             (ProtectedKind::Headers, "/emulation/headers"),

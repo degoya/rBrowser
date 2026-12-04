@@ -45,6 +45,14 @@ impl Origin {
     }
 }
 
+/// `scheme://host:port`, the port always written: the form a trust decision records its own
+/// origins in (RB-100-16), which [`Origin::of`] reads back as the same origin.
+impl std::fmt::Display for Origin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}://{}:{}", self.scheme, self.host, self.port)
+    }
+}
+
 /// Whether `ip` is a public unicast address.
 pub fn is_public(ip: IpAddr) -> bool {
     match ip {

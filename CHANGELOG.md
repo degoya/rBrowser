@@ -7,6 +7,43 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.15] - 2026-12-04
+
+### Security
+
+- A plugin's panel counts as a person only when the plugin is first-party (signed with rBrowser's
+  release key, or the bundle's own): any other plugin's panel calls the API client and the load
+  test with MCP's rights and can neither allow a host, send a free request, keep a private value,
+  confirm a load test's host nor start a run (RB-100-13).
+- A plugin with the id of a first-party plugin loads from the plugin folder or a project, and the
+  catalogue installs it, only when signed with the release key (`plugins.error.first_party_id`);
+  host actions belong to the first-party plugin. Plugin panels lose the WebRTC constructors, switch
+  DNS prefetching off and navigate only to panel files (RB-100-17).
+- An unpacked extension folder is pinned by a digest of its files when it is added, and Chromium
+  loads rBrowser's verified copy of it, never the folder: a changed or never-confirmed folder is
+  not loaded and asks to be added again; links and folders over 5000 entries or 64 MiB are
+  refused. Folders added before must be added once more, and an unpacked extension starts with an
+  empty storage once (RB-100-14).
+- Crash dumps go into a diagnostics ZIP only when you tick Include crash dumps for that ZIP, or
+  pass `rbrowser diagnostics --with-crash-dumps`; never through MCP. `logs.crashDumpsInBundle` is
+  only the cap (RB-100-15).
+- A trust decision records the project's own origins: an environment a pull points at a new host
+  stays foreign to plugins' `http` and needs the load test's confirmation until you trust again;
+  your own edit in the settings records its origin. Every project trusted before asks once more
+  (RB-100-16).
+- A key an MCP or CDP client dispatches into a view runs no rBrowser shortcut on any platform: the
+  CDP router marks the view while the key is in flight (RB-100-18).
+
+### Changed
+
+- Dependencies: rmcp 3.12.1 and the compatible updates of the Rust and npm locks (RB-100-12).
+
+### Fixed
+
+- The E2E workflow's run loads the plugins of the package it builds: they are unsigned, so the
+  run switches the development mode on (`scripts/e2e-windows.sh --dev-plugins`); K9 finds the
+  untrusted project's plugin by its file, since a refused package has no id (RB-100-22).
+
 ## [0.9.14] - 2026-12-04
 
 ### Added

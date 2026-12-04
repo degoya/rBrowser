@@ -9,14 +9,15 @@
 //!   op if the origin may ([`permitted`]) and calls the same tool or command once more with the
 //!   op's answer under [`RESULT_KEY`] and without the offer ([`with_result`]).
 //!
-//! The origins: the panel may do everything; a tool or a command (MCP) may list and read the
-//! collections and the history, run a saved request, run a saved collection, read its report,
-//! benchmark a saved request (RB-096-04), write a saved request as code (RB-096-03) and take
-//! captured requests into the collections (RB-096-08; their secrets' values never kept, nothing
-//! opened) - never a free request, never a save of its own, a delete, an export, an import or a
-//! host grant; nor a collection made, renamed, duplicated or deleted, a request moved or
-//! duplicated, the environment file or a private value written (RB-096-11): a person's in the
-//! panel.
+//! The origins: the panel may do everything - the panel of a first-party plugin only
+//! ([`panel_origin`], RB-100-13: another plugin's panel is code, not a person, and calls as a tool
+//! does); a tool or a command (MCP) may list and read the collections and the history, run a
+//! saved request, run a saved collection, read its report, benchmark a saved request
+//! (RB-096-04), write a saved request as code (RB-096-03) and take captured requests into the
+//! collections (RB-096-08; their secrets' values never kept, nothing opened) - never a free
+//! request, never a save of its own, a delete, an export, an import or a host grant; nor a
+//! collection made, renamed, duplicated or deleted, a request moved or duplicated, the
+//! environment file or a private value written (RB-096-11): a person's in the panel.
 
 use std::collections::BTreeMap;
 
@@ -33,7 +34,8 @@ pub const RESULT_KEY: &str = "$apiResult";
 /// Who called the plugin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
-    /// Its own panel (`PluginRuntime::panel_call_tool`): a person in front of it.
+    /// Its own panel, a first-party plugin's (`PluginRuntime::panel_call_tool`, [`panel_origin`]):
+    /// a person in front of it.
     Panel,
     /// A tool call from anywhere else: MCP above all.
     Tool,
@@ -56,6 +58,18 @@ impl Origin {
         [Self::Panel, Self::Tool, Self::Command]
             .into_iter()
             .find(|origin| origin.id() == id)
+    }
+}
+
+/// The origin of a panel's call (RB-100-13): [`Origin::Panel`] - a person in front of it - only
+/// for the panel of a first-party plugin (`rb_plugin_host::FirstParty`); another plugin's panel
+/// is its own code and calls as a tool does, with MCP's rights.
+#[must_use]
+pub const fn panel_origin(first_party: bool) -> Origin {
+    if first_party {
+        Origin::Panel
+    } else {
+        Origin::Tool
     }
 }
 

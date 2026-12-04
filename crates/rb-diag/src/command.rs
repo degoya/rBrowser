@@ -1,7 +1,12 @@
 //! The command `diagnostics.create`: its definition for the command registry (leader `, D`,
-//! MCP tool `diagnostics`), the CLI arguments of `rbrowser diagnostics [--out <zip>]` and the
-//! handler that writes the ZIP into the diagnostics folder. The shell's "Save diagnostics..."
-//! asks where with the Save dialog instead (`rbrowser::control::diag_save`, RB-080-73).
+//! MCP tool `diagnostics`), the CLI arguments of `rbrowser diagnostics [--out <zip>]
+//! [--with-crash-dumps]` and the handler that writes the ZIP into the diagnostics folder. The
+//! shell's "Save diagnostics..." asks where with the Save dialog instead
+//! (`rbrowser::control::diag_save`, RB-080-73).
+//!
+//! Crash dumps hold memory - cookies, tokens, passwords - and are not masked, so a ZIP takes
+//! them only when the person asks for that ZIP (RB-100-15): the CLI's `--with-crash-dumps`, the
+//! box in the shell's Save dialog. The handler, MCP's `diagnostics`, never takes one.
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -31,29 +36,42 @@ pub fn command_def() -> Result<CommandDef, CommandError> {
     })
 }
 
-/// `rbrowser diagnostics [--out <zip>]`: add as `Diagnostics(rb_diag::DiagnosticsArgs)` to the
-/// binary's subcommands.
+/// `rbrowser diagnostics [--out <zip>] [--with-crash-dumps]`: add as
+/// `Diagnostics(rb_diag::DiagnosticsArgs)` to the binary's subcommands.
 #[derive(Clone, Debug, Default, PartialEq, Eq, clap::Args)]
 pub struct DiagnosticsArgs {
     /// Where to write the ZIP; default `%LOCALAPPDATA%\rBrowser\diagnostics\
     /// rbrowser-diagnostics-<time>.zip`. An existing file is never overwritten.
     #[arg(long, value_name = "ZIP")]
     pub out: Option<PathBuf>,
+    /// Also take the newest crash dumps (at most `logs.crashDumpsInBundle`). A dump is memory
+    /// and may hold passwords, cookies and tokens; it is not masked.
+    #[arg(long)]
+    pub with_crash_dumps: bool,
 }
 
 /// Runs the CLI command: writes the ZIP and returns what was written (the binary prints the
-/// path). `--out` may name any path, but never an existing file.
+/// path). `--out` may name any path, but never an existing file. Crash dumps only with
+/// `--with-crash-dumps` (RB-100-15), then at most `input.max_crash_dumps`.
 pub fn run_cli(args: &DiagnosticsArgs, input: &BundleInput) -> Result<BundleReport, DiagError> {
     let out = args
         .out
         .clone()
         .unwrap_or_else(|| free_bundle_path(&input.paths, SystemTime::now()));
-    write_bundle(input, &out)
+    if args.with_crash_dumps {
+        return write_bundle(input, &out);
+    }
+    let without_dumps = BundleInput {
+        max_crash_dumps: 0,
+        ..input.clone()
+    };
+    write_bundle(&without_dumps, &out)
 }
 
 /// The handler of `diagnostics.create` with named arguments (MCP). Arguments
 /// `{ "out"?: string }`; `out` is a file name ending in `.zip` inside the diagnostics folder (a
-/// command writes nowhere else, and never over an existing file). Answers
+/// command writes nowhere else, and never over an existing file). It never takes a crash dump
+/// (RB-100-15): no argument asks for one - that is the person's, in the shell. Answers
 /// `{ "path": string, "entries": [string] }`. `input` gathers the current versions, config and
 /// plugins each time. Writing a ZIP takes a moment: dispatch it off the UI thread.
 pub fn handler(input: Arc<dyn Fn() -> BundleInput + Send + Sync>) -> Handler {
@@ -72,7 +90,11 @@ pub fn handler(input: Arc<dyn Fn() -> BundleInput + Send + Sync>) -> Handler {
                 ));
             }
         };
-        let report = run_cli(&DiagnosticsArgs { out }, &input)
+        let args = DiagnosticsArgs {
+            out,
+            with_crash_dumps: false,
+        };
+        let report = run_cli(&args, &input)
             .map_err(|error| CommandError::Failed(error.i18n_key().to_owned()))?;
         Ok(json!({ "path": report.path, "entries": report.entries }))
     })

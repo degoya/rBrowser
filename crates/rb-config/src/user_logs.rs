@@ -18,7 +18,7 @@ pub struct LogSettings {
     /// The log files kept, the current one included.
     #[schemars(range(min = 1, max = 50))]
     pub max_files: u32,
-    /// The newest crash dumps the diagnostics bundle takes; 0 takes none.
+    /// The most crash dumps a diagnostics ZIP takes when the person asks for them; 0 takes none.
     #[schemars(range(max = 20))]
     pub crash_dumps_in_bundle: u32,
 }

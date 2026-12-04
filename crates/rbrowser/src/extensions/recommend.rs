@@ -46,13 +46,15 @@ pub fn should_offer(trusted: bool, settings: &ChromiumExtensionSettings) -> bool
 }
 
 /// The offers of `recommended` in the project at `root`, leaving out the folders `installed`
-/// lists already (switched on or off), the Web Store extensions `store_ids` names (installed)
-/// and entries that name nothing.
+/// lists already (switched on or off) unless `asks_again` names them (their files changed
+/// since the person added them; RB-100-14), the Web Store extensions `store_ids` names
+/// (installed) and entries that name nothing.
 pub fn offers(
     root: &Path,
     recommended: &[ExtensionRecommendation],
     installed: &ChromiumExtensionSettings,
     store_ids: &[String],
+    asks_again: impl Fn(&Path) -> bool,
 ) -> Vec<Offer> {
     let has = |folder: &Path| {
         let wanted = folder.to_string_lossy().to_lowercase();
@@ -60,6 +62,7 @@ pub fn offers(
             .unpacked
             .iter()
             .any(|entry| entry.path.trim().to_lowercase() == wanted)
+            && !asks_again(folder)
     };
     let mut offers = Vec::new();
     for entry in recommended {

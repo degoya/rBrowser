@@ -29,6 +29,7 @@ mod contents;
 mod context;
 mod engine;
 mod failure;
+mod first_party;
 mod health;
 mod index;
 mod limits;
@@ -97,6 +98,7 @@ pub use health::{
     PluginHealths,
 };
 // The signed plugin index of the catalogue (RB-091-01).
+pub use first_party::FirstParty;
 pub use index::{
     ALGORITHM_ED25519, CatalogEntry, Compatibility, DEFAULT_VALIDITY_DAYS, DocumentSignature,
     Freshness, INDEX_FILE_NAME, IndexEntry, IndexError, IndexSigners, MAX_CLOCK_SKEW_MINUTES,

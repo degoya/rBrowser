@@ -196,3 +196,106 @@ async fn a_check_during_an_own_write_waits_and_sees_it_trusted() {
     );
     assert!(s.trusted());
 }
+
+/// RB-100-16: the decision recorded the project's own origins; an environment a pull points at
+/// a LAN host stays foreign to the plugins' `http`, while the recorded origins still work.
+#[tokio::test]
+async fn an_environment_pulled_onto_a_lan_host_is_not_an_own_origin() {
+    let s = trusted_project();
+    let services = crate::plugins::services::shared();
+    services.bind(&s.core);
+    let own = |url: &str| crate::plugins::services::net::Origin::of(url).expect("an origin");
+    assert_eq!(
+        crate::trust::recorded_origins(&s.core),
+        ["http://127.0.0.1:18765"]
+    );
+    assert_eq!(services.local_now(), [own("http://127.0.0.1:18765/")]);
+
+    let pulled = json!({ "version": 1, "startUrl": "http://127.0.0.1:18765/",
+        "environments": [{ "id": "local", "url": "http://192.168.1.20:8080/" }] });
+    rb_config::write_json(&s.root().join(".rbrowser/config.json"), &pulled).expect("pulled");
+    crate::project_reload::after_write(&s.core);
+    assert!(
+        trusted_now(&s.core),
+        "an environment's URL is not in the hash"
+    );
+    assert_eq!(
+        services.local_now(),
+        [own("http://127.0.0.1:18765/")],
+        "the LAN host is not reachable as an own origin"
+    );
+    assert_eq!(
+        crate::trust::recorded_origins(&s.core),
+        ["http://127.0.0.1:18765"]
+    );
+}
+
+/// RB-100-16: the person's own edit of an environment in the settings window records the origin
+/// it brings; an MCP caller's records none.
+#[tokio::test]
+async fn the_persons_environment_edit_records_its_origin() {
+    let s = trusted_project();
+    let set = |url: &str, caller: Caller| {
+        let environments = json!([{ "id": "local", "url": url }]);
+        crate::settings_window::set_setting(
+            &s.core,
+            "environments",
+            &environments,
+            Scope::Project,
+            caller,
+        )
+    };
+    let answer = set("http://192.168.1.20:8080/", Caller::Mcp);
+    assert!(matches!(answer, CoreToShell::Ack), "{answer:?}");
+    assert!(
+        !crate::trust::recorded_origins(&s.core).contains(&"http://192.168.1.20:8080".to_owned()),
+        "an MCP caller's environment is not the person's"
+    );
+    let answer = set("http://192.168.1.30:8080/", Caller::Shell);
+    assert!(matches!(answer, CoreToShell::Ack), "{answer:?}");
+    assert!(s.trusted());
+    assert_eq!(
+        crate::trust::recorded_origins(&s.core),
+        ["http://127.0.0.1:18765", "http://192.168.1.30:8080"],
+        "the person's own origin is recorded; the startUrl's stays"
+    );
+}
+
+#[test]
+fn startup_url_and_environments_name_the_own_origins() {
+    for key in [
+        "startUrl",
+        "environments",
+        "environments.0.url",
+        "environments[1]",
+    ] {
+        assert!(names_own_origins(key), "{key}");
+    }
+    for key in ["startUrlX", "api-client.allowedHosts", "basicAuth", ""] {
+        assert!(!names_own_origins(key), "{key}");
+    }
+}
+
+/// RB-100-16, review: the watcher may apply the written config while the edit runs, so no
+/// reload follows it; the origin the person typed is a local origin of the plugins at once.
+#[tokio::test]
+async fn the_persons_new_origin_opens_to_the_plugins_at_once() {
+    let s = trusted_project();
+    let services = crate::plugins::services::shared();
+    services.bind(&s.core);
+    let typed =
+        crate::plugins::services::net::Origin::of("http://192.168.1.30:8080/").expect("an origin");
+    assert!(!services.local_now().contains(&typed));
+    keep_through_own_edit(&s.core, "environments", false, || {
+        let edited = json!({ "version": 1, "startUrl": "http://127.0.0.1:18765/",
+            "environments": [{ "id": "local", "url": "http://192.168.1.30:8080/" }] });
+        rb_config::write_json(&s.root().join(".rbrowser/config.json"), &edited).expect("edited");
+        // The watcher applies the bytes before the edit's origins are recorded.
+        crate::project_reload::after_write(&s.core);
+    });
+    assert!(
+        services.local_now().contains(&typed),
+        "{:?}",
+        services.local_now()
+    );
+}

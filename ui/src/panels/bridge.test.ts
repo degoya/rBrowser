@@ -119,6 +119,25 @@ describe('the panel bridge', () => {
     expect(asked[0]).toMatchObject({ plugin: 'hello-panel' });
   });
 
+  it('names no origin and no first-party claim: the core decides who a panel is (RB-100-13)', async () => {
+    const { asked, ask } = core();
+    const bridge = new PanelBridge(ask);
+    const first = frame();
+    const foreign = frame();
+    bridge.attach('api-client', first);
+    bridge.attach('my-api', foreign);
+    const call = { type: 'call', tool: 'panel', args: { $apiClient: 'panel' }, origin: 'panel', firstParty: true };
+    await bridge.receive({ source: first, origin: 'null', data: { ...call, id: 1 } });
+    await bridge.receive({ source: foreign, origin: 'null', data: { ...call, id: 2 } });
+    // The first-party panel's call reaches the core as before; the other's in the same shape,
+    // whatever it claims - the core takes the `$apiClient` out and offers its own.
+    expect(asked).toEqual([
+      { op: 'call', plugin: 'api-client', tool: 'panel', args: { $apiClient: 'panel' } },
+      { op: 'call', plugin: 'my-api', tool: 'panel', args: { $apiClient: 'panel' } },
+    ]);
+    expect(first.got).toEqual([{ type: 'result', id: 1, ok: true, value: { echo: asked[0] } }]);
+  });
+
   it('refuses a message over the limit and drops what is not on the list', async () => {
     const { asked, ask } = core();
     const bridge = new PanelBridge(ask);
