@@ -374,6 +374,9 @@ export const APP_MENU: readonly MenuNode[] = [
   cmd('shortcuts.edit'),
   sub('shell.menu.theme', [{ kind: 'list', covers: [THEME_SET_COMMAND], build: themeRows }, sep, cmd(THEME_CYCLE_COMMAND)]),
   sub('shell.menu.trust', [cmd('trust.show'), cmd('trust.grant'), cmd('trust.revoke')]),
+  // RB-100-21: a project folder without a terminal; a folder without a config becomes a new one.
+  cmd('project.open'),
+  cmd('project.new'),
   cmd('project.open_recent'),
   cmd('app.reload_config'),
   // The setup wizard again (RB-091-05).

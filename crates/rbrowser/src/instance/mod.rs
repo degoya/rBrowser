@@ -2,12 +2,14 @@
 //! (`<local dir>\instances\<hash>.json`, `rb_config::local_dir`, [`file`]), the local channel
 //! open to the same user only ([`channel`]) with its nonce that takes a second call's URL and
 //! flags ([`protocol`], [`server`], [`client`]), `rbrowser screenshot` in the instance
-//! ([`screenshot`], RB-050-03), and `project.open_recent` with the recent projects ([`recent`]).
+//! ([`screenshot`], RB-050-03), `project.open_recent` with the recent projects ([`recent`]), and
+//! `project.open` and `project.new`, a folder from the app (RB-100-21, [`open`]).
 //! The CLI side is `crate::cli`.
 
 pub mod channel;
 pub mod client;
 pub mod file;
+pub mod open;
 pub mod protocol;
 pub mod recent;
 pub mod screenshot;
@@ -24,9 +26,15 @@ use protocol::Request;
 /// This process's listener, kept for [`stop_listening`].
 static LISTENING: Mutex<Option<server::Listening>> = Mutex::new(None);
 
-/// Runs the command `id` when it is this module's (`project.open_recent`); `None` otherwise.
+/// Runs the command `id` when it is this module's (`project.open_recent`, `project.open`,
+/// `project.new`); `None` otherwise.
 pub fn run_command(core: &Core, id: &str, args: &Value) -> Option<Result<Value, CommandError>> {
-    (id == recent::OPEN_RECENT).then(|| recent::open_recent(core, args))
+    match id {
+        recent::OPEN_RECENT => Some(recent::open_recent(core, args)),
+        open::OPEN => Some(open::open(core, args)),
+        open::NEW => Some(open::new_project(core, args)),
+        _ => None,
+    }
 }
 
 /// The project is open: it goes to the front of the recent projects, and the instance channel

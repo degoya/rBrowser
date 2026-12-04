@@ -38,10 +38,10 @@ function fakeApi(overrides: Partial<SetupApi> = {}): SetupApi {
   return api as SetupApi;
 }
 
-async function mountStep(api: SetupApi, project?: SetupProject) {
+async function mountStep(api: SetupApi, project?: SetupProject, folder?: string) {
   const wrapper = mount(ProjectStep, {
     // The preview runs as soon as the input rests: at once in the tests.
-    props: { api, debounceMs: 0, ...(project === undefined ? {} : { project }) },
+    props: { api, debounceMs: 0, ...(project === undefined ? {} : { project }), ...(folder === undefined ? {} : { folder }) },
     attachTo: document.body,
     global: { plugins: [ui, createShellI18n()] },
   });
@@ -240,5 +240,64 @@ describe('the setup wizard project step', () => {
     const wrapper = await mountStep(fakeApi(), { root: 'C:/shop', hasConfig: false });
     expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('Breakpoints');
     wrapper.unmount();
+  });
+
+  // RB-100-21: `project.open` on a folder without a project opens this step with it chosen.
+  describe('with a folder the route preset', () => {
+    it('takes it as if picked in the folder dialog, over the open project, and writes only on the click', async () => {
+      const api = fakeApi();
+      const wrapper = await mountStep(api, { root: 'C:/open', hasConfig: false }, 'D:\\new shop');
+      expect(wrapper.get('[data-testid="project-root"]').text()).toBe('D:\\new shop');
+      expect(api.preview).toHaveBeenCalledTimes(1);
+      expect(api.preview).toHaveBeenCalledWith({ op: 'preview', root: 'D:\\new shop', template: 'default' });
+      expect(wrapper.find('[data-testid="preview-view-mobile"]').exists()).toBe(true);
+      expect(api.write).not.toHaveBeenCalled();
+      expect(control(wrapper).next.key).toBe('firstrun.project.write_next');
+      expect(await control(wrapper).proceed()).toBe(true);
+      expect(api.write).toHaveBeenCalledWith(5);
+      wrapper.unmount();
+    });
+
+    it('never writes over a config the folder has: the preview says so and the step goes on without', async () => {
+      const preview = vi.fn(async () => ({
+        op: 'failed' as const,
+        requestId: 1,
+        step: 'preview' as const,
+        messageKey: 'firstrun.project.error.exists',
+        args: { path: '/srv/site/.rbrowser/config.json' },
+      }));
+      const api = fakeApi({ preview });
+      const wrapper = await mountStep(api, undefined, '/srv/site');
+      expect(api.preview).toHaveBeenCalledWith({ op: 'preview', root: '/srv/site', template: 'default' });
+      expect(wrapper.find('[data-testid="project-failed"]').exists()).toBe(true);
+      expect(control(wrapper).next.key).toBe('firstrun.project.skip_next');
+      expect(await control(wrapper).proceed()).toBe(true);
+      expect(api.write).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('follows a folder the route names later, as a new pick', async () => {
+      const api = fakeApi();
+      const wrapper = await mountStep(api, undefined, '/home/me/one');
+      vi.mocked(api.preview).mockClear();
+      await wrapper.setProps({ folder: '/home/me/two' });
+      await settle();
+      expect(wrapper.get('[data-testid="project-root"]').text()).toBe('/home/me/two');
+      expect(api.preview).toHaveBeenCalledWith({ op: 'preview', root: '/home/me/two', template: 'default' });
+      expect(api.write).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('starts afresh with a folder the route names after a config was written', async () => {
+      const api = fakeApi();
+      const wrapper = await mountStep(api, undefined, '/home/me/one');
+      expect(await control(wrapper).proceed()).toBe(true);
+      expect(api.write).toHaveBeenCalledTimes(1);
+      await wrapper.setProps({ folder: '/home/me/two' });
+      await settle();
+      expect(wrapper.get('[data-testid="project-root"]').text()).toBe('/home/me/two');
+      expect(control(wrapper).next.key).toBe('firstrun.project.write_next');
+      wrapper.unmount();
+    });
   });
 });

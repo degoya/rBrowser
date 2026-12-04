@@ -576,6 +576,8 @@
       "toggle": "Start or stop the portal for devices in the LAN"
     },
     "project": {
+      "new": "Set up a new project in a folder",
+      "open": "Open a project folder",
       "open_recent": "Open a recent project"
     },
     "recorder": {
@@ -1765,8 +1767,11 @@
       "copy": "Copy",
       "cut": "Cut",
       "edit": "Edit",
+      "file": "File",
       "hide": "Hide rBrowser",
       "minimize": "Minimize",
+      "new_project": "New Project…",
+      "open_project": "Open Project…",
       "paste": "Paste",
       "quit": "Quit rBrowser",
       "redo": "Redo",
@@ -2305,8 +2310,10 @@
     "error": {
       "missing": "That project has no .rbrowser/config.json any more; it was not opened.",
       "noRecent": "There is no other recent project to open.",
+      "notOpened": "That folder could not be opened as a project. See the log for details.",
       "notStarted": "rBrowser could not be started for that project. See the log for details."
     },
+    "open_title": "Open a project folder",
     "restore_last": {
       "none": "No pages of the last session are stored for this project yet."
     }

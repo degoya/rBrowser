@@ -8,6 +8,8 @@ use crate::{Binding, Chord, CommandDef, CommandId, Group, Key, McpCoverage};
 
 /// Why the trust commands have no MCP tool: a trust decision is a human's.
 pub const TRUST_OMITTED: &str = "protected: trust only via UI";
+/// `project.open` and `project.new` (RB-100-21): the folder is a person's choice.
+pub const PROJECT_FOLDER_OMITTED: &str = "ui-only: the person picks the folder in the native dialog; project_open opens a recent project";
 
 /// Why the external window commands have no MCP tool (RB-040-01).
 pub const EXTERNAL_WINDOWS_OMITTED: &str = "desktop window layout, no use to an agent";
@@ -114,6 +116,19 @@ const ROWS: &[Row] = &[
         Group::Settings,
         [',', 'P'],
         Ok("project_open"),
+    ),
+    // RB-100-21: a project folder from the app, without a terminal.
+    (
+        "project.open",
+        Group::Settings,
+        [',', 'F'],
+        Err(PROJECT_FOLDER_OMITTED),
+    ),
+    (
+        "project.new",
+        Group::Settings,
+        [',', 'B'],
+        Err(PROJECT_FOLDER_OMITTED),
     ),
     // RB-010-12: layout presets, focus mode, zoom and pan.
     (

@@ -11,7 +11,9 @@
 // RB-091-09: before the end the recommended step "Connect an AI agent" (`AgentStep`), skippable,
 // for the project set up in the project step, else the open one; `#/setup/agent` opens it.
 // RB-094-21: every text that names a settings path shows a link that opens Settings at its key.
-import { computed, onMounted, ref } from 'vue';
+// RB-100-21: `#/setup/project?folder=<path>` opens the project step with that folder chosen; a
+// folder the route names while the wizard is open goes there too.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -26,7 +28,18 @@ import AgentStep from './AgentStep.vue';
 import BasicsStep from './BasicsStep.vue';
 import PluginsStep from './PluginsStep.vue';
 import ProjectStep from './ProjectStep.vue';
-import { type NextAction, nextStep, previousStep, settingsHash, startStep, type StepControl, STEPS, type StepId } from './steps';
+import {
+  folderOfHash,
+  isProjectRoute,
+  type NextAction,
+  nextStep,
+  previousStep,
+  settingsHash,
+  startStep,
+  type StepControl,
+  STEPS,
+  type StepId,
+} from './steps';
 import { type AgentDone, type BasicsChoice, EMPTY_SUMMARY, SETTINGS_PLACES, type SetupSummary, summaryLines } from './summary';
 import type { Available, PluginsDone } from './plugins';
 
@@ -39,6 +52,8 @@ const step = ref<StepId>(startStep(props.routeKey ?? null));
 const enabled = ref<boolean | null>(null);
 const project = ref<SetupProject | undefined>(undefined);
 const summary = ref<SetupSummary>({ ...EMPTY_SUMMARY });
+/** The folder the route presets for the project step (RB-100-21). */
+const presetFolder = ref<string | null>(folderOfHash(window.location.hash));
 
 const STEP_ICONS: Record<StepId, string> = {
   welcome: SETTINGS_ICONS.welcome,
@@ -136,7 +151,16 @@ function agentDone(outcome: AgentDone): void {
   summary.value = { ...summary.value, agent: outcome };
 }
 
+/** The project step's route while the wizard is open: that step, with the folder it names chosen
+ * (`project.open`) or none (`project.new`). */
+function onHash(): void {
+  if (!isProjectRoute(window.location.hash)) return;
+  presetFolder.value = folderOfHash(window.location.hash);
+  go('project');
+}
+
 onMounted(async () => {
+  window.addEventListener('hashchange', onHash);
   try {
     const info = await api.info();
     enabled.value = info.enabled;
@@ -145,6 +169,8 @@ onMounted(async () => {
     enabled.value = true;
   }
 });
+
+onBeforeUnmount(() => window.removeEventListener('hashchange', onHash));
 </script>
 
 <template>
@@ -191,7 +217,15 @@ onMounted(async () => {
         @loaded="pluginsLoaded"
         @settings="openSettings"
       />
-      <ProjectStep v-else-if="step === 'project'" ref="current" :api="api" :project="project" @written="projectDone" @settings="openSettings" />
+      <ProjectStep
+        v-else-if="step === 'project'"
+        ref="current"
+        :api="api"
+        :project="project"
+        :folder="presetFolder ?? undefined"
+        @written="projectDone"
+        @settings="openSettings"
+      />
       <BasicsStep v-else-if="step === 'basics'" ref="current" :api="api" :target="basicsTarget" @applied="basicsDone" />
       <AgentStep
         v-else-if="step === 'agent'"

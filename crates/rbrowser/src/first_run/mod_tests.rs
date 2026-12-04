@@ -82,6 +82,40 @@ async fn the_command_opens_the_wizard_or_its_project_step() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_project_step_opens_with_a_preset_folder() {
+    let (core, ui) = window(None, None, UserSettings::default());
+    let dir = tempfile::tempdir().expect("temp dir");
+    let folder = dir.path().to_string_lossy().into_owned();
+    open(&core, &json!({ "step": "project", "folder": folder })).expect("opens");
+    assert_eq!(
+        settings_windows(&ui),
+        [crate::shell::page_url(&route(
+            Some(PROJECT_STEP),
+            Some(&folder)
+        ))]
+    );
+    assert!(settings_windows(&ui)[0].contains("#/setup/project?folder="));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bad_folder_opens_nothing() {
+    let (core, ui) = window(None, None, UserSettings::default());
+    for args in [
+        json!({ "step": "project", "folder": "relative/shop" }),
+        json!({ "step": "project", "folder": 1 }),
+        json!({ "step": "project", "root": "/" }),
+        json!("project"),
+    ] {
+        let error = open(&core, &args).expect_err("refused");
+        assert!(
+            matches!(error, CommandError::InvalidArgs(_)),
+            "{args}: {error:?}"
+        );
+    }
+    assert!(settings_windows(&ui).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn switched_off_the_command_refuses() {
     let (core, ui) = window(None, None, off());
     let error = open(&core, &Value::Null).expect_err("refused");

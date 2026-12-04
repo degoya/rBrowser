@@ -190,6 +190,8 @@ describe('the setup wizard', () => {
     expect(wrapper.get('[data-testid="setup-scroll"]').classes()).toEqual(expect.arrayContaining(['h-screen', 'overflow-y-auto']));
     await wrapper.get('[data-testid="setup-start"]').trigger('click');
     expect(wrapper.get('footer').classes()).toContain('sticky');
+    // Unmounted, so its route listener no longer answers the later tests' hashes.
+    wrapper.unmount();
   });
 
   it('offers "Skip setup" on every page', async () => {
@@ -213,6 +215,34 @@ describe('the setup wizard', () => {
     await wrapper.get('[data-testid="setup-skip"]').trigger('click');
     await settle();
     expect(pluginOps(fake.sent)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  // RB-100-21: `project.open` on a folder without a project.
+  it('opens at the project step with the folder the route presets, over the open project', async () => {
+    window.location.hash = '#/setup/project?folder=%2Fhome%2Fme%2Fnew%20shop';
+    const wrapper = await mountWizard(core(true, false, '/home/me/open'), 'project');
+    expect(wrapper.get('[data-testid="project-root"]').text()).toBe('/home/me/new shop');
+    wrapper.unmount();
+  });
+
+  it('goes to the project step with a folder the route names while it is open', async () => {
+    const wrapper = await mountWizard();
+    expect(wrapper.find('[data-testid="setup-welcome"]').exists()).toBe(true);
+    window.location.hash = '#/setup/project?folder=C%3A%5Cshop';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await settle();
+    expect(wrapper.get('[data-testid="project-root"]').text()).toBe('C:\\shop');
+    wrapper.unmount();
+  });
+
+  it('goes to the project step when the route names it without a folder (project.new)', async () => {
+    const wrapper = await mountWizard();
+    expect(wrapper.find('[data-testid="setup-welcome"]').exists()).toBe(true);
+    window.location.hash = '#/setup/project';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await settle();
+    expect(wrapper.find('[data-testid="project-root"]').exists()).toBe(true);
     wrapper.unmount();
   });
 

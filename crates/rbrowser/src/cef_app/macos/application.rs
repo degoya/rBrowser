@@ -8,7 +8,8 @@
 //! shutdown (`window.rs`, `on_window_destroyed`), never through `exit`.
 //!
 //! The menu bar has the standard items: the app menu (About, Settings, Hide, Quit; About and
-//! Settings run the app's commands `app.about` and `settings.open`) and Edit (undo, redo, cut,
+//! Settings run the app's commands `app.about` and `settings.open`), File (New Project, Open
+//! Project: `project.new` and `project.open`, RB-100-21), Edit (undo, redo, cut,
 //! copy, paste, select all, sent down the responder chain to the focused page or field) and
 //! Window (Minimize, Close Window: the key window's own `performMiniaturize:` and
 //! `performClose:`). The titles come from the catalogue. Main thread only.
@@ -68,6 +69,16 @@ define_class!(
         fn open_settings(&self, _sender: Option<&AnyObject>) {
             run_command(crate::settings_window::OPEN_COMMAND);
         }
+
+        #[unsafe(method(rbNewProject:))]
+        fn new_project(&self, _sender: Option<&AnyObject>) {
+            run_command(crate::instance::open::NEW);
+        }
+
+        #[unsafe(method(rbOpenProject:))]
+        fn open_project(&self, _sender: Option<&AnyObject>) {
+            run_command(crate::instance::open::OPEN);
+        }
     }
 
     unsafe impl NSObjectProtocol for RbApplication {}
@@ -105,7 +116,7 @@ pub fn install(main_thread: MainThreadMarker) {
     app.setMainMenu(Some(&*bar));
 }
 
-/// The menu bar: the app menu, Edit, then Window.
+/// The menu bar: the app menu, File, Edit, then Window.
 fn menu_bar(main_thread: MainThreadMarker) -> Retained<NSMenu> {
     let bar = NSMenu::new(main_thread);
     let app_menu = submenu(
@@ -119,6 +130,16 @@ fn menu_bar(main_thread: MainThreadMarker) -> Retained<NSMenu> {
             Some((t("macos.menu.hide"), sel!(hide:), "h")),
             None,
             Some((t("macos.menu.quit"), sel!(terminate:), "q")),
+        ],
+    );
+    let file_menu = submenu(
+        main_thread,
+        &t("macos.menu.file"),
+        &[
+            // No key equivalent: Cmd+O is DevTools' Quick Open, and the commands' shortcuts are
+            // the registry's, editable (Leader , F and , B).
+            Some((t("macos.menu.new_project"), sel!(rbNewProject:), "")),
+            Some((t("macos.menu.open_project"), sel!(rbOpenProject:), "")),
         ],
     );
     let edit_menu = submenu(
@@ -145,7 +166,7 @@ fn menu_bar(main_thread: MainThreadMarker) -> Retained<NSMenu> {
             Some((t("macos.menu.close"), sel!(performClose:), "w")),
         ],
     );
-    for menu in [app_menu, edit_menu, window_menu] {
+    for menu in [app_menu, file_menu, edit_menu, window_menu] {
         let holder = item(main_thread, "", None, "");
         holder.setSubmenu(Some(&*menu));
         bar.addItem(&holder);
@@ -179,7 +200,7 @@ fn item(
     key: &str,
 ) -> Retained<NSMenuItem> {
     // SAFETY: each action is a selector that NSApplication, RbApplication or the responder
-    // chain answers (`terminate:`, `hide:`, `rbAbout:`, `undo:`, `copy:`, NSWindow's
+    // chain answers (`terminate:`, `hide:`, `rbAbout:`, `rbOpenProject:`, `undo:`, `copy:`, NSWindow's
     // `performClose:` and `performMiniaturize:` and the like).
     unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(

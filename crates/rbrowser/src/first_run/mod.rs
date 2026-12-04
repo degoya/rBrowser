@@ -7,7 +7,9 @@
 //!   user settings); a project without config says "Set up project" once in the status bar,
 //!   whose button opens the project step. Never a reminder, never a badge.
 //! - `app.setup_wizard` (`Leader , W`, the palette, Settings > General > Start) opens it again;
-//!   with `ui.firstRunWizard` off nothing opens it - neither the start nor the command.
+//!   with `ui.firstRunWizard` off nothing opens it - neither the start nor the command. With
+//!   `{ "step": "project", "folder": <absolute path> }` it opens the project step with that folder
+//!   chosen, only preselected (RB-100-21, [`open_args`]).
 //! - `preview`, `write` and `basics` run on the runtime's blocking pool one after the other
 //!   ([`lane`]) and answer with the request's number, which the page matches.
 //! - MCP can neither open nor answer it: the command is refused to MCP ([`refuse_mcp`]) and the
@@ -19,8 +21,11 @@
 
 pub mod basics;
 mod lane;
+pub mod open_args;
 pub mod project;
 pub mod state;
+
+pub use open_args::route;
 
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -113,29 +118,23 @@ fn handler(core: Weak<Core>) -> Handler {
     })
 }
 
-/// Opens the wizard, at the project step with `{ "step": "project" }`; refused while
+/// Opens the wizard, at the project step with `{ "step": "project" }`, with a folder chosen there
+/// with `"folder": "<absolute path>"` too (RB-100-21, [`open_args`]); refused while
 /// `ui.firstRunWizard` is off.
 ///
 /// # Errors
 ///
-/// [`OFF_KEY`] while the setting is off.
+/// [`CommandError::InvalidArgs`] for arguments [`open_args::parse`] refuses; [`OFF_KEY`] while the
+/// setting is off.
 pub fn open(core: &Core, args: &Value) -> Result<Value, CommandError> {
+    let args = open_args::parse(args)?;
     if !core.user_settings().ui.first_run_wizard {
         return Err(CommandError::Failed(OFF_KEY.to_owned()));
     }
-    let step = args.get("step").and_then(Value::as_str);
+    let target = route(args.step.as_deref(), args.folder.as_deref());
     core.ui()
-        .open_settings_window(crate::shell::page_url(&route(step)));
+        .open_settings_window(crate::shell::page_url(&target));
     Ok(Value::Null)
-}
-
-/// The route of `step`: the project step's key, else the wizard's start.
-#[must_use]
-pub fn route(step: Option<&str>) -> String {
-    match step {
-        Some(PROJECT_STEP) => format!("{ROUTE}/{PROJECT_STEP}"),
-        _ => ROUTE.to_owned(),
-    }
 }
 
 /// Refuses the command to an MCP client: the wizard is a person's.

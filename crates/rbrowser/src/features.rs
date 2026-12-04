@@ -10,7 +10,7 @@
 //! | [`crate::devtools`] | RB-010-06 | `devtools.*` | - |
 //! | [`crate::settings_window`] | RB-010-08 | `settings.open` | `openSettings`, `getSettings`, `setSetting`, `pickPath` |
 //! | [`crate::trust`] | RB-010-09 | `trust.*` | `trustDecision`, `getTrust`, `revokeTrust` |
-//! | [`crate::instance`] | RB-010-11 | `project.open_recent` | - |
+//! | [`crate::instance`] | RB-010-11, RB-100-21 | `project.open_recent`, `project.open`, `project.new` | - |
 //! | [`crate::presets`] | RB-010-12 | `layout.*`, `environments.*` | `selectLayoutPreset`, `selectEnvironment`, `getDevices` |
 //! | [`crate::analyzer`] | RB-010-13 | `breakpoints.analyze`, `breakpoints.append_detected` | `analyzeBreakpoints`, `applyBreakpoints` |
 //! | [`crate::breakpoint_keys`] | RB-010-16 | registered by the module itself | `setBreakpoint`, `listProjectShortcuts` |

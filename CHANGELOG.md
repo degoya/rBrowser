@@ -7,6 +7,16 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.14] - 2026-12-04
+
+### Added
+
+- **Open a project folder** and **Set up a new project in a folder**: rBrowser started from the
+  Finder, the Dock or the Start menu opens or creates a project without a terminal - in `≡` › App,
+  the command palette (`Ctrl+Shift+Space , F` and `, B`) and on macOS in the menu bar's **File**
+  menu. A folder with `.rbrowser/config.json` opens; any other becomes a new project in the setup
+  wizard, with that folder chosen (RB-100-21).
+
 ## [0.9.13] - 2026-12-03
 
 ### Fixed

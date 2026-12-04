@@ -97,14 +97,25 @@ pub fn open_recent(core: &Core, args: &Value) -> Result<Value, CommandError> {
     if !config.is_file() {
         return Err(CommandError::Failed(MISSING_KEY.to_owned()));
     }
+    start(Path::new(&target))?;
+    Ok(serde_json::json!({ "path": target }))
+}
+
+/// Starts rBrowser on the project at `root` (one project per instance: a new process, which
+/// hands over to the project's own instance when that runs already).
+///
+/// # Errors
+///
+/// [`NOT_STARTED_KEY`] when the process could not be started.
+pub fn start(root: &Path) -> Result<(), CommandError> {
     let not_started = |error: std::io::Error| {
-        tracing::warn!(%error, "rBrowser could not be started for a recent project");
+        tracing::warn!(%error, "rBrowser could not be started for a project");
         CommandError::Failed(NOT_STARTED_KEY.to_owned())
     };
     let exe = rb_util::program::executable().map_err(not_started)?;
     let mut child = std::process::Command::new(exe)
         .arg("--project")
-        .arg(&target)
+        .arg(root)
         // A new start decides afresh: the own CEF runtime's relaunch mark stays behind (RB-100-11).
         .env_remove(crate::cef_runtime::start::MARK_ENV)
         .no_console_window()
@@ -114,7 +125,7 @@ pub fn open_recent(core: &Core, args: &Value) -> Result<Value, CommandError> {
     std::thread::spawn(move || {
         let _ = child.wait();
     });
-    Ok(serde_json::json!({ "path": target }))
+    Ok(())
 }
 
 /// Moves the project at `root` to the front of `recentProjects` and writes the list back -

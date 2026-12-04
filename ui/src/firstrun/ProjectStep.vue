@@ -11,7 +11,10 @@
 // breakpoints from M stylesheets" - or names why it had none (`firstrun.project.reason.<code>`),
 // with "Try again" and "Use mobile + desktop"; a failed analysis is never written unasked.
 // Without the analyser plugin the reason links to the plugin catalog (RB-094-21).
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+// RB-100-21: a `folder` the route presets (`project.open` on a folder without a project) is taken
+// as if picked in the folder dialog - over the open project - and only preselected: the config is
+// written by the person's click alone, and a folder with a config refuses as a picked one does.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -31,7 +34,7 @@ import type { NextAction } from './steps';
 type Proposal = Extract<SetupAnswer, { op: 'proposal' }>;
 type Written = Extract<SetupAnswer, { op: 'written' }>;
 
-const props = defineProps<{ api: SetupApi; project?: SetupProject; debounceMs?: number }>();
+const props = defineProps<{ api: SetupApi; project?: SetupProject; folder?: string; debounceMs?: number }>();
 const emit = defineEmits<{
   written: [answer: Written];
   /** A settings link was clicked (RB-094-21): the wizard opens Settings there. */
@@ -39,7 +42,13 @@ const emit = defineEmits<{
 }>();
 const { t, te } = useI18n();
 
-const root = ref(props.project !== undefined && !props.project.hasConfig ? props.project.root : '');
+/** The folder chosen at the start: the route's preset, else the open project without a config. */
+function initialRoot(): string {
+  if (props.folder !== undefined && props.folder !== '') return props.folder;
+  return props.project !== undefined && !props.project.hasConfig ? props.project.root : '';
+}
+
+const root = ref(initialRoot());
 const url = ref('');
 const template = ref<SetupTemplate>('default');
 /** The person picked a template: an address no longer preselects the analyser. */
@@ -137,13 +146,26 @@ function chooseTemplate(value: SetupTemplate): void {
   changed();
 }
 
+/** A folder chosen: from the folder dialog, or preset by the route. */
+function choose(folder: string): void {
+  root.value = folder;
+  changed();
+}
+
 async function pick(): Promise<void> {
   const folder = await props.api.pickFolder();
-  if (folder !== null) {
-    root.value = folder;
-    changed();
-  }
+  if (folder !== null) choose(folder);
 }
+
+// A folder the route names later is a new pick; after a config was written, a new project.
+watch(
+  () => props.folder,
+  (folder) => {
+    if (folder === undefined || folder === '' || folder === root.value) return;
+    written.value = null;
+    choose(folder);
+  },
+);
 
 function toggleDevice(id: string, on: boolean | 'indeterminate'): void {
   chosenDevices.value = on === true ? [...chosenDevices.value, id] : chosenDevices.value.filter((entry) => entry !== id);

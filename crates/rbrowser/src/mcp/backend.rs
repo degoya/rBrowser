@@ -142,6 +142,8 @@ impl Backend for CoreBackend {
         crate::updates::refuse_mcp(id)?;
         // The setup wizard is a person's dialog (RB-091-05).
         crate::first_run::refuse_mcp(id)?;
+        // A project folder is a person's choice in the native dialog (RB-100-21).
+        crate::instance::open::refuse_mcp(id)?;
         // A restart ends every MCP session (RB-094-23).
         crate::restart::refuse_mcp(id)?;
         // Basic auth credentials and login state are a person's (RB-094-08).

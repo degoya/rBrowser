@@ -2848,6 +2848,28 @@
       }
     },
     {
+      "id": "project.new",
+      "titleKey": "commands.project.new",
+      "group": "settings",
+      "defaultBindings": [
+        "Ctrl+Shift+Space , B"
+      ],
+      "mcp": {
+        "omitted": "ui-only: the person picks the folder in the native dialog; project_open opens a recent project"
+      }
+    },
+    {
+      "id": "project.open",
+      "titleKey": "commands.project.open",
+      "group": "settings",
+      "defaultBindings": [
+        "Ctrl+Shift+Space , F"
+      ],
+      "mcp": {
+        "omitted": "ui-only: the person picks the folder in the native dialog; project_open opens a recent project"
+      }
+    },
+    {
       "id": "project.open_recent",
       "titleKey": "commands.project.open_recent",
       "group": "settings",
