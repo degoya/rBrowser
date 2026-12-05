@@ -3,6 +3,10 @@
 // table that scrolls sideways. Wheel input in the leader - over the page, the sidebar and the
 // table - must move the same thing in every other view: the page to the same section (the anchor
 // mode, not the same pixels), the sidebar and the table by their own scroll positions.
+// The anchor is the element at the top edge of the viewport, under the fixed bar
+// (agent/src/scroll/anchor.ts), carried as the share of it above that edge: the leader stops
+// with the section across its top edge, and every view must show that section there. A check
+// against the bar's height would hold the anchor of the section above it to the wrong place.
 
 import { measure, outcome } from './lib/case.ts';
 import type { Case } from './lib/case.ts';
@@ -13,16 +17,32 @@ import { pause, waitFor } from './lib/measure.ts';
 import type { PageView } from './lib/views.ts';
 import { cdpViews } from './lib/views.ts';
 
-/** The section the leader scrolls to and where its top must be in every view: under the fixed bar. */
+/** The section the leader scrolls to: across the top edge of the viewport in every view. */
 const SECTION = '#s5';
-const TOP_BAR = 56;
-const TOLERANCE = 48;
+/** How far past the edge the leader aims, so the hit test 1 px below it lands in the section. */
+const PAST_EDGE = 24;
+const RECT = `document.querySelector('${SECTION}').getBoundingClientRect()`;
+const AT_EDGE = `(() => { const r = ${RECT}; return r.top <= 1 && r.bottom > 1; })()`;
 
 async function wheel(cdp: Cdp, leader: PageView, x: number, y: number, deltaX: number, deltaY: number, times: number) {
   for (let i = 0; i < times; i += 1) {
     await cdp.call('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX, deltaY }, leader.session);
     await pause(50);
   }
+}
+
+/** Waits until the leader's page stops moving (two equal reads 100 ms apart). */
+async function settled(cdp: Cdp, leader: PageView): Promise<void> {
+  let last = Number.NaN;
+  await waitFor(
+    async () => {
+      const y = await evaluateIn<number>(cdp, leader.session, 'scrollY');
+      const still = y === last;
+      last = y;
+      return still ? true : undefined;
+    },
+    { timeoutMs: 3_000, stepMs: 100, what: 'the leader at rest' },
+  ).catch(() => undefined);
 }
 
 /** Whether every other view satisfies `expression` within the deadline. */
@@ -49,21 +69,24 @@ export const syncScroll: Case = {
     const views = await cdpViews(session);
     try {
       const { cdp, leader, others } = views;
-      // The page: wheel down until the section's top sits under the bar in the leader.
+      // The page: wheel down until the section lies across the leader's top edge; each step
+      // waits for the wheel's scroll to come to rest, so the next one does not overshoot.
       await waitFor(
         async () => {
-          const top = await evaluateIn<number>(cdp, leader.session, `document.querySelector('${SECTION}').getBoundingClientRect().top`);
-          if (top <= TOP_BAR + TOLERANCE) return true;
-          await wheel(cdp, leader, 400, 400, 0, Math.min(240, top - TOP_BAR), 1);
+          const top = await evaluateIn<number>(cdp, leader.session, `${RECT}.top`);
+          if (top <= 0) return true;
+          await wheel(cdp, leader, 400, 400, 0, Math.min(240, top + PAST_EDGE), 1);
+          await settled(cdp, leader);
           return undefined;
         },
-        { timeoutMs: 20_000, stepMs: 50, what: `${SECTION} at the top of the leader` },
+        { timeoutMs: 20_000, stepMs: 50, what: `${SECTION} at the top edge of the leader` },
       );
-      const page = await followed(
-        cdp,
-        others,
-        `Math.abs(document.querySelector('${SECTION}').getBoundingClientRect().top - ${TOP_BAR}) <= ${TOLERANCE}`,
-      );
+      const leaderAtEdge = await evaluateIn<boolean>(cdp, leader.session, AT_EDGE);
+      const page = leaderAtEdge && (await followed(cdp, others, AT_EDGE));
+      for (const view of [leader, ...others]) {
+        const rect = await evaluateIn<{ top: number; bottom: number }>(cdp, view.session, `(() => { const r = ${RECT}; return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; })()`);
+        ctx.log(`${SECTION} in the view of width ${view.width}: top ${rect.top}, bottom ${rect.bottom}${view === leader ? ' (leader)' : ''}`);
+      }
       // The sidebar: scrolls on its own.
       await evaluateIn(cdp, leader.session, 'window.scrollTo(0, 0)');
       const sidebar = await centreOf(cdp, leader.session, '#sidebar');

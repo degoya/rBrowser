@@ -50,10 +50,6 @@ async fn sync_toggle_view_takes_the_active_view_out_and_back() {
     let setup = setup();
     on_start(&setup.core);
     let core = &setup.core;
-    assert!(matches!(
-        core.run_command(TOGGLE_VIEW, Value::Null),
-        Err(CommandError::Failed(_))
-    ));
     core.host().set_active_view(ViewId(2)).expect("a view");
     assert_eq!(
         core.run_command(TOGGLE_VIEW, Value::Null),

@@ -7,6 +7,36 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.16] - 2026-12-05
+
+### Security
+
+- wasmtime 51.0.1 (and Cranelift 0.138.1), the plugin and MCP code mode runtime: fixes for
+  guests that could stall, crash or corrupt the host - among them zero-sized lists that consumed
+  no fuel, stale stack and frame pointers, a null table entry and missing Spectre guards in bulk
+  memory operations (RUSTSEC-2026-0543, RUSTSEC-2026-0633 to RUSTSEC-2026-0648).
+
+### Changed
+
+- MCP: `environment_set` describes what a switch does (each view keeps its path, the frame color,
+  the choice that holds, an unknown id refused); `network_breakpoints.regex` and the canvas `y`
+  of `view_add` and `view_add_size` carry a description.
+
+### Fixed
+
+- Sync works from the start: until a view is chosen as the leader, the first view of the grid
+  leads. Before, nothing synced until a view's label was clicked - an app started by an agent or
+  from a terminal, or one whose window never had the focus, synced no click, scroll or submit
+  (RB-100-23).
+- `scripts/perf.sh` no longer reports K1 as met for a click run without a single measured pair
+  or with missed clicks (RB-100-25).
+- The end-to-end run trusts its e2e project as a person would, so K8's SEO check can fetch the
+  fixture server's pages; it waits for an app's processes to end before the next starts (K3),
+  reads the screenshot answer as the app gives it (M9), logs each view's state when a case
+  fails and keeps the app's own logs; the scroll sync case holds the page to the anchor rule
+  (the section across the top edge in every view), and `--install-webkit` installs WebKit with
+  the package's sidecar on a runner without it (K11) (RB-100-23, RB-100-24, RB-100-25).
+
 ## [0.9.15] - 2026-12-04
 
 ### Security

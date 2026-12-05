@@ -133,6 +133,28 @@ export async function connect(url, headers) {
   return { call, close: () => socket.close() };
 }
 
+/** A view's place in the grid, from the page API (`window.__rbrowser.index`); null without it. */
+export const GRID_INDEX = `(window.__rbrowser && typeof window.__rbrowser.index === 'number') ? window.__rbrowser.index : null`;
+
+/**
+ * Where the grid's view `view` is among the attached targets, given each target's grid index
+ * (`GRID_INDEX`, null without the page API): the proxy lists the views in the browser's order,
+ * not the grid's, and K1 must click and K3 scroll the grid's first view - the leader (RB-100-25).
+ * Only when no target has an index (the page API off) the target order stands; a grid view
+ * missing among indexed ones (a Firefox or WebKit view, no CDP target) is an error.
+ */
+export function viewPosition(indexes, view) {
+  const at = indexes.indexOf(view);
+  if (at >= 0) return at;
+  if (indexes.every((index) => index === null)) return view;
+  throw new Error(`--view ${view}: the grid's view ${view} is no Chromium view of the proxy`);
+}
+
+/** The grid indexes of the attached `sessions`, in their order. */
+export function gridIndexes(cdp, sessions) {
+  return Promise.all(sessions.map((session) => evaluate(cdp, session, GRID_INDEX).catch(() => null)));
+}
+
 export async function evaluate(cdp, session, expression) {
   const answer = await cdp.call(
     'Runtime.evaluate',
@@ -186,7 +208,8 @@ async function measure(options) {
       const facts = (await evaluate(cdp, sessionId, VIEW_FACTS)) ?? {};
       views.push({ targetId: page.targetId, session: sessionId, ...facts });
     }
-    const measured = views[options.view];
+    const position = viewPosition(await gridIndexes(cdp, views.map((view) => view.session)), options.view);
+    const measured = views[position];
     await evaluate(cdp, measured.session, 'window.scrollTo(0, 0)');
     const before = await Promise.all(views.map((view) => taskSeconds(cdp, view.session)));
     await evaluate(cdp, measured.session, START_FRAMES);

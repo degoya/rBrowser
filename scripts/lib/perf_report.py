@@ -88,7 +88,12 @@ def latency(k1, counters):
             **{key: overall.get(key, 0) for key in ("pairs", "missed", "p50Ms", "p95Ms", "maxMs")},
             "views": k1.get("views", []),
         }
-        checks["k1"] = overall["p95Ms"] <= BUDGET_K1_MS
+        # A run without a measured pair, or with a missed click, is no K1 met (RB-100-25).
+        checks["k1"] = (
+            overall.get("pairs", 0) > 0
+            and overall.get("missed", 0) == 0
+            and overall["p95Ms"] <= BUDGET_K1_MS
+        )
     if counters is not None:
         hub = p95_of(counters, "sync.replay.chromium")
         if hub is not None:
@@ -198,7 +203,12 @@ def latency_summary(report):
             f"click latency (K1): p50 {number(k1['p50Ms'])} ms, p95 {number(k1['p95Ms'])} ms over "
             f"{k1['pairs']} view click(s), {k1['missed']} missed (budget p95 <= {BUDGET_K1_MS:g} ms)"
         )
-        lines.append("K1 met" if checks["k1"] else f"K1 missed: p95 {number(k1['p95Ms'])} ms")
+        if checks["k1"]:
+            lines.append("K1 met")
+        elif k1["pairs"] == 0 or k1["missed"] > 0:
+            lines.append(f"K1 missed: {k1['pairs']} view click(s), {k1['missed']} missed")
+        else:
+            lines.append(f"K1 missed: p95 {number(k1['p95Ms'])} ms")
     if "hubP95Ms" in k1:
         lines.append(f"sync hub to Chromium replay: p95 {number(k1['hubP95Ms'])} ms")
     k11 = report.get("k11")

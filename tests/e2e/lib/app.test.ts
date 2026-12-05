@@ -4,7 +4,16 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { SEED_SETTINGS, STAGE_MARKER, installOf, prepareData, taskCount } from './app.ts';
+import {
+  SEED_SETTINGS,
+  STAGE_MARKER,
+  copyAppLogs,
+  installOf,
+  prepareData,
+  settleProcesses,
+  taskCount,
+  trustProject,
+} from './app.ts';
 
 function staged(): string {
   const dir = mkdtempSync(join(tmpdir(), 'rbrowser-e2e-'));
@@ -70,5 +79,76 @@ describe('taskCount', () => {
     const csv = '"rbrowser.exe","1204","Console","1","120,000 K"\r\n"rbrowser.exe","1300","Console","1","80,000 K"\r\n';
     expect(taskCount(csv)).toBe(2);
     expect(taskCount('INFO: No tasks are running which match the specified criteria.\r\n')).toBe(0);
+  });
+});
+
+describe('trustProject', () => {
+  it('records the decision a person makes in the dialog: the root, its origins, the empty hash', () => {
+    const dir = staged();
+    const install = installOf(dir, 'native');
+    prepareData(install);
+    trustProject(install, 'D:\\work\\e2e-project', ['http://127.0.0.1:18766'], new Date('2026-12-05T10:00:00Z'));
+    trustProject(install, 'D:\\work\\e2e-project', ['http://127.0.0.1:18766'], new Date('2026-12-05T11:00:00Z'));
+    const store = JSON.parse(readFileSync(join(dir, 'data', 'trust.json'), 'utf8'));
+    expect(store).toEqual({
+      version: 1,
+      records: [
+        {
+          root: 'D:\\work\\e2e-project',
+          hash: '',
+          decidedAt: '2026-12-05T11:00:00Z',
+          origins: ['http://127.0.0.1:18766'],
+          originsRecorded: true,
+        },
+      ],
+    });
+  });
+});
+
+describe('settleProcesses', () => {
+  it('waits until no more processes run than before the session', async () => {
+    const counts = [4, 2, 0];
+    await expect(settleProcesses(() => counts.shift() ?? 0, 0, { timeoutMs: 5_000, stepMs: 1 })).resolves.toBe(0);
+    expect(counts).toEqual([]);
+  });
+
+  it('names the processes left after its deadline', async () => {
+    await expect(settleProcesses(() => 3, 1, { timeoutMs: 20, stepMs: 5 })).rejects.toThrow(
+      /3 rbrowser.exe still run \(1 before the session\)/,
+    );
+  });
+});
+
+describe('copyAppLogs', () => {
+  it('copies the app log folder of the staged app, and nothing when there is none', () => {
+    const dir = staged();
+    const install = installOf(dir, 'native');
+    const out = mkdtempSync(join(tmpdir(), 'app-logs-'));
+    expect(copyAppLogs(install, join(out, 'none'))).toBe(0);
+    mkdirSync(join(dir, 'data', 'local', 'logs'), { recursive: true });
+    writeFileSync(join(dir, 'data', 'local', 'logs', 'rbrowser.log'), 'line\n');
+    expect(copyAppLogs(install, join(out, 'app'))).toBe(1);
+    expect(readFileSync(join(out, 'app', 'rbrowser.log'), 'utf8')).toBe('line\n');
+  });
+});
+
+describe('settleProcesses and copyAppLogs, their failures', () => {
+  it('keeps the cause of a count that failed', async () => {
+    const broken = () => {
+      throw new Error('tasklist.exe: not found');
+    };
+    await expect(settleProcesses(broken, 0, { timeoutMs: 20, stepMs: 5 })).rejects.toThrow('tasklist.exe: not found');
+  });
+
+  it('drops an earlier run log from the destination', () => {
+    const dir = staged();
+    const install = installOf(dir, 'native');
+    const out = join(mkdtempSync(join(tmpdir(), 'app-logs-')), 'app');
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, 'old.log'), 'old\n');
+    mkdirSync(join(dir, 'data', 'local', 'logs'), { recursive: true });
+    writeFileSync(join(dir, 'data', 'local', 'logs', 'rbrowser.log'), 'new\n');
+    expect(copyAppLogs(install, out)).toBe(1);
+    expect(existsSync(join(out, 'old.log'))).toBe(false);
   });
 });

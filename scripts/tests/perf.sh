@@ -177,6 +177,18 @@ expect_output "the summary names K1" "K1 missed: p95 170 ms"
 expect_output "the summary names K11" "K11 missed: p95 320 ms"
 expect_output "K3 still met on its own" "K3 met"
 
+# A click run that measured nothing, or missed clicks, is no K1 met (RB-100-25: 0 pairs,
+# 200 missed, p95 0 ms said "K1 met").
+printf '{"clicks": 100, "overall": {"pairs": 0, "p50Ms": 0, "p95Ms": 0, "maxMs": 0, "missed": 200}, "views": []}\n' > "$SCRATCH/k/k1.json"
+run_status "$ROOT/scripts/perf.sh" --fake "$SCRATCH/k" --runs 0 --out "$SCRATCH/out-knone"
+expect_status "a click run without a pair exits 1" 1
+expect_output "the summary names the missed clicks" "K1 missed: 0 view click(s), 200 missed"
+printf '{"clicks": 100, "overall": {"pairs": 690, "p50Ms": 30, "p95Ms": 60, "maxMs": 90, "missed": 10}, "views": []}\n' > "$SCRATCH/k/k1.json"
+run_status "$ROOT/scripts/perf.sh" --fake "$SCRATCH/k" --runs 0 --out "$SCRATCH/out-kmissed"
+expect_status "missed clicks within the p95 exit 1" 1
+expect_output "the summary names them" "K1 missed: 690 view click(s), 10 missed"
+k1_file "$SCRATCH/k/k1.json" 35 90
+
 echo "not json" > "$SCRATCH/counters-bad.json"
 run_status "$ROOT/scripts/perf.sh" --fake "$SCRATCH/k" --counters "$SCRATCH/counters-bad.json" --out "$SCRATCH/out-kbad"
 expect_status "an app_perf answer that does not read exits 2" 2
@@ -213,6 +225,14 @@ const views = [
 ];
 console.log(JSON.stringify(clickLatency(leader, views)));')"
     expect "the click latency per view and overall" '{"views":[{"pairs":3,"missed":0,"p50Ms":20,"p95Ms":30,"maxMs":30},{"pairs":1,"missed":2,"p50Ms":100,"p95Ms":100,"maxMs":100}],"overall":{"pairs":4,"missed":2,"p50Ms":20,"p95Ms":100,"maxMs":100}}' "$k1"
+    # The proxy lists the views in the browser's order, not the grid's: --view N is the grid's
+    # view N by the page API's index, the target order only without it (RB-100-25).
+    position="$(cd "$ROOT" && node --input-type=module -e '
+import { viewPosition } from "./scripts/lib/perf-measure.mjs";
+let missing = "";
+try { viewPosition([1, 2], 0); } catch (error) { missing = error.message; }
+console.log(viewPosition([2, 0, 1], 0), viewPosition([2, 0, 1], 2), viewPosition([null, null], 1), missing);')"
+    expect "the grid's view by its page API index" "1 0 1 --view 0: the grid's view 0 is no Chromium view of the proxy" "$position"
     # Run as a program, each script reaches its own code from any path: a Windows path
     # (C:\...) or one with a space never equals `file://<argv[1]>` - perf-k1.mjs and
     # perf-measure.mjs then exited 0 without measuring (RB-100-22, K1 on the GitHub runner).

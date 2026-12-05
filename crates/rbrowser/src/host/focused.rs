@@ -44,13 +44,37 @@ impl Host {
             self.ui.focus(view);
         }
         if changed {
-            // The leader's label strip in the accent colour (RB-080-04).
-            self.ui.mark_active(Some(view));
-            self.emit(ViewEvent::ActiveChanged(Some(view)));
-            // The CPU budget moves off the new leader (RB-020-09).
-            self.rethrottle();
+            self.announce_active(view);
         }
         Ok(())
+    }
+
+    /// The first view of the grid leads while no view does (RB-100-23), unfocused: checked and
+    /// set under one lock, so a person's choice made meanwhile stands.
+    pub(super) fn lead_if_none(&self) {
+        let lead = {
+            let mut state = self.state();
+            let first = state.order.first().copied();
+            match first {
+                Some(view) if state.active.is_none() && state.views.contains_key(&view) => {
+                    state.active = Some(view);
+                    Some(view)
+                }
+                _ => None,
+            }
+        };
+        if let Some(view) = lead {
+            self.announce_active(view);
+        }
+    }
+
+    /// A new active view: the window, the subscribers and the CPU budget follow.
+    fn announce_active(&self, view: ViewId) {
+        // The leader's label strip in the accent colour (RB-080-04).
+        self.ui.mark_active(Some(view));
+        self.emit(ViewEvent::ActiveChanged(Some(view)));
+        // The CPU budget moves off the new leader (RB-020-09).
+        self.rethrottle();
     }
 
     /// Makes `view` the active view when it is not already, without focusing it again; `true`

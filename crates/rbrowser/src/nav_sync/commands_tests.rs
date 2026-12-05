@@ -10,10 +10,6 @@ use crate::sync_hub::tests::{attach_all, setup};
 async fn toggle_view_navigation_decouples_the_active_view_and_back() {
     let setup = started(&[]);
     let core = &setup.core;
-    assert!(matches!(
-        run_command(core, TOGGLE_VIEW_NAVIGATION, &Value::Null),
-        Some(Err(CommandError::Failed(_)))
-    ));
     core.host().set_active_view(ViewId(2)).expect("a view");
     assert_eq!(
         run_command(core, TOGGLE_VIEW_NAVIGATION, &Value::Null),

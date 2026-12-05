@@ -4,6 +4,7 @@
 //   node tests/e2e/run.ts --list [--only K4,K10] [--native] [--allow-missing firefox]
 //   node tests/e2e/run.ts --app <staged app folder> [--native] [--only ...] [--report PATH]
 //                         [--work DIR] [--keep] [--allow-missing firefox,webkit]
+//                         [--dev-plugins] [--install-webkit]
 //
 // It serves the fixtures, copies the projects into the work folder, starts the staged app on
 // one project after the other (the portable mode with the seeded settings, lib/app.ts), runs
@@ -14,7 +15,15 @@
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import { installOf, prepareData, rbrowserProcesses, windowsPath } from './lib/app.ts';
+import {
+  copyAppLogs,
+  installOf,
+  prepareData,
+  rbrowserProcesses,
+  settleProcesses,
+  trustProject,
+  windowsPath,
+} from './lib/app.ts';
 import { parseArgs } from './lib/args.ts';
 import type { Options } from './lib/args.ts';
 import { failed } from './lib/case.ts';
@@ -27,8 +36,10 @@ import { CASES } from './lib/registry.ts';
 import { buildReport, exitCode, redact, renderMarkdown } from './lib/report.ts';
 import type { Entry } from './lib/report.ts';
 import { startFixtureServer } from './lib/server.ts';
+import { installWebkit } from './lib/webkit.ts';
 import type { FixtureServer } from './lib/server.ts';
 import { openSession } from './lib/session.ts';
+import type { Session } from './lib/session.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 /** 18766 the fixtures' own port (project-perf, the e2e project), 18765 the older projects'. */
@@ -63,6 +74,7 @@ async function runCase(entry: Case, ctx: Omit<Context, 'log'>, logs: string): Pr
     log(`error: ${message}`);
     outcome = failed(message);
   }
+  if (outcome.status === 'failed' && ctx.session !== null) await logViews(ctx.session, log);
   const durationMs = Date.now() - started;
   process.stdout.write(`    ${outcome.status}${outcome.error === undefined ? '' : `: ${outcome.error}`}\n`);
   return {
@@ -75,6 +87,24 @@ async function runCase(entry: Case, ctx: Omit<Context, 'log'>, logs: string): Pr
   };
 }
 
+/** What the views were when a case failed: evidence for the next look (RB-100-23). */
+async function logViews(session: Session, log: (line: string) => void): Promise<void> {
+  try {
+    const states = await session.evaluateAll<string>(
+      "`${document.visibilityState}, focus ${document.hasFocus()}, ${innerWidth}x${innerHeight}, ${location.pathname}`",
+    );
+    for (const state of states) log(`view ${String(state.view)}: ${String(state.value)}`);
+  } catch (error) {
+    log(`the views' state could not be read: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** The e2e project's own origins - its startUrl's - for its trust record (K8). */
+function ownOrigins(project: string): string[] {
+  const config = JSON.parse(readFileSync(join(project, '.rbrowser', 'config.json'), 'utf8')) as { startUrl?: string };
+  return config.startUrl === undefined ? [] : [new URL(config.startUrl).origin];
+}
+
 async function run(options: Options): Promise<number> {
   const groups = grouped(select(CASES, options.only));
   if (options.app === null) {
@@ -83,6 +113,15 @@ async function run(options: Options): Promise<number> {
   }
   const install = installOf(resolve(options.app), options.mode);
   prepareData(install, { devPlugins: options.devPlugins });
+  if (options.installWebkit) {
+    // A failed download fails K11 with its own log, not the whole run.
+    try {
+      const already = await installWebkit(install);
+      process.stdout.write(`run.ts: WebKit ${already ? 'was installed already' : 'installed'}\n`);
+    } catch (error) {
+      process.stderr.write(`run.ts: WebKit not installed: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
   const reportFile = resolve(ROOT, options.report);
   const logs = join(dirname(reportFile), 'logs');
   const screenshots = join(dirname(reportFile), 'screenshots');
@@ -121,6 +160,8 @@ async function run(options: Options): Promise<number> {
       const startLog = join(logs, `start-${group.project}.log`);
       let session;
       try {
+        // As a person trusts it in the dialog: K8's SEO check fetches the fixture server's pages.
+        if (group.project === 'e2e') trustProject(install, windowsPath(project, options.mode), ownOrigins(project));
         session = await openSession(install, project, (line) => appendFileSync(startLog, `${redact(line)}\n`));
       } catch (error) {
         const message = `the app did not start on ${PROJECT_SOURCE[group.project]}: ${error instanceof Error ? error.message : String(error)}`;
@@ -132,11 +173,23 @@ async function run(options: Options): Promise<number> {
       try {
         for (const entry of group.cases) entries.push(await runCase(entry, { ...base, session, processesBefore }, logs));
       } finally {
-        session.close(options.keep && index === groups.length - 1);
+        const keep = options.keep && index === groups.length - 1;
+        session.close(keep);
+        // The next app starts after this one's processes are gone (K3 sums every rbrowser.exe).
+        if (!keep) {
+          await settleProcesses(rbrowserProcesses, processesBefore).catch((error: unknown) => {
+            appendFileSync(startLog, `${error instanceof Error ? error.message : String(error)}\n`);
+          });
+        }
       }
     }
   } finally {
     await server.close();
+    try {
+      copyAppLogs(install, join(dirname(reportFile), 'app-logs'));
+    } catch (error) {
+      process.stderr.write(`the app's logs were not copied: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
   }
   const report = buildReport(entries, {
     mode: options.mode,

@@ -13,6 +13,17 @@ fn started() -> (Setup, Arc<HostSync>) {
     (setup, sync)
 }
 
+/// Waits until the hub has taken the committed navigation of each of `views`: the first view
+/// leads from the start (RB-100-23), so waiting for the active view no longer orders the
+/// address changes before the next event.
+async fn navigated(sync: &HostSync, views: &[u32]) {
+    until(|| {
+        sync.hub()
+            .with(|hub| views.iter().all(|id| hub.epoch(ViewId(*id)) > 0))
+    })
+    .await;
+}
+
 /// The `configure` commands sent to session `S<id>`, in order.
 fn configures(setup: &Setup, id: u32) -> Vec<String> {
     setup
@@ -172,6 +183,7 @@ async fn resync_loads_the_leader_s_url_and_clears_the_badge() {
     host.set_active_view(ViewId(1)).expect("a view");
     host.on_address_change(ViewId(1), "http://localhost/products");
     until(|| sync.hub().with(|hub| hub.active()) == Some(ViewId(1))).await;
+    navigated(&sync, &[1]).await;
     emit_from(&setup, 1, &click("button.menu"));
     until(|| !desynced(&setup).is_empty()).await;
     sync.resync(ViewId(3)).expect("known");
@@ -218,6 +230,7 @@ async fn a_resync_to_the_url_the_view_shows_takes_events_after_its_load() {
         host.on_address_change(ViewId(id), "http://localhost/products");
     }
     until(|| sync.hub().with(|hub| hub.active()) == Some(ViewId(1))).await;
+    navigated(&sync, &[1, 2, 3]).await;
     emit_from(&setup, 1, &click("button.menu"));
     until(|| !desynced(&setup).is_empty()).await;
     sync.resync(ViewId(3)).expect("known");
@@ -269,6 +282,7 @@ async fn the_followers_load_the_leader_s_url_after_a_submit_to_the_same_page() {
     host.set_active_view(ViewId(1)).expect("a view");
     host.on_address_change(ViewId(1), "http://localhost/form");
     until(|| sync.hub().with(|hub| hub.active()) == Some(ViewId(1))).await;
+    navigated(&sync, &[1]).await;
     emit_from(&setup, 1, &submit());
     until(|| {
         sync.hub()
@@ -302,6 +316,7 @@ async fn settled_waits_for_the_configuration_and_the_loads() {
     host.set_active_view(ViewId(1)).expect("a view");
     host.on_address_change(ViewId(1), "http://localhost/products");
     until(|| sync.hub().with(|hub| hub.active()) == Some(ViewId(1))).await;
+    navigated(&sync, &[1]).await;
     sync.set_kind(rb_sync::SyncKind::Hover, false);
     sync.configured().await;
     for id in 1..=3 {

@@ -54,6 +54,7 @@ pub struct BreakpointsParams {
     /// The URL glob (`*` any characters, `?` one), or a regular expression with `regex`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url_pattern: Option<String>,
+    /// `urlPattern` is a regular expression instead of a glob; a glob when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regex: Option<bool>,
     /// `GET`, `POST`, ...; any when absent.

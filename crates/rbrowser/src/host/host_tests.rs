@@ -326,7 +326,8 @@ async fn a_key_sent_into_a_view_is_in_flight_until_answered() {
 async fn zoom_and_focus_commands_act_on_the_active_view() {
     let setup = setup(fixture());
     attach_first(&setup, 480).await;
-    assert_eq!(setup.host.focus_step(true).expect("focus"), ViewId(1));
+    // The first view leads from the start (RB-100-23): the step goes on from it.
+    assert_eq!(setup.host.active_view(), Some(ViewId(1)));
     assert_eq!(setup.host.focus_step(false).expect("focus"), ViewId(6));
     assert_eq!(setup.host.focus_step(true).expect("focus"), ViewId(1));
     assert!(setup.ui.calls().contains(&UiCall::Focus(ViewId(6))));

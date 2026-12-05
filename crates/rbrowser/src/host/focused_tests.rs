@@ -66,6 +66,8 @@ async fn a_new_active_view_is_marked_in_the_window_once() {
     assert_eq!(
         marks,
         [
+            // The first view's lead from the start (RB-100-23).
+            UiCall::MarkActive(Some(ids[0])),
             UiCall::MarkActive(Some(ids[1])),
             UiCall::MarkActive(Some(ids[2]))
         ]
@@ -159,4 +161,21 @@ async fn with_config_reads_the_config_in_effect() {
         host.with_config(|config| config.breakpoints.clone()),
         host.config().breakpoints
     );
+}
+
+/// Before anyone chose a leader the first view of the grid leads - the view a tool without
+/// `target` acts on (`active_or_first`) - so sync works from the start, also when no label was
+/// clicked or the window never had the focus (RB-100-23). It is not focused for it.
+#[tokio::test]
+async fn the_first_view_leads_until_another_is_chosen() {
+    let setup = setup(config());
+    let host = setup.core.host();
+    let ids = view_ids(&setup);
+    assert_eq!(host.active_view(), Some(ids[0]));
+    assert!(
+        !setup.ui.calls().contains(&UiCall::Focus(ids[0])),
+        "the lead takes no focus"
+    );
+    host.set_active_view(ids[2]).expect("activates");
+    assert_eq!(host.active_view(), Some(ids[2]));
 }

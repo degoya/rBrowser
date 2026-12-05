@@ -16,7 +16,7 @@
 # Usage:
 #   scripts/e2e-windows.sh [--package <zip> | --app <dir>] [--native] [--only K4,K10]
 #                          [--report <path>] [--keep] [--allow-missing firefox[,webkit]]
-#                          [--dev-plugins]
+#                          [--dev-plugins] [--install-webkit]
 #   scripts/e2e-windows.sh --list [--only ...] [--native]   # the plan; nothing starts
 #
 #   --package <zip>   the package to test (default artifacts/windows/rbrowser-<version>-windows-x64.zip)
@@ -27,6 +27,9 @@
 #   --allow-missing   an engine that is not installed skips its criterion instead of failing it
 #   --dev-plugins     the package's plugins are unsigned (build-plugins.sh --unsigned, as e2e.yml
 #                     builds it): the run's settings switch plugins.developmentMode on
+#   --install-webkit  install WebKit (K11) with the package's sidecar into
+#                     %LOCALAPPDATA%\rBrowser\ms-playwright first, as Update engines does - the
+#                     person's own folder, so for a runner (e2e.yml); with --native only
 #
 # Builds nothing and takes no lock: scripts/package-windows.sh makes the package. Exit: 0 every
 # criterion passed, 1 one failed, 2 the run could not start.
@@ -71,6 +74,7 @@ while [[ $# -gt 0 ]]; do
         --list) list=1; shift ;;
         --keep) runner_args+=(--keep); shift ;;
         --dev-plugins) runner_args+=(--dev-plugins); shift ;;
+        --install-webkit) runner_args+=(--install-webkit); shift ;;
         --only|--allow-missing)
             needs_value "$1" "${2:-}"
             runner_args+=("$1" "$2"); shift 2 ;;

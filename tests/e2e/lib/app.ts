@@ -7,10 +7,12 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Mode } from './args.ts';
+import { waitFor } from './measure.ts';
+import type { WaitOptions } from './measure.ts';
 import { McpClient } from './mcp.ts';
 
 /** The file scripts/e2e-windows.sh writes into the folder it staged: only there is data wiped. */
@@ -20,7 +22,8 @@ export const STAGE_MARKER = '.rbrowser-e2e';
  * The user settings of a run (`data\settings.json`): MCP and the CDP proxy on (the run drives
  * the app as a client would; mcp.allowEvaluate is cdp_endpoint's condition), the timing counters
  * on (K11), and off whatever would reach out or wait for a person (updates, the first-run wizard).
- * Trust is never seeded: a project of the run is untrusted, as K9 needs.
+ * Trust is not in them: only the e2e project is trusted, by `trustProject` (K8 needs its local
+ * origin); the untrusted project (K9) never is.
  */
 export const SEED_SETTINGS = {
   version: 1,
@@ -163,4 +166,76 @@ export function rbrowserProcesses(): number {
     windowsHide: true,
   });
   return taskCount(csv);
+}
+
+/** `data\trust.json` as crates/rb-config/src/trust/mod.rs writes it. */
+interface TrustStore {
+  version: number;
+  records: { root: string; hash: string; decidedAt: string; origins: string[]; originsRecorded: boolean }[];
+}
+
+/**
+ * Trusts the project at `root` (as rbrowser.exe opens it) as a person does in the trust dialog:
+ * a record of `data\trust.json` with the project's own `origins` (`scheme://host:port`, RB-100-16)
+ * - which the plugins' `http` may then fetch on a local address (K8's SEO check on the fixture
+ * server). The hash is that of a project without a protected part (`.rbrowser/flows/` ...,
+ * request headers; crates/rb-config/src/trust/hash.rs): empty. A project with one stays untrusted,
+ * which the case that needs the trust checks (`project_info`).
+ */
+export function trustProject(install: AppInstall, root: string, origins: readonly string[], now = new Date()): void {
+  const file = join(install.data, 'trust.json');
+  const store: TrustStore = existsSync(file)
+    ? (JSON.parse(readFileSync(file, 'utf8')) as TrustStore)
+    : { version: 1, records: [] };
+  store.records = store.records.filter((record) => record.root !== root);
+  store.records.push({
+    root,
+    hash: '',
+    decidedAt: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    origins: [...new Set(origins)].sort(),
+    originsRecorded: true,
+  });
+  writeFileSync(file, `${JSON.stringify(store, null, 2)}\n`);
+}
+
+/**
+ * Waits until no more rbrowser.exe run than `atMost` (those before the session): `taskkill /T /F`
+ * returns before the app and its CEF processes are gone, and K3 sums the memory of every one
+ * (RB-100-25). Throws with the count left after the deadline.
+ */
+export async function settleProcesses(
+  count: () => number,
+  atMost: number,
+  options: Pick<WaitOptions, 'timeoutMs' | 'stepMs'> = { timeoutMs: 30_000, stepMs: 250 },
+): Promise<number> {
+  let left = 0;
+  let counted = false;
+  try {
+    return await waitFor(
+      async () => {
+        counted = false;
+        left = count();
+        counted = true;
+        return left <= atMost ? left : undefined;
+      },
+      { ...options, what: 'the session ending' },
+    );
+  } catch (error) {
+    // Only the deadline is reworded; a count that failed (tasklist) keeps its own cause.
+    if (!counted) throw error;
+    throw new Error(`${left} rbrowser.exe still run (${atMost} before the session) ${options.timeoutMs} ms after it ended`);
+  }
+}
+
+/**
+ * Copies the staged app's own log folder (`data\local\logs`) to `dest`, emptied first so no
+ * earlier run's log passes for this one's; answers the files copied.
+ */
+export function copyAppLogs(install: AppInstall, dest: string): number {
+  rmSync(dest, { recursive: true, force: true });
+  const logs = join(install.data, 'local', 'logs');
+  if (!existsSync(logs)) return 0;
+  mkdirSync(dest, { recursive: true });
+  cpSync(logs, dest, { recursive: true });
+  return readdirSync(logs, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length;
 }

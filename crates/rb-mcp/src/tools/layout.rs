@@ -413,7 +413,9 @@ impl RbMcpServer {
         respond(self.command("layout.save_preset", args).await)
     }
 
-    #[tool(description = "Switch to an environment of the config (its base URL in every view).")]
+    #[tool(
+        description = "Switch every view to an environment of the config (`environments` in .rbrowser/config.json): each view keeps its path and moves from the current environment's base URL to this one's, the window frame takes the environment's color, and the choice holds for the project until changed. An id the config does not list is refused. To see the views settle, read views_list."
+    )]
     pub(crate) async fn environment_set(
         &self,
         Parameters(params): Parameters<EnvironmentParams>,

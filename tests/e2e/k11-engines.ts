@@ -3,7 +3,10 @@
 // Firefox (the installed one, RB-040-02's own end-to-end case), the mobile view WebKit; the
 // desktop view leads over CDP (navigations, wheel scrolling, clicks). The replay times are the
 // app's own counters (MCP `app_perf`), held to the budget by scripts/perf.sh --counters as
-// docs/perf-budget.md does; the marks are each external view's `unsupported` in `views_list`.
+// docs/perf-budget.md does; the marks are each external view's `unsupported` in `views_list`,
+// held to the engines' table (crates/rb-engine/src/emulation_report.rs): Firefox has no touch
+// (the tablet's is marked), Playwright gives WebKit DPR 3, mobile and touch (the mobile view
+// carries no mark).
 
 import { join } from 'node:path';
 
@@ -74,17 +77,24 @@ export const k11: Case = {
         if (set.isError) return missingEngine(ctx, engine as 'firefox' | 'webkit', set.text.slice(0, 200));
         switched.push(breakpoint);
       }
-      await waitFor(
+      // Running, not only listed: a Firefox still starting misses the leader's first navigations
+      // and stays on the old page, where no click replays (run 47527285340).
+      const states = await waitFor(
         async () => {
           const now = await session.views();
-          return Object.entries(ENGINES).every(([engine, breakpoint]) =>
-            now.some((view) => view.breakpoint === breakpoint && view.engine === engine && view.loading !== true),
-          )
-            ? true
-            : undefined;
+          const found = Object.entries(ENGINES).map(([engine, breakpoint]) =>
+            now.find((view) => view.breakpoint === breakpoint && view.engine === engine),
+          );
+          if (found.some((view) => view?.status === 'failed' || view?.status === 'unavailable')) return found;
+          return found.every((view) => view?.status === 'running' && view.loading !== true) ? found : undefined;
         },
-        { timeoutMs: 60_000, stepMs: 500, what: 'the Firefox and WebKit views' },
+        { timeoutMs: 60_000, stepMs: 500, what: 'the Firefox and WebKit views running' },
       );
+      const down = states.filter((view) => view?.status !== 'running');
+      if (down.length > 0) {
+        const view = down[0];
+        return missingEngine(ctx, view?.engine as 'firefox' | 'webkit', `the ${view?.breakpoint} view is ${view?.status}`);
+      }
       await session.mcp.value('app_perf', { reset: true });
       await lead(session, site(ctx, '/scroll.html'), site(ctx, '/latency.html'));
       const counters = await waitFor(
@@ -93,18 +103,25 @@ export const k11: Case = {
           return countOf(answer, 'sync.replay.firefox') > 0 && countOf(answer, 'sync.replay.webkit') > 0 ? answer : undefined;
         },
         { timeoutMs: 30_000, stepMs: 500, what: 'replays into Firefox and WebKit counted' },
-      );
+      ).catch(async (error: unknown) => {
+        // Name the engine that never replayed (a view that did not start: WebKit not installed).
+        const answer = await session.mcp.value<Counters>('app_perf');
+        const counts = `firefox ${countOf(answer, 'sync.replay.firefox')}, webkit ${countOf(answer, 'sync.replay.webkit')}`;
+        throw new Error(`${error instanceof Error ? error.message : String(error)} (replays: ${counts}; app-logs name a view that did not start)`);
+      });
       const file = join(ctx.work, 'k11-app-perf.json');
       writePrivate(file, counters);
       const run = await runPerf(ctx, 'perf-k11', ['--runs', '0', '--clicks', '0', '--counters', file], await session.endpointAnswer());
       const k11 = (run.result?.k11 ?? {}) as { firefoxP95Ms?: number | null; webkitP95Ms?: number | null };
       const external = (await session.views()).filter((view) => view.engine === 'firefox' || view.engine === 'webkit');
+      const marks = (breakpoint: string) => external.find((view) => view.breakpoint === breakpoint)?.unsupported ?? [];
       const marked = external.filter((view) => (view.unsupported ?? []).length > 0).map((view) => view.breakpoint);
+      const asTable = marks('tablet').includes('touch') && marks('mobile').length === 0;
       const p95 = (value: number | null | undefined) => (typeof value === 'number' ? value : Number.NaN);
       return outcome([
         measure('Firefox replay p95', p95(k11.firefoxP95Ms), `<= ${BUDGET_MS} ms`, p95(k11.firefoxP95Ms) <= BUDGET_MS, 'ms'),
         measure('WebKit replay p95', p95(k11.webkitP95Ms), `<= ${BUDGET_MS} ms`, p95(k11.webkitP95Ms) <= BUDGET_MS, 'ms'),
-        measure('views with marks', marked.join(', ') || 'none', 'the mobile view (DPR 3, touch)', marked.includes('mobile')),
+        measure('views with marks', marked.join(', ') || 'none', 'tablet (touch in Firefox), not mobile (WebKit emulates it)', asTable),
       ]);
     } finally {
       for (const breakpoint of switched) {

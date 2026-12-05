@@ -14,6 +14,8 @@ export interface Options {
   keep: boolean;
   /** The package's plugins are unsigned (the CI build): the run's settings switch the development mode on. */
   devPlugins: boolean;
+  /** Install WebKit with the package's sidecar before the run (the CI runner; native only). */
+  installWebkit: boolean;
   /** The engines whose absence skips their criterion instead of failing it. */
   allowMissing: Set<Engine>;
   /** The staged app folder (rbrowser.exe, rbrowser.com, the `portable` marker). */
@@ -31,6 +33,7 @@ export function parseArgs(argv: readonly string[], known: readonly string[]): Op
     mode: 'wsl',
     keep: false,
     devPlugins: false,
+    installWebkit: false,
     allowMissing: new Set(),
     app: null,
     report: 'artifacts/e2e/report.json',
@@ -60,6 +63,9 @@ export function parseArgs(argv: readonly string[], known: readonly string[]): Op
         break;
       case '--dev-plugins':
         options.devPlugins = true;
+        break;
+      case '--install-webkit':
+        options.installWebkit = true;
         break;
       case '--allow-missing':
         for (const engine of value().split(',')) {

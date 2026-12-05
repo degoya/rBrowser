@@ -15,6 +15,7 @@ scripts/e2e-windows.sh --native                # Git Bash on Windows (the window
 scripts/e2e-windows.sh --allow-missing firefox # no Firefox: K11 skipped, not failed
 scripts/e2e-windows.sh --keep                  # the last app stays open for a look
 scripts/e2e-windows.sh --dev-plugins           # unsigned plugins (build-plugins.sh --unsigned): development mode on
+scripts/e2e-windows.sh --native --install-webkit # WebKit for K11 first, by the package's sidecar (e2e.yml's runner)
 ```
 
 Exit 0: every criterion passed (or was allowed to skip); 1: one failed; 2: the run could not
@@ -22,6 +23,8 @@ start. A missing prerequisite - Firefox not installed, WebKit not available - fa
 unless `--allow-missing` names it. The report is `artifacts/e2e/report.json` and `report.md`
 (`--report <path>`), each criterion's log `artifacts/e2e/logs/<id>.log`, the app start's
 `logs/start-<project>.log`; the work folder `artifacts/e2e/work/` holds the projects' copies.
+A failed case's log ends with each view's visibility, focus, size and page; the app's own logs
+are copied to `artifacts/e2e/app-logs/`.
 An app left open with `--keep` has MCP and the CDP proxy on (127.0.0.1, token-protected): close
 it before the next run, which unpacks over its folder.
 
@@ -32,12 +35,16 @@ it before the next run, which unpacks over its folder.
    and marks the folder (`.rbrowser-e2e`).
 2. `tests/e2e/run.ts` (the Node of `.nvmrc`, which runs TypeScript as it is) switches the staged
    app to the portable mode with known settings (`lib/app.ts`: MCP and the CDP proxy on, the
-   timing counters on, updates and the first-run wizard off, no trust), serves
+   timing counters on, updates and the first-run wizard off), serves
    `tests/fixtures/site` on 127.0.0.1:18766 and :18765 (`lib/server.ts`) and copies the projects
    into the work folder.
 3. Per project one app, in turn (`lib/plan.ts`): the cases without an app (K5, K12), the e2e
    project `tests/fixtures/e2e-project` (three Chromium views), the untrusted project (K9), the
-   perf project last and alone (K3: `scripts/perf.sh` sums every `rbrowser.exe`'s memory).
+   perf project last and alone (K3: `scripts/perf.sh` sums every `rbrowser.exe`'s memory, so
+   the run waits for an app's processes to end before the next starts). Only the e2e project
+   is trusted, as a person trusts it in the dialog (`trustProject`, its start URL's origin): the
+   plugins fetch a local address only for a trusted project's own origins (K8). Its first view,
+   the widest, leads: the app's leader until a view is chosen.
 4. A case drives the app as a client: MCP through `rbrowser.com mcp --project <dir>` (from WSL
    across the interop, which is K7), CDP through the token proxy (`cdp_endpoint`), and the
    fixture server's own counts and logs. No case reads a token into a log or the report

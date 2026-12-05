@@ -23,7 +23,11 @@ export const m09: Case = {
       { target: 'all', hideBanners: true, freezeAnimations: true, save: true },
       120_000,
     );
-    const shots = Array.isArray(shot.value) ? shot.value.length : (shot.value as { views?: unknown[] } | null)?.views?.length ?? 0;
+    // The answer is `{ shots: [{ view, path?, error? }], folder }` (crates/rbrowser/src/capture/tool.rs):
+    // a view's shot counts with its file written.
+    const answer = (shot.value ?? {}) as { shots?: { path?: string; error?: string }[] };
+    const shots = (answer.shots ?? []).filter((entry) => entry.path !== undefined && entry.error === undefined).length;
+    for (const entry of answer.shots ?? []) if (entry.error !== undefined) ctx.log(`shot error: ${entry.error}`);
     const list = await session.mcp.value<{ plugins?: { id?: string; state?: string }[] }>('plugins_list');
     const editor = list.plugins?.find((plugin) => plugin.id === 'screenshot-editor')?.state ?? 'not listed';
     const videos = await session.mcp.call('video_list');

@@ -408,6 +408,9 @@ impl Host {
         for id in opened {
             self.emit(ViewEvent::Opened(id));
         }
+        // Without a leader the first view leads, unfocused (RB-100-23): no capture and no sync
+        // ran until someone clicked a label.
+        self.lead_if_none();
         self.emit(ViewEvent::LayoutChanged);
         self.rethrottle();
         order

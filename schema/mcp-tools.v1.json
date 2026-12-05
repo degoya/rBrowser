@@ -1880,7 +1880,7 @@
     {
       "name": "environment_set",
       "area": "layout",
-      "description": "Switch to an environment of the config (its base URL in every view).",
+      "description": "Switch every view to an environment of the config (`environments` in .rbrowser/config.json): each view keeps its path and moves from the current environment's base URL to this one's, the window frame takes the environment's color, and the choice holds for the project until changed. An id the config does not list is refused. To see the views settle, read views_list.",
       "annotations": {
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2651,6 +2651,7 @@
             ]
           },
           "regex": {
+            "description": "`urlPattern` is a regular expression instead of a glob; a glob when absent.",
             "type": [
               "boolean",
               "null"
@@ -5558,6 +5559,7 @@
             "default": null
           },
           "y": {
+            "description": "Canvas: the vertical position that goes with `x`, in canvas DIP (both or neither).",
             "type": [
               "number",
               "null"
@@ -5662,6 +5664,7 @@
             "default": null
           },
           "y": {
+            "description": "Canvas: the vertical position that goes with `x`, in canvas DIP (both or neither).",
             "type": [
               "number",
               "null"

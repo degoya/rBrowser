@@ -22,6 +22,7 @@ pub struct AddParams {
     /// Canvas: where the view goes, in canvas DIP (both or neither); elsewhere ignored.
     #[serde(default)]
     pub x: Option<f64>,
+    /// Canvas: the vertical position that goes with `x`, in canvas DIP (both or neither).
     #[serde(default)]
     pub y: Option<f64>,
 }
@@ -59,6 +60,7 @@ pub struct AddSizeParams {
     /// Canvas: where the view goes, in canvas DIP (both or neither).
     #[serde(default)]
     pub x: Option<f64>,
+    /// Canvas: the vertical position that goes with `x`, in canvas DIP (both or neither).
     #[serde(default)]
     pub y: Option<f64>,
 }

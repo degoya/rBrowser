@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.15"
+version = "0.9.16"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -57,7 +57,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 # The plugin system (rb-plugin-host, RB-010-03; docs/plugins.md). The runtime: rCommander's
 # version and features, the newest release; `cache` keeps compiled plugins on disk between starts,
 # no WASI.
-wasmtime = { version = "51.0.0", default-features = false, features = ["anyhow", "async", "cache", "component-model", "component-model-async", "cranelift", "parallel-compilation", "runtime", "std"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["anyhow", "async", "cache", "component-model", "component-model-async", "cranelift", "parallel-compilation", "runtime", "std"] }
 # Package signatures (Ed25519 over the package digest) and the PKCS#8 PEM of a signing key.
 ed25519-dalek = { version = "3.0.0", features = ["pem", "pkcs8"] }
 base64 = "0.23.1"

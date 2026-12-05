@@ -26,6 +26,9 @@
 #   scripts/perf.sh [--views 8] [--dpr3 2] [--runs 3] [--seconds 10] [--view 0] [--start]
 #                   [--clicks 100] [--counters APP_PERF.json] [--out DIR]
 #   scripts/perf.sh --runs 0 --clicks 0 --counters APP_PERF.json   # K11 and start-up alone
+#
+# --view N is the grid's view N (from 0, by the page API's window.__rbrowser.index; the proxy's
+# target order only without it): 0, the first view, leads until another is chosen.
 #   scripts/perf.sh --compare [RESULT]   # the newest (or named) result against the baseline
 #   scripts/perf.sh --dry-run ...        # print the steps, run nothing
 #   scripts/perf.sh --fake DIR ...       # runs from DIR/run-<n>.json and DIR/memory-<n>, the

@@ -98,8 +98,8 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
             device,
         )?));
     }
-    // The menus' engine pick (no engine) takes the first view while none is active, as the other
-    // view commands do (RB-090-82); a switch to an engine names its view or the active one.
+    // The menus' engine pick (no engine) takes the active view - the first one until another is
+    // chosen (RB-090-82, RB-100-23); a switch to an engine names its view or the active one.
     let view = match (args.view, args.engine) {
         (Some(view), _) => Some(view),
         (None, None) => host.active_or_first().ok(),

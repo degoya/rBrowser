@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { measure, outcome } from './lib/case.ts';
+import { failed, measure, outcome } from './lib/case.ts';
 import type { Case } from './lib/case.ts';
 import { diffKeys, findingKey, parseSnapshot } from './lib/checks.ts';
 import type { Finding } from './lib/checks.ts';
@@ -27,6 +27,10 @@ async function findings(ctx: Context, set: string): Promise<Finding[]> {
       180_000,
     );
     if (answer.truncated === true) ctx.log(`${set}: the answer was cut; the report file holds all`);
+    // A target the host could not fetch names its failure code in the finding (RB-100-24).
+    for (const finding of answer.findings ?? []) {
+      if ((finding.message ?? '').endsWith('target_failed')) ctx.log(`${set}: ${JSON.stringify(finding).slice(0, 400)}`);
+    }
     return answer.findings ?? [];
   } finally {
     ctx.server.alias('/robots.txt', null);
@@ -41,6 +45,10 @@ export const k08: Case = {
   needs: [],
   jobs: ['RB-060-09'],
   async run(ctx) {
+    // The plugins fetch a local address only for a trusted project's own origins (RB-100-16):
+    // the run trusts the e2e project as a person would (lib/app.ts trustProject).
+    const info = await needSession(ctx).mcp.value<{ trusted?: boolean }>('project_info');
+    if (info.trusted !== true) return failed('the e2e project is not trusted: its seeded trust record did not take');
     const expected = parseSnapshot(
       readFileSync(join(ctx.root, 'plugins/seo/tests/snapshots/hreflang-broken.txt'), 'utf8'),
     );

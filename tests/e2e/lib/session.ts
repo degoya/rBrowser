@@ -29,6 +29,8 @@ export interface View {
   loading?: boolean;
   desync: { reason?: string; selector?: string } | null;
   unsupported?: string[];
+  /** `running`, or an external view's `starting`, `restarting`, `exited`, `failed`, `unavailable`. */
+  status?: string;
 }
 
 /** One view's value of `evaluate`. */

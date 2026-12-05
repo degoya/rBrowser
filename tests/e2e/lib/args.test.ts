@@ -13,6 +13,7 @@ describe('parseArgs', () => {
       mode: 'wsl',
       keep: false,
       devPlugins: false,
+      installWebkit: false,
       app: null,
       report: 'artifacts/e2e/report.json',
     });
@@ -48,5 +49,9 @@ describe('parseArgs', () => {
   it('refuses an unknown option and an option without its value', () => {
     expect(() => parseArgs(['--fast'], known)).toThrow('unknown argument --fast');
     expect(() => parseArgs(['--report'], known)).toThrow('--report needs a value');
+  });
+
+  it('takes --install-webkit', () => {
+    expect(parseArgs(['--native', '--install-webkit'], known).installWebkit).toBe(true);
   });
 });

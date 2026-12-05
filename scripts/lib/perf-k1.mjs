@@ -13,7 +13,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { browserSocket, connect, endpoint, evaluate } from './perf-measure.mjs';
+import { browserSocket, connect, endpoint, evaluate, gridIndexes, viewPosition } from './perf-measure.mjs';
 
 // Between two clicks: a replay and its queue drain, so one click does not wait for the last.
 const CLICK_INTERVAL_MS = 250;
@@ -133,7 +133,9 @@ async function measure(options) {
       const { sessionId } = await cdp.call('Target.attachToTarget', { targetId: page.targetId, flatten: true });
       sessions.push(sessionId);
     }
-    const leader = sessions[options.view];
+    // The grid's view, not the proxy's n-th target (RB-100-25).
+    const at = viewPosition(await gridIndexes(cdp, sessions), options.view);
+    const leader = sessions[at];
     const origin = await evaluate(cdp, leader, 'location.origin');
     await cdp.call('Page.navigate', { url: `${origin}${FIXTURE}` }, leader);
     const started = Date.now();
@@ -144,7 +146,7 @@ async function measure(options) {
         sessions.map((session) => evaluate(cdp, session, ON_FIXTURE).catch(() => false)),
       );
     }
-    if (!ready[options.view]) throw new Error(`the measured view did not load ${FIXTURE}`);
+    if (!ready[at]) throw new Error(`the measured view did not load ${FIXTURE}`);
     for (let i = 0; i < options.clicks; i += 1) {
       const point = await evaluate(cdp, leader, centre((i % TARGETS) + 1));
       if (!point) throw new Error(`${FIXTURE} has no target t${(i % TARGETS) + 1}`);
@@ -158,9 +160,9 @@ async function measure(options) {
         return JSON.parse(typeof text === 'string' ? text : '[]');
       }),
     );
-    const others = logs.filter((_, index) => index !== options.view);
-    const result = clickLatency(logs[options.view], others);
-    const indexes = sessions.map((_, index) => index).filter((index) => index !== options.view);
+    const others = logs.filter((_, index) => index !== at);
+    const result = clickLatency(logs[at], others);
+    const indexes = sessions.map((_, index) => index).filter((index) => index !== at);
     return {
       clicks: options.clicks,
       measuredView: options.view,
