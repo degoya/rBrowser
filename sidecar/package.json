@@ -16,7 +16,7 @@
     "@playwright/test": "1.65.1",
     "lighthouse": "13.6.0",
     "playwright-core": "1.65.1",
-    "puppeteer-core": "25.19.0"
+    "puppeteer-core": "26.0.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
