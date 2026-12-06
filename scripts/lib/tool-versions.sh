@@ -116,7 +116,7 @@ RB_NODE_LINUX_X64_SHA256="9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d
 # SHA-256s and move all four values here and into sidecar/src/webkit/pin.ts;
 # scripts/tool-versions.sh --check holds that copy to these.
 # shellcheck disable=SC2034
-RB_WEBKIT_PLAYWRIGHT_VERSION="1.65.1"
+RB_WEBKIT_PLAYWRIGHT_VERSION="1.65.2"
 # shellcheck disable=SC2034
 RB_WEBKIT_REVISION="2388"
 # shellcheck disable=SC2034

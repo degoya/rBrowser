@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.16"
+version = "0.9.17"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -69,7 +69,8 @@ globset = "0.4.22"
 # The regex rules of the network interception (RB-070-02), the version the lock holds already.
 regex = "1.13.2"
 # The test components of rb-plugin-host (WebAssembly text made into components, no toolchain): the
-# versions Wasmtime 50 brings (wasmparser and wasm-encoder 0.261), so no second copy enters the lock.
+# versions Wasmtime brings (51.0.1: wasmparser and wasm-encoder 0.263), so no second copy enters the
+# lock; they move with Wasmtime, not before it (RB-100-27).
 wat = "~1.263.0"
 wit-component = "0.263.0"
 wit-parser = "0.263.0"

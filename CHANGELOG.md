@@ -7,6 +7,22 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.17] - 2026-12-06
+
+### Changed
+
+- Dependencies (Dependabot #15, #18, #19): the sidecar measures with Lighthouse 13.7.0 and
+  puppeteer-core 26.0.0; Playwright 1.65.2 (the WebKit builds are the same revisions), Vue 3.5.47,
+  Vite 8.4.1, `@vitejs/plugin-vue` 6.1.1, `vue-i18n` 11.4.26, `@iconify/vue` 5.0.6, Lucide icons
+  1.2.164; in the workflows `actions/setup-node` 7.2.0, `taiki-e/install-action` 2.90.12 and
+  `softprops/action-gh-release` 3.0.5. `wat`, `wit-component` and `wit-parser` 0.264 (#16, #17)
+  wait for the Wasmtime that brings them, `windows-sys` 0.101 stays held (RB-100-27).
+- A release's gate is GitHub's: `scripts/public-ci.sh` starts `e2e.yml` beside `ci.yml` on the
+  candidate and waits for both (`--platforms` takes `e2e`, part of the default); the release
+  skill and `docs/release.md` drop the local `--full` and package build from the chain - this
+  machine runs `--preflight`, the export dry runs and the git steps - and keep them as the local
+  route `--local` (RB-100-26).
+
 ## [0.9.16] - 2026-12-05
 
 ### Security

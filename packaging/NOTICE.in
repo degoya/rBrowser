@@ -91,7 +91,7 @@ Playwright (playwright, @playwright/test) - the flow worker's expect
   Files: sidecar/node_modules/playwright/,
   sidecar/node_modules/@playwright/test/
 
-Lighthouse 13.6.0 and Puppeteer (puppeteer-core 25.18.1) - the sidecar's
+Lighthouse 13.7.0 and Puppeteer (puppeteer-core 26.0.0) - the sidecar's
 Lighthouse module
   https://github.com/GoogleChrome/lighthouse, https://pptr.dev
   Licence: Apache License 2.0 - the full texts are
@@ -153,7 +153,7 @@ screenshot-editor plugin
   Files: plugins/screenshot-editor-*.rbplugin (in its panel and embedded in
   its component)
 
-Lucide icons (a selection, from @iconify-json/lucide 1.2.158) - the icons of
+Lucide icons (a selection, from @iconify-json/lucide 1.2.164) - the icons of
 the first-party plugin panels
   https://lucide.dev, https://github.com/lucide-icons/lucide
   Copyright (c) 2026 Lucide Icons and Contributors; the icons derived from

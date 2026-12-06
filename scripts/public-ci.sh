@@ -4,8 +4,8 @@
 # (RB-090-12, copied and adapted from rCommander's scripts/public-ci.sh, RC-100-31, itself from
 # rDownloader's): exports it to the public repository as a ci/ branch (scripts/export-public.sh
 # --branch, its commit marked [skip ci]), starts ci.yml there by hand for the runner images no
-# recorded green covers, waits, records the green per image and tree, and deletes the public
-# branch. On red it prints the last lines of the failed steps' logs and the branch stays, so the
+# recorded green covers and e2e.yml for the end-to-end run (RB-100-26), waits for every run it
+# started, records the green per image and tree, and deletes the public branch. On red it prints the last lines of the failed steps' logs and the branch stays, so the
 # run can be read next to its tree; the next export of the same name replaces it. A run of the
 # same tree that another call on this machine started, still going or green, is waited for
 # instead of exported again (scripts/lib/public-ci.sh, the marker). A run whose only red jobs
@@ -16,11 +16,12 @@
 #   scripts/public-ci.sh integration/0.9-w1 --platforms windows   # a wave's gate: the branch,
 #                                                                 # exported as ci/integration-0.9-w1
 #   scripts/public-ci.sh ci/0.9.0                                 # HEAD as ci/0.9.0, every image
+#                                                                 # and e2e.yml: a release's gate
 #   scripts/public-ci.sh ci/0.9.0 --ref <commit>                  # another commit under that name
 #
-# --platforms takes linux (ubuntu-24.04), windows (windows-2025) or those runner images,
-# comma-separated; without it, both. An image already green for the tree is not run again; with
-# every one green nothing is exported.
+# --platforms takes linux (ubuntu-24.04), windows (windows-2025), those runner images or e2e
+# (e2e.yml), comma-separated; without it, all three. An image already green for the tree is not
+# run again; with every one green nothing is exported.
 #
 # Exit: 0 green, 1 red or not finished (the branch is kept; also `gh auth status` failing on a
 # timeout or the network), 2 a wrong call, no gh or gh not signed in.
@@ -38,7 +39,7 @@ source "$ROOT/scripts/lib/workspace-version.sh"
 cd "$ROOT"
 
 usage() {
-    echo "usage: scripts/public-ci.sh <branch|ci/<name>> [--platforms linux,windows] [--ref <commit>]" >&2
+    echo "usage: scripts/public-ci.sh <branch|ci/<name>> [--platforms linux,windows,e2e] [--ref <commit>]" >&2
     exit 2
 }
 
@@ -100,6 +101,17 @@ if [[ ${#missing[@]} -eq 0 ]]; then
     exit 0
 fi
 
+# ci.yml covers the runner images, e2e.yml the image `e2e`; the wait names the workflows it
+# started, so a run that never appears is not taken for green.
+ci_images=()
+run_e2e=0
+for image in "${missing[@]}"; do
+    if [[ "$image" == e2e ]]; then run_e2e=1; else ci_images+=("$image"); fi
+done
+workflows=()
+[[ ${#ci_images[@]} -eq 0 ]] || workflows+=(CI)
+[[ $run_e2e -eq 0 ]] || workflows+=(E2E)
+
 rb_public_ci_gh_ready || exit $?
 # A run of this tree that another call started from this machine and that is still going (or
 # green) is waited for, not exported again: the re-push would cancel it.
@@ -110,12 +122,18 @@ else
         || { echo "!! the export of $public_branch failed; nothing was run" >&2; exit 1; }
     sha="$(git -C "$PUBLIC_DIR" rev-parse --verify --quiet "refs/heads/$public_branch")" \
         || { echo "!! the export left no $public_branch in $PUBLIC_DIR" >&2; exit 1; }
-    rb_public_ci_dispatch "$public_branch" "$(rb_public_ci_input "${missing[@]}")" \
-        || { echo "!! ci.yml could not be started on $public_branch" >&2; exit 1; }
+    if [[ ${#ci_images[@]} -gt 0 ]]; then
+        rb_public_ci_dispatch "$public_branch" "$(rb_public_ci_input "${ci_images[@]}")" \
+            || { echo "!! ci.yml could not be started on $public_branch" >&2; exit 1; }
+    fi
+    if [[ $run_e2e -eq 1 ]]; then
+        rb_public_ci_dispatch_e2e "$public_branch" \
+            || { echo "!! e2e.yml could not be started on $public_branch" >&2; exit 1; }
+    fi
     rb_public_ci_mark "$public_branch" "$sha" "$tree" "${missing[@]}" \
         || echo "!! no marker for the run on $public_branch; a second call would export again" >&2
 fi
-if ! rb_public_ci_wait "$public_branch" "$sha"; then
+if ! rb_public_ci_wait "$public_branch" "$sha" "${workflows[@]}"; then
     # What broke, from the failed jobs' logs; the run itself goes on on GitHub.
     if [[ -n "$RB_PUBLIC_CI_RED_RUN" ]]; then
         rb_public_ci_failed_log "$RB_PUBLIC_CI_RED_RUN" \

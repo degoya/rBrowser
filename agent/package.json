@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-sync-agent",
   "private": true,
-  "version": "0.9.16",
+  "version": "0.9.17",
   "description": "The rBrowser sync agent: injected into every view's isolated world, captures input and resolves selectors (RB-020-01).",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -18,7 +18,7 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
-    "playwright-core": "1.65.1",
+    "playwright-core": "1.65.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },

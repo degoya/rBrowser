@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed (RB-100-27): the rules table is Lighthouse 13.7.0's (the sidecar measures with 13.7.0 and
+  puppeteer-core 26.0.0); its 155 audits are unchanged.
 - Fixed (RB-100-10): `check.run` saves its measurement as a run like the command `run` (reports,
   `run.json`, `latest.json`), so the history, the comparison, the retention and the Lighthouse
   bar under the views see the checks' measurements; a checks job's run id names its view

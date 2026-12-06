@@ -269,6 +269,50 @@ git_quiet -C "$TREE" add -A && git_quiet -C "$TREE" commit -qm "a public file"
 public_ci ci/0.9.0 --platforms windows
 expect_true "a commit that changes a public file is run again" '[[ $status -eq 0 && -e "$FAKE/export.log" ]]'
 
+# e2e.yml is a gate of its own (RB-100-26): the image `e2e`, part of every platform by default,
+# started beside ci.yml and waited for by its name; the release commit is green only with both.
+expect "e2e is its own image" "e2e" "$(rb_public_ci_images e2e)"
+expect "every platform by default, e2e included" "ubuntu-24.04 windows-2025 e2e" \
+    "$(rb_public_ci_images "$RB_PUBLIC_CI_ALL" | paste -sd' ' -)"
+echo "four" > "$TREE/README.md"
+git_quiet -C "$TREE" add -A && git_quiet -C "$TREE" commit -qm "a release commit"
+TREE_ID="$(rb_public_tree "$TREE" HEAD)"
+rm -f "$VERIFIED"
+
+printf '%s\n' "201 completed success $url/201 CI" "202 completed success $url/202 E2E" > "$FAKE/runs"
+public_ci ci/0.9.16
+expect_status "ci.yml and e2e.yml green: green" 0
+expect_true "ci.yml is started for every system" 'grep -qF -- "workflow run ci.yml --repo degoya/rBrowser --ref ci/0.9.16 -f platforms=all" "$FAKE/dispatch.log"'
+expect_true "and e2e.yml beside it" 'grep -qxF -- "workflow run e2e.yml --repo degoya/rBrowser --ref ci/0.9.16" "$FAKE/dispatch.log"'
+expect_true "the e2e green is recorded for the tree" 'grep -q "^$TREE_ID e2e " "$VERIFIED"'
+expect_true "beside the greens of the images" 'grep -q "^$TREE_ID windows-2025 " "$VERIFIED"'
+
+sed -i "/^$TREE_ID e2e /d" "$VERIFIED"
+printf '%s\n' "203 completed success $url/203 E2E" > "$FAKE/runs"
+public_ci ci/0.9.16
+expect_status "only e2e.yml still to run" 0
+expect "starts e2e.yml alone" "workflow run e2e.yml --repo degoya/rBrowser --ref ci/0.9.16" "$(cat "$FAKE/dispatch.log")"
+
+rm -f "$VERIFIED"
+printf '%s\n' "204 completed success $url/204 CI" "205 completed failure $url/205 E2E" > "$FAKE/runs"
+public_ci ci/0.9.16
+expect_status "ci.yml green, e2e.yml red: red" 1
+expect_output "naming the E2E run" "run 205: failure"
+expect_true "nothing is recorded for e2e" '! grep -q " e2e " "$VERIFIED"'
+
+rm -f "$VERIFIED"
+printf '%s\n' "206 completed success $url/206 CI" > "$FAKE/runs"
+public_ci ci/0.9.16
+expect_status "ci.yml green, no e2e.yml run at all: not green" 1
+expect_output "saying which run never appeared" "no E2E run appeared within 60s"
+expect_true "and leaves no marker a next call would wait on" '[[ ! -e "$PUBLIC/.git/rb-ci-running/ci-0.9.16" ]]'
+expect_true "and nothing is recorded" '[[ ! -e "$VERIFIED" ]] || ! grep -q " e2e " "$VERIFIED"'
+
+printf '%s\n' "207 completed success $url/207 CI" > "$FAKE/runs"
+public_ci ci/0.9.16 --platforms linux,windows
+expect_status "--platforms without e2e: ci.yml alone, as before" 0
+expect_true "e2e.yml is not started" '! grep -q "e2e.yml" "$FAKE/dispatch.log"'
+
 public_ci ci/0.9.0 --platforms beos
 expect_status "an unknown platform is a wrong call" 2
 public_ci integration/none --platforms windows

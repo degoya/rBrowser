@@ -31,10 +31,10 @@ PUBLIC_CI_TIMEOUT="${RB_PUBLIC_CI_TIMEOUT:-900}"
 PUBLIC_CI_CEILING="${RB_PUBLIC_CI_CEILING:-21600}"
 PUBLIC_CI_POLL="${RB_PUBLIC_CI_POLL:-60}"
 PUBLIC_CI_RERUNS="${RB_PUBLIC_CI_RERUNS:-1}"
-# Every system ci.yml checks; read by the script that sources this file. macOS joins with
-# RB-090-15's job in ci.yml.
+# Every system ci.yml checks, and e2e.yml's end-to-end run on Windows (RB-100-26); read by the
+# script that sources this file. macOS joins with RB-090-15's job in ci.yml.
 # shellcheck disable=SC2034
-RB_PUBLIC_CI_ALL="linux,windows"
+RB_PUBLIC_CI_ALL="linux,windows,e2e"
 # One run as a line, "<id> <status> <conclusion or -> <url> <name>", from `gh run list`'s JSON.
 RB_PUBLIC_CI_RUN_JQ='.[] | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \(.url) \(.name)"'
 
@@ -60,7 +60,7 @@ rb_public_ci_gh_ready() {
 
 # The runner images, one per line, of a comma-separated list of systems (linux, windows) or
 # their runner images: ci.yml's jobs run on ubuntu-24.04 (Linux, and the Windows lint through
-# cargo-xwin) and windows-2025.
+# cargo-xwin) and windows-2025. `e2e` stands for e2e.yml (RB-100-26), recorded like an image.
 rb_public_ci_images() {
     local item
     local -a items
@@ -70,7 +70,8 @@ rb_public_ci_images() {
         case "$item" in
             linux | ubuntu-24.04) printf '%s\n' ubuntu-24.04 ;;
             windows | windows-2025) printf '%s\n' windows-2025 ;;
-            *) echo "unknown platform: $item (linux, windows, ubuntu-24.04 or windows-2025)" >&2; return 2 ;;
+            e2e) printf '%s\n' e2e ;;
+            *) echo "unknown platform: $item (linux, windows, e2e, ubuntu-24.04 or windows-2025)" >&2; return 2 ;;
         esac
     done
 }
@@ -184,6 +185,13 @@ rb_public_ci_dispatch() {
     gh workflow run ci.yml --repo "$PUBLIC_REPO" --ref "$1" -f platforms="$2"
 }
 
+# Starts e2e.yml on public branch $1: the export's commit is marked [skip ci], and e2e.yml's
+# push filter would miss a tree whose last commit touched none of its paths (RB-100-26).
+rb_public_ci_dispatch_e2e() {
+    echo "starting e2e.yml on $1"
+    gh workflow run e2e.yml --repo "$PUBLIC_REPO" --ref "$1"
+}
+
 # The clock the limits are read on: bash's SECONDS, or the number in RB_PUBLIC_CI_CLOCK.
 rb_public_ci_now() {
     if [[ -n "${RB_PUBLIC_CI_CLOCK:-}" ]]; then cat "$RB_PUBLIC_CI_CLOCK"; else echo "$SECONDS"; fi
@@ -213,16 +221,17 @@ rb_public_ci_rerun_left() {
     ((done < PUBLIC_CI_RERUNS))
 }
 
-# Waits for the dispatched runs on public branch $1 at commit $2 to finish. Returns 0 when every
-# one succeeded, 1 at once when a job or a run failed - its run's id then in RB_PUBLIC_CI_RED_RUN
-# for rb_public_ci_failed_log - when no run appeared within RB_PUBLIC_CI_TIMEOUT, or when one was still
-# going at RB_PUBLIC_CI_CEILING. A run whose only red jobs never got a runner is no failure yet:
+# Waits for the dispatched runs on public branch $1 at commit $2 to finish; the workflow names
+# $3... (CI, E2E) are the runs that must be among them. Returns 0 when every one succeeded, 1 at
+# once when a job or a run failed - its run's id then in RB_PUBLIC_CI_RED_RUN for
+# rb_public_ci_failed_log - when no run, or no run of a named workflow, appeared within
+# RB_PUBLIC_CI_TIMEOUT, or when one was still going at RB_PUBLIC_CI_CEILING. A run whose only red jobs never got a runner is no failure yet:
 # once it has ended, its failed jobs are started again (`gh run rerun --failed`,
 # RB_PUBLIC_CI_RERUNS times), and only the same again is red. Prints what changed.
 rb_public_ci_wait() {
     local branch="$1" sha="$2" now deadline ceiling listed last="" seen=0 red line
-    local id status conclusion url jobs open settling grace=""
-    local -a reruns=()
+    local id status conclusion url name jobs open settling grace="" absent
+    local -a reruns=() names=("${@:3}")
     RB_PUBLIC_CI_RED_RUN=""
     echo "waiting for the CI of $PUBLIC_REPO on $branch at ${sha:0:12} (for as long as it runs)"
     now="$(rb_public_ci_now)"
@@ -240,7 +249,7 @@ rb_public_ci_wait() {
             fi
             # The runs started again at the last look: the list may not say so yet, once.
             red="" open=0 settling="$grace" grace=""
-            while [[ -z "$red" ]] && read -r id status conclusion url _; do
+            while [[ -z "$red" ]] && read -r id status conclusion url name; do
                 if [[ "$status" != completed ]]; then
                     open=1
                     jobs="$(rb_public_ci_red_jobs "$id")"
@@ -275,12 +284,23 @@ rb_public_ci_wait() {
                 echo "the public CI is red: $red; $branch is kept for inspection" >&2
                 return 1
             fi
-            if [[ "$open" -eq 0 ]]; then
+            absent=""
+            for name in "${names[@]}"; do
+                awk -v name="$name" '{ $1 = $2 = $3 = $4 = ""; sub(/^ +/, "") } $0 == name { found = 1 } END { exit !found }' \
+                    <<< "$listed" || absent+="${absent:+, }$name"
+            done
+            if [[ "$open" -eq 0 && -z "$absent" ]]; then
                 echo "the public CI is green on ${sha:0:12}"
                 return 0
             fi
         fi
         now="$(rb_public_ci_now)"
+        if [[ -n "${absent:-}" ]] && ((now >= deadline)); then
+            echo "no $absent run appeared within ${PUBLIC_CI_TIMEOUT}s; $branch is kept" >&2
+            # The next call exports and starts again instead of waiting for a run that never came.
+            rm -f "$(rb_public_ci_marker "$branch" 2> /dev/null)"
+            return 1
+        fi
         if [[ "$seen" -eq 0 ]] && ((now >= deadline)); then
             echo "no CI run appeared within ${PUBLIC_CI_TIMEOUT}s; $branch is kept" >&2
             # A run that never started is nothing the next call should wait for.

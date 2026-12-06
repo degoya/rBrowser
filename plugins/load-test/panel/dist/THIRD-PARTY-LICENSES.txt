@@ -102,7 +102,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@iconify-json/lucide 1.2.163 (ISC)
+@iconify-json/lucide 1.2.164 (ISC)
 
 Lucide - ISC License
 
@@ -146,7 +146,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@iconify/vue 5.0.5 (MIT)
+@iconify/vue 5.0.6 (MIT)
 
 Licence: MIT
 
@@ -398,7 +398,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/reactivity 3.5.46 (MIT)
+@vue/reactivity 3.5.47 (MIT)
 
 The MIT License (MIT)
 
@@ -424,7 +424,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/runtime-core 3.5.46 (MIT)
+@vue/runtime-core 3.5.47 (MIT)
 
 The MIT License (MIT)
 
@@ -450,7 +450,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/runtime-dom 3.5.46 (MIT)
+@vue/runtime-dom 3.5.47 (MIT)
 
 The MIT License (MIT)
 
@@ -476,7 +476,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/shared 3.5.46 (MIT)
+@vue/shared 3.5.47 (MIT)
 
 The MIT License (MIT)
 
@@ -814,7 +814,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-vue 3.5.46 (MIT)
+vue 3.5.47 (MIT)
 
 The MIT License (MIT)
 

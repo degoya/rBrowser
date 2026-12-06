@@ -25,7 +25,7 @@ export interface Pin {
 
 export const WEBKIT_PIN: Pin = {
   /** The playwright-core version the pin belongs to (sidecar/package.json). */
-  playwright: '1.65.1',
+  playwright: '1.65.2',
   /** The `webkit` revision of that version's browsers.json. */
   revision: '2388',
   /** The archive for Windows x64 (Playwright's `win64` download path). */
@@ -42,12 +42,12 @@ export const WEBKIT_PIN: Pin = {
  *  served them. One line each: scripts/tool-versions.sh --check holds them to
  *  scripts/lib/tool-versions.sh (RB_WEBKIT_MAC_*). */
 export const MAC_PINS = {
-  mac14: { playwright: '1.65.1', revision: '2251', archive: 'webkit-mac-14.zip', sha256: '50ce5d7004274b01b106dda5ceee6703013b7bd0d0384457cd93a524ced34202', bytes: 86430592 },
-  'mac14-arm64': { playwright: '1.65.1', revision: '2251', archive: 'webkit-mac-14-arm64.zip', sha256: '2754eca5bab8773a6b1315528e7d8f342977ace799b3a91314e1be0cb324ee49', bytes: 82217310 },
-  mac15: { playwright: '1.65.1', revision: '2388', archive: 'webkit-mac-15.zip', sha256: 'c1220c739a2dbb6450059bfd678d5f5057e807d1d004464ef890ee1e6a9db727', bytes: 93121084 },
-  'mac15-arm64': { playwright: '1.65.1', revision: '2388', archive: 'webkit-mac-15-arm64.zip', sha256: '50b4238e145b8018e48aacefc15e9b3a43fafd18eee42ed4cb29a2e5c5a2e385', bytes: 85207540 },
-  mac26: { playwright: '1.65.1', revision: '2388', archive: 'webkit-mac-26.zip', sha256: '43603b6130fc1341e02b87dde0d635f02b6d2defb90bc4f4e4b4a2d101900872', bytes: 93747438 },
-  'mac26-arm64': { playwright: '1.65.1', revision: '2388', archive: 'webkit-mac-26-arm64.zip', sha256: 'd3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1713c5f631dbcaf', bytes: 85789503 },
+  mac14: { playwright: '1.65.2', revision: '2251', archive: 'webkit-mac-14.zip', sha256: '50ce5d7004274b01b106dda5ceee6703013b7bd0d0384457cd93a524ced34202', bytes: 86430592 },
+  'mac14-arm64': { playwright: '1.65.2', revision: '2251', archive: 'webkit-mac-14-arm64.zip', sha256: '2754eca5bab8773a6b1315528e7d8f342977ace799b3a91314e1be0cb324ee49', bytes: 82217310 },
+  mac15: { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-15.zip', sha256: 'c1220c739a2dbb6450059bfd678d5f5057e807d1d004464ef890ee1e6a9db727', bytes: 93121084 },
+  'mac15-arm64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-15-arm64.zip', sha256: '50b4238e145b8018e48aacefc15e9b3a43fafd18eee42ed4cb29a2e5c5a2e385', bytes: 85207540 },
+  mac26: { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-26.zip', sha256: '43603b6130fc1341e02b87dde0d635f02b6d2defb90bc4f4e4b4a2d101900872', bytes: 93747438 },
+  'mac26-arm64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-26-arm64.zip', sha256: 'd3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1713c5f631dbcaf', bytes: 85789503 },
 } as const satisfies Record<string, Pin>;
 
 /** A macOS host with a pinned build. */
