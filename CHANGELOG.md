@@ -7,6 +7,16 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.21] - 2026-12-08
+
+### Fixed
+
+- macOS: rBrowser starts again. Since 0.9.18 every start ended after a moment with `GPU process
+  isn't usable`: the app's `--disable-features` switch replaced the list CEF had put on the
+  command line, and without its `AperitifHelpers` entry Chromium looked for helper programs no
+  package carries. The app now joins its feature switches with CEF's, which also gives Windows
+  and Linux back the features CEF turns off (RB-100-33).
+
 ## [0.9.20] - 2026-12-08
 
 ### Added

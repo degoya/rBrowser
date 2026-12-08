@@ -26,7 +26,8 @@ pub const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 /// on, a chooser whose web contents is under 400x300 is suppressed - every dialog of the app,
 /// which opens over the 72 px toolbar (`cef_app/dialogs.rs`), and every `<input type=file>` in a
 /// view of a phone's width. The owner gave up the guard against choosers of tiny pop-up windows
-/// for that (2026-12-07). The only `disable-features` switch: a second would replace this one.
+/// for that (2026-12-07). The only `disable-features` switch of the list: the handler joins it
+/// with CEF's own ([`merge_feature_list`]), a second entry here would replace the first.
 pub const FILE_CHOOSER_MIN_SIZE_OFF: (&str, &str) =
     ("disable-features", "FileChooserMinWindowSize");
 
@@ -81,6 +82,26 @@ fn switches_for(
         switches.push((MOCK_KEYCHAIN.to_owned(), None));
     }
     switches
+}
+
+/// Whether `name` is one of Chromium's feature list switches, whose value
+/// [`merge_feature_list`] joins with the one already on the command line (RB-100-33).
+pub fn is_feature_list(name: &str) -> bool {
+    matches!(name, "disable-features" | "enable-features")
+}
+
+/// A feature list switch's value: the entries already there first, then `ours`, each once, empty
+/// ones dropped. CEF puts its own `disable-features` on the command line before the app's handler
+/// runs (on macOS `AperitifHelpers`, without which no helper process starts), and appending the
+/// switch again replaces the value (RB-100-33).
+pub fn merge_feature_list(existing: &str, ours: &str) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for name in existing.split(',').chain(ours.split(',')).map(str::trim) {
+        if !name.is_empty() && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.join(",")
 }
 
 /// The main window's title: the project's folder name, then the product, its version

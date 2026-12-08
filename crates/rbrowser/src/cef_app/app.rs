@@ -30,13 +30,25 @@ wrap_app! {
                 return;
             }
             for (name, value) in SWITCHES.get().into_iter().flatten() {
-                let name = CefString::from(name.as_str());
+                let switch = CefString::from(name.as_str());
                 match value {
-                    Some(value) => line.append_switch_with_value(
-                        Some(&name),
-                        Some(&CefString::from(value.as_str())),
-                    ),
-                    None => line.append_switch(Some(&name)),
+                    Some(value) => {
+                        // CEF's own feature list is already there: join it, never replace it
+                        // (RB-100-33).
+                        let value = if crate::launch::is_feature_list(name)
+                            && line.has_switch(Some(&switch)) != 0
+                        {
+                            let existing = CefString::from(&line.switch_value(Some(&switch)));
+                            crate::launch::merge_feature_list(&existing.to_string(), value)
+                        } else {
+                            value.clone()
+                        };
+                        line.append_switch_with_value(
+                            Some(&switch),
+                            Some(&CefString::from(value.as_str())),
+                        );
+                    }
+                    None => line.append_switch(Some(&switch)),
                 }
             }
         }

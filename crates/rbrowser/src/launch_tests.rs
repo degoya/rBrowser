@@ -235,3 +235,25 @@ async fn the_main_window_follows_the_title_bar_settings_at_once() {
         Some(&format!("shop - rBrowser {version} - {CREDIT}"))
     );
 }
+
+/// RB-100-33: CEF merges its own `disable-features` list before the app's handler runs
+/// (`ChromeMainDelegateCef::BasicStartupComplete`); a switch appended with a value replaces it.
+/// On macOS that list holds `AperitifHelpers`, without which every helper launch fails.
+#[test]
+fn a_feature_list_joins_the_one_on_the_command_line_and_never_replaces_it() {
+    assert!(is_feature_list("disable-features"));
+    assert!(is_feature_list("enable-features"));
+    assert!(!is_feature_list("proxy-server"));
+    assert_eq!(
+        merge_feature_list("AperitifHelpers,LensOverlay", "FileChooserMinWindowSize"),
+        "AperitifHelpers,LensOverlay,FileChooserMinWindowSize"
+    );
+    assert_eq!(
+        merge_feature_list("", "FileChooserMinWindowSize"),
+        "FileChooserMinWindowSize"
+    );
+    assert_eq!(
+        merge_feature_list("A,,FileChooserMinWindowSize,", "FileChooserMinWindowSize,B"),
+        "A,FileChooserMinWindowSize,B"
+    );
+}
