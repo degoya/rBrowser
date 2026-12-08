@@ -3,7 +3,10 @@
 // rbrowser.exe puts every setting, the trust store and the instance files under `data\`,
 // crates/rb-config/src/dirs.rs) so a run never touches the person's own rBrowser and starts from
 // known settings. From WSL the Windows programs run through the interop, natively (Git Bash on
-// the runner) directly; every spawn hides its console window (`windowsHide`).
+// the runner) directly; every spawn hides its console window (`windowsHide`). The Linux build
+// (scripts/e2e-linux.sh, RB-097-05) is staged and run the same way on the Linux machine itself:
+// one program, `rbrowser`, is the app and its command line, its processes come from /proc
+// (lib/linux-procs.ts).
 
 import { execFileSync, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
@@ -13,6 +16,7 @@ import { join } from 'node:path';
 import type { Mode } from './args.ts';
 import { waitFor } from './measure.ts';
 import type { WaitOptions } from './measure.ts';
+import { killTree, linuxAppProcesses } from './linux-procs.ts';
 import { McpClient } from './mcp.ts';
 
 /** The file scripts/e2e-windows.sh writes into the folder it staged: only there is data wiped. */
@@ -44,11 +48,13 @@ export interface AppInstall {
 }
 
 export function installOf(dir: string, mode: Mode): AppInstall {
+  // Linux has no console twin: `rbrowser` is a console program already (scripts/package-linux.sh).
+  const linux = mode === 'linux';
   return {
     mode,
     dir,
-    exe: join(dir, 'rbrowser.exe'),
-    com: join(dir, 'rbrowser.com'),
+    exe: join(dir, linux ? 'rbrowser' : 'rbrowser.exe'),
+    com: join(dir, linux ? 'rbrowser' : 'rbrowser.com'),
     data: join(dir, 'data'),
     instances: join(dir, 'data', 'local', 'mcp'),
   };
@@ -79,9 +85,9 @@ export function system32(name: string): string {
   return process.platform !== 'win32' && existsSync(mounted) ? mounted : name;
 }
 
-/** `path` as Windows sees it: `wslpath -w` from WSL, unchanged natively. */
+/** `path` as the app sees it: `wslpath -w` from WSL, unchanged natively and on Linux. */
 export function windowsPath(path: string, mode: Mode): string {
-  if (mode === 'native') return path;
+  if (mode !== 'wsl') return path;
   return execFileSync('wslpath', ['-w', path], { encoding: 'utf8' }).trim();
 }
 
@@ -146,7 +152,11 @@ export function spawnMcp(install: AppInstall, projectWin: string): { client: Mcp
 }
 
 /** Ends the process tree of `pid` (the app the run started, by the pid of its instance file). */
-export function stopPid(pid: number): void {
+export function stopPid(pid: number, mode: Mode): void {
+  if (mode === 'linux') {
+    killTree(pid);
+    return;
+  }
   try {
     execFileSync(system32('taskkill.exe'), ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
   } catch {
@@ -159,8 +169,12 @@ export function taskCount(csv: string): number {
   return csv.split(/\r?\n/).filter((line) => line.startsWith('"')).length;
 }
 
-/** How many rbrowser.exe processes run on Windows (scripts/perf.sh sums their memory). */
-export function rbrowserProcesses(): number {
+/**
+ * How many rbrowser.exe processes run on Windows, or the Linux app's `rbrowser` processes
+ * (scripts/perf.sh sums their memory).
+ */
+export function rbrowserProcesses(mode: Mode): number {
+  if (mode === 'linux') return linuxAppProcesses();
   const csv = execFileSync(system32('tasklist.exe'), ['/FI', 'IMAGENAME eq rbrowser.exe', '/FO', 'CSV', '/NH'], {
     encoding: 'utf8',
     windowsHide: true,

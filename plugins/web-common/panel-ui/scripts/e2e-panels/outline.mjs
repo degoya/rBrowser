@@ -27,7 +27,7 @@ export default {
   /** The sections are tabs; a click on an entry marks it and enables Clear marks. */
   check: async (frame, expect) => {
     const tabs = await frame.locator('#tabs [role="tab"]').count();
-    expect('outline: the sections are tabs', tabs === 8, tabs);
+    expect('outline: the sections are tabs', tabs === 10, tabs);
     await frame.locator('#tree [role="treeitem"]').first().click();
     await frame.locator('#clear:not([disabled])').waitFor({ timeout: 5000 });
     expect('outline: marking enables Clear marks', true);

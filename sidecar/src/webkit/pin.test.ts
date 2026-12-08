@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ErrorCode } from '../rpc.ts';
 import { parseBrowsersJson } from '../modules/playwright.ts';
-import { MAC_PINS, PIN_MARKER, WEBKIT_PIN, archiveUrls, executableName, hostPlatform, pinFor } from './pin.ts';
+import { LINUX_PINS, MAC_PINS, PIN_MARKER, WEBKIT_PIN, archiveUrls, executableName, hostPlatform, parseOsRelease, pinFor } from './pin.ts';
 import { installedExecutable } from './real.ts';
 
 const require = createRequire(import.meta.url);
@@ -52,6 +52,31 @@ describe('MAC_PINS (RB-097-02)', () => {
   });
 });
 
+describe('LINUX_PINS (RB-097-05)', () => {
+  const browsersJson = readFileSync(join(packageDir, 'browsers.json'), 'utf8');
+  const bundle = readFileSync(join(packageDir, 'lib', 'coreBundle.js'), 'utf8');
+
+  it('pins every Linux x64 build the installed playwright-core downloads, at its revision', () => {
+    for (const [host, pin] of Object.entries(LINUX_PINS)) {
+      const webkit = parseBrowsersJson(browsersJson, host).find((b) => b.name === 'webkit');
+      expect(pin.playwright, host).toBe(WEBKIT_PIN.playwright);
+      expect(pin.revision, host).toBe(webkit?.revision);
+      expect(bundle, host).toContain(`"${host}": "builds/webkit/%s/${pin.archive}"`);
+      expect(pin.sha256, host).toMatch(/^[0-9a-f]{64}$/);
+      expect(pin.bytes, host).toBeGreaterThan(0);
+    }
+    expect(archiveUrls(LINUX_PINS['ubuntu24.04-x64']).every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2388/webkit-ubuntu-24.04.zip'))).toBe(true);
+  });
+});
+
+describe('parseOsRelease', () => {
+  it('takes ID and VERSION_ID, quoted or not', () => {
+    expect(parseOsRelease('NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="24.04"\n')).toEqual({ id: 'ubuntu', version: '24.04' });
+    expect(parseOsRelease('ID=debian\n')).toEqual({ id: 'debian', version: '' });
+    expect(parseOsRelease('NAME=x\n')).toBeNull();
+  });
+});
+
 describe('hostPlatform', () => {
   const intel = ['Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz'];
   const apple = ['Apple M2 Pro'];
@@ -69,10 +94,34 @@ describe('hostPlatform', () => {
     expect(hostPlatform('darwin', 'x64', '27.0.0', intel)).toBe('mac26');
   });
 
-  it('has no build for macOS 13 and older, Linux or an unreadable version', () => {
+  it('has no build for macOS 13 and older or an unreadable version', () => {
     expect(hostPlatform('darwin', 'arm64', '22.6.0', apple)).toBeNull();
     expect(hostPlatform('darwin', 'arm64', 'unknown', apple)).toBeNull();
-    expect(hostPlatform('linux', 'x64', '6.8.0', intel)).toBeNull();
+  });
+
+  it('names Linux x64 by its distribution as Playwright does', () => {
+    const on = (id: string, version: string) => hostPlatform('linux', 'x64', '6.8.0', intel, { id, version });
+    expect(on('ubuntu', '22.04')).toBe('ubuntu22.04-x64');
+    expect(on('ubuntu', '24.04')).toBe('ubuntu24.04-x64');
+    expect(on('pop', '25.10')).toBe('ubuntu24.04-x64');
+    expect(on('ubuntu', '26.04')).toBe('ubuntu26.04-x64');
+    expect(on('ubuntu', '28.04')).toBe('ubuntu26.04-x64');
+    expect(on('linuxmint', '21.3')).toBe('ubuntu22.04-x64');
+    expect(on('linuxmint', '22')).toBe('ubuntu24.04-x64');
+    expect(on('debian', '12')).toBe('debian12-x64');
+    expect(on('debian', '13')).toBe('debian13-x64');
+    expect(on('debian', '')).toBe('debian13-x64');
+    // Any other distribution takes the Ubuntu 24.04 build, as Playwright does.
+    expect(on('fedora', '43')).toBe('ubuntu24.04-x64');
+    expect(hostPlatform('linux', 'x64', '6.8.0', intel)).toBe('ubuntu24.04-x64');
+  });
+
+  it('has no Linux build older than Playwright pins, nor for arm64', () => {
+    const on = (id: string, version: string) => hostPlatform('linux', 'x64', '6.8.0', intel, { id, version });
+    expect(on('ubuntu', '20.04')).toBeNull();
+    expect(on('linuxmint', '20')).toBeNull();
+    expect(on('debian', '11')).toBeNull();
+    expect(hostPlatform('linux', 'arm64', '6.8.0', intel, { id: 'ubuntu', version: '24.04' })).toBeNull();
   });
 });
 
@@ -80,6 +129,7 @@ describe('pinFor', () => {
   it('is the Windows pin on win64, the macOS pin of the host, else none', () => {
     expect(pinFor('win64')).toBe(WEBKIT_PIN);
     expect(pinFor('mac15-arm64')).toBe(MAC_PINS['mac15-arm64']);
+    expect(pinFor('debian13-x64')).toBe(LINUX_PINS['debian13-x64']);
     expect(pinFor(null)).toBeNull();
   });
 });

@@ -51,6 +51,12 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--report'], known)).toThrow('--report needs a value');
   });
 
+  it('takes --linux for the Linux build on this machine (RB-097-05)', () => {
+    expect(parseArgs(['--linux'], known).mode).toBe('linux');
+    expect(() => parseArgs(['--linux', '--native'], known)).toThrow('--native and --linux exclude each other');
+    expect(() => parseArgs(['--native', '--linux'], known)).toThrow('--native and --linux exclude each other');
+  });
+
   it('takes --install-webkit', () => {
     expect(parseArgs(['--native', '--install-webkit'], known).installWebkit).toBe(true);
   });

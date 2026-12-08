@@ -196,6 +196,21 @@ fn sidecar_errors_map_to_engine_errors() {
     assert!(other.to_string().contains("webkit.view.reload"), "{other}");
 }
 
+/// RB-097-01: a package without Node makes WebKit unavailable for that reason, the runtime's
+/// path named - not a closed view or a general error.
+#[test]
+fn a_missing_node_runtime_is_the_reason_webkit_is_unavailable() {
+    let node =
+        std::path::PathBuf::from("/Applications/rBrowser.app/Contents/Resources/node/bin/node");
+    let (engine, reason) = match engine_error(LAUNCH, SidecarError::NodeNotFound(node.clone())) {
+        EngineError::Unavailable { engine, reason } => (engine, reason),
+        other => panic!("unavailable: {other}"),
+    };
+    assert_eq!(engine, rb_config::EngineKind::Webkit);
+    assert!(reason.contains("no Node runtime"), "{reason}");
+    assert!(reason.contains(&node.display().to_string()), "{reason}");
+}
+
 #[test]
 fn notifications_parse() {
     let event: EventNote =

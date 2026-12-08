@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed (RB-090-08): the Vue panel's tree works from the keyboard - one Tab stop, the arrows,
+  Home and End move, Right opens, Left closes, Enter and Space select; the row toggles are no
+  longer nameless buttons.
 - RB-080-66: the Vue panel loads in its sandboxed frame: the kit read `localStorage` while it
   loaded, which throws without `allow-same-origin` ("Uncaught SecurityError"); an in-memory
   storage stands in (`web/src/storage-shim.ts`), the sandbox is unchanged.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added (RB-096-11): the context menu's actions as commands - `tree_open`, `tree_duplicate`,
+  `tree_rename`, `tree_move`, `tree_delete`, `tree_new_request`, `tree_new_folder`,
+  `tree_export` (`Ctrl+Shift+Space X` `Enter`, `2`, `F2`, `Right`, `Delete`, `Insert`, `0`,
+  `Down`) - on the tree's current row; the menu is no longer modal; axe-core over the panel.
 - Changed (RB-110-19): sizes, times, counts and the lists of names in the panel follow the UI
   language (`ui.language`), not the system's or English separators.
 - Changed (RB-096-11): the header (method, URL, Send; title, collection, Save, Save as new,

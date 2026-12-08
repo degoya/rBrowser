@@ -25,6 +25,8 @@ enum Mode {
     ExitSoon,
     /// The launch itself fails.
     FailLaunch,
+    /// The package has no Node runtime (RB-097-01).
+    NoNode,
 }
 
 #[derive(Default)]
@@ -58,6 +60,9 @@ impl Launcher for &FakeLauncher {
             .unwrap_or(Mode::Normal);
         if matches!(mode, Mode::FailLaunch) {
             return Err(SidecarError::Spawn(std::io::Error::other("no node")));
+        }
+        if matches!(mode, Mode::NoNode) {
+            return Err(SidecarError::NodeNotFound("node/bin/node".into()));
         }
         let (client_out, fake_in) = tokio::io::duplex(4096);
         let (fake_out, client_in) = tokio::io::duplex(4096);
@@ -304,6 +309,63 @@ async fn a_crash_counts_from_its_death_not_from_the_next_request() {
         "{error}"
     );
     assert_eq!(launcher.launches(), 3);
+}
+
+/// RB-097-01: a package without Node says so on every request - past the crash limit, without a
+/// backoff - and starts as soon as the runtime is there (a reinstall, `engines.nodePath`), with
+/// no `sidecar.restart`.
+#[tokio::test(start_paused = true)]
+async fn a_missing_runtime_is_named_every_time_and_never_counts_as_a_crash() {
+    let launcher = FakeLauncher::with(&[Mode::NoNode, Mode::NoNode, Mode::NoNode, Mode::NoNode]);
+    let sidecar = sidecar(&launcher);
+    let begun = tokio::time::Instant::now();
+    for _ in 0..4 {
+        let error = sidecar
+            .request("a", Value::Null)
+            .await
+            .expect_err("no node");
+        assert!(matches!(error, SidecarError::NodeNotFound(_)), "{error}");
+        assert!(error.to_string().contains("no Node runtime"), "{error}");
+    }
+    // No backoff between them: the virtual clock never moved.
+    assert_eq!(begun.elapsed(), Duration::ZERO);
+    assert_eq!(launcher.launches(), 4);
+    assert_eq!(
+        sidecar.request("a", Value::Null).await.expect("runs"),
+        json!("a")
+    );
+    assert_eq!(launcher.launches(), 5);
+}
+
+/// A missing runtime between failed starts neither resets nor adds to their count.
+#[tokio::test(start_paused = true)]
+async fn a_missing_runtime_leaves_the_crash_count_alone() {
+    let launcher = FakeLauncher::with(&[
+        Mode::FailLaunch,
+        Mode::NoNode,
+        Mode::FailLaunch,
+        Mode::FailLaunch,
+    ]);
+    let sidecar = sidecar(&launcher);
+    let mut errors = Vec::new();
+    for _ in 0..5 {
+        errors.push(sidecar.request("a", Value::Null).await.expect_err("fails"));
+    }
+    assert!(matches!(errors[0], SidecarError::Spawn(_)), "{}", errors[0]);
+    assert!(
+        matches!(errors[1], SidecarError::NodeNotFound(_)),
+        "{}",
+        errors[1]
+    );
+    assert!(matches!(errors[2], SidecarError::Spawn(_)), "{}", errors[2]);
+    assert!(matches!(errors[3], SidecarError::Spawn(_)), "{}", errors[3]);
+    // Three failed starts in a row are over the limit of two; the missing runtime is not one.
+    assert!(
+        matches!(errors[4], SidecarError::CrashLoop { crashes: 3 }),
+        "{}",
+        errors[4]
+    );
+    assert_eq!(launcher.launches(), 4);
 }
 
 #[tokio::test(start_paused = true)]

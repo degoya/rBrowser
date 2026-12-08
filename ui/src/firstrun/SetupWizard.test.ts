@@ -2,51 +2,10 @@ import ui from '@nuxt/ui/vue-plugin';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createShellI18n } from '../i18n';
-import type { McpClientPlan, McpSetupAnswer, ShellToCore } from '../ipc/protocol';
+import type { ShellToCore } from '../ipc/protocol';
 import { settle } from '../settings/test/mountPage';
 import SetupWizard from './SetupWizard.vue';
-import { fakeCore, SAMPLE_PLUGINS } from './testing';
-
-/** The MCP setup's plan: Claude Code with the project file when there is a project. */
-function mcpPlan(requestId: number, root: string | undefined): McpSetupAnswer {
-  const claudeCode: McpClientPlan =
-    root === undefined
-      ? { client: 'claudeCode', projectReason: 'mcp.setup.reason.no_project' }
-      : { client: 'claudeCode', project: { path: '.mcp.json', status: 'create', entry: '{}', kept: 0 } };
-  return { op: 'plan', requestId, enabled: false, ...(root === undefined ? {} : { root }), clients: [claudeCode] };
-}
-
-function core(enabled = true, choicePending = true, root?: string) {
-  const fake = fakeCore((message: ShellToCore) => {
-    if (message.type === 'setup' && message.request.op === 'info') {
-      return { type: 'setup', answer: { op: 'info', enabled, ...(root === undefined ? {} : { project: { root, hasConfig: true } }) } };
-    }
-    if (message.type === 'mcpSetup') {
-      const request = message.request;
-      const answer: McpSetupAnswer =
-        request.op === 'write'
-          ? { op: 'written', requestId: request.requestId, files: [{ path: '.mcp.json', status: 'create' }] }
-          : mcpPlan(request.requestId, request.op === 'plan' ? request.root : undefined);
-      setTimeout(() => fake.emit({ type: 'mcpSetup', answer }), 0);
-      return { type: 'ack' };
-    }
-    if (message.type === 'pluginPanel' && (message.request as { op: string }).op === 'installChosen') {
-      const ids = (message.request as unknown as { ids: string[] }).ids;
-      const results = ids.map((id) => ({ id, ok: true, origin: 'bundle' }));
-      return { type: 'pluginPanel', message: { value: { results, restart: false } } };
-    }
-    if (message.type === 'pluginPanel') {
-      // A fresh install's pending choice: nothing optional is installed yet.
-      const plugins = choicePending ? SAMPLE_PLUGINS.map((plugin) => ({ ...plugin, installed: false })) : SAMPLE_PLUGINS;
-      return { type: 'pluginPanel', message: { value: { offline: false, choicePending, plugins } } };
-    }
-    if (message.type === 'getDevices') {
-      return { type: 'devices', items: [] };
-    }
-    return undefined;
-  });
-  return fake;
-}
+import { wizardCore as core } from './testing';
 
 const settingWrites = (sent: ShellToCore[]) =>
   sent.flatMap((message) => (message.type === 'setSetting' ? [[message.key, message.value]] : []));

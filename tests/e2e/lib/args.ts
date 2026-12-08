@@ -1,6 +1,7 @@
-// The runner's command line (tests/e2e/run.ts), as scripts/e2e-windows.sh hands it over.
+// The runner's command line (tests/e2e/run.ts), as scripts/e2e-windows.sh and
+// scripts/e2e-linux.sh hand it over.
 
-export type Mode = 'wsl' | 'native';
+export type Mode = 'wsl' | 'native' | 'linux';
 export type Engine = 'firefox' | 'webkit';
 
 export interface Options {
@@ -8,7 +9,10 @@ export interface Options {
   only: string[] | null;
   /** Print the plan and start nothing. */
   list: boolean;
-  /** `wsl`: the app on Windows, this runner in WSL; `native`: both on Windows (Git Bash). */
+  /**
+   * `wsl`: the app on Windows, this runner in WSL; `native`: both on Windows (Git Bash); `linux`:
+   * the Linux build and this runner on one Linux machine (scripts/e2e-linux.sh, RB-097-05).
+   */
   mode: Mode;
   /** Leave the last app running and the work folder in place. */
   keep: boolean;
@@ -18,7 +22,7 @@ export interface Options {
   installWebkit: boolean;
   /** The engines whose absence skips their criterion instead of failing it. */
   allowMissing: Set<Engine>;
-  /** The staged app folder (rbrowser.exe, rbrowser.com, the `portable` marker). */
+  /** The staged app folder (rbrowser.exe and rbrowser.com, or Linux's rbrowser; the `portable` marker). */
   app: string | null;
   report: string;
   work: string;
@@ -56,8 +60,12 @@ export function parseArgs(argv: readonly string[], known: readonly string[]): Op
         options.list = true;
         break;
       case '--native':
-        options.mode = 'native';
+      case '--linux': {
+        const mode = name === '--native' ? 'native' : 'linux';
+        if (options.mode !== 'wsl' && options.mode !== mode) throw new Error('--native and --linux exclude each other');
+        options.mode = mode;
         break;
+      }
       case '--keep':
         options.keep = true;
         break;

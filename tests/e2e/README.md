@@ -54,6 +54,30 @@ From WSL the fixture server and the projects stay in WSL: K6 watches a WSL proje
 `rbrowser-wsl` watcher), K7 speaks MCP across the interop. With `--native` everything is on
 Windows: K6 uses the local watcher, K7 `rbrowser.com mcp` directly; the report notes it.
 
+## Linux
+
+`scripts/e2e-linux.sh` runs the same cases against the Linux x64 package of
+`scripts/package-linux.sh` (RB-097-05), with the same options as the Windows script but
+`--native`, and two of its own:
+
+```bash
+scripts/e2e-linux.sh                           # the version's tarball, every criterion
+scripts/e2e-linux.sh --app <dir> --only K6,K7  # an app folder; only these
+scripts/e2e-linux.sh --xvfb                    # under Xvfb even with a display
+scripts/e2e-linux.sh --setuid-sandbox          # sudo makes the staged chrome-sandbox root's, mode 4755
+```
+
+The app is staged in `${XDG_CACHE_HOME:-~/.cache}/rbrowser-e2e/` and run by `run.ts --linux`
+on the same machine: one program, `rbrowser`, is the app and its command line (`init`, `mcp`),
+its processes are read from `/proc` (`lib/linux-procs.ts`) and K3's memory is their private
+memory (`scripts/lib/proc-memory.sh`). Nothing of WSL runs, so no criterion is skipped for it:
+K6 uses the app's own inotify watcher, K7 is `rbrowser mcp` here, and the report notes both.
+Without a display the run goes under `xvfb-run`. Chromium's sandbox must be able to start: the
+script stops first, naming `--setuid-sandbox` and the AppArmor sysctl, where the user namespaces
+are restricted and the tarball's helper is not setuid. `--install-webkit` installs into
+`${XDG_STATE_HOME:-~/.local/state}/rBrowser/ms-playwright`; WebKit's system libraries come from
+`npx playwright install-deps webkit`.
+
 ## The criteria
 
 | K | Case | What is checked | Threshold | Jobs |

@@ -3597,8 +3597,8 @@
           "label": "Node request timeout"
         },
         "playwrightBrowsersPath": {
-          "description": "The folder WebKit is downloaded to. Empty: %LOCALAPPDATA%\\rBrowser\\ms-playwright on Windows, ~/.local/state/rBrowser/ms-playwright on macOS.",
-          "help": "The folder Playwright downloads WebKit into. Example: D:\\browsers to keep it off the system drive. If empty, it uses %LOCALAPPDATA%\\rBrowser\\ms-playwright on Windows and ~/.local/state/rBrowser/ms-playwright on macOS.",
+          "description": "The folder WebKit is downloaded to. Empty: %LOCALAPPDATA%\\rBrowser\\ms-playwright on Windows, $XDG_STATE_HOME/rBrowser/ms-playwright (else ~/.local/state/rBrowser/ms-playwright) on Linux and macOS.",
+          "help": "The folder Playwright downloads WebKit into. Example: D:\\browsers to keep it off the system drive. If empty, it uses %LOCALAPPDATA%\\rBrowser\\ms-playwright on Windows and $XDG_STATE_HOME/rBrowser/ms-playwright (else ~/.local/state/rBrowser/ms-playwright) on Linux and macOS.",
           "label": "Playwright browsers folder"
         },
         "safari": {
@@ -6347,6 +6347,7 @@
       "linux_system_activity": "Linux desktop: system activity (KDE)",
       "linux_terminal": "Linux desktop: open a terminal",
       "linux_window_menu": "Linux desktop: the window menu",
+      "linux_workspace_keys": "Linux desktop: switch to a workspace (Xfce); window overview or show the desktop (KDE)",
       "linux_workspaces": "Linux desktop: switch workspaces",
       "macos_accesskey": "macOS: page accesskey (Ctrl+Option with a key)",
       "macos_command_key": "macOS: Command with any key belongs to the menus, the browser and the system",

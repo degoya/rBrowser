@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../../web-common/panel-ui/src/mount';
 import App from './App.vue';
+import { STATE } from './fixtures';
 import { HOST_NOT_CONFIRMED } from './model';
 
 type Op = { op?: string } & Record<string, unknown>;
@@ -28,19 +29,6 @@ const SCENARIO = {
   steps: [{ request: 'ping.http', weight: 1, thinkMs: { min: 0, max: 0 } }],
   profile: { users: 50, rampUpS: 10, holdS: 40, rampDownS: 10 },
   abort: { windowS: 10, minRequests: 20 },
-};
-
-const STATE = {
-  trusted: true,
-  environment: null,
-  environments: ['local'],
-  requests: [{ id: 'ping.http', name: 'Ping', method: 'GET', url: 'http://localhost:3000/ping' }],
-  scenarios: [{ id: 'smoke.json', name: 'Smoke' }],
-  limits: { maxUsers: 50, maxRps: 200, maxDurationS: 300 },
-  hosts: { own: ['localhost'], local: ['localhost', '127.0.0.1', '[::1]'], confirmed: [] },
-  running: false,
-  run: null,
-  reports: [],
 };
 
 const confirm = { targets: ['localhost', 'perf.example'], users: 50, rps: 200, durationS: 60 };

@@ -50,6 +50,12 @@ describe('planText', () => {
     expect(text).toContain('2. app on tests/fixtures/e2e-project');
     expect(text).toContain('   K11  title K11 - threshold K11 [needs firefox: allowed missing]');
   });
+
+  it('names the Linux mode and the script that stages its app (RB-097-05)', () => {
+    const text = planText(grouped(select(cases, ['K5'])), { mode: 'linux', app: null, allowMissing: new Set() });
+    expect(text).toContain('mode linux, app (staged by scripts/e2e-linux.sh)');
+    expect(planText([], { mode: 'native', app: null, allowMissing: new Set() })).toContain('(staged by scripts/e2e-windows.sh)');
+  });
 });
 
 describe('outcome', () => {

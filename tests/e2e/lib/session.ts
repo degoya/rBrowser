@@ -5,6 +5,7 @@ import type { ChildProcess } from 'node:child_process';
 
 import { spawnMcp, startApp, stopPid, windowsPath } from './app.ts';
 import type { AppInstall } from './app.ts';
+import type { Mode } from './args.ts';
 import { endpointOf } from './cdp.ts';
 import type { Endpoint } from './cdp.ts';
 import { findInstance } from './instance.ts';
@@ -70,7 +71,7 @@ export async function openSession(
   log(`rBrowser runs (pid ${instance.pid}, MCP on its port)`);
   const { client, child } = spawnMcp(install, projectWin);
   await client.initialize();
-  const session = makeSession(projectWin, instance.pid, client, child, install.mode === 'wsl');
+  const session = makeSession(projectWin, instance.pid, client, child, install.mode);
   await waitFor(async () => ((await session.views()).length > 0 ? true : undefined), {
     timeoutMs: START_TIMEOUT_MS,
     stepMs: 500,
@@ -84,7 +85,7 @@ function makeSession(
   pid: number,
   mcp: McpClient,
   child: ChildProcess,
-  inWsl: boolean,
+  mode: Mode,
 ): Session {
   const views = () => mcp.value<View[]>('views_list');
   const evaluateAll = <T>(expression: string) =>
@@ -111,12 +112,12 @@ function makeSession(
     },
     endpointAnswer: () => mcp.value('cdp_endpoint'),
     async endpoint() {
-      return endpointOf(await mcp.value('cdp_endpoint'), inWsl);
+      return endpointOf(await mcp.value('cdp_endpoint'), mode === 'wsl');
     },
     close(keep) {
       child.stdin?.end();
       child.kill();
-      if (!keep) stopPid(pid);
+      if (!keep) stopPid(pid, mode);
     },
   };
 }

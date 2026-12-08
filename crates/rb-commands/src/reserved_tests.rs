@@ -246,6 +246,32 @@ fn linux_reserves_the_browser_the_desktop_and_text_editing() {
 }
 
 #[test]
+fn linux_reserves_ctrl_with_every_function_key_of_the_workspaces() {
+    // RB-097-05: Xfce switches to workspace 1-12 with Ctrl+F1...F12, KDE has its virtual desktops
+    // and window overviews there; the browser and DevTools hold some of them already.
+    let list = reserved_list().expect("parses");
+    for number in 1..=12 {
+        let combo = format!("Ctrl+F{number}");
+        let entry = list
+            .find(&shortcut(&combo), Platform::Linux)
+            .unwrap_or_else(|| panic!("{combo} is not reserved on Linux"));
+        let expected = match number {
+            4 | 5 => ReservedSource::Browser,
+            8 => ReservedSource::Devtools,
+            _ => ReservedSource::Os,
+        };
+        assert_eq!(entry.source, expected, "{combo}: {}", entry.reason);
+        if expected == ReservedSource::Os {
+            assert!(
+                entry.reason.starts_with("Linux desktop: "),
+                "{combo}: {}",
+                entry.reason
+            );
+        }
+    }
+}
+
+#[test]
 fn linux_leaves_the_leader_and_the_breakpoint_keys_free() {
     let list = reserved_list().expect("parses");
     for combo in ["Ctrl+Shift+Space", "Ctrl+Shift+1", "Ctrl+Shift+9"] {

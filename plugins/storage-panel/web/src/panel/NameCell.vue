@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The row header of the storage grid (RB-070-01, on Nuxt UI since RB-080-84): the name, where
 // it lives (origin or domain and path), `pinned` and the row's state (differs, missing) as
-// badges - the state in words, not by colour alone. Column 0 of the grid's keyboard model.
+// badges - the state in words, not by colour alone. Column 0 of the grid's keyboard model, a
+// button that opens the row's first value (RB-090-08: a `rowheader` inside a native table cell had
+// no row to belong to).
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import type { StorageRow } from './model';
 
@@ -13,7 +15,7 @@ const { t } = usePanel();
   <div
     data-cell
     data-name
-    role="rowheader"
+    role="button"
     :data-row="index"
     data-col="0"
     :tabindex="focused ? 0 : -1"

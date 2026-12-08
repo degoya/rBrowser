@@ -5,6 +5,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import CanvasBoard from '../canvas/CanvasBoard.vue';
 import { mountWithShell, settle } from './mountShell';
 import type { BoardState } from '../ipc/layout';
+import type { ResolvedTheme } from '../theme/theme';
 
 let current: VueWrapper | null = null;
 
@@ -16,11 +17,13 @@ export async function setup(
     hidden?: string[];
     wheelZoom?: boolean;
     pageZoom?: number;
+    /** The theme the shell resolves to, on the document's root (RB-090-08). */
+    theme?: ResolvedTheme;
   } = {},
 ) {
   vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0) as unknown as number);
   vi.stubGlobal('cancelAnimationFrame', (handle: number) => clearTimeout(handle));
-  const mounted = await mountWithShell(CanvasBoard, { mock: { settings: options.settings ?? {} } });
+  const mounted = await mountWithShell(CanvasBoard, { mock: { settings: options.settings ?? {} }, ...(options.theme === undefined ? {} : { theme: options.theme }) });
   current = mounted.wrapper;
   const [first, second] = mounted.mock.state.views;
   if (options.firefoxMissing) {

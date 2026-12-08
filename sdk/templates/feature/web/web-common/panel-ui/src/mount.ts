@@ -4,12 +4,14 @@
 // `<html lang>` from `ui.language` and the title from the plugin's name (RB-110-19), and the
 // panel's link to the panels window, provided to every component (`usePanel()`), with the
 // formatters of its language (`useLocaleFormat()`). The panel never zooms the shell: it takes
-// Chromium's page-zoom gestures as the shell's pages do (`zoomGuard.ts`, RB-099-34).
+// Chromium's page-zoom gestures as the shell's pages do (`zoomGuard.ts`, RB-099-34). What a modal
+// layer hides is inert while it is hidden (`inertBehindModal.ts`, RB-090-08).
 import './prelude';
 import ui from '@nuxt/ui/vue-plugin';
 import { _api as iconifyApi } from '@iconify/vue';
 import { createApp, inject, type Component, type InjectionKey } from 'vue';
 import { applyDocument } from './document';
+import { inertBehindModals } from './inertBehindModal';
 import { localeFormat, type LocaleFormat } from './intl';
 import { createPanel, type Panel, type PanelOptions } from './panel';
 import { themeFollower } from './theme';
@@ -33,6 +35,7 @@ export function useLocaleFormat(): LocaleFormat {
 export function mountPanel(root: Component, options: Omit<PanelOptions, 'onTheme'>, selector = '#app'): { panel: Panel; unmount: () => void } {
   iconifyApi.setFetch(() => Promise.reject(new Error('icons are bundled')));
   const unguard = guardZoom(window);
+  const uninert = inertBehindModals(document);
   const theme = themeFollower(document.documentElement, (query) => window.matchMedia(query));
   const panel = createPanel({
     ...options,
@@ -50,6 +53,7 @@ export function mountPanel(root: Component, options: Omit<PanelOptions, 'onTheme
       stop();
       app.unmount();
       unguard();
+      uninert();
     },
   };
 }

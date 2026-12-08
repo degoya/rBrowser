@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed (RB-090-08): the report button's name holds its visible label: "Open report for
+  <breakpoint>" (it was "Open the report of", which a speech user saying "Open report" missed).
 - Changed (RB-100-27): the rules table is Lighthouse 13.7.0's (the sidecar measures with 13.7.0 and
   puppeteer-core 26.0.0); its 155 audits are unchanged.
 - Fixed (RB-100-10): `check.run` saves its measurement as a run like the command `run` (reports,

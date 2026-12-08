@@ -1,6 +1,7 @@
-// RB-090-08: every page of the shell passes axe-core's WCAG 2.2 A and AA rules - the toolbar,
-// the status bar and every route of the pages window - over the mock core. Contrast is measured
-// by `assets/contrast.test.ts` in both themes; what needs a layout is in `test/axe.ts`.
+// RB-090-08: every page of the shell passes axe-core's WCAG 2.2 A and AA rules and the keyboard
+// checks - the toolbar, the status bar and every route of the pages window - over the mock core,
+// in the dark and the light theme. Contrast is measured by `assets/contrast.test.ts` in both
+// themes; what needs a layout is in `test/axe.ts`.
 
 import ui from '@nuxt/ui/vue-plugin';
 import { mount, type VueWrapper } from '@vue/test-utils';
@@ -15,9 +16,10 @@ import PagesApp from '../settings/PagesApp.vue';
 import { PAGES } from '../settings/routes';
 import { createShell, SHELL_KEY } from '../state/shell';
 import StatusBarApp from '../statusbar/StatusBarApp.vue';
-import { axeViolations } from '../test/axe';
-import { unnamedFocusables, unreachableControls } from '../test/keyboard';
+import type { ResolvedTheme } from '../theme/theme';
+import { a11yFindings, NO_FINDINGS } from '../test/a11y';
 import { settle } from '../test/mountShell';
+import { clearTheme, THEMES, themedEnv } from '../test/theme';
 import { createTrust, TRUST_KEY } from '../trust/trust';
 
 let current: VueWrapper | null = null;
@@ -25,16 +27,14 @@ afterEach(() => {
   current?.unmount();
   current = null;
   window.location.hash = '';
+  clearTheme();
 });
 
 /** Mounts `root` the way its page does: Nuxt UI, i18n, the shell and trust stores, a client. */
-async function mountPage(root: Component): Promise<VueWrapper> {
+async function mountPage(root: Component, theme: ResolvedTheme): Promise<VueWrapper> {
   const mock = createMockTransport();
   const client = new IpcClient(mock);
-  const shell = createShell(client, {
-    root: document.createElement('html'),
-    matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
-  });
+  const shell = createShell(client, themedEnv(theme));
   await shell.start();
   const wrapper = mount({ render: () => h(root, { client }) }, {
     attachTo: document.body,
@@ -45,29 +45,24 @@ async function mountPage(root: Component): Promise<VueWrapper> {
   });
   current = wrapper;
   for (let i = 0; i < 3; i += 1) await settle();
+  expect(document.documentElement.classList.contains('dark')).toBe(theme === 'dark');
   return wrapper;
 }
 
-describe('axe-core over the shell pages', () => {
-  it('finds no WCAG violation in the toolbar page', async () => {
-    await mountPage(App);
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+describe.each(THEMES)('axe-core and the keyboard over the shell pages, %s', (theme) => {
+  it('finds nothing in the toolbar page', async () => {
+    await mountPage(App, theme);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it('finds no WCAG violation in the status bar page', async () => {
-    await mountPage(StatusBarApp);
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+  it('finds nothing in the status bar page', async () => {
+    await mountPage(StatusBarApp, theme);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it.each(Object.keys(PAGES))('finds no WCAG violation on the route #/%s', async (route) => {
+  it.each(Object.keys(PAGES))('finds nothing on the route #/%s', async (route) => {
     window.location.hash = `#/${route}`;
-    await mountPage(PagesApp);
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    await mountPage(PagesApp, theme);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 });

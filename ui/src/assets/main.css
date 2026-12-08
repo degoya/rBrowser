@@ -22,7 +22,7 @@ body {
   --ui-success: var(--ui-color-success-800);
   --ui-info: var(--ui-color-info-700);
   --ui-warning: var(--ui-color-warning-800);
-  --ui-error: var(--ui-color-error-700);
+  --ui-error: var(--ui-color-error-800);
   --ui-text-dimmed: var(--ui-color-neutral-500);
   --ui-text-muted: var(--ui-color-neutral-600);
   --ui-border-accented: var(--ui-color-neutral-500);

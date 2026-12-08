@@ -7,6 +7,7 @@ import { createBirpc } from 'birpc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../locales/en.json';
 import vueHtml from '../../panel/vue.html?raw';
+import { a11yFindings, NO_FINDINGS } from '../../../web-common/panel-ui/src/a11y';
 import type { PanelBridge } from './panel-bridge';
 import type { Post } from './protocol';
 import { VuePanel, inspectorsOf, type ClientFunctions, type ServerFunctions } from './vue-controller';
@@ -287,6 +288,23 @@ describe('VuePanel with Pinia and a router', () => {
     await vi.waitFor(() => expect(treeLabels()).toEqual(['App', 'Counter']));
     expect(tabs().map((b) => b.dataset.tab)).toEqual(['components', 'routes', 'router', 'timeline']);
     expect(calls.filter((call) => call === 'tree components').length).toBe(before + 1);
+  });
+});
+
+describe('the Vue panel\'s accessibility (RB-090-08)', () => {
+  // The panel draws the same DOM in both themes (its stylesheet follows the theme), so one run
+  // covers both here; contrast needs a layout and is the stylesheet's.
+  it('finds nothing with a tree, a selection and its state drawn', async () => {
+    const { bridge, probe } = fixture();
+    panel = new VuePanel(bridge);
+    panel.start();
+    probe();
+    await vi.waitFor(() => expect(treeLabels()).toEqual(['App', 'Counter']));
+    tab('pinia').click();
+    await vi.waitFor(() => expect(treeLabels()).toEqual(['counter']));
+    rowOf('counter').click();
+    await vi.waitFor(() => expect(stateText()).toContain('count'));
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 });
 

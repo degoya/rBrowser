@@ -10,7 +10,8 @@
 // with `host_not_allowed`; the panel then asks the person ("Allow <host> for this project?"), and
 // only their Allow sends `allow` and runs it again (RB-096-13) - MCP has no `allow`. A
 // `{{$secret name}}` without a value is said before the send, with "Set value". The command
-// `send` posts `{send: true}`, `run_collection` `{runCollection: true}`; a request the network
+// `send` posts `{send: true}`, `run_collection` `{runCollection: true}`, a `tree_*` command
+// `{tree: <name>}` (the tree's action on its current row, `menus.ts`); a request the network
 // panel opened (RB-096-08) comes as the state's `draft` and waits over unsaved edits. A link to
 // the private values from outside (RB-094-27) comes as the state's `tab`, the event `{tab: true}`
 // asking an open panel for its state; a link inside the panel shows the tab itself.
@@ -42,6 +43,7 @@ import SettingsText from './SettingsText.vue';
 import TreeDialog from './TreeDialog.vue';
 import type { Report } from './checks';
 import { type Answer, type ApiRequest, type HistoryEntry, type State, blockedHost, emptyRequest, folderOf, linkOf } from './model';
+import { treeCommandOf } from './menus';
 import { SHOW_SIDE_TAB, SIDE_TABS, isSideTab } from './sideTabs';
 import VariableHints from './VariableHints.vue';
 import VariablesView from './VariablesView.vue';
@@ -376,6 +378,8 @@ const stopEvents = onPanelEvent((message) => {
   if (message && typeof message === 'object' && (message as { runCollection?: unknown }).runCollection === true) void runCollection();
   if (message && typeof message === 'object' && (message as { draft?: unknown }).draft === true) void refresh();
   if (message && typeof message === 'object' && (message as { tab?: unknown }).tab === true) void takeTab();
+  const tree = treeCommandOf(message);
+  if (tree) collections.command(tree);
 });
 
 panel.onSettings((first) => {
@@ -433,7 +437,7 @@ onBeforeUnmount(stopEvents);
           </template>
           <template #requests>
             <div class="flex flex-col gap-3 pt-2">
-              <RequestTree :requests="state?.requests ?? []" :folders="folders" :selected="id" @act="collections.act" />
+              <RequestTree :requests="state?.requests ?? []" :folders="folders" :selected="id" @act="collections.act" @aim="collections.aim" />
               <RunReport v-if="report" :report="report" @open="open" @close="report = null" />
               <RecentList :entries="history" @pick="fromHistory" />
             </div>

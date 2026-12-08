@@ -5,17 +5,24 @@
 // panel's files is aborted and counted. The stand-in answers `settings` with the plugin's English
 // texts and the theme, and every `call` with a canned answer. A panel passes when it draws its
 // title, no request left the frame, no console message and no page error came, a tooltip opens,
-// and dark switches the colours. Opt-in, not part of `npm test`: `npm run test:e2e` (Playwright's
+// and dark switches the colours. With a layout it also runs what happy-dom cannot (RB-090-08):
+// axe-core with every WCAG 2.2 A and AA rule, `color-contrast` and `target-size` included, in the
+// dark and the light theme, and the panel at 200 % text (`ui.textScale`), where every control
+// must still be reachable - scrolled into sight, its middle is the control, not cut off or
+// covered. Opt-in, not part of `npm test`: `npm run test:e2e` (Playwright's
 // Chromium headless shell must be installed: `npx playwright-core install chromium-headless-shell`).
 // With RB_PANEL_SHOTS=<folder> it saves each panel light and dark as `<plugin>-<theme>.png` there.
 // Beside the two below, every `e2e-panels/<plugin>.mjs` adds a panel (RB-080-87): its default
 // export is a spec as here - `title`, `tooltip` (an element with a tooltip), `answer(call)` and an
-// optional `check(frame, expect)`. With RB_PANELS=<id>,<id> only those panels run.
+// optional `check(frame, expect, page)` (`page.evaluate((m) => window.send(m), message)` posts as
+// the panels window). With RB_PANELS=<id>,<id> only those panels run.
 
 import { chromium } from 'playwright-core';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire, registerHooks } from 'node:module';
+import { cutOffControls } from './e2e-zoom.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGINS = resolve(here, '..', '..', '..');
@@ -25,66 +32,19 @@ const CSP =
   "font-src 'self' data:; media-src 'self' data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; " +
   "form-action 'none'; base-uri 'none'";
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', txt: 'text/plain' };
-// A real web font, sent to the Fonts panel part by part as the tool `preview` sends it.
-const INTER = readFileSync(join(PLUGINS, '..', 'tests', 'fixtures', 'site', 'fonts', 'inter-400.woff2'));
-const PART = 40 * 1024;
-const INTER_SRC = 'https://site.test/fonts/inter-400.woff2';
-const view = (id, label, engine = 'chromium') => ({ id, label, width: id * 400, engine });
+// A spec may take a panel's own TypeScript fixture (Node strips the types): its relative imports
+// are written as Vite resolves them, without the `.ts` and JSON without its attribute.
+registerHooks({
+  resolve(specifier, context, next) {
+    const relative = specifier.startsWith('./') || specifier.startsWith('../');
+    if (relative && specifier.endsWith('.json')) return { ...next(specifier, context), importAttributes: { type: 'json' } };
+    if (relative && !/\.[a-z]+$/.test(specifier) && context.parentURL?.endsWith('.ts')) return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
 
-/** The canned answers of each panel's calls. */
-const PANELS = {
-  lighthouse: {
-    title: 'Lighthouse',
-    tooltip: '#cancel',
-    answer: (call) =>
-      call.tool === 'status'
-        ? {
-            sidecar: { available: true, running: null, queued: 0 },
-            latest: {
-              runId: 'r1',
-              url: 'https://example.test/',
-              categories: ['performance', 'seo'],
-              breakpoints: [
-                { breakpoint: 'mobile', view: 1, width: 375, height: 812, formFactor: 'mobile', url: 'https://example.test/', scores: { performance: 48, seo: 92 }, report: '.rbrowser/out/lighthouse/r1/mobile.html', json: '', findings: 2 },
-              ],
-              previous: null,
-            },
-          }
-        : {},
-  },
-  fonts: {
-    title: 'Fonts',
-    tooltip: '#refresh',
-    answer: (call) => {
-      if (call.tool === 'preview') {
-        const offset = call.args.offset ?? 0;
-        const data = INTER.subarray(offset, offset + PART).toString('base64');
-        return { src: call.args.src, offset, total: INTER.length, data, done: offset + PART >= INTER.length };
-      }
-      if (call.tool !== 'list') return {};
-      const usage = [{ view: 1, elements: 12, weights: [400], styles: ['normal'], sizes: [16] }];
-      return {
-        views: [view(1, 'md'), view(2, 'mobile', 'firefox')],
-        families: [
-          {
-            family: 'Inter', provider: 'own', host: 'site.test', webFont: true, formats: ['woff2'], variable: false, fileKb: Math.round(INTER.length / 1024),
-            faces: [{ weight: '400', style: 'normal', display: 'swap', unicodeRange: '', src: INTER_SRC, format: 'woff2', kb: 1, preloaded: false, status: [{ view: 1, state: 'loaded' }] }],
-            usage, rendered: [],
-          },
-          { family: 'ui-monospace', provider: 'generic', host: '', webFont: false, formats: [], variable: false, fileKb: null, faces: [], usage, rendered: [] },
-        ],
-        roles: [{ role: 'h1', views: [{ view: 1, width: 400, min: 32, max: 32 }], growth: null, scaled: null, jump: false }],
-        findings: [],
-      };
-    },
-    /** The web font came through the tool as bytes and loaded as a FontFace in the frame. */
-    check: async (frame) => {
-      await frame.locator('#families [role="option"]:first-child [data-preview]').waitFor({ timeout: 5000 });
-      const loaded = await frame.locator('body').evaluate(() => [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family));
-      expect('fonts: the web font loads from its bytes, no request', loaded.includes('rb-preview-1'), loaded);
-    },
-  },
-};
+/** The panels' canned answers: every `e2e-panels/<plugin>.mjs`. */
+const PANELS = {};
 
 const more = join(here, 'e2e-panels');
 for (const file of existsSync(more) ? readdirSync(more).filter((name) => name.endsWith('.mjs')).sort() : []) {
@@ -110,6 +70,29 @@ const parent = (plugin) => `<!doctype html><html><body style="margin:0">
     window.onPanelMessage(event.data);
   });
 </script></body></html>`;
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/** axe-core's WCAG violations in `frame`, each as its rule and the first elements it names. */
+async function axeIn(frame) {
+  if (!(await frame.evaluate(() => 'axe' in window))) await frame.evaluate(AXE);
+  return frame.evaluate(async (tags) => {
+    // No preload: axe would fetch the stylesheets, which the panel CSP refuses (connect-src 'none').
+    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'], preload: false });
+    return result.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} - ${n.any.concat(n.all).map((c) => c.message).join('; ')}`).join(' | ')}`);
+  }, WCAG_TAGS);
+}
+
+/** Waits until the colour transitions of a theme switch ended (a spinner's endless one aside):
+ * axe measures the colours as drawn. */
+async function settled(frame) {
+  await frame.waitForFunction(
+    () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+    null,
+    { timeout: 5000 },
+  );
+}
 
 const failures = [];
 function expect(what, ok, actual) {
@@ -140,7 +123,7 @@ for (const [plugin, spec] of Object.entries(PANELS)) {
   const logs = [];
   page.on('console', (message) => logs.push(`${message.type()}: ${message.text()}`));
   page.on('pageerror', (error) => logs.push(`pageerror: ${error.message}`));
-  const settings = (theme) => ({ type: 'settings', strings, settings: { 'ui.theme': theme } });
+  const settings = (theme, more = {}) => ({ type: 'settings', strings, settings: { 'ui.theme': theme, ...more } });
   await page.exposeFunction('onPanelMessage', async (message) => {
     if (message?.type === 'settings') await page.evaluate((m) => window.send(m), settings('light'));
     else if (message?.type === 'call') {
@@ -167,7 +150,21 @@ for (const [plugin, spec] of Object.entries(PANELS)) {
     const dark = await background();
     if (shots) await page.screenshot({ path: join(shots, `${plugin}-dark.png`) });
     expect(`${plugin}: dark switches the colours`, light !== dark, { light, dark });
-    if (spec.check) await spec.check(frame, expect);
+    if (spec.check) await spec.check(frame, expect, page);
+    const panel = page.frames().find((one) => one.url().startsWith(`http://plugin.test/${plugin}/`));
+    await page.mouse.move(0, 0);
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((m) => window.send(m), settings(theme));
+      await frame.locator(theme === 'dark' ? 'html.dark' : 'html:not(.dark)').waitFor({ timeout: 3000 });
+      await settled(panel);
+      const violations = await axeIn(panel);
+      expect(`${plugin}: axe-core finds no WCAG 2.2 A/AA violation, contrast and target size included (${theme})`, violations.length === 0, violations);
+    }
+    await page.evaluate((m) => window.send(m), settings('light', { 'ui.textScale': 200 }));
+    await frame.locator('html[style*="font-size: 200%"]').waitFor({ timeout: 3000 });
+    await settled(panel);
+    const cut = await panel.evaluate(cutOffControls);
+    expect(`${plugin}: at 200 % text every control is reachable, none cut off`, cut.length === 0, cut);
   } catch (error) {
     expect(`${plugin}: runs`, false, String(error));
   }

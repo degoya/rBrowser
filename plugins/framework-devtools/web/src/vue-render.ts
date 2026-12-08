@@ -39,8 +39,56 @@ export function renderTabs(nav: HTMLElement, tabs: readonly Tab[], active: strin
   }
 }
 
-/** The tree pane's rows: a toggle for a node with children, the label, the tags. */
+/** Moves the tree's one Tab stop to `item` (RB-090-08: the tree is a single stop, arrows inside). */
+function rove(list: HTMLElement, item: HTMLElement): void {
+  for (const other of list.querySelectorAll<HTMLElement>('li[role="treeitem"]')) other.tabIndex = other === item ? 0 : -1;
+}
+
+/** The row a key moves the focus to from `item`, if the key moves it. */
+function target(list: HTMLElement, item: HTMLElement, key: string): HTMLElement | undefined {
+  const items = [...list.querySelectorAll<HTMLElement>('li[role="treeitem"]')];
+  const at = items.indexOf(item);
+  if (key === 'ArrowDown') return items[at + 1];
+  if (key === 'ArrowUp') return items[at - 1];
+  if (key === 'Home') return items[0];
+  if (key === 'End') return items[items.length - 1];
+  return undefined;
+}
+
+/** The row above `item` one level up: its parent, if it has one. */
+function parentOf(list: HTMLElement, item: HTMLElement): HTMLElement | undefined {
+  const items = [...list.querySelectorAll<HTMLElement>('li[role="treeitem"]')];
+  const level = Number(item.getAttribute('aria-level'));
+  return items
+    .slice(0, items.indexOf(item))
+    .reverse()
+    .find((other) => Number(other.getAttribute('aria-level')) < level);
+}
+
+/**
+ * The keys of a row (the WAI-ARIA tree): arrows and Home/End move; Right opens a closed row and
+ * moves into an open one, Left closes an open row and moves to the parent from any other; Enter
+ * and Space select.
+ */
+function onKey(list: HTMLElement, item: HTMLElement, row: Row, handlers: TreeHandlers, event: KeyboardEvent): void {
+  const next = target(list, item, event.key);
+  if (next !== undefined) next.focus();
+  else if (event.key === 'ArrowRight' && row.hasChildren && !row.expanded) handlers.onToggle(row.id);
+  else if (event.key === 'ArrowRight' && row.hasChildren) target(list, item, 'ArrowDown')?.focus();
+  else if (event.key === 'ArrowLeft' && row.hasChildren && row.expanded) handlers.onToggle(row.id);
+  else if (event.key === 'ArrowLeft') parentOf(list, item)?.focus();
+  else if (event.key === 'Enter' || event.key === ' ') handlers.onSelect(row.id);
+  else if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+}
+
+/**
+ * The tree pane's rows: a toggle for a node with children, the label, the tags. The rows are one
+ * Tab stop that the arrow keys walk; a render keeps the focus on the row that had it.
+ */
 export function renderTreeList(list: HTMLElement, shown: readonly Row[], handlers: TreeHandlers): void {
+  const active = list.ownerDocument.activeElement;
+  const focused = active instanceof HTMLElement && list.contains(active) ? active.dataset.id : undefined;
   list.replaceChildren();
   if (shown.length === 0) {
     const empty = document.createElement('li');
@@ -53,16 +101,18 @@ export function renderTreeList(list: HTMLElement, shown: readonly Row[], handler
     const item = document.createElement('li');
     item.setAttribute('role', 'treeitem');
     item.dataset.id = row.id;
+    item.setAttribute('aria-level', String(row.depth + 1));
     item.style.paddingLeft = `${row.depth * 14 + 4}px`;
     if (row.hasChildren) item.setAttribute('aria-expanded', String(row.expanded));
     if (row.id === handlers.selected) item.setAttribute('aria-selected', 'true');
     const log = handlers.logType?.(row.id);
     if (log !== undefined && log !== 'default') item.dataset.log = log;
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
+    item.tabIndex = -1;
+    // The mouse's toggle; the row says whether it is open (aria-expanded) and the arrows open it.
+    const toggle = document.createElement('span');
     toggle.className = 'toggle';
+    toggle.setAttribute('aria-hidden', 'true');
     toggle.textContent = row.hasChildren ? (row.expanded ? '▾' : '▸') : '';
-    toggle.tabIndex = -1;
     toggle.addEventListener('click', (event) => {
       event.stopPropagation();
       handlers.onToggle(row.id);
@@ -78,6 +128,8 @@ export function renderTreeList(list: HTMLElement, shown: readonly Row[], handler
       item.append(badge);
     }
     item.addEventListener('click', () => handlers.onSelect(row.id));
+    item.addEventListener('keydown', (event) => onKey(list, item, row, handlers, event));
+    item.addEventListener('focus', () => rove(list, item));
     if (handlers.onHover) {
       const hover = handlers.onHover;
       item.addEventListener('mouseenter', () => hover(row.id));
@@ -88,6 +140,11 @@ export function renderTreeList(list: HTMLElement, shown: readonly Row[], handler
     }
     list.append(item);
   }
+  const items = [...list.querySelectorAll<HTMLElement>('li[role="treeitem"]')];
+  const keep = items.find((item) => item.dataset.id === focused);
+  const stop = keep ?? items.find((item) => item.dataset.id === handlers.selected) ?? items[0];
+  if (stop !== undefined) rove(list, stop);
+  keep?.focus();
 }
 
 /** The state pane: a heading per section (named by `sectionText`), a row per entry. */

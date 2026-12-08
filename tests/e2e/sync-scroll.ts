@@ -88,7 +88,7 @@ export const syncScroll: Case = {
         ctx.log(`${SECTION} in the view of width ${view.width}: top ${rect.top}, bottom ${rect.bottom}${view === leader ? ' (leader)' : ''}`);
       }
       // The sidebar: scrolls on its own.
-      await evaluateIn(cdp, leader.session, 'window.scrollTo(0, 0)');
+      await evaluateIn(cdp, leader.session, "window.scrollTo({ top: 0, left: 0, behavior: 'instant' })");
       const sidebar = await centreOf(cdp, leader.session, '#sidebar');
       if (sidebar !== null) await wheel(cdp, leader, sidebar.x, sidebar.y, 0, 120, 4);
       const container = await followed(cdp, others, `document.querySelector('#sidebar').scrollTop > 0`);

@@ -17,6 +17,8 @@ import { PORTAL_SOURCE_KEY, portalSource } from './toolbar/portalButton';
 import { ACTIVITIES_KEY, activitySource, createActivities } from './activity/store';
 import { createTrust, TRUST_KEY } from './trust/trust';
 import { guardZoom } from './zoomGuard';
+// The panel runtime's, as the zoom guard: the shell and the panels hold one rule.
+import { inertBehindModals } from '../../plugins/web-common/panel-ui/src/inertBehindModal';
 
 /** Without CEF's message router in a production build: every request fails, the status says so. */
 const NO_CORE: Transport = {
@@ -57,6 +59,8 @@ export function mountShell(
 ): Shell {
   // No page of the shell zooms (RB-080-50).
   guardZoom(window);
+  // What a modal layer hides is out of the keyboard's reach too (RB-090-08).
+  inertBehindModals(document);
   // Icons are bundled at build time; the shell never fetches one from the Iconify API.
   iconifyApi.setFetch(() => Promise.reject(new Error('icons are bundled')));
   const client = new IpcClient(createTransport());

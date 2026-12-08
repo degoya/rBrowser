@@ -15,7 +15,7 @@ let unmount: () => void = () => undefined;
 
 const STRINGS: Record<string, string> = {
   'plugin.lighthouse.panel.openReport': 'Open report',
-  'plugin.lighthouse.panel.openReportOf': 'Open the report of {breakpoint}',
+  'plugin.lighthouse.panel.openReportOf': 'Open report for {breakpoint}',
   'plugin.lighthouse.panel.history.title': 'History',
   'plugin.lighthouse.panel.history.delete': 'Delete the run of {run}',
   'plugin.lighthouse.panel.history.confirm': 'Delete the run of {run} with all its reports?',
@@ -95,7 +95,7 @@ describe("the Lighthouse panel's reports", () => {
   it('opens the report of a breakpoint of the latest run through the command', async () => {
     const button = $('#reports [data-open-report]') as HTMLButtonElement;
     expect(button.textContent).toContain('Open report');
-    expect(button.getAttribute('aria-label')).toBe('Open the report of mobile');
+    expect(button.getAttribute('aria-label')).toBe('Open report for mobile');
     button.click();
     expect(calls({ command: 'open_report' }).map((m) => m.args)).toEqual([{ run: NEW, breakpoint: 'mobile' }]);
   });

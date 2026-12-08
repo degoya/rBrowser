@@ -1,7 +1,8 @@
 // K7 (RB-030-01, RB-030-02): `rbrowser.com mcp` from WSL - the run's own MCP client is exactly
 // that - answers `navigate` with `target: all` with the final URL of every view. Without a running
 // instance the error is understandable: a project nobody opened gets a JSON-RPC error that names
-// what to do. With --native the client runs on Windows itself, no WSL in between.
+// what to do. With --native the client runs on Windows itself, no WSL in between; on Linux it is
+// `rbrowser mcp` on the same machine (RB-097-05).
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,13 +11,14 @@ import { spawnMcp, windowsPath } from './lib/app.ts';
 import { measure, outcome } from './lib/case.ts';
 import type { Case } from './lib/case.ts';
 import { needInstall, needSession, site } from './lib/context.ts';
+import { mcpNote } from './lib/notes.ts';
 
 /** What the offline error must say: that none runs and how to start one. */
 const OFFLINE = [/no running rBrowser instance/i, /rbrowser open/i];
 
 export const k07: Case = {
   id: 'K7',
-  title: 'MCP navigate from WSL',
+  title: 'MCP navigate over rbrowser mcp',
   threshold: 'navigate target all answers each view final URL; without an instance a clear error',
   project: 'e2e',
   needs: [],
@@ -54,7 +56,7 @@ export const k07: Case = {
         measure('settled', answer.settled ?? null, 'true', answer.settled === true),
         measure('error without an instance', clear ? 'names the cause and rbrowser open' : offline.slice(0, 120), 'understandable', clear),
       ],
-      [ctx.mode === 'wsl' ? 'MCP through rbrowser.com mcp from WSL (stdio over the interop)' : '--native: rbrowser.com mcp on Windows directly'],
+      [mcpNote(ctx.mode)],
     );
   },
 };

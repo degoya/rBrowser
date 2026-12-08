@@ -54,8 +54,8 @@ describe('the toolbar under en-XA', () => {
   );
 
   it('sends more into the menu than in English at the same width', async () => {
-    const english = states((await setup(1600)).wrapper);
-    const pseudo = states((await setup(1600, {}, undefined, PSEUDO_LOCALE)).wrapper);
+    const english = states((await setup(1632)).wrapper);
+    const pseudo = states((await setup(1632, {}, undefined, PSEUDO_LOCALE)).wrapper);
     const narrowed = (now: Record<string, string>) => Object.values(now).filter((state) => state !== 'shown').length;
     expect(narrowed(pseudo)).toBeGreaterThan(narrowed(english));
   });

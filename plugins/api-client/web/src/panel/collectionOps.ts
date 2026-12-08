@@ -2,11 +2,13 @@
 // (`TreeDialog.vue`), then runs the core's op - `createFolder`, `renameFolder`,
 // `duplicateFolder`, `deleteFolder`, `duplicate`, `move`, a title saved with `load` and `save` -,
 // reads the collections again and says what happened. The editor follows: a request deleted or
-// moved while open is closed or keeps its new id.
+// moved while open is closed or keeps its new id. A `tree_*` command (`command`) runs the action
+// of the tree's current row the same way: the row last focused or right-clicked (`aim`) while it
+// is still listed, else the request open in the editor, else the top.
 import { ref } from 'vue';
 import type { Tone } from '../../../../web-common/panel-ui/src/status';
-import { type Dialog, countIn, moveTargets } from './collections';
-import type { TreeAction } from './menus';
+import { type Dialog, countIn, foldersWith, moveTargets } from './collections';
+import { type TreeAction, type TreeCommand, type TreeRow, commandAction } from './menus';
 import type { ApiRequest, State } from './model';
 
 export interface CollectionDeps {
@@ -29,6 +31,7 @@ export interface CollectionDeps {
 
 export function createCollections(deps: CollectionDeps) {
   const dialog = ref<Dialog | null>(null);
+  let aimed: TreeRow | null = null;
 
   function folders(): string[] {
     return deps.state()?.folders ?? [];
@@ -142,5 +145,22 @@ export function createCollections(deps: CollectionDeps) {
     }
   }
 
-  return { dialog, act, answer, cancel: () => (dialog.value = null) };
+  /** The row a command runs on. */
+  function current(): TreeRow {
+    const requests = deps.state()?.requests ?? [];
+    const row = aimed;
+    if (row && 'id' in row && requests.some((request) => request.id === row.id)) return row;
+    if (row && 'folder' in row && (row.folder === '' || foldersWith(requests, folders()).includes(row.folder))) return row;
+    const opened = deps.opened();
+    return opened ? { id: opened } : { folder: '' };
+  }
+
+  /** A `tree_*` command: the action of the current row, or a word why there is none. */
+  function command(name: TreeCommand): void {
+    const action = commandAction(name, current());
+    if (action) act(action);
+    else deps.say('warn', deps.t('panel.menu.noTarget', { action: deps.t(`panel.menu.${name}`) }));
+  }
+
+  return { dialog, act, answer, cancel: () => (dialog.value = null), aim: (row: TreeRow) => (aimed = row), command };
 }

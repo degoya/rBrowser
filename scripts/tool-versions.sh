@@ -192,6 +192,20 @@ for host in mac14 mac14-arm64 mac15 mac15-arm64 mac26 mac26-arm64; do
     copies_of "webkit-$host-sha256" required "${line}sha256: '([0-9a-f]{64})'," "$WEBKIT_PIN_TS"
     copies_of "webkit-$host-bytes" required "${line}sha256: '[0-9a-f]{64}', bytes: ([0-9_]+) \\}" "$WEBKIT_PIN_TS"
 done
+# The Linux archives (RB-097-05), one line per host in `LINUX_PINS`.
+for host in ubuntu22.04 ubuntu24.04 ubuntu26.04 debian12 debian13; do
+    var="RB_WEBKIT_${host^^}"
+    var="${var//./_}"
+    sha="${var}_SHA256"
+    bytes="${var}_BYTES"
+    pin[webkit-$host-sha256]="${!sha:-}"
+    pin[webkit-$host-bytes]="${!bytes:-}"
+    archive="${host/ubuntu/ubuntu-}"
+    archive="${archive/debian/debian-}"
+    line="^  '${host//./\\.}-x64': \\{ playwright: '[0-9.]+', revision: '[0-9]+', archive: 'webkit-${archive//./\\.}\\.zip', "
+    copies_of "webkit-$host-sha256" required "${line}sha256: '([0-9a-f]{64})'," "$WEBKIT_PIN_TS"
+    copies_of "webkit-$host-bytes" required "${line}sha256: '[0-9a-f]{64}', bytes: ([0-9_]+) \\}" "$WEBKIT_PIN_TS"
+done
 
 # The packaged Node runtime's SHA-256 belongs to one version, which has to be .nvmrc's.
 if [[ "${RB_NODE_WIN_X64_VERSION:-}" != "${pin[node]}" ]]; then

@@ -109,6 +109,66 @@ shortcut = "Ctrl+Shift+Space K 1"
 group = "checks"
 mcp_omitted = "ui-only: runs the collections in the API client panel; MCP runs them with api_run_collection"
 
+# RB-096-11: the collections' context menu as commands. Each posts `{tree: <name>}`; the panel
+# runs the action on the tree's current row (the row focused or right-clicked last, else the
+# request open in the editor, else the top) the way the menu does - a delete asks first. Only the
+# panel writes or deletes collections; MCP reads and runs them (api_collections, api_run).
+[[commands]]
+id = "tree_open"
+title = "plugin.api-client.commands.tree_open"
+shortcut = "Ctrl+Shift+Space X Enter"
+group = "plugins"
+mcp_omitted = "ui-only: opens the chosen request in the API client panel; MCP reads it with api_collections"
+
+[[commands]]
+id = "tree_duplicate"
+title = "plugin.api-client.commands.tree_duplicate"
+shortcut = "Ctrl+Shift+Space X 2"
+group = "plugins"
+mcp_omitted = "ui-only: duplicates the chosen request or collection in the API client panel; MCP writes no collection"
+
+[[commands]]
+id = "tree_rename"
+title = "plugin.api-client.commands.tree_rename"
+shortcut = "Ctrl+Shift+Space X F2"
+group = "plugins"
+mcp_omitted = "ui-only: renames the chosen request or collection in the API client panel; MCP writes no collection"
+
+[[commands]]
+id = "tree_move"
+title = "plugin.api-client.commands.tree_move"
+shortcut = "Ctrl+Shift+Space X Right"
+group = "plugins"
+mcp_omitted = "ui-only: moves the chosen request to another collection in the API client panel; MCP writes no collection"
+
+[[commands]]
+id = "tree_delete"
+title = "plugin.api-client.commands.tree_delete"
+shortcut = "Ctrl+Shift+Space X Delete"
+group = "plugins"
+mcp_omitted = "ui-only: deletes the chosen request or collection after the panel asks; MCP deletes nothing"
+
+[[commands]]
+id = "tree_new_request"
+title = "plugin.api-client.commands.tree_new_request"
+shortcut = "Ctrl+Shift+Space X Insert"
+group = "plugins"
+mcp_omitted = "ui-only: starts a new request in the chosen collection in the API client panel; MCP writes no request"
+
+[[commands]]
+id = "tree_new_folder"
+title = "plugin.api-client.commands.tree_new_folder"
+shortcut = "Ctrl+Shift+Space X 0"
+group = "plugins"
+mcp_omitted = "ui-only: makes a collection in the chosen one in the API client panel; MCP writes no collection"
+
+[[commands]]
+id = "tree_export"
+title = "plugin.api-client.commands.tree_export"
+shortcut = "Ctrl+Shift+Space X Down"
+group = "plugins"
+mcp_omitted = "ui-only: shows the chosen collection in the API client panel's Export tab; MCP exports nothing"
+
 [[panels]]
 id = "api-client"
 title = "plugin.api-client.panels.api-client"

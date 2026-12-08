@@ -8,7 +8,9 @@ import { IpcClient } from '../ipc/client';
 import { createMockTransport, type MockOptions } from '../ipc/mockTransport';
 import { createShellI18n, setShellLocale } from '../i18n';
 import { createShell, SHELL_KEY } from '../state/shell';
+import type { ResolvedTheme } from '../theme/theme';
 import { createTrust, TRUST_KEY } from '../trust/trust';
+import { themedEnv } from './theme';
 
 export async function mountWithShell<C extends Component>(
   component: C,
@@ -17,18 +19,26 @@ export async function mountWithShell<C extends Component>(
     mount?: ComponentMountingOptions<C>;
     /** The UI language vue-i18n holds (`ui.language`); English when absent. */
     locale?: string;
+    /** The theme the system answers, on the document's own root (RB-090-08); a detached root
+     * in light when absent. */
+    theme?: ResolvedTheme;
   } = {},
 ) {
   const mock = createMockTransport(options.mock);
   const client = new IpcClient(mock);
-  const shell = createShell(client, {
-    root: document.createElement('html'),
-    matchMedia: () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }),
-  });
+  const shell = createShell(
+    client,
+    options.theme === undefined
+      ? {
+          root: document.createElement('html'),
+          matchMedia: () => ({
+            matches: false,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          }),
+        }
+      : themedEnv(options.theme),
+  );
   await shell.start();
   const i18n = createShellI18n();
   if (options.locale !== undefined) {

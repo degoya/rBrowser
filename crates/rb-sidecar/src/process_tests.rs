@@ -114,6 +114,21 @@ fn node_gets_only_the_allowed_environment() {
     );
 }
 
+/// RB-097-05: WebKit on Linux is a GTK program that opens its window on the session's display;
+/// without these it stopped with "Failed to open display" (the Linux E2E's K11).
+#[test]
+fn node_gets_the_display_of_the_linux_session() {
+    for name in [
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "XDG_RUNTIME_DIR",
+    ] {
+        let kept = allowed_env([(OsString::from(name), OsString::from(":99"))]);
+        assert_eq!(kept.len(), 1, "{name}");
+    }
+}
+
 /// RB-080-58: Lighthouse's browser search (sidecar, `lighthouse/browser.ts`) reads the program
 /// folders from the environment; without them it found no machine-wide Chrome or Edge.
 #[test]

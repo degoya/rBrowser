@@ -4,7 +4,15 @@
       "commands": {
         "panel": "Show the API client",
         "run_collection": "Run the API client's saved requests with their checks",
-        "send": "Send the API client's request"
+        "send": "Send the API client's request",
+        "tree_delete": "Delete the request or collection chosen in the API client",
+        "tree_duplicate": "Duplicate the request or collection chosen in the API client",
+        "tree_export": "Export the collection chosen in the API client",
+        "tree_move": "Move the request chosen in the API client to another collection",
+        "tree_new_folder": "New collection in the one chosen in the API client",
+        "tree_new_request": "New request in the collection chosen in the API client",
+        "tree_open": "Open the request chosen in the API client's collections",
+        "tree_rename": "Rename the request or collection chosen in the API client"
       },
       "errors": {
         "auth_not_supported": "This auth ({auth}) is kept in the file but not sent yet; choose basic, bearer or an API key to send the request.",
@@ -323,6 +331,7 @@
           "move": "Move to a collection",
           "newFolder": "New collection",
           "newRequest": "New request here",
+          "noTarget": "\"{action}\" does not apply to the row chosen in the collections; choose a request or collection it applies to.",
           "open": "Open",
           "rename": "Rename"
         },

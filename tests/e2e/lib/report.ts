@@ -3,6 +3,8 @@
 // same as a table. Every text that goes into a log or the report passes `redact` first: the MCP
 // and CDP tokens never leave the run (AGENTS.md).
 
+import type { Mode } from './args.ts';
+
 export type Status = 'passed' | 'failed' | 'skipped';
 
 /** One measured value of a criterion and the threshold it is held to. */
@@ -33,7 +35,7 @@ export interface Entry extends Outcome {
 }
 
 export interface Meta {
-  mode: 'wsl' | 'native';
+  mode: Mode;
   app: string;
   version: string;
   started: Date;

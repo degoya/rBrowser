@@ -45,6 +45,12 @@ pub const ALLOWED_ENV: &[&str] = &[
     "ProgramFiles(x86)",
     "ProgramW6432",
     "SystemDrive",
+    // The Linux session's display (RB-097-05): WebKit is a GTK program and opens its window on
+    // X11 or Wayland; the Wayland socket lives in XDG_RUNTIME_DIR.
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "XDG_RUNTIME_DIR",
 ];
 
 /// The variables of `vars` in [`ALLOWED_ENV`], in their order.

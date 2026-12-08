@@ -10,7 +10,7 @@ name: Self-update
 #
 # The signed manifest, the replay floor and the verified download are rb-update's unit tests,
 # with a test key: no build carries a trust root other than the release key, on purpose. The
-# browser itself is the acceptance on Windows (docs/roadmap/jobs/090-14-self-update-aktivieren.md).
+# browser itself is the acceptance on Windows (docs/roadmap/jobs/acceptance/090-14-self-update-aktivieren.md).
 #
 #   gh workflow run self-update.yml --ref <branch>
 on:

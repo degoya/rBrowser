@@ -1,7 +1,7 @@
-// RB-090-08: the shell's surfaces in a filled state pass axe-core's WCAG 2.2 A and AA rules -
-// every category and tab of the settings (the shortcut editor included), the open command
-// palette, the which-key overlay and the findings with a finished run (its "Run again" controls
-// open, RB-094-17).
+// RB-090-08: the shell's surfaces in a filled state pass axe-core's WCAG 2.2 A and AA rules and
+// the keyboard checks, in the dark and the light theme - every category and tab of the settings
+// (the shortcut editor included), the open command palette, the which-key overlay and the
+// findings with a finished run (its "Run again" controls open, RB-094-17).
 
 import ui from '@nuxt/ui/vue-plugin';
 import { mount, type VueWrapper } from '@vue/test-utils';
@@ -19,16 +19,18 @@ import { createPaletteCore } from '../palette/testCore';
 import SettingsPage from '../settings/SettingsPage.vue';
 import { mountPage, settle } from '../settings/test/mountPage';
 import { createShell, SHELL_KEY } from '../state/shell';
-import { axeViolations } from '../test/axe';
+import { a11yFindings, anyFinding, NO_FINDINGS } from '../test/a11y';
 import { cleanup as cleanupBoard, setup as setupBoard } from '../test/canvasBoard';
-import { unnamedFocusables, unreachableControls } from '../test/keyboard';
+import { escapeLeaves } from '../test/keyboard';
 import { mountWithShell } from '../test/mountShell';
+import { clearTheme, THEMES, themedEnv, useTheme } from '../test/theme';
 import WhichKeyBar from '../whichkey/WhichKeyBar.vue';
 
 let current: VueWrapper | null = null;
 afterEach(() => {
   current?.unmount();
   current = null;
+  clearTheme();
 });
 
 /** A subscription the test pushes core events into. */
@@ -41,8 +43,9 @@ function events() {
   return { subscribe, push: (message: CoreToShell) => push(message) };
 }
 
-describe('axe-core over the shell surfaces', () => {
-  it('finds no WCAG violation in any category or tab of the settings', async () => {
+describe.each(THEMES)('axe-core and the keyboard over the shell surfaces, %s', (theme) => {
+  it('finds nothing in any category or tab of the settings', async () => {
+    useTheme(theme);
     const { wrapper } = await mountPage(SettingsPage, { routeKey: null });
     current = wrapper;
     const found: Record<string, unknown> = {};
@@ -55,8 +58,8 @@ describe('axe-core over the shell surfaces', () => {
       for (const [index, tab] of (tabs.length > 0 ? tabs : [null]).entries()) {
         await tab?.trigger('mousedown', { button: 0 });
         await settle();
-        const violations = { axe: await axeViolations(), unreachable: unreachableControls(), unnamed: unnamedFocusables() };
-        if (Object.values(violations).some((list) => list.length > 0)) found[`${id}/${index}`] = violations;
+        const findings = await a11yFindings();
+        if (anyFinding(findings)) found[`${id}/${index}`] = findings;
       }
     }
     expect(found).toEqual({});
@@ -64,12 +67,9 @@ describe('axe-core over the shell surfaces', () => {
     // loaded check beside the other npm stages, took over 30 s.
   }, 180_000);
 
-  it('finds no WCAG violation in the open command palette', async () => {
+  it('finds nothing in the open command palette', async () => {
     const core = createPaletteCore();
-    const shell = createShell(core.client, {
-      root: document.createElement('html'),
-      matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
-    });
+    const shell = createShell(core.client, themedEnv(theme));
     await shell.start();
     const { subscribe, push } = events();
     current = mount(CommandPalette, {
@@ -83,12 +83,15 @@ describe('axe-core over the shell surfaces', () => {
     push({ type: 'uiCommand', id: PALETTE_COMMAND });
     await settle();
     expect(document.querySelector('[role="combobox"]')).not.toBeNull();
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
+    // The focus check moved the focus out, which closes the popup: opened again for Esc.
+    push({ type: 'uiCommand', id: PALETTE_COMMAND });
+    await settle();
+    expect(await escapeLeaves(document.querySelector('[role="dialog"]') as HTMLElement, settle), 'Esc closes the palette').toBe(true);
   });
 
-  it('finds no WCAG violation in the which-key overlay', async () => {
+  it('finds nothing in the which-key overlay', async () => {
+    useTheme(theme);
     const { subscribe, push } = events();
     current = mount(WhichKeyBar, {
       props: { subscribe },
@@ -105,28 +108,24 @@ describe('axe-core over the shell surfaces', () => {
     });
     await nextTick();
     expect(document.querySelector('[data-testid="which-key"]')).not.toBeNull();
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it('finds no WCAG violation in the findings with a finished run', async () => {
+  it('finds nothing in the findings with a finished run', async () => {
     const { subscribe, push } = events();
     const client = new IpcClient({ send: async () => ({ type: 'ack' }), subscribe: () => () => undefined });
-    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } } });
+    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } }, theme });
     current = mounted.wrapper;
     push({ type: 'findings', run: sampleRun(), messages: sampleMessages });
     await settle();
     expect(document.querySelector('[data-testid="finding-a"]')).not.toBeNull();
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it('finds no WCAG violation in the findings with the details open to run checks again (RB-094-17)', async () => {
+  it('finds nothing in the findings with the details open to run checks again (RB-094-17)', async () => {
     const { subscribe, push } = events();
     const client = new IpcClient({ send: async () => ({ type: 'ack' }), subscribe: () => () => undefined });
-    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } } });
+    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } }, theme });
     current = mounted.wrapper;
     push({ type: 'findings', run: sampleRun(), messages: sampleMessages });
     push(sampleProgress({ finished: true, jobs: sampleProgress().jobs.map((job) => ({ ...job, state: 'done' as const, findings: 0 })) }));
@@ -137,31 +136,25 @@ describe('axe-core over the shell surfaces', () => {
     await settle();
     expect(document.querySelector('[data-testid="rerun-selected"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="rerun-seo"]')).not.toBeNull();
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it('finds no WCAG violation in the findings while a run is going', async () => {
+  it('finds nothing in the findings while a run is going', async () => {
     const { subscribe, push } = events();
     const client = new IpcClient({ send: async () => ({ type: 'ack' }), subscribe: () => () => undefined });
-    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } } });
+    const mounted = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } }, theme });
     current = mounted.wrapper;
     push(sampleProgress());
     await settle();
     expect(document.querySelector('[data-testid="progress"]')).not.toBeNull();
-    expect(await axeViolations()).toEqual([]);
-    expect(unreachableControls()).toEqual([]);
-    expect(unnamedFocusables()).toEqual([]);
+    expect(await a11yFindings()).toEqual(NO_FINDINGS);
   });
 
-  it('finds no WCAG violation on the canvas board with its labels and badges', async () => {
-    await setupBoard(true, { pageZoom: 125, firefoxMissing: true });
+  it('finds nothing on the canvas board with its labels and badges', async () => {
+    await setupBoard(true, { pageZoom: 125, firefoxMissing: true, theme });
     try {
       expect(document.querySelector('[data-testid^="board-label-"]')).not.toBeNull();
-      expect(await axeViolations()).toEqual([]);
-      expect(unreachableControls()).toEqual([]);
-      expect(unnamedFocusables()).toEqual([]);
+      expect(await a11yFindings()).toEqual(NO_FINDINGS);
     } finally {
       cleanupBoard();
     }

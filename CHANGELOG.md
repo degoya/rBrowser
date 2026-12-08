@@ -7,6 +7,49 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.20] - 2026-12-08
+
+### Added
+
+- The API client's context menu actions are commands too: open, duplicate, rename, move,
+  delete, new request, new collection and export act on the row chosen in the collections
+  (focused or right-clicked last, else the open request), from the command palette or
+  `Ctrl+Shift+Space X` with `Enter`, `2`, `F2`, `Right`, `Delete`, `Insert`, `0` or `Down`; a
+  delete still asks first. The context menu no longer blocks the rest of the panel while open,
+  and axe-core checks the panel in its tests (RB-096-11).
+
+- Linux: `scripts/e2e-linux.sh` runs the end-to-end criteria against the Linux package under Xvfb
+  (K6 on the native file watcher, K7 over `rbrowser mcp`), the shortcut editor also refuses
+  `Ctrl+F6`...`Ctrl+F12` on Linux (Xfce and KDE workspace keys), and ADR 0001 records how the
+  Chromium sandbox starts there (RB-097-05). **Update engines** downloads WebKit on Linux x64 too:
+  the build Playwright makes for Ubuntu 22.04, 24.04 or 26.04 and Debian 12 or 13 (any other
+  distribution takes the Ubuntu 24.04 build), each checked against its own SHA-256 pin.
+
+- Accessibility checks over the whole shell and every plugin panel (RB-090-08, RB-094-20,
+  RB-091-09): axe-core's WCAG 2.2 A/AA rules and the keyboard checks run in `npm test` in the
+  dark and the light theme over every page, route, bar and flow of the shell (each setup wizard
+  step, the AI agent step's two ways, the error toast) and over the 27 first-party panels and the Vue DevTools panel; they
+  find no focus trap, and Esc closes the bars, the palette and modal dialogs. In Chromium
+  (`npm run test:e2e` in panel-ui, `npm run test:a11y` in `ui/`) the panels and the shell's pages
+  also pass contrast and target size and keep every control reachable at 200 % text; the toolbar
+  does at 200 % in its own test.
+
+### Fixed
+
+- A package without its Node runtime keeps saying so (RB-097-01): a sidecar start that fails
+  because the runtime or the sidecar script is missing, the wrong Node version is set or there is
+  no folder for the Playwright browsers no longer counts as a crash. WebKit views, flows and
+  Lighthouse name that cause on every try instead of the sidecar's crash loop, and start as soon
+  as the runtime is there again, without "Restart the Node sidecar".
+- An MCP client with a missing or stale token gets the 401 on Windows too, not "connection
+  aborted" (os error 10053): the server reads the refused request's body before it answers.
+- Accessibility (RB-090-08): what a modal dialog, select or menu hides is out of the keyboard's
+  reach too; the MCP entry's code view is a named region; the storage grid's cells are buttons in
+  their table cells; the light theme's error colour is a step darker, so an error badge on an
+  error row reads at 4.5:1; the Lighthouse report button's name holds its visible label; the
+  Vue DevTools panel's component tree works from the keyboard (arrows, Enter, one Tab stop); the
+  toolbar's split-button arrows are 24 px targets.
+
 ## [0.9.19] - 2026-12-08
 
 ### Changed

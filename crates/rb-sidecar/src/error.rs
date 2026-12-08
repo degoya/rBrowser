@@ -136,6 +136,21 @@ impl SidecarError {
         }
     }
 
+    /// Whether the package or the settings are wrong rather than the process: no Node runtime,
+    /// a wrong one, no sidecar script, no browsers folder. A restart cannot help, so such a
+    /// failed start is no crash - it is named on every request and checked again on the next
+    /// (RB-097-01: an app bundle without Node says so, also past the crash limit).
+    pub fn is_setup(&self) -> bool {
+        matches!(
+            self,
+            SidecarError::NodeNotFound(_)
+                | SidecarError::NodePathInvalid(_)
+                | SidecarError::NodeVersionMismatch { .. }
+                | SidecarError::ScriptNotFound(_)
+                | SidecarError::BrowsersPath(_)
+        )
+    }
+
     /// The setting a deep link in the error opens, where one helps.
     pub fn settings_key(&self) -> Option<&'static str> {
         match self {

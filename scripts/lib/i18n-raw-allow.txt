@@ -16,8 +16,12 @@ ui/src/palette/testCore.ts  *
 ui/src/settings/plugins/catalogSample.ts  *
 ui/src/settings/plugins/sample.ts  *
 ui/src/sitemap/gallery/fixture.ts  *
+# The panels' answers that their tests and the Chromium run share (RB-090-08), out of the specs
+# of panel-ui/scripts/e2e-panels/ and the fixtures, so Node loads them as TypeScript.
+plugins/container-queries/web/src/panel/fixtures.ts  *
+plugins/live-css/web/src/panel/fixtures.ts  *
 plugins/responsive-images/web/src/panel/fixtures.ts  *
-plugins/structured-data/web/src/panel/fixtures.ts  *
+plugins/structured-data/web/src/panel/answers.ts  *
 
 # --- Samples of code and formats, the same in every language --------------------------------
 # The coverage legend's swatches show a sample of text in the used and unused colours.

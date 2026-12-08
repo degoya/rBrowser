@@ -22,7 +22,9 @@
 //! - **`panel`**: the panel's own calls, any op; never an MCP tool.
 //! - **Commands**: `panel` (`Ctrl+Shift+Space P 4`), `send` (`Ctrl+Shift+Space D Y`, the
 //!   panel's request sent) and `run_collection` (`Ctrl+Shift+Space K 1`, the panel runs every
-//!   saved request).
+//!   saved request); the `tree_*` commands (RB-096-11, `Ctrl+Shift+Space X ...`) post
+//!   `{tree: <name>}`, and the panel runs that action of its collections' context menu on the
+//!   tree's current row.
 //!
 //! The logic is plain JSON on the native traits and tested natively; `guest.rs` translates it
 //! into the contract's vocabulary and exists on `wasm32` alone.
@@ -58,6 +60,18 @@ pub const PANEL_TOOL: &str = "panel";
 pub const PANEL: &str = "panel";
 pub const SEND: &str = "send";
 pub const RUN_COLLECTION_COMMAND: &str = "run_collection";
+/// The commands of the collections' context menu (RB-096-11) and the name each posts to the
+/// panel as `{tree: <name>}` (`web/src/panel/menus.ts`, `TREE_COMMANDS`).
+pub const TREE_COMMANDS: [(&str, &str); 8] = [
+    ("tree_open", "open"),
+    ("tree_duplicate", "duplicate"),
+    ("tree_rename", "rename"),
+    ("tree_move", "move"),
+    ("tree_delete", "delete"),
+    ("tree_new_request", "newRequest"),
+    ("tree_new_folder", "newFolder"),
+    ("tree_export", "export"),
+];
 
 /// The i18n key `plugin.api-client.<name>`.
 #[must_use]
@@ -166,7 +180,7 @@ pub fn tool_answer(tool: &str, args: &Value) -> Result<Value, Failure> {
 }
 
 /// A command's answer: the panel shown; `send` also has it send its request, `run_collection`
-/// run every saved request.
+/// run every saved request, a `tree_*` command run its action on the tree's current row.
 ///
 /// # Errors
 ///
@@ -182,7 +196,13 @@ pub fn command_answer(command: &str) -> Result<Value, Failure> {
             OPEN_KEY: { "panel": PANEL_ID },
             "$post": [{ "target": "panel", "message": { "runCollection": true } }],
         })),
-        other => Err(unknown(other)),
+        other => match TREE_COMMANDS.iter().find(|(id, _)| *id == other) {
+            Some((_, name)) => Ok(json!({
+                OPEN_KEY: { "panel": PANEL_ID },
+                "$post": [{ "target": "panel", "message": { "tree": name } }],
+            })),
+            None => Err(unknown(other)),
+        },
     }
 }
 

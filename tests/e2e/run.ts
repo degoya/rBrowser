@@ -1,8 +1,9 @@
-// The end-to-end runner (RB-099-02), started by scripts/e2e-windows.sh with the Node of .nvmrc
-// (it runs TypeScript as it is):
+// The end-to-end runner (RB-099-02), started by scripts/e2e-windows.sh - and for the Linux build
+// by scripts/e2e-linux.sh with --linux (RB-097-05) - with the Node of .nvmrc (it runs TypeScript
+// as it is):
 //
-//   node tests/e2e/run.ts --list [--only K4,K10] [--native] [--allow-missing firefox]
-//   node tests/e2e/run.ts --app <staged app folder> [--native] [--only ...] [--report PATH]
+//   node tests/e2e/run.ts --list [--only K4,K10] [--native | --linux] [--allow-missing firefox]
+//   node tests/e2e/run.ts --app <staged app folder> [--native | --linux] [--only ...] [--report PATH]
 //                         [--work DIR] [--keep] [--allow-missing firefox,webkit]
 //                         [--dev-plugins] [--install-webkit]
 //
@@ -108,7 +109,7 @@ function ownOrigins(project: string): string[] {
 async function run(options: Options): Promise<number> {
   const groups = grouped(select(CASES, options.only));
   if (options.app === null) {
-    process.stderr.write('run.ts: --app names the staged app folder (scripts/e2e-windows.sh stages it)\n');
+    process.stderr.write('run.ts: --app names the staged app folder (scripts/e2e-windows.sh or scripts/e2e-linux.sh stages it)\n');
     return 2;
   }
   const install = installOf(resolve(options.app), options.mode);
@@ -156,7 +157,7 @@ async function run(options: Options): Promise<number> {
         for (const entry of group.cases) entries.push(await runCase(entry, base, logs));
         continue;
       }
-      const processesBefore = rbrowserProcesses();
+      const processesBefore = rbrowserProcesses(options.mode);
       const startLog = join(logs, `start-${group.project}.log`);
       let session;
       try {
@@ -177,7 +178,7 @@ async function run(options: Options): Promise<number> {
         session.close(keep);
         // The next app starts after this one's processes are gone (K3 sums every rbrowser.exe).
         if (!keep) {
-          await settleProcesses(rbrowserProcesses, processesBefore).catch((error: unknown) => {
+          await settleProcesses(() => rbrowserProcesses(options.mode), processesBefore).catch((error: unknown) => {
             appendFileSync(startLog, `${error instanceof Error ? error.message : String(error)}\n`);
           });
         }

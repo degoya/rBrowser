@@ -157,6 +157,32 @@ RB_WEBKIT_MAC26_ARM64_SHA256="d3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1
 # shellcheck disable=SC2034
 RB_WEBKIT_MAC26_ARM64_BYTES="85789503"
 
+# WebKit on Linux x64 (RB-097-05): one archive per distribution Playwright builds for
+# (sidecar/src/webkit/pin.ts `hostPlatform`, `LINUX_PINS`), each SHA-256 and size taken
+# 2026-12-08 and the same from both mirrors. The archive is
+# <mirror>/builds/webkit/<RB_WEBKIT_REVISION>/webkit-<ubuntu-XX.04|debian-NN>.zip;
+# scripts/tool-versions.sh --check holds `LINUX_PINS` to them.
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU22_04_SHA256="1751fe258449b0ce4c8e5418d55d9a7f29fece742a847958f3daebf9717d86d1"
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU22_04_BYTES="108946417"
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU24_04_SHA256="4375ca56620d92f4bc8710b6f0cddc8afd2f50c4cca616a50355d63d715c7803"
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU24_04_BYTES="106098367"
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU26_04_SHA256="cb319df755931b7206411206e297105bf234939c3d7b9772c1156d993b8d0b1f"
+# shellcheck disable=SC2034
+RB_WEBKIT_UBUNTU26_04_BYTES="98794276"
+# shellcheck disable=SC2034
+RB_WEBKIT_DEBIAN12_SHA256="b4bd04ad50de9b41b755e4c25112ac34e7d13a8a7d2fdb5e63fa913aa52c90ba"
+# shellcheck disable=SC2034
+RB_WEBKIT_DEBIAN12_BYTES="106290873"
+# shellcheck disable=SC2034
+RB_WEBKIT_DEBIAN13_SHA256="632d78dbf3d42a0575df4b8e2100cb0694c7089a204c6518d72f16fbe8a94d8c"
+# shellcheck disable=SC2034
+RB_WEBKIT_DEBIAN13_BYTES="99317201"
+
 # The Node runtime of the Windows package (RB-010-15): the official win-x64 ZIP of the .nvmrc
 # version and its SHA-256 from https://nodejs.org/dist/v<version>/SHASUMS256.txt. A new .nvmrc
 # needs both values here; scripts/package-windows.sh and scripts/tool-versions.sh --check refuse a

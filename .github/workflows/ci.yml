@@ -173,6 +173,40 @@ jobs:
           path: ${{ runner.temp }}/check
           retention-days: 14
 
+  # The rpm on Fedora (RB-097-05): dnf installs it with its dependencies, chrome-sandbox root's
+  # and setuid, the menu entry there, the program answers, and its removal leaves no folder
+  # behind. The tarball's and the deb's smoke is the linux job's.
+  linux-rpm:
+    needs: linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    container:
+      image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-x64-release-test
+          path: artifacts/linux
+      - name: The rpm smoke
+        run: |
+          set -euo pipefail
+          rpms=(artifacts/linux/rbrowser-*-linux-x64.rpm)
+          [[ ${#rpms[@]} -eq 1 && -f "${rpms[0]}" ]] || { echo "::error::not one rpm: ${rpms[*]}"; exit 1; }
+          dnf install -y -q "./${rpms[0]}"
+          test -u /usr/lib/rbrowser/chrome-sandbox
+          test "$(stat -c %U /usr/lib/rbrowser/chrome-sandbox)" = root
+          test -f /usr/share/applications/rbrowser.desktop
+          test "$(cat /usr/lib/rbrowser/install-kind)" = rpm
+          rbrowser --version
+          dnf remove -y -q rbrowser
+          test ! -e /usr/lib/rbrowser
+          test ! -e /usr/bin/rbrowser
+
   # The Windows build as the team makes it, from Linux with cargo-xwin: the Windows lint
   # (scripts/check.sh --windows) and a test package (scripts/package-windows.sh), which also
   # cross-builds the static musl helper rbrowser-wsl into the package (RB-030-04). The ZIP

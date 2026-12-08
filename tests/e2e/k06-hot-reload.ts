@@ -1,7 +1,8 @@
 // K6 (RB-030-05): saving a file in a WSL project reloads every view within 1 s; CSS without a
 // full reload (the page's JS state kept). The project is the work folder's copy of
 // tests/fixtures/e2e-project (inside WSL from WSL - the rbrowser-wsl watcher -, on Windows with
-// --native - the local watcher); its www/ is served as /reload/. The page reports each reload to
+// --native - the local watcher -, on Linux the native inotify watcher, RB-097-05); its www/ is
+// served as /reload/. The page reports each reload to
 // the fixture server's /log, stamped in the harness's clock like the moment the file was written.
 
 import { writeFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import { join } from 'node:path';
 import { measure, outcome } from './lib/case.ts';
 import type { Case } from './lib/case.ts';
 import { needSession, site } from './lib/context.ts';
+import { watcherNote } from './lib/notes.ts';
 import { stats, waitFor } from './lib/measure.ts';
 import type { Context } from './lib/context.ts';
 
@@ -58,7 +60,7 @@ export const k06: Case = {
     writeFileSync(join(www, 'reload.js'), `window.E2E_JS_VERSION = '${js}';\n`);
     const jsTimes = stats(await reloaded(ctx, `load-${js}`, jsAt, views));
 
-    const notes = [ctx.mode === 'wsl' ? 'the project lives in WSL (rbrowser-wsl watcher)' : '--native: the project lives on Windows (local watcher)'];
+    const notes = [watcherNote(ctx.mode)];
     return outcome(
       [
         measure('CSS reload (slowest view)', cssTimes.maxMs, `<= ${BUDGET_MS} ms`, cssTimes.count === views && cssTimes.maxMs <= BUDGET_MS, 'ms'),

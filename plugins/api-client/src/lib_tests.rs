@@ -147,3 +147,40 @@ fn the_run_command_has_the_panel_run_the_collections() {
     assert_eq!(run[OPEN_KEY], json!({ "panel": "api-client" }));
     assert_eq!(run["$post"][0]["message"], json!({ "runCollection": true }));
 }
+
+#[test]
+fn the_tree_commands_have_the_panel_act_on_its_current_row() {
+    let mut host = MemoryHost::default();
+    let expected = [
+        ("tree_open", "open"),
+        ("tree_duplicate", "duplicate"),
+        ("tree_rename", "rename"),
+        ("tree_move", "move"),
+        ("tree_delete", "delete"),
+        ("tree_new_request", "newRequest"),
+        ("tree_new_folder", "newFolder"),
+        ("tree_export", "export"),
+    ];
+    assert_eq!(TREE_COMMANDS, expected);
+    for (command, name) in expected {
+        let answer = ApiClient
+            .run_command(&mut host, command, "{}")
+            .expect("acts");
+        let answer: Value = serde_json::from_str(&answer).expect("json");
+        assert_eq!(
+            answer[OPEN_KEY],
+            json!({ "panel": "api-client" }),
+            "{command}"
+        );
+        assert_eq!(
+            answer["$post"],
+            json!([{ "target": "panel", "message": { "tree": name } }]),
+            "{command}"
+        );
+    }
+    assert!(
+        ApiClient
+            .run_command(&mut host, "tree_other", "{}")
+            .is_err()
+    );
+}

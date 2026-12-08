@@ -107,6 +107,10 @@ main {
 #tree li[aria-selected='true'] {
   background: var(--selected);
 }
+#tree li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .toggle {
   width: 14px;
   padding: 0;

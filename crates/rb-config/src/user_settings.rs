@@ -273,8 +273,9 @@ pub struct EngineSettings {
     /// that takes longer is cancelled (RB-040-03).
     #[schemars(range(min = 1000, max = 600_000))]
     pub node_rpc_timeout_ms: u32,
-    /// The folder of the Playwright browsers (WebKit); `%LOCALAPPDATA%\rBrowser\ms-playwright`
-    /// when absent (RB-040-03).
+    /// The folder of the Playwright browsers (WebKit); when absent `rBrowser/ms-playwright` in the
+    /// local folder: `%LOCALAPPDATA%` on Windows, `$XDG_STATE_HOME` (else `~/.local/state`) on
+    /// Linux and macOS (RB-040-03, RB-097-05).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playwright_browsers_path: Option<String>,
     /// The Chromium-based browser Lighthouse runs in; absent, an installed one is found

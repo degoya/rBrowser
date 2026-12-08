@@ -13,6 +13,7 @@ import {
   settleProcesses,
   taskCount,
   trustProject,
+  windowsPath,
 } from './app.ts';
 
 function staged(): string {
@@ -33,6 +34,23 @@ describe('installOf', () => {
       data: join('/c/app', 'data'),
       instances: join('/c/app', 'data', 'local', 'mcp'),
     });
+  });
+
+  it('names the one Linux program for the app and its command line (RB-097-05)', () => {
+    const install = installOf('/opt/app', 'linux');
+    expect(install).toMatchObject({
+      exe: join('/opt/app', 'rbrowser'),
+      com: join('/opt/app', 'rbrowser'),
+      data: join('/opt/app', 'data'),
+      instances: join('/opt/app', 'data', 'local', 'mcp'),
+    });
+  });
+});
+
+describe('windowsPath', () => {
+  it('keeps a path as it is where the app runs on the same system', () => {
+    expect(windowsPath('/home/x/project', 'linux')).toBe('/home/x/project');
+    expect(windowsPath('C:/x/project', 'native')).toBe('C:/x/project');
   });
 });
 

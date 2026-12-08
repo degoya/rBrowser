@@ -62,3 +62,39 @@ fn every_error_has_a_sidecar_error_key() {
         assert!(error.i18n_key().starts_with("sidecar.error."));
     }
 }
+
+#[test]
+fn a_missing_or_wrong_runtime_or_script_is_a_setup_error_and_a_dead_process_is_not() {
+    // RB-097-01: what only a reinstall or a setting fixes is named every time, never counted
+    // as a crash (`Sidecar::start`).
+    let setup = [
+        SidecarError::NodeNotFound(PathBuf::from(
+            "/rBrowser.app/Contents/Resources/node/bin/node",
+        )),
+        SidecarError::NodePathInvalid(PathBuf::from("node")),
+        SidecarError::NodeVersionMismatch {
+            expected: 26,
+            found: "24.21.0".to_owned(),
+            path: PathBuf::new(),
+        },
+        SidecarError::ScriptNotFound(PathBuf::new()),
+        SidecarError::BrowsersPath(String::new()),
+    ];
+    for error in setup {
+        assert!(error.is_setup(), "{error}");
+    }
+    let process = [
+        SidecarError::NodeVersionUnknown {
+            path: PathBuf::new(),
+            reason: "no answer within 15 s".to_owned(),
+        },
+        SidecarError::Spawn(std::io::Error::other("denied")),
+        SidecarError::Unhealthy(String::new()),
+        SidecarError::Exited,
+        SidecarError::CrashLoop { crashes: 5 },
+        SidecarError::ShutDown,
+    ];
+    for error in process {
+        assert!(!error.is_setup(), "{error}");
+    }
+}

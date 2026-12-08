@@ -404,12 +404,13 @@ fn with_modifier(modifier: NewViewModifier, project_key: &str) -> Setup {
 
 #[tokio::test]
 async fn breakpoint_shortcuts_modifier_on_the_key_opens_a_new_view() {
-    let setup = with_modifier(NewViewModifier::Shift, "Ctrl+F9");
+    // F4: free on every platform with Shift too (Ctrl+F9 is a Linux desktop's workspace key).
+    let setup = with_modifier(NewViewModifier::Shift, "F4");
     let view = active(&setup);
     let count = setup.core.host().views().len();
     let taken = setup.core.on_key_down(
         Focus::View,
-        key(EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN, 0x78, '\u{0}'),
+        key(EVENTFLAG_SHIFT_DOWN, 0x73, '\u{0}'),
         Instant::now(),
     );
     assert!(taken);
@@ -435,7 +436,7 @@ async fn breakpoint_shortcuts_modifier_on_the_key_opens_a_new_view() {
 async fn breakpoint_shortcuts_never_take_a_reserved_combination_as_pressed() {
     // Shift held with a key bound to Ctrl+Tab is Ctrl+Shift+Tab, reserved (the browser's previous
     // tab): the pressed combination is checked, not the one without the modifier.
-    let setup = with_modifier(NewViewModifier::Shift, "Ctrl+F9");
+    let setup = with_modifier(NewViewModifier::Shift, "F4");
     let view = active(&setup);
     let count = setup.core.host().views().len();
     let pressed: Shortcut = "Ctrl+Shift+Tab".parse().expect("a shortcut");

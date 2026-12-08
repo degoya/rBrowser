@@ -19,7 +19,8 @@ export default {
   title: 'Todo',
   tooltip: '#reload',
   answer: (call) => {
-    if (call.tool === 'list') return { files: [FILE], truncated: false };
+    // The heads first, then each file by its path (RB-110-16's paging).
+    if (call.tool === 'list') return call.args?.file === FILE.path ? FILE : { files: [{ path: FILE.path, rev: FILE.rev, counts: FILE.counts }], truncated: false };
     if (call.tool === 'toggle') {
       toggled = call.args;
       const items = FILE.items.map((item) => (item.line === 2 ? { ...item, state: 'done' } : item));

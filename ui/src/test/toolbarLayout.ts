@@ -5,7 +5,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import type { NativeMenuRow, ShellToCore } from '../ipc/protocol';
 import { sampleState } from '../ipc/mockState';
 import { PSEUDO_LOCALE } from '../i18n/format';
-import { ADDRESS_MIN, GAP, ICON_WIDTH, PADDING } from '../toolbar/fit';
+import { fitMetrics, ICON_WIDTH } from '../toolbar/fit';
 import ShellToolbar from '../toolbar/ShellToolbar.vue';
 import { mountWithShell, settle } from './mountShell';
 import { closeNativeMenu, lastNativeMenu } from './nativeMenu';
@@ -24,11 +24,11 @@ const WIDTHS: Record<string, number> = {
   browsersync: 150,
   'minimap-end': 144,
   settings: 28,
-  // The split buttons (RB-090-63): an icon button and its arrow each; Screenshot and Video in one
-  // group.
-  devtools: 52,
-  capture: 108,
-  checks: 52,
+  // The split buttons (RB-090-63): an icon button and its 24 px arrow each (RB-090-08, the
+  // target size); Screenshot and Video in one group.
+  devtools: 60,
+  capture: 124,
+  checks: 60,
   // The plugin panels' switch (RB-080-79), an icon button; off by default (RB-090-10).
   panels: 28,
   // The portal's button (RB-090-62), an icon button as wide as the theme's.
@@ -43,8 +43,21 @@ let textGrowth = 1;
 /** The pseudo-locale's texts are at least 40 % longer (`docs/i18n.md`). */
 export const PSEUDO_GROWTH = 1.4;
 
+/** Windows' text size over 100 % (RB-090-26, RB-090-08): every rem-sized box grows by it. */
+let textScale = 1;
+
 function grown(element: HTMLElement, width: number): number {
-  return (element.textContent ?? '').trim() === '' ? width : Math.ceil(width * textGrowth);
+  const scaled = width * textScale;
+  return (element.textContent ?? '').trim() === '' ? scaled : Math.ceil(scaled * textGrowth);
+}
+
+/**
+ * Draws the toolbar of the next `setup` at `percent` text size: the root's font size, as
+ * `theme/textScale.ts` sets it, and every group's width grown with it. 100 % after each test.
+ */
+export function useTextScale(percent: number): void {
+  textScale = percent / 100;
+  document.documentElement.style.fontSize = `${16 * textScale}px`;
 }
 
 const original = {
@@ -63,14 +76,14 @@ export function useToolbarLayout(): void {
       configurable: true,
       get(this: HTMLElement) {
         if (this.dataset.pulldown !== undefined) {
-          return this.closest('[data-state="compact"]') === null ? grown(this, PULLDOWN) : ICON_WIDTH;
+          return this.closest('[data-state="compact"]') === null ? grown(this, PULLDOWN) : ICON_WIDTH * textScale;
         }
         const id = this.dataset.toolbarGroup;
         if (id === undefined || this.childElementCount === 0) {
           return 0;
         }
         const full = WIDTHS[id] ?? 0;
-        return this.dataset.state === 'compact' ? full - (PULLDOWN - ICON_WIDTH) : grown(this, full);
+        return this.dataset.state === 'compact' ? (full - (PULLDOWN - ICON_WIDTH)) * textScale : grown(this, full);
       },
     });
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
@@ -95,6 +108,8 @@ export function useToolbarLayout(): void {
   afterEach(() => {
     current?.unmount();
     current = null;
+    textScale = 1;
+    document.documentElement.style.fontSize = '';
   });
 }
 
@@ -147,9 +162,10 @@ export function rowWidth(wrapper: VueWrapper): number {
     .filter((group) => group.attributes('data-state') !== 'hidden')
     .map((group) => (group.element as HTMLElement).offsetWidth)
     .filter((width) => width > 0);
-  const menu = wrapper.find('[data-testid="toolbar-overflow"]').exists() ? [ICON_WIDTH] : [];
-  const items = [...groups, ...menu, ADDRESS_MIN];
-  return PADDING + items.reduce((sum, width) => sum + width, 0) + GAP * (items.length - 1);
+  const m = fitMetrics(textScale);
+  const menu = wrapper.find('[data-testid="toolbar-overflow"]').exists() ? [m.iconWidth] : [];
+  const items = [...groups, ...menu, m.addressMin];
+  return m.padding + items.reduce((sum, width) => sum + width, 0) + m.gap * (items.length - 1);
 }
 
 const OVERFLOW_BUTTON = '[data-testid="toolbar-overflow-button"]';

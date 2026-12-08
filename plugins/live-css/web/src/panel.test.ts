@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../web-common/panel-ui/src/mount';
 import App from './panel/App.vue';
+import { MD_COPY, STATE } from './panel/fixtures';
 import { APPLY_DELAY_MS, type DraftState } from './panel/model';
 
 type Posted = { type: string; id?: number; tool?: string; args?: Record<string, unknown>; dirty?: boolean };
 
-const MD_COPY = '@media (min-width: 768px) and (max-width: 1279px) {\n  body { outline: 3px solid red }\n}';
 
 const STRINGS: Record<string, string> = {
   'plugin.live-css.panels.editor': 'Live CSS',
@@ -26,27 +26,6 @@ const STRINGS: Record<string, string> = {
   'plugin.live-css.panel.file': 'Kept in {file}.',
   'plugin.live-css.errors.braces': 'The braces of block {block} do not balance.',
   'plugins.error.busy': 'The plugin is busy.',
-};
-
-const STATE: DraftState = {
-  available: 'trusted',
-  enabled: true,
-  blocks: [
-    { css: 'body { margin: 0 }', breakpoints: [], scope: 'all', media: null, copy: 'body { margin: 0 }' },
-    {
-      css: 'body { outline: 3px solid red }',
-      breakpoints: ['md', 'xl'],
-      scope: 'query',
-      media: '(min-width: 768px) and (max-width: 1279px)',
-      copy: MD_COPY,
-    },
-  ],
-  breakpoints: [
-    { id: 'mobile', label: 'Mobile', width: 375 },
-    { id: 'md', label: 'MD', width: 768 },
-    { id: 'lg', label: 'LG', width: 1280 },
-  ],
-  file: '.rbrowser/out/live-css/draft.css',
 };
 
 let posted: Posted[] = [];

@@ -3,7 +3,9 @@ name: E2E
 # The end-to-end criteria on Windows itself (RB-090-04, after rDownloader's e2e.yml; prepared,
 # inactive until the move to GitHub, RB-090-12): the job `package` cross-builds the Windows ZIP on
 # Linux, then scripts/e2e-windows.sh --native --package <it> (RB-099-02) runs in Git Bash on the
-# Windows runner - no WSL, no run-windows.sh - with Firefox installed for the Firefox engine. The report (artifacts/e2e/report.json and report.md) is kept as an artifact, and so are
+# Windows runner - no WSL, no run-windows.sh - with Firefox installed for the Firefox engine. The
+# same cases run on Linux (RB-097-05): `linux-package` builds the Linux tarball natively, then
+# scripts/e2e-linux.sh --package <it> runs on ubuntu-24.04 under Xvfb. The report (artifacts/e2e/report.json and report.md) is kept as an artifact, and so are
 # the screenshots the run took: the runner's own visual baselines, since a runner renders fonts
 # and scaling differently from a workstation (docs/visual-baselines.md).
 #
@@ -23,9 +25,12 @@ on:
       - "plugins/**"
       - "scripts/build-plugins.sh"
       - "scripts/ci-tools.sh"
+      - "scripts/e2e-linux.sh"
       - "scripts/e2e-windows.sh"
       - "scripts/lib/**"
+      - "scripts/package-linux.sh"
       - "scripts/package-windows.sh"
+      - "packaging/linux/**"
       - "sidecar/**"
       - "tests/e2e/**"
       - "tests/fixtures/**"
@@ -42,9 +47,12 @@ on:
       - "plugins/**"
       - "scripts/build-plugins.sh"
       - "scripts/ci-tools.sh"
+      - "scripts/e2e-linux.sh"
       - "scripts/e2e-windows.sh"
       - "scripts/lib/**"
+      - "scripts/package-linux.sh"
       - "scripts/package-windows.sh"
+      - "packaging/linux/**"
       - "sidecar/**"
       - "tests/e2e/**"
       - "tests/fixtures/**"
@@ -146,6 +154,122 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-baselines-windows-2025
+          path: artifacts/e2e/screenshots
+          if-no-files-found: warn
+          retention-days: 30
+
+  # The Linux x64 package under test (RB-097-05), built natively as ci.yml's linux job packs it
+  # (the plugins unsigned, the release-test profile; no deb or rpm): scripts/e2e-linux.sh builds
+  # nothing either.
+  linux-package:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # CEF's run-time libraries (the build links libcef.so), strip, rsvg-convert.
+      - name: Install the native Linux build's packages
+        run: scripts/ci-tools.sh linux
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: wasm32-unknown-unknown
+          cache-key: e2e-linux-package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: wasm-tools@1.261.0
+      - name: The plugins, unsigned
+        run: mkdir -p artifacts/plugins && scripts/build-plugins.sh --unsigned
+      - name: scripts/package-linux.sh --profile release-test
+        run: scripts/package-linux.sh --profile release-test --plugins artifacts/plugins
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-linux-package
+          path: artifacts/linux/*.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+  # The same criteria on ubuntu-24.04 under Xvfb (RB-097-05): K6 on the app's own inotify
+  # watcher, K7 `rbrowser mcp` on the runner, nothing of WSL. Firefox and WebKit as on Windows:
+  # a missing one fails its criterion.
+  linux:
+    needs: linux-package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-linux-package
+          path: artifacts/linux
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # CEF's run-time libraries and Xvfb.
+      - name: Install the Linux run-time packages
+        run: scripts/ci-tools.sh linux
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+      # rb-bidi looks for Firefox in /usr/bin, /usr/local/bin and /snap/bin
+      # (crates/rb-bidi/src/launcher/installed.rs).
+      - name: Firefox where rb-bidi finds it
+        run: |
+          [[ -x /usr/bin/firefox ]] || sudo ln -sf "$(command -v firefox)" /usr/local/bin/firefox
+          firefox --version
+      # WebKit's system libraries for K11, by the Playwright the sidecar pins; the package's
+      # sidecar downloads WebKit itself (--install-webkit).
+      - name: WebKit's system libraries
+        run: |
+          version="$(node -p "require('./sidecar/package.json').dependencies['playwright-core']")"
+          npx --yes "playwright-core@${version}" install-deps webkit
+      # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor, and the tarball's
+      # chrome-sandbox is not setuid: lifted for the runner, Chromium's sandbox runs on the user
+      # namespaces (crates/rbrowser/src/sandbox_linux.rs; scripts/e2e-linux.sh checks it first).
+      - name: Let Chromium take the user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: scripts/e2e-linux.sh
+        run: |
+          tarballs=(artifacts/linux/rbrowser-*-linux-x64.tar.gz)
+          [[ ${#tarballs[@]} -eq 1 && -f "${tarballs[0]}" ]] || { echo "::error::not one package tarball: ${tarballs[*]}"; exit 1; }
+          # Unsigned plugins (the job above has no signing key): development mode on, as on Windows.
+          # Every criterion but K11, which runs on its own below.
+          scripts/e2e-linux.sh --dev-plugins --package "${tarballs[0]}" \
+            --only K5,K12,K1,K2,SYNC,K4,K6,K7,K8,K10,M7,M9,M10,M11,M12,K9,K3
+      # K11 on Linux reports and does not gate yet (RB-097-05): Firefox's replay under Xvfb took a
+      # p95 of 2.5 s against the 300 ms budget on the runner (WebKit 52 ms), its cause still open.
+      - name: scripts/e2e-linux.sh, K11
+        continue-on-error: true
+        run: |
+          tarballs=(artifacts/linux/rbrowser-*-linux-x64.tar.gz)
+          scripts/e2e-linux.sh --dev-plugins --install-webkit --package "${tarballs[0]}" \
+            --only K11 --report artifacts/e2e/k11/report.json
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report-linux
+          path: |
+            artifacts/e2e/report.json
+            artifacts/e2e/report.md
+            artifacts/e2e/k11/report.json
+            artifacts/e2e/k11/report.md
+            artifacts/e2e/**/*.log
+            artifacts/e2e/app-logs/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload the runner's visual baselines
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-baselines-ubuntu-24.04
           path: artifacts/e2e/screenshots
           if-no-files-found: warn
           retention-days: 30

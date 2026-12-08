@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-shell-ui",
   "private": true,
-  "version": "0.9.19",
+  "version": "0.9.20",
   "description": "The rBrowser shell UI: toolbar, cell labels and the IPC client to the Rust core (RB-010-07).",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -12,7 +12,8 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:a11y": "node scripts/a11y-chromium.mjs"
   },
   "dependencies": {
     "@iconify/vue": "5.0.6",
@@ -28,6 +29,7 @@
     "@vue/test-utils": "2.6.0",
     "axe-core": "4.14.1",
     "happy-dom": "21.0.4",
+    "playwright-core": "1.65.2",
     "typescript": "6.0.3",
     "vite": "8.4.1",
     "vitest": "5.1.2",

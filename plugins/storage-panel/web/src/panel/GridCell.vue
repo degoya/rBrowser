@@ -3,9 +3,11 @@
 // coloured, `…` when cut, HttpOnly as a badge, a cell that differs from the views' majority tinted
 // and marked with an icon and in words -, `missing` where the entry applies but is absent, a dash
 // where the view shows another page, `not read` for a view the panel cannot read (the grid
-// tints the table cell). It is a grid
-// cell with one tab stop in the grid (`focused`); the native title names a cookie's attributes
-// (a tooltip component per cell would weigh on a grid of hundreds of cells).
+// tints the table cell). It is a button in the table's cell - a value or `missing` opens the
+// editor, the others say why they open nothing and are disabled (RB-090-08: a `gridcell` inside a
+// native table cell had no row to belong to) -, with one tab stop in the grid (`focused`); the
+// native title names a cookie's attributes (a tooltip component per cell would weigh on a grid of
+// hundreds of cells).
 import { computed } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import ValueText from './ValueText.vue';
@@ -28,7 +30,7 @@ const title = computed(() => {
 <template>
   <div
     data-cell
-    role="gridcell"
+    role="button"
     :data-row="index"
     :data-col="col"
     :data-view="view.id"
@@ -37,6 +39,7 @@ const title = computed(() => {
     :tabindex="focused ? 0 : -1"
     :title="title"
     :aria-label="state === 'na' ? t('panel.notApplicable') : undefined"
+    :aria-disabled="state === 'value' || state === 'missing' ? undefined : 'true'"
     class="-mx-2 -my-1.5 flex min-h-8 max-w-64 cursor-pointer items-center gap-1 px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
   >
     <template v-if="state === 'value'">

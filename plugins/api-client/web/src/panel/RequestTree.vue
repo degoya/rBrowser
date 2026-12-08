@@ -3,29 +3,44 @@
 // folder - an empty collection too -, found by title, URL or method; a file that does not read
 // is listed with its reason. A click opens a request; a right-click, the menu key or Shift+F10
 // opens the context menu of the row (`menus.ts`), a click on a collection's row too. One
-// `UContextMenu` serves the whole tree: the row the menu was asked on picks its items.
+// `UContextMenu` serves the whole tree: the row the menu was asked on picks its items. The row
+// focused or asked last is the panel's current row (`aim`), which a `tree_*` command acts on.
 import { computed, ref } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import { folderName, treeOf } from './collections';
-import { type TreeAction, folderMenu, requestMenu } from './menus';
+import { type TreeAction, type TreeRow, folderMenu, requestMenu } from './menus';
 import type { Listed } from './model';
 
 const props = defineProps<{ requests: Listed[]; folders: string[]; selected: string | null }>();
-const emit = defineEmits<{ act: [action: TreeAction] }>();
+const emit = defineEmits<{ act: [action: TreeAction]; aim: [row: TreeRow] }>();
 const t = usePanel().t;
 
 const query = ref('');
 const tree = computed(() => treeOf(props.requests, props.folders, query.value));
-const target = ref<{ id: string } | { folder: string }>({ folder: '' });
+const target = ref<TreeRow>({ folder: '' });
 const act = (action: TreeAction): void => emit('act', action);
 const items = computed(() => ('id' in target.value ? requestMenu(target.value.id, t, act) : folderMenu(target.value.folder, t, act)));
 
-/** The row a menu is asked on, before the menu opens. */
-function aim(event: Event): void {
+/** The row of `event`'s target, or null outside every row. */
+function rowOf(event: Event): TreeRow | null {
   const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-id], [data-folder-row]');
   const id = row?.dataset.id;
-  target.value = id !== undefined ? { id } : { folder: row?.dataset.folderRow ?? '' };
+  if (id !== undefined) return { id };
+  const folder = row?.dataset.folderRow;
+  return folder !== undefined ? { folder } : null;
+}
+
+/** The row a menu is asked on, before the menu opens; outside every row, the top. */
+function aim(event: Event): void {
+  target.value = rowOf(event) ?? { folder: '' };
+  emit('aim', target.value);
+}
+
+/** A row took the focus: the current row. */
+function focused(event: FocusEvent): void {
+  const row = rowOf(event);
+  if (row) emit('aim', row);
 }
 
 /** The menu of `element`'s row, at its lower left, as a right-click there would open it. */
@@ -49,8 +64,8 @@ function onKey(event: KeyboardEvent): void {
       <IconAction id="new-folder" icon="i-lucide-folder-plus" :label="t('panel.menu.newFolder')" @click="act({ kind: 'newFolder', folder: '' })" />
     </div>
     <UEmpty v-if="requests.length === 0 && folders.length === 0" id="no-requests" icon="i-lucide-folder-open" :title="t('panel.noRequests')" :description="t('panel.noRequestsHint')" variant="naked" />
-    <UContextMenu :items="items" size="sm">
-      <nav id="collections" class="flex min-h-8 flex-col gap-0.5" :aria-label="t('panel.collections')" @contextmenu.capture="aim" @keydown="onKey">
+    <UContextMenu :items="items" :modal="false" size="sm">
+      <nav id="collections" class="flex min-h-8 flex-col gap-0.5" :aria-label="t('panel.collections')" @contextmenu.capture="aim" @focusin="focused" @keydown="onKey">
         <div v-for="folder in tree" :key="folder.folder" :data-folder="folder.folder" class="flex flex-col gap-0.5" :style="{ paddingInlineStart: `${Math.max(folder.depth - 1, 0) * 0.75}rem` }">
           <UButton
             v-if="folder.folder"

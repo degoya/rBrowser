@@ -118,7 +118,7 @@ describe('installWebkit', () => {
     const { d } = deps([ARCHIVE]);
     await expect(installWebkit(d, root, '2400', signal(), () => {})).rejects.toThrow('pin the new archive');
     await expect(installWebkit({ ...d, platform: 'linux', pin: null }, root, '2388', signal(), () => {})).rejects.toThrow(
-      'Windows x64 and macOS 14 or newer',
+      'Linux x64 (Ubuntu 22.04 or newer, Debian 12 or 13) only',
     );
   });
 

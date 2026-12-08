@@ -34,7 +34,8 @@ export function planText(
   groups: readonly Group[],
   options: { mode: Mode; app: string | null; allowMissing: ReadonlySet<Engine> },
 ): string {
-  const lines = [`rBrowser end-to-end plan: mode ${options.mode}, app ${options.app ?? '(staged by scripts/e2e-windows.sh)'}`];
+  const script = options.mode === 'linux' ? 'scripts/e2e-linux.sh' : 'scripts/e2e-windows.sh';
+  const lines = [`rBrowser end-to-end plan: mode ${options.mode}, app ${options.app ?? `(staged by ${script})`}`];
   groups.forEach((group, index) => {
     const where = group.project === 'none' ? 'no app' : `app on ${PROJECT_SOURCE[group.project]}`;
     lines.push(`${index + 1}. ${where}`);

@@ -10,7 +10,7 @@ import { GAP, ICON_WIDTH, PADDING } from './fit';
 useToolbarLayout();
 
 /** The row that holds every group but the canvas minimap at the end, with the main menu. */
-const WIDE_ENOUGH_BUT_THE_MINIMAP = 1440;
+const WIDE_ENOUGH_BUT_THE_MINIMAP = 1472;
 
 describe('the toolbar in a narrow window', () => {
   // RB-090-63: the main menu `≡` is always in the row.
@@ -51,7 +51,7 @@ describe('the toolbar in a narrow window', () => {
   );
 
   it('shrinks the wide pulldowns to icons before anything leaves the row', async () => {
-    const { wrapper } = await setup(1600);
+    const { wrapper } = await setup(1632);
     const now = states(wrapper);
     expect(now.bookmarks).toBe('compact');
     expect(now.environment).toBe('compact');
@@ -145,7 +145,7 @@ describe('ui.toolbar.overflow = wrap', () => {
 
   it('asks the core for a second row and wraps once it has it', async () => {
     // The second row holds every group and the main menu (RB-090-63).
-    const width = 1536;
+    const width = 1568;
     const { wrapper, mock } = await setup(width, wrap);
     expect(mock.sent).toContainEqual({ type: 'toolbarRows', rows: 2 });
     const toolbar = wrapper.get('[role="toolbar"]');

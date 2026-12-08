@@ -56,11 +56,87 @@ describe('renderTreeList', () => {
       'fragment',
       '12:00:00.000',
     ]);
-    items[0]?.querySelector<HTMLButtonElement>('.toggle')?.click();
+    items[0]?.querySelector<HTMLElement>('.toggle')?.click();
     items[1]?.click();
     items[1]?.dispatchEvent(new MouseEvent('mouseenter'));
     items[1]?.dispatchEvent(new MouseEvent('dblclick'));
     expect(seen).toEqual(['toggle a', 'select b', 'hover b', 'open b']);
+  });
+
+  it('is a tree the keyboard walks: one Tab stop, arrows move, open and close, Enter selects (RB-090-08)', () => {
+    const seen: string[] = [];
+    const three: Row[] = [
+      { id: 'a', label: 'App', depth: 0, hasChildren: true, expanded: false, tags: [] },
+      { id: 'b', label: 'Card', depth: 0, hasChildren: true, expanded: true, tags: [] },
+      { id: 'c', label: 'Item', depth: 1, hasChildren: false, expanded: false, tags: [] },
+    ];
+    const handlers = {
+      selected: null,
+      emptyText: 'none',
+      onToggle: (id: string) => seen.push(`toggle ${id}`),
+      onSelect: (id: string) => seen.push(`select ${id}`),
+    };
+    renderTreeList(el('tree'), three, handlers);
+    const items = (): HTMLElement[] => [...el('tree').querySelectorAll<HTMLElement>('li')];
+    const key = (item: HTMLElement | undefined, name: string): void => {
+      item?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    };
+    // The toggle is the mouse's: the row itself says whether it is open.
+    expect(items()[0]?.querySelector('.toggle')?.getAttribute('aria-hidden')).toBe('true');
+    expect(items().map((item) => item.tabIndex)).toEqual([0, -1, -1]);
+
+    items()[0]?.focus();
+    key(items()[0], 'ArrowDown');
+    expect(document.activeElement).toBe(items()[1]);
+    expect(items().map((item) => item.tabIndex)).toEqual([-1, 0, -1]);
+    key(items()[1], 'End');
+    expect(document.activeElement).toBe(items()[2]);
+    key(items()[2], 'ArrowUp');
+    key(items()[1], 'ArrowLeft');
+    key(items()[1], 'Home');
+    expect(document.activeElement).toBe(items()[0]);
+    key(items()[0], 'ArrowRight');
+    key(items()[0], 'Enter');
+    key(items()[2], 'ArrowRight');
+    expect(seen).toEqual(['toggle b', 'toggle a', 'select a']);
+
+    // A render after the selection keeps the focus on the same row.
+    items()[2]?.focus();
+    renderTreeList(el('tree'), three, { ...handlers, selected: 'a' });
+    expect(document.activeElement).toBe(items()[2]);
+    expect(items().map((item) => item.tabIndex)).toEqual([-1, -1, 0]);
+    // Without the focus in the tree, the Tab stop is the selected row.
+    (document.activeElement as HTMLElement).blur();
+    renderTreeList(el('tree'), three, { ...handlers, selected: 'b' });
+    expect(items().map((item) => item.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it('moves into an open row with Right and back to the parent with Left (the WAI-ARIA tree)', () => {
+    const seen: string[] = [];
+    const three: Row[] = [
+      { id: 'a', label: 'App', depth: 0, hasChildren: true, expanded: true, tags: [] },
+      { id: 'b', label: 'Card', depth: 1, hasChildren: false, expanded: false, tags: [] },
+      { id: 'c', label: 'Item', depth: 1, hasChildren: false, expanded: false, tags: [] },
+    ];
+    renderTreeList(el('tree'), three, {
+      selected: null,
+      emptyText: 'none',
+      onToggle: (id: string) => seen.push(`toggle ${id}`),
+      onSelect: (id: string) => seen.push(`select ${id}`),
+    });
+    const items = [...el('tree').querySelectorAll<HTMLElement>('li')];
+    const key = (item: HTMLElement | undefined, name: string): void => {
+      item?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    };
+    expect(items.map((item) => item.getAttribute('aria-level'))).toEqual(['1', '2', '2']);
+    items[0]?.focus();
+    key(items[0], 'ArrowRight');
+    expect(document.activeElement).toBe(items[1]);
+    items[2]?.focus();
+    key(items[2], 'ArrowLeft');
+    expect(document.activeElement).toBe(items[0]);
+    key(items[0], 'ArrowLeft');
+    expect(seen).toEqual(['toggle a']);
   });
 
   it('says what is missing when there are no rows', () => {

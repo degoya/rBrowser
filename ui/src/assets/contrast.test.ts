@@ -131,6 +131,9 @@ function pairs(theme: Theme, css: string): Pair[] {
       list.push({ what: `${state} ring on ${ground}`, fg: colour, bg, min: AA_UI });
     }
     const bg = token('--ui-bg');
+    // A subtle badge in a row or card tinted with its colour (RB-090-08: an error badge on an
+    // error row): the colour on two of its tints.
+    list.push({ what: `${state} on its 10 % tint over its 10 % tint`, fg: colour, bg: over(colour, 0.1, over(colour, 0.1, bg)), min: AA_TEXT });
     list.push({ what: `${state} on its 15 % hover tint`, fg: colour, bg: over(colour, 0.15, bg), min: AA_TEXT });
     // Solid: the inverted text on the colour, and on its hover - Nuxt UI's 75 %, or the shade a
     // stylesheet's hover rule sets in its place.

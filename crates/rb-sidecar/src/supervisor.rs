@@ -375,10 +375,15 @@ impl<L: Launcher> Sidecar<L> {
     }
 
     /// Launches and pings a new process, without the state lock; called under `starting`. A
-    /// failed start counts like a crash.
+    /// failed start counts like a crash, unless the package or the settings are to blame
+    /// ([`SidecarError::is_setup`]): that is named as it is, with no backoff and no count.
     async fn start(&self) -> Result<RpcClient, SidecarError> {
         let launched = match self.launcher.launch().await {
             Ok(launched) => launched,
+            Err(error) if error.is_setup() => {
+                tracing::warn!(target: LOG_TARGET, %error, "the sidecar cannot start");
+                return Err(error);
+            }
             Err(error) => return Err(self.failed_start(error).await),
         };
         let begun = now();

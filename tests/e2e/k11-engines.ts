@@ -92,7 +92,8 @@ export const k11: Case = {
       );
       const down = states.filter((view) => view?.status !== 'running');
       if (down.length > 0) {
-        const view = down[0];
+        // The one that failed names the cause; another may only be still starting.
+        const view = down.find((v) => v?.status === 'failed' || v?.status === 'unavailable') ?? down[0];
         return missingEngine(ctx, view?.engine as 'firefox' | 'webkit', `the ${view?.breakpoint} view is ${view?.status}`);
       }
       await session.mcp.value('app_perf', { reset: true });

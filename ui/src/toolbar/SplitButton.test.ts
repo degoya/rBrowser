@@ -39,6 +39,11 @@ describe('a split button', () => {
     expect(mock.sent).toContainEqual({ type: 'runCommand', id: 'capture.views' });
   });
 
+  it('gives its arrow a 24 px target (RB-090-08, WCAG 2.5.8)', async () => {
+    const { wrapper } = await mountButton();
+    expect(wrapper.get('[data-testid="split-capture-menu"]').classes()).toContain('w-6');
+  });
+
   it('opens its menu below the arrow and runs the row chosen', async () => {
     const { wrapper, mock } = await mountButton();
     const arrow = wrapper.get('[data-testid="split-capture-menu"]');

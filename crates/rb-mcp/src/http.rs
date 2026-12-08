@@ -249,9 +249,25 @@ async fn guard(State(token): State<Arc<McpToken>>, request: Request, next: Next)
         }
         Err(refusal) => {
             tracing::debug!(code = refusal.code, "an MCP request was refused");
+            if refusal.status == StatusCode::UNAUTHORIZED {
+                drain(request).await;
+            }
             refusal.into_response()
         }
     }
+}
+
+/// The most of a refused request's body [`drain`] reads, and how long it waits for it.
+const DRAIN_LIMIT: usize = 64 * 1024;
+const DRAIN_WAIT: Duration = Duration::from_secs(1);
+
+/// Reads the body of a request refused for its token, up to [`DRAIN_LIMIT`] and for
+/// [`DRAIN_WAIT`], so the connection closes cleanly: closed with the body unread, Windows resets
+/// it and an MCP client with a stale token sees "connection aborted" (os error 10053) instead of
+/// the 401. A request from a foreign `Host` or `Origin` is answered at once.
+async fn drain(request: Request) {
+    let body = axum::body::to_bytes(request.into_body(), DRAIN_LIMIT);
+    let _unread = tokio::time::timeout(DRAIN_WAIT, body).await;
 }
 
 /// Why a request is refused.

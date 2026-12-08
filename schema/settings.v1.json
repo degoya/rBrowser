@@ -2242,7 +2242,7 @@
             "string",
             "null"
           ],
-          "description": "The folder of the Playwright browsers (WebKit); `%LOCALAPPDATA%\\rBrowser\\ms-playwright`\nwhen absent (RB-040-03).",
+          "description": "The folder of the Playwright browsers (WebKit); when absent `rBrowser/ms-playwright` in the\nlocal folder: `%LOCALAPPDATA%` on Windows, `$XDG_STATE_HOME` (else `~/.local/state`) on\nLinux and macOS (RB-040-03, RB-097-05).",
           "x-category": "engines",
           "x-section": "webkit",
           "x-order": 1,

@@ -70,7 +70,7 @@
         "unavailable": "Lighthouse is not available: {reason}",
         "openPage": "Open the page",
         "openReport": "Open report",
-        "openReportOf": "Open the report of {breakpoint}",
+        "openReportOf": "Open report for {breakpoint}",
         "reportRefused": {
           "report_no_project": "Open a project to see its reports.",
           "report_untrusted": "Reports open and runs are deleted only in a trusted workspace.",
