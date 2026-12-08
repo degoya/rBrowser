@@ -16,7 +16,7 @@ publish = false
 # The native side of the contract (`Feature`, `PluginHost`); it builds for wasm32 too.
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # A chunk of the image travels to the panel as base64 (the version of the other plugins).
 base64 = "0.23.1"
 # PNG in and out, JPEG out: the encoders write pixels only, no text chunk or other metadata.

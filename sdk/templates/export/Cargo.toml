@@ -10,7 +10,7 @@ publish = false
 
 # Reads the recording; builds for wasm32 as well.
 [dependencies]
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 # Only the component needs wit-bindgen: `cargo test` builds the logic for your own machine
 # without it. A guest needs nothing but the contract, which ships in `wit/`.

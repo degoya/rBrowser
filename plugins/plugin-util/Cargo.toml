@@ -17,7 +17,7 @@ publish = false
 # contract, which builds for wasm32 too.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [dev-dependencies]
 # `MemoryHost`: the native trait run against the host's rules, without WebAssembly.

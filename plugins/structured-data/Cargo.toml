@@ -21,7 +21,7 @@ rb-plugin-api = { path = "../../crates/rb-plugin-api" }
 # table, shared with the SEO check.
 schema-org = { path = "../schema-org" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # The rendered DOM: html5ever's tree and CSS selectors, in pure Rust (ISC); the version
 # plugins/schema-org uses.
 scraper = { version = "0.29.0", default-features = false }

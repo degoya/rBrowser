@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes", "sdk"]
 
 [workspace.package]
-version = "0.9.17"
+version = "0.9.18"
 authors = ["Alexander Herling / DEGOYA.digital"]
 edition = "2024"
 rust-version = "1.99"
@@ -38,7 +38,7 @@ rmcp = { version = "3.12.1", default-features = false, features = ["macros", "se
 schemars = { version = "1.2.3", features = ["indexmap2"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # `preserve_order`: the config is written back with its key order intact (RB-010-01).
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 # The JSON path of a type error while loading the project config (rb-config validation).
 serde_path_to_error = "0.1.20"
 tempfile = "3.27.0"

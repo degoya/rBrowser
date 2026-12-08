@@ -22,9 +22,17 @@ pub const LOGIN_PROMPT_OFF: &str = "disable-chrome-login-prompt";
 /// (`basic_auth/store_macos.rs`).
 pub const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 
+/// Chromium's minimum size for a file chooser off (RB-100-28): with `FileChooserMinWindowSize`
+/// on, a chooser whose web contents is under 400x300 is suppressed - every dialog of the app,
+/// which opens over the 72 px toolbar (`cef_app/dialogs.rs`), and every `<input type=file>` in a
+/// view of a phone's width. The owner gave up the guard against choosers of tiny pop-up windows
+/// for that (2026-12-07). The only `disable-features` switch: a second would replace this one.
+pub const FILE_CHOOSER_MIN_SIZE_OFF: (&str, &str) =
+    ("disable-features", "FileChooserMinWindowSize");
+
 /// The switches the browser process adds to its command line: the CDP pipe (ADR 0001,
 /// Decision 4; no port), the project's network settings, which apply to this instance only,
-/// [`LOGIN_PROMPT_OFF`] and, on macOS, [`MOCK_KEYCHAIN`].
+/// [`LOGIN_PROMPT_OFF`], [`FILE_CHOOSER_MIN_SIZE_OFF`] and, on macOS, [`MOCK_KEYCHAIN`].
 pub fn browser_switches(
     pipe: Option<&str>,
     network: &NetworkConfig,
@@ -67,6 +75,8 @@ fn switches_for(
         switches.push(("ignore-certificate-errors".to_owned(), None));
     }
     switches.push((LOGIN_PROMPT_OFF.to_owned(), None));
+    let (features, file_chooser) = FILE_CHOOSER_MIN_SIZE_OFF;
+    switches.push((features.to_owned(), Some(file_chooser.to_owned())));
     if macos {
         switches.push((MOCK_KEYCHAIN.to_owned(), None));
     }

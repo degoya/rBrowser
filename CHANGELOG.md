@@ -7,6 +7,21 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.18] - 2026-12-07
+
+### Fixed
+
+- File and folder dialogs open again: Chromium suppressed every chooser whose page is smaller
+  than 400x300, so **Open Project…**, saving diagnostics and every other dialog opened from the
+  toolbar showed nothing, and an upload field in a view narrower than 400 px did not open either.
+  rBrowser starts Chromium with that limit off (RB-100-28).
+
+### Security
+
+- `serde_json` 1.0.157 in the app, the plugins and MCP code mode's engine: two advisories of
+  1.0.154 (RUSTSEC-2026-0649, a `RawValue` taken from a map unchecked; RUSTSEC-2026-0650, a
+  nesting that overflows the stack past the depth limit).
+
 ## [0.9.17] - 2026-12-06
 
 ### Changed

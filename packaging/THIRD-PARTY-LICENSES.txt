@@ -285,7 +285,7 @@ Rust crates
   semver 1.0.28 (MIT OR Apache-2.0): [1], [4]
   serde 1.0.229 (MIT OR Apache-2.0): [1], [4]
   serde_core 1.0.229 (MIT OR Apache-2.0): [1], [4]
-  serde_json 1.0.154 (MIT OR Apache-2.0): [1], [4]
+  serde_json 1.0.157 (MIT OR Apache-2.0): [1], [4]
   serde_path_to_error 0.1.20 (MIT OR Apache-2.0): [1], [4]
   serde_spanned 1.1.3 (MIT OR Apache-2.0): [11], [12]
   servo_arc 0.5.0 (MIT OR Apache-2.0): [5], [4]
@@ -379,10 +379,7 @@ Rust crates
   windows-link 0.101.0 (MIT OR Apache-2.0): [228], [229]
   windows-link 0.2.1 (MIT OR Apache-2.0): [228], [229]
   windows-sys 0.101.0 (MIT OR Apache-2.0): [228], [229]
-  windows-sys 0.52.0 (MIT OR Apache-2.0): [228], [229]
   windows-sys 0.61.2 (MIT OR Apache-2.0): [228], [229]
-  windows-targets 0.52.6 (MIT OR Apache-2.0): [228], [229]
-  windows_x86_64_msvc 0.52.6 (MIT OR Apache-2.0): [228], [229]
   winnow 1.0.5 (MIT): [4]
   wit-bindgen 0.63.0 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT): [5], [48], [4]
   write16 1.0.0 (Apache-2.0 OR MIT): [224], [5], [75]
@@ -755,7 +752,7 @@ Used by: ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, allocator-api2 0.2.22,
   num_enum 0.7.6, oneshot 0.2.1, owned_ttf_parser 0.25.1, pin-project 1.2.0,
   pin-project-lite 0.2.18, pin-project-lite 0.2.19, portable-atomic 1.15.0,
   ref-cast 1.0.27, rustc-hash 2.1.3, ryu-js 1.0.4, semver 1.0.28,
-  serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154,
+  serde 1.0.229, serde_core 1.0.229, serde_json 1.0.157,
   serde_path_to_error 0.1.20, simdutf8 0.1.5, sync_wrapper 1.0.2,
   thin-vec 0.2.21, thiserror 2.0.21, time 0.3.55, time-core 0.1.9,
   typed-path 0.13.0, utf8-zero 0.8.1, utf8parse 0.2.2
@@ -1174,7 +1171,7 @@ Used by: adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105,
   parking 2.2.1, pin-project 1.2.0, pin-project-lite 0.2.18,
   pin-project-lite 0.2.19, portable-atomic 1.15.0, ref-cast 1.0.27,
   rustc-hash 2.1.3, rustix 1.1.6, semver 1.0.28, serde 1.0.229,
-  serde_core 1.0.229, serde_json 1.0.154, serde_path_to_error 0.1.20,
+  serde_core 1.0.229, serde_json 1.0.157, serde_path_to_error 0.1.20,
   servo_arc 0.5.0, siphasher 1.0.4, thin-vec 0.2.21, thiserror 2.0.21,
   tinyvec 1.13.3, typed-path 0.13.0, utf8-zero 0.8.1, wasm-encoder 0.263.0,
   wasmparser 0.263.0, wasmprinter 0.263.0, winnow 1.0.5, wit-bindgen 0.63.0,
@@ -13533,8 +13530,7 @@ SOFTWARE.
 -------------------------------------------------------------------------------
 [228] license-apache-2.0 of windows-link 0.101.0
 Used by: windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0,
-  windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6,
-  windows_x86_64_msvc 0.52.6
+  windows-sys 0.61.2
 -------------------------------------------------------------------------------
 
                                  Apache License
@@ -13742,8 +13738,7 @@ Used by: windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0,
 -------------------------------------------------------------------------------
 [229] license-mit of windows-link 0.101.0
 Used by: windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0,
-  windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6,
-  windows_x86_64_msvc 0.52.6, @types/estree 1.0.11, @types/node 26.6.11,
+  windows-sys 0.61.2, @types/estree 1.0.11, @types/node 26.6.11,
   @types/web-bluetooth 0.0.20, @types/web-bluetooth 0.0.21
 -------------------------------------------------------------------------------
 

@@ -1,6 +1,14 @@
 use super::*;
 use crate::host::ui::recording::UiCall;
 
+/// The switch of [`FILE_CHOOSER_MIN_SIZE_OFF`] as the list holds it.
+fn file_chooser() -> (String, Option<String>) {
+    (
+        "disable-features".to_owned(),
+        Some("FileChooserMinWindowSize".to_owned()),
+    )
+}
+
 #[test]
 fn the_pipe_comes_first_and_no_port_is_ever_asked_for() {
     let switches = switches_for(Some("1234,5678"), &NetworkConfig::default(), false);
@@ -13,6 +21,7 @@ fn the_pipe_comes_first_and_no_port_is_ever_asked_for() {
                 Some("1234,5678".to_owned())
             ),
             (LOGIN_PROMPT_OFF.to_owned(), None),
+            file_chooser(),
         ]
     );
     assert!(
@@ -22,7 +31,7 @@ fn the_pipe_comes_first_and_no_port_is_ever_asked_for() {
     );
     assert_eq!(
         switches_for(None, &NetworkConfig::default(), false),
-        vec![(LOGIN_PROMPT_OFF.to_owned(), None)]
+        vec![(LOGIN_PROMPT_OFF.to_owned(), None), file_chooser()]
     );
 }
 
@@ -72,6 +81,7 @@ fn the_project_network_settings_become_switches() {
             ),
             ("ignore-certificate-errors".to_owned(), None),
             (LOGIN_PROMPT_OFF.to_owned(), None),
+            file_chooser(),
         ]
     );
 }
@@ -112,6 +122,35 @@ fn macos_starts_without_the_keychain_prompt() {
         browser_switches(None, &NetworkConfig::default()),
         switches_for(None, &NetworkConfig::default(), cfg!(target_os = "macos"))
     );
+}
+
+/// RB-100-28: Chromium suppresses a file chooser whose web contents is under 400x300
+/// (`FileChooserMinWindowSize`); the app's dialogs open over the 72 px toolbar and views of a
+/// phone's width are under 400 px. The feature is off in every launch, on every platform.
+#[test]
+fn file_choosers_open_over_the_toolbar_and_in_narrow_views() {
+    assert_eq!(
+        FILE_CHOOSER_MIN_SIZE_OFF,
+        ("disable-features", "FileChooserMinWindowSize")
+    );
+    let network = NetworkConfig {
+        host_resolver_rules: Some("MAP shop.test 127.0.0.1".to_owned()),
+        ignore_certificate_errors: true,
+        proxy: Some("http://proxy:8080".to_owned()),
+    };
+    for macos in [false, true] {
+        for (pipe, network) in [
+            (None, NetworkConfig::default()),
+            (Some("1,2"), network.clone()),
+        ] {
+            let switches = switches_for(pipe, &network, macos);
+            let features: Vec<_> = switches
+                .iter()
+                .filter(|(name, _)| name == "disable-features")
+                .collect();
+            assert_eq!(features, vec![&file_chooser()], "{switches:?}");
+        }
+    }
 }
 
 /// The title bar's two switches (RB-094-19).

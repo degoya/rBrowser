@@ -14,7 +14,7 @@ publish = false
 
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 # The guest binding (src/guest.rs) needs wit-bindgen on wasm32 only, against
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.

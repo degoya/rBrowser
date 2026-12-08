@@ -17,7 +17,7 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # CDP answers a screenshot as base64 PNG; both decoded inside the component (the versions of
 # the app's workspace and the other plugins).
 base64 = "0.23.1"
