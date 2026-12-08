@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Changed: html-validate 11.24.0 (bundled).
+- Changed: html-validate 11.27.0 (bundled; RB-100-30): an `<option>` in a `<datalist>` takes no markup, and a `<button>` with `command` or `commandfor` takes no form attributes.
 - Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
   `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
   other than its view's, still runs it.

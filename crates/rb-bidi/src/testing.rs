@@ -34,6 +34,7 @@ struct State {
     peers: Mutex<Vec<mpsc::UnboundedSender<Option<String>>>>,
     silent: Mutex<HashSet<String>>,
     refused: Mutex<HashMap<String, String>>,
+    discarded_creates: Mutex<usize>,
     agent: Mutex<VecDeque<Value>>,
     history: Mutex<HashMap<String, (Vec<String>, usize)>>,
     viewport: Mutex<HashMap<String, (u64, u64, f64)>>,
@@ -54,6 +55,8 @@ impl FakeFirefox {
         );
         let state = Arc::new(State::default());
         *lock(&state.version) = "159.0.1".to_owned();
+        // The window Firefox starts with, open until it is closed.
+        lock(&state.history).insert("initial".to_owned(), (vec!["about:blank".to_owned()], 0));
         let accepting = state.clone();
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
@@ -102,6 +105,20 @@ impl FakeFirefox {
     /// `method` is answered with the error `error` (`unknown command`).
     pub fn refuse(&self, method: &str, error: &str) {
         lock(&self.state.refused).insert(method.to_owned(), error.to_owned());
+    }
+
+    /// The next `count` `browsingContext.create` calls open their window but answer `no such
+    /// frame`, as Firefox does when the new window's first context is replaced while the command
+    /// waits for it (RB-100-29): the window stays, under a context the answer never named.
+    pub fn discard_creates(&self, count: usize) {
+        *lock(&self.state.discarded_creates) = count;
+    }
+
+    /// The top-level contexts open now, sorted.
+    pub fn open_contexts(&self) -> Vec<String> {
+        let mut open: Vec<String> = lock(&self.state.history).keys().cloned().collect();
+        open.sort();
+        open
     }
 
     /// The next agent command answers `result` (a `CommandResult` as JSON); without one queued,
@@ -212,6 +229,16 @@ fn respond(state: &State, command: &Value) -> Vec<String> {
             json!({ "type": "error", "id": id, "error": error, "message": method }).to_string(),
         ];
     }
+    if method == "browsingContext.create" && take_discarded(state) {
+        let mut next = lock(&state.next);
+        *next += 1;
+        lock(&state.history).insert(format!("ctx-{next}"), (vec!["about:blank".to_owned()], 0));
+        return vec![
+            json!({ "type": "error", "id": id, "error": "no such frame",
+                    "message": "DiscardedBrowsingContextError: BrowsingContext does no longer exist" })
+            .to_string(),
+        ];
+    }
     let context = params["context"].as_str().unwrap_or_default().to_owned();
     let mut events = Vec::new();
     let loaded = |context: &str, url: &str| {
@@ -299,6 +326,13 @@ fn respond(state: &State, command: &Value) -> Vec<String> {
     events
 }
 
+fn take_discarded(state: &State) -> bool {
+    let mut left = lock(&state.discarded_creates);
+    let take = *left > 0;
+    *left = left.saturating_sub(1);
+    take
+}
+
 fn tree(state: &State, root: Option<&str>) -> Value {
     let entry = |context: &str| {
         json!({ "context": context, "clientWindow": format!("window-{context}"),
@@ -306,8 +340,11 @@ fn tree(state: &State, root: Option<&str>) -> Value {
     };
     match root {
         Some(root) => json!({ "contexts": [entry(root)] }),
-        None => json!({ "contexts": [{ "context": "initial", "clientWindow": "window-initial",
-                                      "url": "about:blank", "children": [], "parent": null }] }),
+        None => {
+            let mut open: Vec<String> = lock(&state.history).keys().cloned().collect();
+            open.sort();
+            json!({ "contexts": open.iter().map(|context| entry(context.as_str())).collect::<Vec<_>>() })
+        }
     }
 }
 

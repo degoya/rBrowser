@@ -2239,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "rb-api-export"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-api-model",
  "serde",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "rb-api-import"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-api-model",
  "serde",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "rb-api-model"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -2266,7 +2266,7 @@ dependencies = [
 
 [[package]]
 name = "rb-bidi"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -2287,7 +2287,7 @@ dependencies = [
 
 [[package]]
 name = "rb-cdp"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "getrandom 0.4.3",
  "rb-util",
@@ -2296,7 +2296,7 @@ dependencies = [
 
 [[package]]
 name = "rb-commands"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "schemars",
  "serde",
@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "rb-config"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "indexmap",
  "rb-i18n",
@@ -2324,7 +2324,7 @@ dependencies = [
 
 [[package]]
 name = "rb-diag"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "clap",
  "rb-commands",
@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "rb-engine"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "rb-config",
@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "rb-i18n"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "serde",
  "serde_json",
@@ -2365,7 +2365,7 @@ dependencies = [
 
 [[package]]
 name = "rb-ipc"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-commands",
  "rb-config",
@@ -2379,7 +2379,7 @@ dependencies = [
 
 [[package]]
 name = "rb-mcp"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "axum",
@@ -2407,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "rb-mcp-bridge"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-config",
  "rb-mcp",
@@ -2424,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-api"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-plugin-types",
  "serde",
@@ -2433,7 +2433,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-host"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2471,7 +2471,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-types"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "schemars",
  "serde",
@@ -2481,7 +2481,7 @@ dependencies = [
 
 [[package]]
 name = "rb-process"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "tempfile",
  "tokio",
@@ -2490,7 +2490,7 @@ dependencies = [
 
 [[package]]
 name = "rb-safari"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "rb-bidi",
@@ -2509,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "rb-script"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2524,7 +2524,7 @@ dependencies = [
 
 [[package]]
 name = "rb-settings"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "schemars",
  "serde",
@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "rb-sidecar"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-commands",
  "rb-diag",
@@ -2548,7 +2548,7 @@ dependencies = [
 
 [[package]]
 name = "rb-sync"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "rb-engine",
@@ -2564,7 +2564,7 @@ dependencies = [
 
 [[package]]
 name = "rb-update"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2589,11 +2589,11 @@ dependencies = [
 
 [[package]]
 name = "rb-util"
-version = "0.9.18"
+version = "0.9.19"
 
 [[package]]
 name = "rb-visual"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "png",
  "rb-util",
@@ -2605,7 +2605,7 @@ dependencies = [
 
 [[package]]
 name = "rb-wsl"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -2624,7 +2624,7 @@ dependencies = [
 
 [[package]]
 name = "rbrowser"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2687,7 +2687,7 @@ dependencies = [
 
 [[package]]
 name = "rbrowser-cli"
-version = "0.9.18"
+version = "0.9.19"
 dependencies = [
  "rb-process",
  "tempfile",

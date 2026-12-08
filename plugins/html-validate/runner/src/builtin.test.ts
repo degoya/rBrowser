@@ -131,6 +131,23 @@ describe('the acceptance fixture', () => {
     expect(answer.messages).toEqual([]);
   });
 
+  // html-validate 11.25 and 11.26 (RB-100-30): markup in a `<datalist>`'s `<option>`, and a form
+  // attribute on a button with `command`/`commandfor` (no submit button), are findings of the
+  // plugin's table; 11.24 reported neither.
+  it('reports the option and button rules of html-validate 11.25 and 11.26', async () => {
+    const page = [
+      '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body>',
+      '<datalist id="d"><option value="a"><b>x</b></option></datalist>',
+      '<dialog id="m"></dialog><button commandfor="m" command="show-modal" formaction="/x">x</button>',
+      '</body></html>',
+    ].join('\n');
+    const answer = await validateBuiltin(options(page, table));
+    expect(answer.messages.map((message) => [message.rule, message.line])).toEqual([
+      ['element-permitted-content', 2],
+      ['attribute-misuse', 3],
+    ]);
+  });
+
   it('gives the stray end tag the selector of the element of its line', async () => {
     const answer = await validateBuiltin(options(acceptance, table));
     const stray = answer.messages.find((message) => message.rule === 'close-order');

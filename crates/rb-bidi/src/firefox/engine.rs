@@ -24,9 +24,7 @@ use super::replay::FirefoxReplay;
 use super::session::Browser;
 use super::view::{FirefoxView, ViewState};
 use super::{AgentReport, FirefoxConfig, engine_error};
-use crate::browsing_context::{
-    close as context_cmd_close, context_of, create_window_in, destroyed, navigated,
-};
+use crate::browsing_context::{close as context_cmd_close, destroyed, navigated};
 use crate::client::lock;
 use crate::protocol::Event;
 use crate::script::{add_preload_script, channel_message};
@@ -295,9 +293,10 @@ impl FirefoxEngine {
             .as_deref()
             .unwrap_or(DEFAULT_SESSION);
         let user_context = browser.user_context(session).await.map_err(engine_error)?;
-        let window = create_window_in(user_context.as_deref());
-        let context =
-            context_of(&client.send(window).await.map_err(engine_error)?).map_err(engine_error)?;
+        let context = browser
+            .open_window(user_context.as_deref())
+            .await
+            .map_err(engine_error)?;
         browser.close_initial().await;
         let process_id = browser.process_id();
         match self

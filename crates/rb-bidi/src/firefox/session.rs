@@ -26,6 +26,9 @@ const EXIT_GRACE: Duration = Duration::from_secs(1);
 /// The longest an orderly quit takes: the app's own wait for the external windows
 /// (`engines::SHUTDOWN_WAIT` in `rbrowser`) must hold it, or the kill never comes.
 pub const QUIT_BUDGET: Duration = CLOSE_GRACE.saturating_add(EXIT_GRACE);
+/// How often a view's window is asked for while Firefox discards the new window's context
+/// (RB-100-29); a refusal for any other reason is not tried again.
+pub(super) const CREATE_ATTEMPTS: usize = 3;
 
 /// A running Firefox.
 pub(crate) struct Browser {
@@ -38,6 +41,9 @@ pub(crate) struct Browser {
     initial: Mutex<Vec<String>>,
     /// The user context of each named session (RB-040-05), made on its first use.
     user_contexts: tokio::sync::Mutex<HashMap<String, String>>,
+    /// Held while a view's window opens: one at a time, so the windows a failed try left
+    /// behind are told apart from another view's (RB-100-29).
+    opening: tokio::sync::Mutex<()>,
 }
 
 impl Browser {
@@ -56,6 +62,7 @@ impl Browser {
             process: Mutex::new(launched.process),
             initial: Mutex::new(Vec::new()),
             user_contexts: tokio::sync::Mutex::new(HashMap::new()),
+            opening: tokio::sync::Mutex::new(()),
         };
         match browser.open_session().await {
             Ok((version, initial)) => {
@@ -108,6 +115,71 @@ impl Browser {
         }
     }
 
+    /// Opens a view's window in `user_context` and answers its context.
+    ///
+    /// `browsingContext.create` opens the window, then waits up to 5 s for the first navigation
+    /// of its context; when Firefox replaces that context meanwhile, the command fails with
+    /// `no such frame` (`DiscardedBrowsingContextError`) and the window stays open under a
+    /// context the answer never named (Firefox's `browsingContext.sys.mjs`, `create`; seen on
+    /// the CI runner with Firefox 161, RB-100-29). Such a try is repeated up to
+    /// [`CREATE_ATTEMPTS`] times; then the top-level contexts the failed tries left behind are
+    /// closed, so no blank window stays (RB-080-38). The cleanup comes after the last try, so
+    /// the new window already stands and Firefox never loses its last window to it.
+    pub async fn open_window(&self, user_context: Option<&str>) -> Result<String, BidiError> {
+        let _one_at_a_time = self.opening.lock().await;
+        let before = self.top_level().await?;
+        let mut discarded = 0;
+        let opened = loop {
+            match self
+                .client
+                .send(browsing_context::create_window_in(user_context))
+                .await
+            {
+                Ok(answer) => break browsing_context::context_of(&answer),
+                Err(error) if is_discarded_window(&error) => {
+                    discarded += 1;
+                    if discarded >= CREATE_ATTEMPTS {
+                        break Err(error);
+                    }
+                    tracing::info!(discarded, %error, "Firefox discarded the new window's context; it opens again");
+                }
+                Err(error) => break Err(error),
+            }
+        };
+        if discarded > 0 {
+            self.close_left_behind(&before, opened.as_deref().ok())
+                .await;
+        }
+        opened
+    }
+
+    async fn top_level(&self) -> Result<Vec<String>, BidiError> {
+        let tree = self.client.send(browsing_context::get_tree(None)).await?;
+        Ok(top_contexts(&tree))
+    }
+
+    /// Closes the top-level contexts that were not open in `before`, except `keep` (the window
+    /// that opened): the windows of the failed tries. Window creation is serialised, so no other
+    /// view's window is among them; a page's pop-up opened in the same moment would go too.
+    async fn close_left_behind(&self, before: &[String], keep: Option<&str>) {
+        let now = match self.top_level().await {
+            Ok(now) => now,
+            Err(error) => {
+                tracing::debug!(%error, "the windows of a failed try could not be listed");
+                return;
+            }
+        };
+        let left = now
+            .iter()
+            .filter(|context| !before.contains(context) && Some(context.as_str()) != keep);
+        for context in left {
+            tracing::info!(%context, "a window a failed try left behind closes");
+            if let Err(error) = self.client.send(browsing_context::close(context)).await {
+                tracing::debug!(%error, "the window of a failed try did not close");
+            }
+        }
+    }
+
     /// The process id of the Firefox rBrowser started, while it runs; `None` for a Firefox
     /// started elsewhere (a test's fake).
     pub fn process_id(&self) -> Option<u32> {
@@ -150,3 +222,13 @@ impl Browser {
         }
     }
 }
+
+/// Firefox's answer when the new window's context was replaced while `browsingContext.create`
+/// waited for it: `no such frame`, though the command names no frame.
+fn is_discarded_window(failure: &BidiError) -> bool {
+    matches!(failure, BidiError::Command { error, .. } if error == "no such frame")
+}
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

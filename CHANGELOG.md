@@ -7,6 +7,22 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.19] - 2026-12-08
+
+### Changed
+
+- The HTML validation plugin bundles html-validate 11.27.0 (Dependabot #20): an `<option>` in a
+  `<datalist>` holds no markup, and a `<button>` with `command` or `commandfor` - no submit
+  button - takes no `formaction`, `formmethod` or other form attribute; pages with them get new
+  findings (RB-100-30).
+
+### Fixed
+
+- A Firefox view no longer fails now and then right after Firefox starts: when Firefox replaced
+  the new window's first page while opening it, the view stayed failed until opened again and a
+  blank window stayed behind. rBrowser opens the window again (up to three tries) and closes the
+  one left behind (RB-100-29).
+
 ## [0.9.18] - 2026-12-07
 
 ### Fixed
