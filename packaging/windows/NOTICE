@@ -13,7 +13,7 @@ lines, are in THIRD-PARTY-LICENSES.txt beside this file.
 
 Chromium Embedded Framework (CEF)
   https://github.com/chromiumembedded/cef
-  Version: CEF 158.0.6, commit 23f1736, with Chromium 158.0.8127.89
+  Version: CEF 158.0.7, commit 8900448, with Chromium 158.0.8127.108
   Licence: BSD 3-Clause - the full text is below.
   Files: libcef.dll, chrome_elf.dll, rbrowser.exe (CEF's sandbox bootstrap,
   with rBrowser's icon and version information), *.pak, *.bin, icudtl.dat,
@@ -35,10 +35,10 @@ The source code of the CEF runtime - LGPL components and the written offer
   the runtime unchanged, as a shared library: you may replace it with one you
   build from the source code below. That source code is the CEF and Chromium
   revisions this package was built from:
-    CEF 158.0.6, commit 23f1736:
-      https://github.com/chromiumembedded/cef/tree/23f1736
-    Chromium 158.0.8127.89:
-      https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.89
+    CEF 158.0.7, commit 8900448:
+      https://github.com/chromiumembedded/cef/tree/8900448
+    Chromium 158.0.8127.108:
+      https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.108
   Written offer: for at least three years after DEGOYA.digital last
   distributes this version of rBrowser - every package, test packages
   included - Alexander Herling / DEGOYA.digital will give anyone who has
@@ -126,7 +126,7 @@ screenshot-editor plugin
   Files: plugins/screenshot-editor-*.rbplugin (in its panel and embedded in
   its component)
 
-Lucide icons (a selection, from @iconify-json/lucide 1.2.164) - the icons of
+Lucide icons (a selection, from @iconify-json/lucide 1.2.165) - the icons of
 the first-party plugin panels
   https://lucide.dev, https://github.com/lucide-icons/lucide
   Copyright (c) 2026 Lucide Icons and Contributors; the icons derived from

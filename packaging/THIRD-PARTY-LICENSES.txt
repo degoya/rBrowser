@@ -59,8 +59,8 @@ Rust crates
   byteorder-lite 0.1.0 (Unlicense OR MIT): [8], [9]
   bytes 1.12.2 (MIT): [33]
   cbc 0.1.2 (MIT OR Apache-2.0): [5], [34]
-  cef 158.0.0+158.0.6 (Apache-2.0 OR MIT): [5], [35] - ships no licence file; the standard text
-  cef-dll-sys 158.0.0+158.0.6 (Apache-2.0 OR MIT): [5], [35] - ships no licence file; the standard text
+  cef 158.1.0+158.0.7 (Apache-2.0 OR MIT): [5], [35] - ships no licence file; the standard text
+  cef-dll-sys 158.1.0+158.0.7 (Apache-2.0 OR MIT): [5], [35] - ships no licence file; the standard text
   cfg-if 1.0.5 (MIT OR Apache-2.0): [5], [36]
   chacha20 0.10.2 (MIT OR Apache-2.0): [5], [37]
   cipher 0.4.4 (MIT OR Apache-2.0): [5], [38]
@@ -422,10 +422,10 @@ npm packages
   @iconify/vue 5.0.6 (MIT): [250]
   @internationalized/date 3.12.4 (Apache-2.0): [251]
   @internationalized/number 3.6.10 (Apache-2.0): [251]
-  @intlify/core-base 11.4.26 (MIT): [252]
-  @intlify/devtools-types 11.4.26 (MIT): [253]
-  @intlify/message-compiler 11.4.26 (MIT): [252]
-  @intlify/shared 11.4.26 (MIT): [252]
+  @intlify/core-base 11.4.27 (MIT): [252]
+  @intlify/devtools-types 11.4.27 (MIT): [253]
+  @intlify/message-compiler 11.4.27 (MIT): [252]
+  @intlify/shared 11.4.27 (MIT): [252]
   @jridgewell/gen-mapping 0.3.13 (MIT): [254]
   @jridgewell/remapping 2.3.5 (MIT): [254]
   @jridgewell/resolve-uri 3.1.3 (MIT): [255]
@@ -439,7 +439,7 @@ npm packages
   @nuxt/schema 4.7.1 (MIT): [259]
   @nuxt/ui 4.13.1 (MIT): [260]
   @nuxtjs/color-mode 4.2.0 (MIT): [257]
-  @oxc-project/types 0.160.0 (MIT): [261]
+  @oxc-project/types 0.161.0 (MIT): [261]
   @paulirish/trace_engine 0.0.70 (BSD-3-Clause): [262]
   @playwright/test 1.65.2 (Apache-2.0): [263], [264]
   @puppeteer/browsers 3.3.1 (Apache-2.0): [5] - ships no licence file; the standard text
@@ -671,7 +671,7 @@ npm packages
   regexp-tree 0.1.27 (MIT): [365]
   reka-ui 2.11.0 (MIT): [366]
   robots-parser 3.0.1 (MIT): [367]
-  rolldown 1.3.4 (MIT): [368]
+  rolldown 1.4.0 (MIT): [368]
   rope-sequence 1.3.4 (MIT): [369]
   rou3 1.0.0 (MIT): [288]
   scule 1.3.0 (MIT): [288]
@@ -719,11 +719,11 @@ npm packages
   unstorage 1.17.6 (MIT): [288]
   vaul-vue 0.4.1 (MIT): [395] - ships no licence file; the standard text
   verkit 0.5.0 (MIT): [396]
-  vite 8.4.1 (MIT): [397]
+  vite 8.4.2 (MIT): [397]
   vue 3.5.47 (MIT): [274]
   vue-component-type-helpers 3.3.14 (MIT): [398]
   vue-demi 0.14.10 (MIT): [399]
-  vue-i18n 11.4.26 (MIT): [252]
+  vue-i18n 11.4.27 (MIT): [252]
   w3c-keyname 2.2.8 (MIT): [349]
   webdriver-bidi-protocol 1.0.2 (Apache-2.0): [400]
   webpack-virtual-modules 0.6.2 (MIT): [401]
@@ -1208,7 +1208,7 @@ Used by: aes 0.8.4, arbitrary 1.5.0, arrayvec 0.7.9, async-channel 2.5.0,
   atomic-waker 1.1.2, base64 0.22.1, base64 0.23.1, base64ct 1.8.3,
   bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.1,
   block-padding 0.3.3, bstr 1.14.0, bumpalo 3.20.4, bytemuck 1.25.2, cbc 0.1.2,
-  cef 158.0.0+158.0.6, cef-dll-sys 158.0.0+158.0.6, cfg-if 1.0.5,
+  cef 158.1.0+158.0.7, cef-dll-sys 158.1.0+158.0.7, cfg-if 1.0.5,
   chacha20 0.10.2, cipher 0.4.4, concurrent-queue 2.5.0, const-oid 0.10.3,
   core-foundation 0.10.1, core-foundation-sys 0.8.7, core_detect 1.0.0,
   cpufeatures 0.2.17, cpufeatures 0.3.1, cranelift-assembler-x64 0.138.1,
@@ -2649,7 +2649,7 @@ DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
 [35] The standard text of MIT
-Used by: cef 158.0.0+158.0.6, cef-dll-sys 158.0.0+158.0.6
+Used by: cef 158.1.0+158.0.7, cef-dll-sys 158.1.0+158.0.7
 -------------------------------------------------------------------------------
 
 MIT License
@@ -14545,9 +14545,9 @@ Used by: @internationalized/date 3.12.4, @internationalized/number 3.6.10
    limitations under the License.
 
 -------------------------------------------------------------------------------
-[252] LICENSE of @intlify/core-base 11.4.26
-Used by: @intlify/core-base 11.4.26, @intlify/message-compiler 11.4.26,
-  @intlify/shared 11.4.26, vue-i18n 11.4.26
+[252] LICENSE of @intlify/core-base 11.4.27
+Used by: @intlify/core-base 11.4.27, @intlify/message-compiler 11.4.27,
+  @intlify/shared 11.4.27, vue-i18n 11.4.27
 -------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -14572,8 +14572,8 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
-[253] LICENSE of @intlify/devtools-types 11.4.26
-Used by: @intlify/devtools-types 11.4.26
+[253] LICENSE of @intlify/devtools-types 11.4.27
+Used by: @intlify/devtools-types 11.4.27
 -------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -14773,8 +14773,8 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
-[261] LICENSE of @oxc-project/types 0.160.0
-Used by: @oxc-project/types 0.160.0
+[261] LICENSE of @oxc-project/types 0.161.0
+Used by: @oxc-project/types 0.161.0
 -------------------------------------------------------------------------------
 
 MIT License
@@ -19579,8 +19579,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 -------------------------------------------------------------------------------
-[368] LICENSE of rolldown 1.3.4
-Used by: rolldown 1.3.4
+[368] LICENSE of rolldown 1.4.0
+Used by: rolldown 1.4.0
 -------------------------------------------------------------------------------
 
 MIT License
@@ -20401,8 +20401,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -------------------------------------------------------------------------------
-[397] LICENSE.md of vite 8.4.1
-Used by: vite 8.4.1
+[397] LICENSE.md of vite 8.4.2
+Used by: vite 8.4.2
 -------------------------------------------------------------------------------
 
 # Vite core license

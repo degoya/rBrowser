@@ -33,7 +33,7 @@ runtime of rBrowser's first-party panels, carried as a copy in `templates/featur
 
 | | |
 | --- | --- |
-| Version | panel-ui 0.1.0 with Vue 3.5.45, Nuxt UI 4.12.2, Tailwind CSS 4.3.5, Lucide icons (`@iconify-json/lucide` 1.2.163), built with Vite 8.3.8 on Node 26.14.0; the template's `web/package.json` pins them and `scripts/check-sdk-templates.sh` holds the copy and the pins to rBrowser's source |
+| Version | panel-ui 0.1.0 with Vue 3.5.45, Nuxt UI 4.12.2, Tailwind CSS 4.3.5, Lucide icons (`@iconify-json/lucide` 1.2.165), built with Vite 8.4.2 on Node 26.15.0; the template's `web/package.json` pins them and `scripts/check-sdk-templates.sh` holds the copy and the pins to rBrowser's source |
 | Licence | panel-ui and `texts.js` are MIT like the SDK (`web/web-common/panel-ui/LICENSE`). What the build bundles is MIT (Vue, Nuxt UI and the packages it uses, Tailwind CSS) and ISC (Lucide; MIT for the icons from Feather); the build writes every package's name, version and licence text into `panel/dist/THIRD-PARTY-LICENSES.txt` - ship it with the panel |
 | How to include it | Keep `web/web-common/` as it is (replace it with a newer SDK's copy, never edit it), name your plugin in `web/vite.config.ts` (`id`, `license`) and `web/src/panel/main.ts` (the text prefix `plugin.<id>.`), then `npm ci && npm run build && npm test` in `web/`; `panel/index.html` loads `dist/panel.css` and `dist/panel.js` |
 | Size | The example: `panel.js` about 350 KB (110 KB gzip), `panel.css` 206 KB (26 KB gzip); rBrowser holds its own panels to 640 KiB script and 256 KiB styles |

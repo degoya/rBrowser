@@ -7,6 +7,14 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.22] - 2026-12-09
+
+### Changed
+
+- Dependencies: CEF 158.0.7 with Chromium 158.0.8127.108 (cef crate 158.1.0) on every platform,
+  Node 26.15.0 in the packages and the SDK, Vite 8.4.2, vue-i18n 11.4.27, vue-tsc 3.4.1 and
+  Lucide icons 1.2.165.
+
 ## [0.9.21] - 2026-12-08
 
 ### Fixed

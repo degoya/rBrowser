@@ -116,7 +116,7 @@ self-update = ["dep:rb-update"]
 [target.'cfg(windows)'.dependencies]
 # Not `cef.workspace`: the workspace entry keeps the crate's default features (build-util,
 # resources), which the app does not need, and a member cannot switch them off. Same version.
-cef = { version = "158.0.0", default-features = false, features = ["sandbox"] }
+cef = { version = "158.1.0", default-features = false, features = ["sandbox"] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -149,7 +149,7 @@ windows-sys = { workspace = true, features = [
 # The macOS test build (RB-090-15): the app bundle `scripts/package-macos.sh` makes.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Without the sandbox feature: the helpers run unsandboxed until the signed build (RB-110-06).
-cef = { version = "158.0.0", default-features = false }
+cef = { version = "158.1.0", default-features = false }
 # `dup2` and `fcntl` for the CDP pipe on descriptors 3 and 4 (`cef_app/macos/pipe.rs`).
 libc = "0.2.191"
 # The shared application Chromium's message pump needs (`CrAppProtocol`), the menu bar and the
@@ -176,7 +176,7 @@ security-framework = { version = "3.7.0", default-features = false }
 # (build.rs). No crate feature: the Linux sandbox is the kernel's user namespaces or the setuid
 # `chrome-sandbox` of the distribution, neither linked.
 [target.'cfg(target_os = "linux")'.dependencies]
-cef = { version = "158.0.0", default-features = false }
+cef = { version = "158.1.0", default-features = false }
 # `dup2` and `fcntl` for the CDP pipe on descriptors 3 and 4 (`cef_app/macos/pipe.rs`).
 libc = "0.2.191"
 # The Secret Service that keeps the Basic auth credentials (RB-099-05, `basic_auth/store_linux.rs`):

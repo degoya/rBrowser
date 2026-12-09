@@ -69,42 +69,42 @@ RB_WIX_VERSION="5.0.2"
 # own index. A new `cef` crate means a new archive: download it with a build, check it against
 # https://cef-builds.spotifycdn.com/index.json and move all four values here.
 # shellcheck disable=SC2034
-RB_CEF_VERSION="158.0.6"
+RB_CEF_VERSION="158.0.7"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_windows64_minimal.tar.bz2"
+RB_CEF_ARCHIVE="cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windows64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_SHA256="1da0b9fe0e915bd41448939f944003d848f8d9e4d15c7d85d7a17cce656b1a9a"
+RB_CEF_ARCHIVE_SHA256="023833365c59078555fc083642083dfdd047213bc91f2fbf54074089bfc3e9af"
 # The macOS distributions of the same build (RB-090-15): the archives the `cef` crate downloads
 # for aarch64-apple-darwin and x86_64-apple-darwin, held to our own SHA-256 the same way
-# (scripts/lib/cef.sh, rb_cef_verify_macos). Pinned 2026-11-30, each checked against the SHA-1
+# (scripts/lib/cef.sh, rb_cef_verify_macos). Pinned 2026-12-09, each checked against the SHA-1
 # of its entry under `macosarm64` and `macosx64` in the index.
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_ARM64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_macosarm64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_MACOS_ARM64="cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_ARM64_SHA256="53f687e1a662820c352ceb884e342ddcf5ff1610bc166c4ae09f1e0cbb278d9d"
+RB_CEF_ARCHIVE_MACOS_ARM64_SHA256="45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_X64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_macosx64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_MACOS_X64="cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosx64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_MACOS_X64_SHA256="8452a95fd8d90fdcd70450efc10ad46a6dc34b19bbebd6f294d6a7d8c475edf6"
+RB_CEF_ARCHIVE_MACOS_X64_SHA256="6f1e4bd48023e639dbdca3fa16beaffcefe2903fdace7cb45a1e5a0a7295acd8"
 # The release date of that build (RB-010-10): the `last_modified` day of the archive's entry under
 # `windows64` in https://cef-builds.spotifycdn.com/index.json (the index has no other date).
 # `crates/rbrowser/build.rs` embeds it; the shell warns once it is more than six weeks old.
 # shellcheck disable=SC2034
-RB_CEF_RELEASE_DATE="2026-11-25"
+RB_CEF_RELEASE_DATE="2026-12-03"
 # Linux x64 (RB-097-05): the distribution the `cef` crate downloads for x86_64-unknown-linux-gnu
-# (entry `linux64` of the index, its SHA-1 ec558d6b418d5e31c8ee630f53c3983128d1cbe0 checked) and
-# our own SHA-256 of it, taken 2026-11-30 (scripts/lib/cef.sh, rb_cef_verify_linux); and the
+# (entry `linux64` of the index, its SHA-1 8254a68ce46a6eff19c76ad964dcab5f5d50b02d checked) and
+# our own SHA-256 of it, taken 2026-12-09 (scripts/lib/cef.sh, rb_cef_verify_linux); and the
 # Node runtime of the Linux package, the official linux-x64 tarball of the .nvmrc version with
 # its SHA-256 from https://nodejs.org/dist/v<version>/SHASUMS256.txt. A new .nvmrc needs both
 # Node values; scripts/package-linux.sh refuses a pin for another version.
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_LINUX_X64="cef_binary_158.0.6+g23f1736+chromium-158.0.8127.89_linux64_minimal.tar.bz2"
+RB_CEF_ARCHIVE_LINUX_X64="cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2"
 # shellcheck disable=SC2034
-RB_CEF_ARCHIVE_LINUX_X64_SHA256="c0bac72cf0bc15e49940d5e59768c6c83f5a0b883e7ae01b025bf3bb6963db07"
+RB_CEF_ARCHIVE_LINUX_X64_SHA256="c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_VERSION="26.14.0"
+RB_NODE_LINUX_X64_VERSION="26.15.0"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_SHA256="9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1"
+RB_NODE_LINUX_X64_SHA256="8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"
 
 # WebKit (RB-040-04, threat model T11): the Windows build of the `webkit` revision that the pinned
 # playwright-core (sidecar/package.json) names in its browsers.json, and our own SHA-256 of its
@@ -188,20 +188,20 @@ RB_WEBKIT_DEBIAN13_BYTES="99317201"
 # needs both values here; scripts/package-windows.sh and scripts/tool-versions.sh --check refuse a
 # pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_VERSION="26.14.0"
+RB_NODE_WIN_X64_VERSION="26.15.0"
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_SHA256="3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
+RB_NODE_WIN_X64_SHA256="879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"
 # The Node runtime of the macOS app bundle (RB-097-01): the official darwin-arm64 and darwin-x64
 # tar.gz of the .nvmrc version, each with its SHA-256 from the same SHASUMS256.txt (taken
 # 2026-12-01; its win-x64 line is the pin above). scripts/package-macos.sh stages bin/node and
 # LICENSE into rBrowser.app/Contents/Resources/node; a new .nvmrc needs all three values here, and
 # scripts/tool-versions.sh --check refuses a pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_VERSION="26.14.0"
+RB_NODE_DARWIN_VERSION="26.15.0"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_ARM64_SHA256="1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
+RB_NODE_DARWIN_ARM64_SHA256="6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_X64_SHA256="beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
+RB_NODE_DARWIN_X64_SHA256="4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"
 # rcedit (electron/rcedit, MIT): writes the icon and the version resource into CEF's
 # bootstrap.exe, which the package ships as rbrowser.exe (ADR 0001). A Windows program: the package
 # runs it natively (Git Bash) or through WSL interop. The SHA-256 of the release asset
