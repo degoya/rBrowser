@@ -192,6 +192,9 @@ describe('the viewer', () => {
     const { viewer } = await open(JSON.stringify({ text: 'x'.repeat(70000) }), { maxBytes: 65536 });
     expect(viewer.tree).toBeNull();
     expect(viewer.shadow?.querySelector('[role="status"]')?.textContent).toContain('more than the viewer');
+    // The sizes in the panels' decimal units (RB-100-45): the 70,011 bytes and the limit of 65,536.
+    expect(viewer.shadow?.querySelector('[role="status"]')?.textContent).toContain('70.0 kB');
+    expect(viewer.shadow?.querySelector('[role="status"]')?.textContent).toContain('65.5 kB');
     expect(document.documentElement.style.getPropertyValue('overflow')).toBe('');
   });
 

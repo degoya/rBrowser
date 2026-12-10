@@ -34,9 +34,6 @@ pub const SESSION_ID_MAX_LEN: usize = 32;
 /// The config key of the session colours.
 pub const SESSION_COLORS_KEY: &str = "sessionColors";
 
-/// Windows device names a folder must not have (with or without an extension).
-const DEVICE_NAMES: &[&str] = &["con", "prn", "aux", "nul"];
-
 /// Whether `id` is a valid session id: 1 to 32 characters of `a-z`, `0-9`, `-` and `_`,
 /// starting with a letter or digit, and no Windows device name (`con`, `com1`, ...).
 pub fn is_valid_session_id(id: &str) -> bool {
@@ -53,17 +50,7 @@ pub fn is_valid_session_id(id: &str) -> bool {
     {
         return false;
     }
-    !is_device_name(id)
-}
-
-fn is_device_name(id: &str) -> bool {
-    if DEVICE_NAMES.contains(&id) {
-        return true;
-    }
-    ["com", "lpt"].iter().any(|prefix| {
-        id.strip_prefix(prefix)
-            .is_some_and(|rest| rest.len() == 1 && rest.as_bytes()[0].is_ascii_digit())
-    })
+    !rb_util::win_name::is_device_name(id)
 }
 
 /// `#rrggbb` as `0xrrggbb`; `None` for anything else.

@@ -65,7 +65,7 @@ impl ChecksSettings {
     #[must_use]
     pub fn from_value(section: Option<&serde_json::Value>) -> Self {
         section
-            .and_then(|value| match serde_json::from_value(value.clone()) {
+            .and_then(|value| match Self::deserialize(value) {
                 Ok(settings) => Some(settings),
                 Err(error) => {
                     tracing::warn!(%error, "the settings section checks is malformed; defaults apply");
@@ -97,16 +97,31 @@ impl ChecksSettings {
     /// show the severities the findings run applies (RB-091-06) - read, never written.
     #[must_use]
     pub fn rule_levels(&self, plugin: &str) -> BTreeMap<String, RuleLevel> {
-        let prefix = format!("{plugin}.");
-        self.rules
-            .iter()
-            .filter_map(|(rule, value)| {
-                let own = rule.strip_prefix(&prefix).filter(|own| !own.is_empty())?;
-                let level = serde_json::from_value::<RuleLevel>(value.clone()).ok()?;
-                Some((own.to_owned(), level))
-            })
-            .collect()
+        own_rules(&self.rules, plugin, level_of)
     }
+}
+
+/// The level `value` names; `None` when it is no level. Read in place, not copied (RB-100-39).
+fn level_of(value: &serde_json::Value) -> Option<RuleLevel> {
+    RuleLevel::deserialize(value).ok()
+}
+
+/// The entries of `rules` that are plugin `plugin`'s own, by rule id without the plugin's prefix
+/// (`heading-skip` of `outline.heading-skip`), with what `level` makes of each; `None` is left
+/// out.
+fn own_rules<V>(
+    rules: &BTreeMap<String, V>,
+    plugin: &str,
+    level: impl Fn(&V) -> Option<RuleLevel>,
+) -> BTreeMap<String, RuleLevel> {
+    let prefix = format!("{plugin}.");
+    rules
+        .iter()
+        .filter_map(|(rule, value)| {
+            let own = rule.strip_prefix(&prefix).filter(|own| !own.is_empty())?;
+            Some((own.to_owned(), level(value)?))
+        })
+        .collect()
 }
 
 struct CompiledPattern {
@@ -132,7 +147,7 @@ fn matches(matcher: Option<&GlobMatcher>, value: Option<&str>) -> bool {
     matcher.is_none_or(|matcher| value.is_some_and(|value| matcher.is_match(value)))
 }
 
-/// The rule overrides and the compiled ignore patterns.
+/// The rule overrides, parsed once when the policy is built, and the compiled ignore patterns.
 pub struct ChecksPolicy {
     levels: BTreeMap<String, RuleLevel>,
     ignore: Vec<CompiledPattern>,
@@ -145,11 +160,7 @@ impl ChecksPolicy {
         let levels = settings
             .rules
             .iter()
-            .filter_map(|(rule, value)| {
-                serde_json::from_value::<RuleLevel>(value.clone())
-                    .ok()
-                    .map(|level| (rule.clone(), level))
-            })
+            .filter_map(|(rule, value)| level_of(value).map(|level| (rule.clone(), level)))
             .collect();
         let ignore = settings
             .ignore
@@ -164,6 +175,12 @@ impl ChecksPolicy {
             })
             .collect();
         Self { levels, ignore }
+    }
+
+    /// [`ChecksSettings::rule_levels`] from the overrides parsed when the policy was built.
+    #[must_use]
+    pub fn rule_levels(&self, plugin: &str) -> BTreeMap<String, RuleLevel> {
+        own_rules(&self.levels, plugin, |level| Some(*level))
     }
 
     /// The override of `rule_id`, if any.

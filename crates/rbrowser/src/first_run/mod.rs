@@ -12,8 +12,8 @@
 //!   chosen, only preselected (RB-100-21, [`open_args`]).
 //! - `preview`, `write` and `basics` run on the runtime's blocking pool one after the other
 //!   ([`lane`]) and answer with the request's number, which the page matches.
-//! - MCP can neither open nor answer it: the command is refused to MCP ([`refuse_mcp`]) and the
-//!   `setup` messages come from the pages window only (`settings_window::guard`).
+//! - MCP can neither open nor answer it: the command is refused to MCP (`crate::mcp::refusal`)
+//!   and the `setup` messages come from the pages window only (`settings_window::guard`).
 //! - RB-091-08: when the very first start opens it while the bundled plugins' choice is open, the
 //!   one load of the plugins waits for the plugin step's answer
 //!   (`crate::plugins::bundle::hold_for_wizard`) - or for the wizard's close
@@ -30,11 +30,10 @@ pub use open_args::route;
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_config::ConfigFile;
 use rb_ipc::{
@@ -100,21 +99,8 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        open(&core, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, _, args| {
+        open(core, &args)
     })
 }
 
@@ -135,20 +121,6 @@ pub fn open(core: &Core, args: &Value) -> Result<Value, CommandError> {
     core.ui()
         .open_settings_window(crate::shell::page_url(&target));
     Ok(Value::Null)
-}
-
-/// Refuses the command to an MCP client: the wizard is a person's.
-///
-/// # Errors
-///
-/// [`CommandError::Failed`] for [`COMMAND`].
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == COMMAND {
-        return Err(CommandError::Failed(format!(
-            "{COMMAND} is a person's dialog: {MCP_OMITTED}"
-        )));
-    }
-    Ok(())
 }
 
 /// Whether `request` is one of the wizard's (`setup`): the pages window's only.

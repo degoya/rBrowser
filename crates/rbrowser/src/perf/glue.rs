@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use rb_engine::{ViewEvent, ViewHost, ViewId};
 use rb_sync::{AgentMessage, Replay, ReplayOutcome, ReplayRequest, SyncEvent};
-use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast::{self, error::RecvError};
 
 use super::catchup::{self, CatchUpFacts, CatchUpStep, ScrollMemo};
 use super::memory::{CountWatch, MemoryWatch, UntiedWatch, notification, untied_notification};
@@ -73,6 +73,8 @@ fn follow_reports(host: &Arc<Host>, memo: &Arc<Mutex<ScrollMemo>>) {
         loop {
             let report = match reports.recv().await {
                 Ok(report) => report,
+                // A missed scroll is superseded by the leader's next one; a missed navigation
+                // is the views' receiver's to settle (`follow_view_events`).
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return,
             };
@@ -88,29 +90,37 @@ fn follow_reports(host: &Arc<Host>, memo: &Arc<Mutex<ScrollMemo>>) {
 
 /// A navigation forgets the scroll of the document left; a closed view everything.
 fn follow_views(host: &Arc<Host>, memo: &Arc<Mutex<ScrollMemo>>) {
-    let mut events = host.subscribe();
-    let weak = Arc::downgrade(host);
-    let memo = Arc::downgrade(memo);
-    host.runtime().spawn(async move {
-        loop {
-            let event = match events.recv().await {
-                Ok(event) => event,
-                Err(RecvError::Lagged(_)) => continue,
-                Err(RecvError::Closed) => return,
-            };
-            let (Some(memo), Some(host)) = (memo.upgrade(), weak.upgrade()) else {
-                return;
-            };
-            match event {
-                ViewEvent::Navigated { view, .. } => lock(&memo).navigated(view),
-                ViewEvent::Closed(_) => {
-                    let views: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
-                    lock(&memo).retain(&views);
-                }
-                _ => {}
-            }
+    host.runtime().spawn(follow_view_events(
+        host.subscribe(),
+        Arc::downgrade(host),
+        Arc::downgrade(memo),
+    ));
+}
+
+/// [`follow_views`]' loop. Missed events may have held a navigation or a `Closed` that cannot be
+/// told apart afterwards: every scroll goes, and the leaders' next reports bring theirs back
+/// (RB-100-51).
+async fn follow_view_events(
+    mut events: broadcast::Receiver<ViewEvent>,
+    host: Weak<Host>,
+    memo: Weak<Mutex<ScrollMemo>>,
+) {
+    loop {
+        let event = match events.recv().await {
+            Ok(event) => Some(event),
+            Err(RecvError::Lagged(_)) => None,
+            Err(RecvError::Closed) => return,
+        };
+        let (Some(memo), Some(host)) = (memo.upgrade(), host.upgrade()) else {
+            return;
+        };
+        match event {
+            Some(ViewEvent::Navigated { view, .. }) => lock(&memo).navigated(view),
+            Some(ViewEvent::Closed(_)) => lock(&memo).retain(&host.view_ids()),
+            Some(_) => {}
+            None => *lock(&memo) = ScrollMemo::default(),
         }
-    });
+    }
 }
 
 /// `view` shows again after it was throttled: it takes the leader's URL or last scroll

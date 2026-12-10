@@ -17,7 +17,8 @@
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo};
 use serde_json::Value;
 
 pub mod analyze;
@@ -38,8 +39,7 @@ mod guest;
 pub const PLUGIN_ID: &str = "consent-check";
 /// The plugin's panel.
 pub const PANEL_ID: &str = "consent-check";
-/// The answer key carrying posts to the plugin's panels.
-pub const POST_KEY: &str = "$post";
+pub use rb_plugin_api::skeleton::POST_KEY;
 /// The notice of every answer, the panel and every export, as an i18n key.
 pub const NOTICE_KEY: &str = "plugin.consent-check.notice";
 /// The notice in English, for the exports and the findings' data; without double quotes, so it
@@ -47,11 +47,7 @@ pub const NOTICE_KEY: &str = "plugin.consent-check.notice";
 pub const NOTICE_TEXT: &str = "Technical pre-check, no legal advice: it shows what the page \
     loads and stores before a choice and after 'Reject all', not whether that is lawful.";
 
-/// The i18n key `plugin.consent-check.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls.
 #[derive(Clone, Copy, Debug, Default)]
@@ -81,10 +77,6 @@ impl Check for ConsentCheck {
     }
 }
 
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
-
 impl Feature for ConsentCheck {
     fn run_command(
         &mut self,
@@ -111,10 +103,6 @@ impl Feature for ConsentCheck {
             _ => Err(unknown(tool)),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

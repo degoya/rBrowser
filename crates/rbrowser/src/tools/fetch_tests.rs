@@ -99,6 +99,7 @@ fn the_production_client_has_an_idle_and_a_generous_total_budget() {
     assert_eq!(config.timeout_per_read(), Some(READ_TIMEOUT));
     assert_eq!(config.timeouts().recv_body, Some(BODY_TIMEOUT));
     assert!(config.https_only());
+    assert_eq!(config.max_redirects(), rb_sign::fetch::MAX_REDIRECTS);
     // The pinned ffmpeg (168 MB) at 200 kbit/s fits the total budget.
     assert!(BODY_TIMEOUT >= Duration::from_secs(168_580_960 * 8 / 200_000));
 }

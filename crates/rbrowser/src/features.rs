@@ -1,4 +1,4 @@
-//! The extension points of wave 0.1-w1b (contract 0.1-w1b, `docs/contracts-0.1-w1b.md`): the
+//! The extension points of the feature modules (`docs/contracts-0.1-w1b.md`): the
 //! shared places - command handlers, IPC dispatch, start-up, config reload - hand each request
 //! to the job modules in turn, and each module answers only for what is its own (`None`
 //! otherwise). A job fills its module's bodies and never edits this file, `control/handlers.rs`

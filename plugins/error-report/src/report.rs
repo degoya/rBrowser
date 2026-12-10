@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use plugin_util::url::without_fragment;
 use rb_plugin_api::{Severity, ViewId, ViewInfo};
 use serde_json::{Map, Value, json};
 
@@ -79,10 +80,6 @@ pub fn view_name(views: &[ViewInfo], id: ViewId) -> String {
         })
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| id.to_string())
-}
-
-fn without_fragment(url: &str) -> &str {
-    url.split('#').next().unwrap_or_default()
 }
 
 /// When the view's current page last loaded: its newest document request of `page`.

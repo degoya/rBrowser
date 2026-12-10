@@ -2,10 +2,10 @@
 // Nuxt UI's tree - a node per JSON-LD object or Microdata / RDFa item, a property under it, a
 // nested node or a reference under its property -, the findings at their nodes, the way to a
 // node, the views to choose from and the one status line. App.vue and its parts draw it. Texts
-// are catalogue messages (plurals included) through the shared texts.js.
+// are catalogue messages (plurals included) through panel-ui's textOf (RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { worstSeverity } from '../../../../web-common/panel-ui/src/findings';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 
 export const PREFIX = 'plugin.structured-data.';
@@ -105,30 +105,20 @@ export const SEVERITY_ICON: Record<Severity, string> = {
   warning: 'i-lucide-triangle-alert',
   info: 'i-lucide-info',
 };
-const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
 /** The text `key` below `plugin.structured-data.` with `{name}` filled in; the key when missing. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return PanelTexts.format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** A finding's sentence: its message (a full key) with its params. */
 export function findingText(strings: Strings, finding: Finding): string {
-  return PanelTexts.format(strings[finding.message] ?? finding.message, finding.params);
+  return textOf(strings, finding.message, finding.params);
 }
 
 /** The findings at the node `id`. */
 export function findingsAt(answer: Answer, id: string): Finding[] {
   return answer.findings.filter((finding) => finding.node === id);
-}
-
-/** The findings, errors first, otherwise in the page's order. */
-export function sortedFindings(answer: Answer): Finding[] {
-  return answer.findings.map((finding, index) => ({ finding, index })).sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity] || a.index - b.index).map((one) => one.finding);
-}
-
-function worst(findings: Finding[]): Severity | undefined {
-  return findings.reduce<Severity | undefined>((found, finding) => (found === undefined || RANK[finding.severity] < RANK[found] ? finding.severity : found), undefined);
 }
 
 function nodeLabel(strings: Strings, node: Node): string {
@@ -172,7 +162,7 @@ export function toTree(strings: Strings, answer: Answer): TreeItem[] {
     const children = node.props.map((prop): TreeItem => {
       const key = `${node.id}/${prop.name}`;
       const own = at.filter((finding) => finding.property === prop.name);
-      const marks = { severity: worst(own), count: own.length > 0 ? own.length : undefined };
+      const marks = { severity: worstSeverity(own), count: own.length > 0 ? own.length : undefined };
       const [only] = prop.values;
       if (prop.values.length === 1 && only && only.kind !== 'node' && only.kind !== 'ref') {
         return { key, label: `${prop.name}: ${valueText(only)}`, defaultExpanded: false, ...marks };
@@ -184,7 +174,7 @@ export function toTree(strings: Strings, answer: Answer): TreeItem[] {
       });
       return { key, label: prop.name, defaultExpanded: true, children: values, ...marks };
     });
-    return { key: node.id, node: node.id, label: nodeLabel(strings, node), note, severity: worst(at), count: at.length > 0 ? at.length : undefined, defaultExpanded: true, children };
+    return { key: node.id, node: node.id, label: nodeLabel(strings, node), note, severity: worstSeverity(at), count: at.length > 0 ? at.length : undefined, defaultExpanded: true, children };
   };
   return answer.items.map(item);
 }

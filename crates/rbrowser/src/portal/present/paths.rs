@@ -89,7 +89,7 @@ pub fn normalize(path: &str) -> Option<String> {
     if !path.starts_with('/') {
         return None;
     }
-    let decoded = percent_decode(path)?;
+    let decoded = decode_path(path)?;
     if decoded.chars().any(|c| c == '\\' || c.is_control()) {
         return None;
     }
@@ -109,37 +109,19 @@ pub fn normalize(path: &str) -> Option<String> {
     Some(format!("/{}", segments.join("/")))
 }
 
-/// `text` percent-decoded; `None` for an encoded `/`, `\` or NUL, a broken escape, or bytes that
-/// are no UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        if byte != b'%' {
-            out.push(byte);
-            index += 1;
-            continue;
-        }
-        let high = hex_value(*bytes.get(index + 1)?)?;
-        let low = hex_value(*bytes.get(index + 2)?)?;
-        let decoded = high * 16 + low;
-        if matches!(decoded, b'/' | b'\\' | 0) {
-            return None;
-        }
-        out.push(decoded);
-        index += 3;
+/// `text` percent-decoded (strictly, `rb_util::url::percent_decode`); `None` for an encoded `/`,
+/// `\` or NUL, which a server may read as a separator or an end, a broken escape, or bytes that
+/// are no UTF-8. Every `%` of a text that decodes starts an escape, so a look at the two digits
+/// after each `%` finds every encoded byte.
+fn decode_path(text: &str) -> Option<String> {
+    let refused = text.match_indices('%').any(|(at, _)| {
+        text.get(at + 1..at + 3)
+            .is_some_and(|digits| matches!(digits, "2f" | "2F" | "5c" | "5C" | "00"))
+    });
+    if refused {
+        return None;
     }
-    String::from_utf8(out).ok()
-}
-
-fn hex_value(digit: u8) -> Option<u8> {
-    match digit {
-        b'0'..=b'9' => Some(digit - b'0'),
-        b'a'..=b'f' => Some(digit - b'a' + 10),
-        b'A'..=b'F' => Some(digit - b'A' + 10),
-        _ => None,
-    }
+    rb_util::url::percent_decode(text)
 }
 
 /// The start page's path: that of the environment whose origin the page is on (`/shop/` of

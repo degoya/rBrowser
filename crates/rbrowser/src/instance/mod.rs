@@ -57,7 +57,7 @@ pub fn on_start(core: &Core) {
     let handler: server::Handler = Arc::new(move |request| {
         let core = weak
             .upgrade()
-            .ok_or_else(|| "the window is closed".to_owned())?;
+            .ok_or_else(|| crate::commands::WINDOW_CLOSED.to_owned())?;
         handle(&core, request)
     });
     match server::start(&local, &root, handler) {

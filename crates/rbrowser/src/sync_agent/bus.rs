@@ -4,7 +4,7 @@
 //! of the sender's origin (the receiving agent compares). MCP's `bus_send` ([`bus_send`]) puts a
 //! message on the bus from outside, for agents and flows; RB-030-01 registers the tool.
 
-use rb_engine::{EngineError, Target, ViewHost, ViewId};
+use rb_engine::{EngineError, Target, ViewId};
 use rb_sync::{BusMessage, BusPayload};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,12 +13,6 @@ use crate::host::Host;
 
 /// The MCP tool that sends a bus message (RB-030-01 registers it).
 pub const BUS_SEND_TOOL: &str = "bus_send";
-/// The tool's description for the MCP tool list.
-pub const BUS_SEND_DESCRIPTION: &str = "Sends a message on the page API's message bus \
-     (window.__rbrowser.bus) to the pages of `target` (\"all\" or a view id): their \
-     bus.on(type) handlers get `payload` with `from: null`. `type` is 1 to 64 of A-Z a-z 0-9 \
-     _ . : / -; `payload` any JSON value up to bus.maxPayloadBytes. Answers the views whose page \
-     took it; a page with the bus or page API off, or without the sync agent, does not.";
 
 /// The arguments of `bus_send`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -70,7 +64,7 @@ pub fn accepted_targets(
             return None;
         }
     };
-    let views: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
+    let views: Vec<ViewId> = host.view_ids();
     Some((relay_targets(&views, from), payload))
 }
 

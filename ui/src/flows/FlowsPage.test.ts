@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
 import { sampleState } from '../ipc/mockState';
-import type { CoreToShell, FlowRunState, FlowSummary, ShellToCore } from '../ipc/protocol';
+import type { FlowRunState, FlowSummary, ShellToCore } from '../ipc/protocol';
+import { fakeCore } from '../test/fakeCore';
 import { mountWithShell, settle } from '../test/mountShell';
 import ScopePicker from '../scope/ScopePicker.vue';
 import FlowsPage from './FlowsPage.vue';
@@ -67,37 +67,28 @@ async function mounted(
   /** The UI language (`ui.language`). */
   locale?: string,
 ) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
   let answer = state;
   let listed = flows;
   let confirm = confirmDelete;
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
-      switch (message.type) {
-        case 'listFlows':
-          return { type: 'flows', items: listed };
-        case 'getSettings':
-          if (confirm === undefined) {
-            return { type: 'ack' };
-          }
-          return {
-            type: 'settings',
-            values: [{ key: 'automation.flows.confirmDelete', value: confirm, origin: 'user' }],
-          };
-        case 'getFlowRun':
-          return { type: 'flowRun', ...answer };
-        default:
-          return { type: 'ack' };
-      }
-    },
-    subscribe: () => () => undefined,
+  const core = fakeCore((message) => {
+    switch (message.type) {
+      case 'listFlows':
+        return { type: 'flows', items: listed };
+      case 'getSettings':
+        if (confirm === undefined) {
+          return undefined;
+        }
+        return {
+          type: 'settings',
+          values: [{ key: 'automation.flows.confirmDelete', value: confirm, origin: 'user' }],
+        };
+      case 'getFlowRun':
+        return { type: 'flowRun', ...answer };
+      default:
+        return undefined;
+    }
   });
+  const { client, subscribe } = core;
   const result = await mountWithShell(FlowsPage, {
     mock: { state: shellState },
     mount: { props: { client, subscribe, pollMs, now: () => NOW } },
@@ -107,8 +98,8 @@ async function mounted(
   await settle();
   return {
     wrapper: result.wrapper,
-    asked,
-    push: (message: CoreToShell) => listeners.forEach((listener) => listener(message)),
+    asked: core.sent,
+    push: core.emit,
     answerNext: (next: FlowRunState) => {
       answer = next;
     },

@@ -9,6 +9,7 @@ use tokio::runtime::Handle;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until;
 
 struct Setup {
     fake: Arc<FakeBrowser>,
@@ -52,16 +53,6 @@ fn setup(config: ProjectConfig, root: Option<PathBuf>) -> Setup {
     host.open_config(config, root).expect("opens");
     fake.add_target("T1", &marker_url(ViewId(1)));
     Setup { fake, ui, host }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 async fn attach(setup: &Setup) {

@@ -179,7 +179,7 @@ async fn agent_reports_reach_the_sink_only_as_a_sync_source() {
         rpc::AGENT_REPORT,
         json!({ "view": 99, "top": true, "payload": CLICK }),
     );
-    crate::engines::tests::until(|| !lock(&seen).is_empty()).await;
+    crate::test_support::until_10s(|| !lock(&seen).is_empty()).await;
     webkit.set_sync(&SyncConfig::default(), false);
     fake.notify(
         rpc::AGENT_REPORT,
@@ -239,7 +239,7 @@ async fn a_new_sync_configuration_reaches_the_open_views() {
         ..SyncConfig::default()
     };
     webkit.set_sync(&wheel, true);
-    crate::engines::tests::until(|| !fake.calls_of(rpc::AGENT).is_empty()).await;
+    crate::test_support::until_10s(|| !fake.calls_of(rpc::AGENT).is_empty()).await;
     let configure = &fake.calls_of(rpc::AGENT)[0];
     assert_eq!(configure["view"], 7);
     assert_eq!(configure["command"]["cmd"], "configure");

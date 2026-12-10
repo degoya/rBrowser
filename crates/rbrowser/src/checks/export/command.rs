@@ -8,11 +8,10 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_engine::ViewHost;
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
@@ -76,7 +75,7 @@ pub fn parse_args(args: &Value) -> Result<(Option<ExportFormat>, Option<String>)
     let args: ExportArgs = if args.is_null() {
         ExportArgs::default()
     } else {
-        serde_json::from_value(args.clone())
+        serde::Deserialize::deserialize(args)
             .map_err(|error| ExportError::Invalid(error.to_string()))?
     };
     let format = match args.format.as_deref() {
@@ -245,21 +244,8 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run(&core, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, _, args| {
+        run(core, &args)
     })
 }
 

@@ -292,7 +292,7 @@ impl PluginContext {
         {
             return Err(
                 Failure::coded(FailureKind::AccessDenied, codes::PATH_NOT_WRITABLE)
-                    .with_param("path", path.chars().take(200).collect::<String>()),
+                    .with_param("path", rb_util::text::cut(path, 200)),
             );
         }
         if bytes.len() > MAX_IO_BYTES || expected.is_some_and(|old| old.len() > MAX_IO_BYTES) {
@@ -326,7 +326,7 @@ impl PluginContext {
         self.require(Capability::Sidecar)?;
         if !self.grants.sidecar_allows(method) {
             return Err(Failure::coded(FailureKind::AccessDenied, codes::DENIED)
-                .with_param("method", method.chars().take(64).collect::<String>()));
+                .with_param("method", rb_util::text::cut(method, 64)));
         }
         if params.len() > MAX_JSON_CHARS {
             return Err(too_large(MAX_JSON_CHARS));
@@ -404,7 +404,7 @@ fn reaches<'a>(mut globs: impl Iterator<Item = &'a String>, relative: &str) -> b
 /// `plugins.error.path_not_granted`, naming `path`.
 fn not_granted(path: &str) -> Failure {
     Failure::coded(FailureKind::AccessDenied, codes::PATH_NOT_GRANTED)
-        .with_param("path", path.chars().take(200).collect::<String>())
+        .with_param("path", rb_util::text::cut(path, 200))
 }
 
 fn bounded_json(answer: String) -> Result<String, Failure> {

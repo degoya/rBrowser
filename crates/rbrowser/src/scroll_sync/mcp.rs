@@ -22,13 +22,6 @@ use crate::replay::{HostPort, ReplayPort};
 
 /// `scroll`'s name.
 pub const SCROLL_TOOL: &str = "scroll";
-/// `scroll`'s description.
-pub const SCROLL_DESCRIPTION: &str = "Scroll the views of `target` (\"all\" or a view id; the \
-     active view when absent) the way scroll sync does, so every view shows the same content: \
-     `to` \"top\" or \"bottom\" (exactly), `element` (CSS selector) brought to the top edge, or \
-     `percentY` / `percentX` (0 to 100) of the scroll range; the other axis goes to its start. \
-     `container` (CSS selector) scrolls that element instead of the page. Answers per view \
-     `done`, `notFound` (the container or the element is missing), `notVisible` or a failure.";
 
 /// The longest selector taken.
 const MAX_SELECTOR: usize = 2048;
@@ -181,7 +174,7 @@ pub async fn scroll_views(
 
 /// Runs `scroll` with `args` (its JSON).
 pub async fn scroll(host: &Arc<Host>, args: &Value) -> Result<InputAnswer, CommandError> {
-    let args: ScrollArgs = serde_json::from_value(args.clone()).map_err(|error| {
+    let args: ScrollArgs = serde::Deserialize::deserialize(args).map_err(|error| {
         let message = error.to_string();
         if message.starts_with("unknown field") || message.starts_with("missing field") {
             invalid(message)

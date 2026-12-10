@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isReactive } from 'vue';
 import { IpcClient } from '../ipc/client';
 import { createMockTransport, type MockTransport } from '../ipc/mockTransport';
 import type { NotificationLevel, StatusMessage } from '../ipc/protocol';
@@ -58,6 +59,24 @@ describe('the status feed', () => {
     emit(mock, message(3, 'info'));
     emit(mock, message(2, 'info'));
     expect(feed.items.value.map((m) => m.id)).toEqual([1, 2, 3]);
+  });
+
+  // RB-100-48: up to 1000 messages - the list is replaced, not watched deeply, and a message is
+  // put in its place by id instead of a search and a sort of the whole list each time.
+  it('keeps the list shallow and replaces it with each new message', async () => {
+    const { feed, mock } = await setup([message(1, 'info'), message(5, 'info')]);
+    const before = feed.items.value;
+    expect(isReactive(before)).toBe(false);
+    emit(mock, message(3, 'info'));
+    expect(feed.items.value).not.toBe(before);
+    expect(before.map((m) => m.id)).toEqual([1, 5]);
+    expect(feed.items.value.map((m) => m.id)).toEqual([1, 3, 5]);
+    const known = feed.items.value;
+    emit(mock, message(5, 'info'));
+    expect(feed.items.value).toBe(known);
+    emit(mock, message(0, 'info'));
+    emit(mock, message(9, 'info'));
+    expect(feed.items.value.map((m) => m.id)).toEqual([0, 1, 3, 5, 9]);
   });
 
   it('lets an info fade after the timeout and keeps an error until it is closed', async () => {

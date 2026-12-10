@@ -67,13 +67,13 @@ pub fn read(url: &str, html: &str) -> Page {
                 page.nodes.extend(builder.json_ld(&value, index, &path));
                 None
             }
-            Err(error) => Some(error.to_string().chars().take(MAX_REASON).collect()),
+            Err(error) => Some(rb_util::text::cut(&error.to_string(), MAX_REASON)),
         };
         page.blocks.push(Block {
             index,
             path,
             text_cut: text.chars().count() > MAX_RAW,
-            text: Some(text.chars().take(MAX_RAW).collect()),
+            text: Some(rb_util::text::cut(&text, MAX_RAW)),
             error,
         });
     }

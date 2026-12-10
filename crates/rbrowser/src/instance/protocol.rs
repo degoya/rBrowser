@@ -355,7 +355,7 @@ pub fn check_screenshot(
     }) {
         return Err(format!(
             "{:?} is no view name (1 to {MAX_VIEW_NAME_LEN} plain characters)",
-            view.chars().take(MAX_VIEW_NAME_LEN).collect::<String>()
+            rb_util::text::cut(view, MAX_VIEW_NAME_LEN)
         ));
     }
     if let Some(out) = out {

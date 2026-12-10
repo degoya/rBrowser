@@ -398,7 +398,7 @@ fn write_key(dir: &Path, key: &[u8], id: &str) -> Result<String, InstallError> {
         .to_owned();
     let text = serde_json::to_string_pretty(&value)
         .map_err(|error| InstallError::Io(error.to_string()))?;
-    fs::write(&path, text).map_err(io)?;
+    rb_util::fs::write_atomic(&path, text.as_bytes()).map_err(io)?;
     Ok(version)
 }
 

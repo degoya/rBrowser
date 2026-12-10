@@ -296,15 +296,13 @@ impl HttpHops {
     }
 }
 
+/// `rb_sign::fetch`'s rules (https, the status left to the caller, `rBrowser/<version>`;
+/// RB-100-42) but for the redirects: ureq follows none here on purpose, as [`fetch`] holds every
+/// hop to [`ALLOWED_HOSTS`] before it is asked; [`MAX_HOPS`] is its own budget.
 fn config() -> ConfigBuilder<AgentScope> {
-    ureq::Agent::config_builder()
-        .https_only(true)
+    rb_sign::fetch::https_config(CONNECT_TIMEOUT, READ_TIMEOUT)
         .max_redirects(0)
-        .timeout_connect(Some(CONNECT_TIMEOUT))
-        .timeout_per_read(Some(READ_TIMEOUT))
         .timeout_recv_body(Some(BODY_TIMEOUT))
-        .http_status_as_error(false)
-        .user_agent(format!("rBrowser/{}", env!("CARGO_PKG_VERSION")))
 }
 
 impl HopFetcher for HttpHops {
@@ -376,24 +374,15 @@ impl MemoryHops {
 
     /// Every address asked for so far.
     pub fn asked(&self) -> Vec<String> {
-        self.asked
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        rb_util::lock(&self.asked).clone()
     }
 }
 
 #[cfg(test)]
 impl HopFetcher for MemoryHops {
     fn get(&self, url: &str) -> Result<Hop, String> {
-        self.asked
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(url.to_owned());
-        let answers = self
-            .answers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        rb_util::lock(&self.asked).push(url.to_owned());
+        let answers = rb_util::lock(&self.answers);
         let (_, answer) = answers
             .iter()
             .find(|(at, _)| at == url)

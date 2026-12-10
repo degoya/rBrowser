@@ -51,7 +51,7 @@ pub(super) fn status(windows: &ExternalWindows, view: u32) -> Option<ExternalSta
     windows.view(ViewId(view)).map(|known| known.status)
 }
 
-fn screen() -> Screen {
+pub(super) fn screen() -> Screen {
     Screen {
         main: WindowRect {
             x: 0,
@@ -230,9 +230,10 @@ async fn remember_reopens_a_window_where_it_was() {
     };
     let mut spec = sample_spec(EngineKind::Firefox, 4);
     spec.window = None;
-    setup
-        .windows
-        .set_remembered(BTreeMap::from([(spec.breakpoint.id.clone(), last)]));
+    setup.windows.set_remembered(BTreeMap::from([(
+        remember_key(EngineKind::Firefox, &spec.breakpoint.id),
+        last,
+    )]));
     setup.windows.sync(vec![spec]);
     until(|| status(&setup.windows, 4) == Some(ExternalStatus::Running)).await;
     assert_eq!(

@@ -2,7 +2,8 @@ use serde_json::json;
 
 use super::*;
 use crate::engines::on_start;
-use crate::engines::tests::{setup_with_firefox, until};
+use crate::engines::tests::setup_with_firefox;
+use crate::test_support::until_10s as until;
 
 #[test]
 fn engine_restart_takes_firefox_or_webkit_and_an_optional_view() {

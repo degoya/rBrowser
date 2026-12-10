@@ -18,6 +18,7 @@ import UFormField from '@nuxt/ui/components/FormField.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import UModal from '@nuxt/ui/components/Modal.vue';
 import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { RecordingExportFile, RecordingExportFormat } from '../ipc/protocol';
 import { highlight } from './highlight';
 import type { RecorderChannel } from './host';
@@ -47,7 +48,8 @@ const error = ref<string | null>(null);
 const flowFile = ref<string | null>(null);
 const flowExists = ref(false);
 const overwrite = ref(false);
-const copied = ref<string | null>(null);
+/** The path of the file whose text is on the clipboard. */
+const { copy: write, copied, reset: resetCopied } = useCopy({ clipboard: () => props.clipboard });
 const busy = ref(false);
 
 const formats = computed(() => [
@@ -102,10 +104,7 @@ async function save(): Promise<void> {
 }
 
 async function copy(file: RecordingExportFile): Promise<void> {
-  try {
-    await (props.clipboard ?? navigator.clipboard).writeText(file.content);
-    copied.value = file.path;
-  } catch {
+  if (!(await write(file.content, file.path))) {
     error.value = t('recorder.export.copy_failed');
   }
 }
@@ -115,7 +114,7 @@ watch(
   ([isOpen]) => {
     if (isOpen) {
       exportName.value = props.name;
-      copied.value = null;
+      resetCopied();
       void preview();
     }
   },

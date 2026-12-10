@@ -229,18 +229,7 @@ fn the_status_follows_a_removal_and_another_project() {
 
 /// Every line written while `run` runs, at INFO (RB-099-04).
 fn info_log(run: impl FnOnce()) -> String {
-    #[derive(Clone, Default)]
-    struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-    impl std::io::Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            rb_util::lock(&self.0).extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let log = Log::default();
+    let log = crate::test_support::Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -248,7 +237,7 @@ fn info_log(run: impl FnOnce()) -> String {
         .with_writer(move || writer.clone())
         .finish();
     tracing::subscriber::with_default(subscriber, run);
-    String::from_utf8_lossy(&rb_util::lock(&log.0)).into_owned()
+    log.text()
 }
 
 /// RB-099-04: a diagnostics ZIP at INFO says why each challenge was answered or not - the

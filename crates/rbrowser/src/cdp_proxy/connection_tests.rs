@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 
 use super::recheck;
 use crate::cdp::fake::FakeBrowser;
-use crate::cdp_proxy::server::tests::{TOKEN, Ws, ask, browser_url, connect, setup, until};
+use crate::cdp_proxy::server::tests::{TOKEN, Ws, ask, browser_url, connect, setup};
+use crate::test_support::until_2s as until;
 
 const EXTENSION_PAGE: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html";
 

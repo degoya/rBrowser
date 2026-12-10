@@ -8,7 +8,7 @@ use rb_visual::{SlugStrategy, slug};
 
 /// `text` as a plain name of at most `max` characters.
 fn short(text: &str, max: usize) -> String {
-    let name: String = file_name(text).chars().take(max).collect();
+    let name = rb_util::text::cut(&file_name(text), max);
     let name = name.trim_end_matches(['.', '-']).to_owned();
     if name.is_empty() {
         "x".to_owned()

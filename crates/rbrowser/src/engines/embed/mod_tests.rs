@@ -10,12 +10,12 @@ use tokio::runtime::Handle;
 
 use crate::cdp::fake::FakeBrowser;
 use crate::control::{Core, CoreSetup};
-use crate::engines::tests::until;
 use crate::engines::{ARRANGE, HostEngines, for_host};
 use crate::host::Host;
 use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until_10s as until;
 
 /// The core and its recorded window.
 pub(super) struct Setup {

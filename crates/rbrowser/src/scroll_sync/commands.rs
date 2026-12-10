@@ -29,7 +29,7 @@ pub fn run_command(core: &Core, id: &str, args: &Value) -> Option<Result<Value, 
     let args: ToggleArgs = if args.is_null() {
         ToggleArgs::default()
     } else {
-        match serde_json::from_value(args.clone()) {
+        match serde::Deserialize::deserialize(args) {
             Ok(args) => args,
             Err(error) => return Some(Err(CommandError::InvalidArgs(error.to_string()))),
         }

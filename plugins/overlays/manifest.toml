@@ -9,7 +9,7 @@
 manifest_version = 1
 id = "overlays"
 name = "Overlays"
-version = "0.3.0"
+version = "0.4.0"
 api_version = "0.1.0"
 kinds = ["feature-plugin"]
 mcp_prefix = "overlay"
@@ -22,6 +22,8 @@ description = "Debug overlays in every view: horizontal overflow, selector highl
 [metadata]
 author = "Alexander Herling / DEGOYA.digital"
 license = "GPL-3.0-or-later"
+# The first rBrowser that serves the shared panel runtime /_runtime/1/ (RB-100-47).
+min_app_version = "0.9.23"
 
 [locales]
 en = "locales/en.json"

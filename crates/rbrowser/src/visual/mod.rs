@@ -164,9 +164,7 @@ where
     if BUSY.load(Ordering::Acquire) {
         return Err(CommandError::Failed(BUSY_KEY.to_owned()));
     }
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     let runtime = core.runtime().clone();
     runtime.spawn(job(core));
     Ok(())

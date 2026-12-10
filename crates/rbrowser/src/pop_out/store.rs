@@ -1,16 +1,26 @@
 //! Where each breakpoint's pop-out window was (RB-080-14, `popOut.rememberBounds`): its client
 //! area in screen DIP, kept in `pop-out.json` under [`rb_config::local_dir`] like the DevTools
-//! window's bounds (`crate::devtools::ui_state`). Not a setting: it follows the person's hand,
-//! and a broken or missing file only means the windows open at their real size again.
+//! window's bounds (`crate::devtools::ui_state`). Beside it, in a map of its own, where each
+//! external window (Firefox, Safari) was left, by project, engine and breakpoint
+//! (`<project>:<engine>:<breakpoint>`) - its outer rectangle, for `engines.external.placement`
+//! `remember` (RB-100-63, `crate::engines::window_memory`). Not a setting: it follows the
+//! person's hand, and a broken or missing file only means the windows open at their real size
+//! again.
 //!
 //! The commands read the file through a cache (read once per process, warmed off the UI thread
 //! at start), and every change goes load-remember-save under one lock, so two windows closed
-//! at once both keep their bounds (Charge 10 review L6).
+//! at once both keep their bounds (Charge 10 review L6). Every instance of rBrowser (one per
+//! project) shares the file, so a save reads it again and merges its one change into what the
+//! others wrote meanwhile; a file that cannot be read or parsed then is never taken for an
+//! empty one - the change goes into what this instance read before. The lock is this
+//! process's: two instances saving within the same few milliseconds can still lose one of the
+//! two changes (the window's next move writes it again).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use rb_engine::external::WindowRect;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -22,6 +32,9 @@ pub use crate::devtools::WindowBounds;
 pub const STATE_FILE: &str = "pop-out.json";
 /// The most breakpoints kept; a new one beyond drops the first by name.
 pub const MAX_ENTRIES: usize = 64;
+/// The most external windows kept, over every project together; a new one beyond drops the
+/// first by name.
+pub const MAX_EXTERNAL: usize = 256;
 
 /// What `pop-out.json` holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +42,9 @@ pub const MAX_ENTRIES: usize = 64;
 pub struct PopOutState {
     /// The client area of each breakpoint's window, by breakpoint id.
     pub windows: BTreeMap<String, WindowBounds>,
+    /// The outer rectangle of each external window, by `<project>:<engine>:<breakpoint>`
+    /// (RB-100-63).
+    pub external: BTreeMap<String, WindowBounds>,
 }
 
 impl PopOutState {
@@ -58,16 +74,53 @@ impl PopOutState {
             width,
             height,
         };
-        if !bounds.usable() {
-            return;
-        }
-        if !self.windows.contains_key(breakpoint) {
-            while self.windows.len() >= MAX_ENTRIES {
-                self.windows.pop_first();
-            }
-        }
-        self.windows.insert(breakpoint.to_owned(), bounds);
+        keep(&mut self.windows, breakpoint, bounds, MAX_ENTRIES);
     }
+
+    /// The usable external window rectangles of `project`, by `<engine>:<breakpoint>`
+    /// (`rb_engine::external::remember_key`).
+    pub fn external_rects(&self, project: &str) -> BTreeMap<String, WindowRect> {
+        let prefix = format!("{project}:");
+        self.external
+            .iter()
+            .filter(|(_, bounds)| bounds.usable())
+            .filter_map(|(key, bounds)| {
+                let rect = WindowRect {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                };
+                Some((key.strip_prefix(&prefix)?.to_owned(), rect))
+            })
+            .collect()
+    }
+
+    /// Keeps `rect` as the external window of `key` (`<project>:<engine>:<breakpoint>`),
+    /// unless it is unusable.
+    pub fn remember_external(&mut self, key: &str, rect: WindowRect) {
+        let bounds = WindowBounds {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        };
+        keep(&mut self.external, key, bounds, MAX_EXTERNAL);
+    }
+}
+
+/// Puts `bounds` into `map` for `key` when usable; a new key beyond `max` drops the first by
+/// name.
+fn keep(map: &mut BTreeMap<String, WindowBounds>, key: &str, bounds: WindowBounds, max: usize) {
+    if !bounds.usable() {
+        return;
+    }
+    if !map.contains_key(key) {
+        while map.len() >= max {
+            map.pop_first();
+        }
+    }
+    map.insert(key.to_owned(), bounds);
 }
 
 /// The file in the local folder; `None` without one.
@@ -77,26 +130,51 @@ pub fn default_path() -> Option<PathBuf> {
 
 /// Reads the state at `path`; a missing, unreadable or broken file gives the defaults.
 pub fn load(path: &Path) -> PopOutState {
-    if !path.exists() {
-        return PopOutState::default();
-    }
-    let read = rb_config::read_json(path).and_then(|value| {
-        serde_json::from_value::<PopOutState>(value).map_err(|error| {
-            rb_config::ConfigError::Parse {
-                path: path.to_path_buf(),
-                line: error.line(),
-                column: error.column(),
-                message: error.to_string(),
-            }
-        })
-    });
-    match read {
-        Ok(state) => state,
+    match read(path) {
+        Ok(state) => state.unwrap_or_default(),
         Err(error) => {
             tracing::warn!(%error, "the pop-out windows' bounds were not read; using none");
             PopOutState::default()
         }
     }
+}
+
+/// Reads the state at `path`: `None` when there is no file, an error when it cannot be read or
+/// parsed. External windows without a project (an older form, `is_external_key`) are dropped.
+fn read(path: &Path) -> Result<Option<PopOutState>, rb_config::ConfigError> {
+    let value = match rb_config::read_json(path) {
+        Ok(value) => value,
+        Err(rb_config::ConfigError::Io { source, .. })
+            if source.kind() == std::io::ErrorKind::NotFound =>
+        {
+            return Ok(None);
+        }
+        Err(error) => return Err(error),
+    };
+    let mut state = serde_json::from_value::<PopOutState>(value).map_err(|error| {
+        rb_config::ConfigError::Parse {
+            path: path.to_path_buf(),
+            line: error.line(),
+            column: error.column(),
+            message: error.to_string(),
+        }
+    })?;
+    state.external.retain(|key, _| is_external_key(key));
+    Ok(Some(state))
+}
+
+/// Whether `key` is `<project>:<engine>:<breakpoint>`, the project as
+/// `crate::engines::window_memory::project_key` names it: 16 hex digits or `none`.
+fn is_external_key(key: &str) -> bool {
+    let mut parts = key.splitn(3, ':');
+    let (Some(project), Some(engine), Some(breakpoint)) =
+        (parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let project_ok = project == "none"
+        || (project.len() == 16 && project.bytes().all(|b| b.is_ascii_hexdigit()));
+    project_ok && !engine.is_empty() && !breakpoint.is_empty()
 }
 
 /// Writes `state` to `path`, creating its folder.
@@ -149,12 +227,61 @@ pub fn remember_and_save(
     breakpoint: &str,
     client: ScreenRect,
 ) -> Result<(), rb_config::ConfigError> {
+    change_and_save(path, |state| state.remember(breakpoint, client))
+}
+
+/// Applies `change` to the state of `path` as it is on disk now - another instance may have
+/// written it since this one read it -, writes it and keeps it as the cache. Without a file,
+/// or when it cannot be read or parsed, the change goes into the cache: a file that failed to
+/// read is never taken for an empty one. Serialised, so no change is lost to another's write
+/// in this process.
+fn change_and_save(
+    path: &Path,
+    change: impl FnOnce(&mut PopOutState),
+) -> Result<(), rb_config::ConfigError> {
     let _write = lock(&WRITE);
-    let snapshot = with_cached(path, |state| {
-        state.remember(breakpoint, client);
-        state.clone()
-    });
-    save(path, &snapshot)
+    let on_disk = match read(path) {
+        Ok(state) => state,
+        Err(error) => {
+            // The kind only: the file's text stays out of the log.
+            let parse = matches!(error, rb_config::ConfigError::Parse { .. });
+            tracing::warn!(
+                parse,
+                "pop-out.json could not be read; the change goes into what was read before"
+            );
+            None
+        }
+    };
+    let mut state = on_disk.unwrap_or_else(|| with_cached(path, |cached| cached.clone()));
+    change(&mut state);
+    let saved = save(path, &state);
+    lock(&CACHE).insert(path.to_path_buf(), state);
+    saved
+}
+
+/// The external window rectangles of `project`, by `<engine>:<breakpoint>`, from the cached
+/// state of `path` (RB-100-63).
+pub fn external_windows(path: &Path, project: &str) -> BTreeMap<String, WindowRect> {
+    with_cached(path, |state| state.external_rects(project))
+}
+
+/// Keeps each `(<engine>:<breakpoint>, rect)` of `moved` as an external window of `project` in
+/// the state of `path` and writes the file, merged into what is on disk; off the UI thread,
+/// serialised like [`remember_and_save`].
+///
+/// # Errors
+///
+/// The file cannot be written.
+pub fn remember_external_and_save(
+    path: &Path,
+    project: &str,
+    moved: &[(String, WindowRect)],
+) -> Result<(), rb_config::ConfigError> {
+    change_and_save(path, |state| {
+        for (key, rect) in moved {
+            state.remember_external(&format!("{project}:{key}"), *rect);
+        }
+    })
 }
 
 #[cfg(test)]

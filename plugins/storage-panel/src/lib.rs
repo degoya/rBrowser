@@ -39,15 +39,15 @@ extern crate self as storage_panel;
 mod browser;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{Failure, FailureKind, PluginHost};
 use serde_json::{Value, json};
 
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "storage-panel";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "storage";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 /// The command `panel`.
 pub const PANEL: &str = "panel";
 /// The tool `get` (`storage_get`).
@@ -57,24 +57,10 @@ pub const SET: &str = "set";
 /// The page script's requests.
 pub const PAGE_TOOL: &str = "@page";
 
-/// The i18n key `plugin.storage-panel.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    let reason: String = reason.chars().take(64).collect();
-    coded(FailureKind::BadData, "errors.bad_args").with_param("reason", reason)
-}
-
-fn unknown(name: &str) -> Failure {
-    let name: String = name.chars().take(64).collect();
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -90,10 +76,6 @@ pub fn parse(args: &str) -> Result<Value, Failure> {
         Ok(value) if value.is_object() => Ok(value),
         _ => Err(bad_args("arguments")),
     }
-}
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
 }
 
 /// The plugin.

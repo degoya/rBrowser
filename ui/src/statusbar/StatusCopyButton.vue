@@ -6,6 +6,7 @@
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
+import { clipboardOr } from '../clipboard/useCopy';
 import type { IpcClient } from '../ipc/client';
 import type { StatusCopy } from '../ipc/protocol';
 import { copyReportMarkdown } from './copyReport';
@@ -33,7 +34,7 @@ watch(
 
 async function copyIt(): Promise<void> {
   busy.value = true;
-  copied.value = await copyReportMarkdown(props.client, props.copy.report, props.clipboard ?? navigator.clipboard);
+  copied.value = await copyReportMarkdown(props.client, props.copy.report, clipboardOr(props.clipboard));
   busy.value = false;
 }
 </script>

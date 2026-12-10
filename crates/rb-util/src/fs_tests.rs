@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::{temporary_path, write_atomic, write_atomic_private};
+use super::{is_link, path_below, relative, temporary_path, write_atomic, write_atomic_private};
 
 /// A fresh folder under the system's temporary folder, removed on drop (`std` only, as the
 /// crate is).
@@ -101,4 +101,45 @@ fn a_private_file_is_the_owners_only() {
         assert_eq!(mode & 0o777, 0o600);
     }
     assert_eq!(folder.names(), ["instance.json"]);
+}
+
+#[test]
+fn a_path_below_the_root_is_given_while_no_step_is_a_link() {
+    let folder = Folder::new();
+    assert_eq!(
+        path_below(&folder.0, ".rbrowser/api/history.json"),
+        Some(folder.0.join(".rbrowser").join("api").join("history.json"))
+    );
+    std::fs::create_dir_all(folder.0.join(".rbrowser/api")).expect("folders");
+    assert!(path_below(&folder.0, ".rbrowser/api/history.json").is_some());
+    assert!(!is_link(&folder.0.join(".rbrowser")));
+    assert!(!is_link(&folder.0.join("missing")));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_on_the_way_refuses_the_path() {
+    let folder = Folder::new();
+    let outside = Folder::new();
+    std::fs::create_dir_all(folder.0.join(".rbrowser")).expect("folder");
+    std::os::unix::fs::symlink(&outside.0, folder.0.join(".rbrowser/api")).expect("link");
+    assert!(is_link(&folder.0.join(".rbrowser/api")));
+    assert_eq!(path_below(&folder.0, ".rbrowser/api/history.json"), None);
+    std::os::unix::fs::symlink(outside.0.join("x"), folder.0.join("file.json")).expect("link");
+    assert!(
+        is_link(&folder.0.join("file.json")),
+        "a dangling link is a link"
+    );
+    assert_eq!(path_below(&folder.0, "file.json"), None);
+}
+
+#[test]
+fn a_path_is_shown_relative_to_its_root_with_slashes() {
+    let root = Path::new("/project");
+    assert_eq!(
+        relative(root, &root.join("flows").join("a.flow.json")),
+        "flows/a.flow.json"
+    );
+    assert_eq!(relative(root, root), "");
+    assert_eq!(relative(root, Path::new("/elsewhere/b")), "/elsewhere/b");
 }

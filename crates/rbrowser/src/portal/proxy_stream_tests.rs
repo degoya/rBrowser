@@ -121,7 +121,7 @@ async fn a_page_cut_short_is_a_bad_gateway() {
 /// plain origin, without its path.
 #[tokio::test]
 async fn a_page_with_entity_encoded_origins_is_rewritten_whole_and_its_evidence_logged() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)

@@ -4,9 +4,7 @@ use rb_plugin_types::{
 };
 use serde_json::json;
 
-use super::{
-    CHECKS_RUN_DESCRIPTION, CHECKS_RUN_TOOL, ChecksRunAnswer, ChecksRunArgs, MAX_ANSWER_FINDINGS,
-};
+use super::{ChecksRunAnswer, ChecksRunArgs, MAX_ANSWER_FINDINGS};
 
 fn finding(index: usize) -> MergedFinding {
     MergedFinding {
@@ -26,12 +24,6 @@ fn finding(index: usize) -> MergedFinding {
         data: None,
         shared_id: None,
     }
-}
-
-#[test]
-fn the_tool_is_named_for_the_core() {
-    assert_eq!(CHECKS_RUN_TOOL, "checks_run");
-    assert!(CHECKS_RUN_DESCRIPTION.contains("\"all\""));
 }
 
 #[test]
@@ -107,12 +99,4 @@ fn a_url_with_credentials_is_refused_without_naming_them() {
         let args = ChecksRunArgs::parse(&json!({ "url": url })).expect(url);
         assert_eq!(args.url.as_deref(), Some(url));
     }
-}
-
-#[test]
-fn the_description_names_the_refusal() {
-    assert!(
-        CHECKS_RUN_DESCRIPTION.contains("user name or password"),
-        "{CHECKS_RUN_DESCRIPTION}"
-    );
 }

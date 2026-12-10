@@ -7,13 +7,14 @@
 // until it is closed. Start, cancel, resume and "open the gallery" (`sitemap.gallery`: a window
 // of its own, never a view) are `UButton`s (RB-080-88), the first one focused when the person
 // opened the bar; Escape closes. The coordinator mounts it in `App.vue`. Closed by Escape,
-// Cancel or done, the focus goes back to its opener (`returnFocus.ts`, RB-090-23).
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
+// Cancel or done, the focus goes back to its opener (`useCommandBar.ts`, RB-090-23).
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import {
   PANEL_COMMAND,
   cancelMessage,
@@ -32,8 +33,7 @@ const shell = useShell();
 const { t } = useI18n();
 
 const open = ref(false);
-const bar = ref<HTMLElement | null>(null);
-const focus = returnFocus();
+const bar = ref<InstanceType<typeof CommandBar> | null>(null);
 const status = computed(() => sitemapOf(shell.state.value));
 const running = computed(() => isRunning(status.value));
 const line = computed(() => {
@@ -47,14 +47,12 @@ const line = computed(() => {
   return left === null ? text : t('shell.sitemap.with_left', { state: text, left: t(left.key, left.args) });
 });
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type === 'uiCommand' && message.id === PANEL_COMMAND) {
-    focus.remember();
     open.value = true;
-    void nextTick(() => bar.value?.querySelector<HTMLElement>('button')?.focus());
+    strip.capture(() => bar.value?.el?.querySelector<HTMLElement>('button')?.focus());
   }
 });
-onScopeDispose(stop);
 
 // A capture that starts or resumes opens the bar, wherever it was started; the focus stays.
 watch(status, (now, before) => {
@@ -65,7 +63,7 @@ watch(status, (now, before) => {
 
 function close(): void {
   open.value = false;
-  focus.restore();
+  strip.release();
 }
 
 function start(): void {
@@ -95,14 +93,13 @@ function gallery(): void {
 </script>
 
 <template>
-  <div
+  <CommandBar
     v-if="open"
     ref="bar"
     role="dialog"
     :aria-label="t('shell.sitemap.label')"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="sitemap-bar"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <span class="shrink-0 font-medium">{{ t('shell.sitemap.label') }}</span>
     <span class="min-w-0 truncate text-muted" role="status" data-testid="sitemap-line">{{ line }}</span>
@@ -139,5 +136,5 @@ function gallery(): void {
     <UButton size="sm" color="neutral" variant="ghost" class="ml-auto shrink-0" data-testid="sitemap-close" @click="close">
       {{ t('shell.sitemap.close') }}
     </UButton>
-  </div>
+  </CommandBar>
 </template>

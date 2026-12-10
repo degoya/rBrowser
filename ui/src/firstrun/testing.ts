@@ -1,9 +1,8 @@
 // Test helpers of the setup wizard's tests: sample plugins as RB-091-04's `available` answers
 // them, and a core that answers requests and pushes events.
 
-import { IpcClient } from '../ipc/client';
 import type { CoreToShell, McpClientPlan, McpSetupAnswer, ShellToCore } from '../ipc/protocol';
-import type { Transport } from '../ipc/transport';
+import { fakeCore as baseCore } from '../test/fakeCore';
 import type { AvailablePlugin } from './plugins';
 
 export const SAMPLE_PLUGINS: AvailablePlugin[] = [
@@ -62,22 +61,10 @@ type Answer = CoreToShell | ((message: ShellToCore) => CoreToShell | Promise<Cor
 /** A core that records requests; `answer` answers each one (`ack` when it gives nothing), and
  * `emit` pushes an event. */
 export function fakeCore(answer: (message: ShellToCore) => Answer | undefined = () => undefined) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const sent: ShellToCore[] = [];
-  const transport: Transport = {
-    async send(message) {
-      sent.push(message);
-      const reply = answer(message);
-      if (reply === undefined) return { type: 'ack' };
-      return typeof reply === 'function' ? reply(message) : reply;
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  const emit = (message: CoreToShell): void => listeners.forEach((listener) => listener(message));
-  return { client: new IpcClient(transport), sent, emit };
+  return baseCore((message) => {
+    const reply = answer(message);
+    return typeof reply === 'function' ? reply(message) : reply;
+  });
 }
 
 /** The MCP setup's plan: Claude Code with the project file when there is a project. */

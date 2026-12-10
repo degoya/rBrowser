@@ -59,7 +59,7 @@ pub fn action_of(infos: &[CellInfo], view: ViewId, kind: LabelPiece) -> PieceAct
 /// [`CommandError::InvalidArgs`] for a view that does not exist.
 pub fn click(core: &Core, view: ViewId, kind: LabelPiece) -> Result<(), CommandError> {
     let host = core.host();
-    if !host.views().iter().any(|info| info.id == view) {
+    if !host.has_view(view) {
         return Err(CommandError::InvalidArgs(format!("no view {view}")));
     }
     run(core, view, action_of(&host.cell_infos(), view, kind));

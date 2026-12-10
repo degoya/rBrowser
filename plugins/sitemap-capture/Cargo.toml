@@ -2,7 +2,7 @@
 name = "sitemap-capture"
 description = "rBrowser's first-party sitemap capture: finds, reads and selects a site's pages and renders the gallery of a run (RB-050-05)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -17,6 +17,7 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+rb-util = { path = "../../crates/rb-util" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 # The URL and robots.txt helpers, shared with plugins/seo (RB-094-11).

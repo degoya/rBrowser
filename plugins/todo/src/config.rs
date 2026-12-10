@@ -2,6 +2,7 @@
 //! todo files, which folders are never searched, and the timestamp of `@done(...)`. The panel
 //! reads its own keys (`hideDone`, `hideArchive`, `refreshSeconds`) from the settings message.
 
+use plugin_util::settings::value;
 use rb_plugin_api::PluginHost;
 use serde_json::Value;
 
@@ -53,11 +54,6 @@ impl Default for Settings {
             format: Format::default(),
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 /// A list of non-empty strings, capped; `None` when the value is no list.

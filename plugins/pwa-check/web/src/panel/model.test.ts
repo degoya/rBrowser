@@ -3,7 +3,6 @@ import en from '../../../locales/en.json';
 import {
   type Answer,
   anchorOf,
-  errorText,
   type Finding,
   findingsOf,
   findingText,
@@ -21,6 +20,7 @@ import {
   viewList,
   workerRows,
 } from './model';
+import { errorText } from '../../../../web-common/panel-ui/src/format';
 
 /** The locale flattened to `plugin.pwa-check.*` keys, as the host's `settings` message sends it. */
 function flatten(value: unknown, prefix = ''): Strings {

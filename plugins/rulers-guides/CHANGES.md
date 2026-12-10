@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-110-19): a guide's unit and position fields are named by one message each
   (`panel.unit_of`, `panel.value_of`) instead of the row's name and a label put together.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >

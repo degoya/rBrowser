@@ -2,7 +2,6 @@
 // plugin's answers. The panels window is played by spying on postMessage and dispatching
 // `message` events from window.parent (the test window itself). On Nuxt UI since RB-080-84.
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../web-common/panel-ui/src/mount';
@@ -16,7 +15,7 @@ let unmount: () => void = () => undefined;
 
 /** The plugin's English texts, flattened as the host sends them. */
 function strings(): Record<string, string> {
-  const nested = JSON.parse(readFileSync(join(process.cwd(), '..', 'locales', 'en.json'), 'utf8')) as Record<string, unknown>;
+  const nested = JSON.parse(readFileSync(`${import.meta.dirname}/../../locales/en.json`, 'utf8')) as Record<string, unknown>;
   const flat: Record<string, string> = { 'plugins.error.busy': 'The plugin is busy.' };
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'string') flat[path] = value;
@@ -118,11 +117,11 @@ describe('the Coverage panel', () => {
     const all = fileRows();
     expect(all.map((row) => row.querySelector('[data-name]')?.textContent)).toEqual(['app.js', 'site.css']);
     expect(all.map((row) => row.querySelector('[data-type]')?.textContent)).toEqual(['JS', 'CSS']);
-    expect(all.map((row) => row.querySelector('[data-value]')?.textContent)).toEqual(['1.0 KB (50 %)', '33 B (45 %)']);
+    expect(all.map((row) => row.querySelector('[data-value]')?.textContent)).toEqual(['1.0 kB (50 %)', '33 B (45 %)']);
     expect(all[1]?.querySelector('[data-span]')?.textContent).toBe('45-76 %');
     expect(all[0]?.querySelector('[data-span]')).toBeNull();
     expect(all[0]?.querySelectorAll('[role="progressbar"]').length).toBe(1);
-    expect($('#totals')?.textContent).toContain('1.0 KB of 2.1 KB unused (50 %)');
+    expect($('#totals')?.textContent).toContain('1.1 kB of 2.1 kB unused (50 %)');
     expect(($('#export') as HTMLButtonElement).disabled).toBe(false);
     expect(($('#stop') as HTMLButtonElement).disabled).toBe(true);
   });

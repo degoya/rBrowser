@@ -90,7 +90,7 @@ describe('the security header panel', () => {
     await fromHost({ type: 'event', message: { type: 'compare' } });
     expect(posted.filter((m) => m.tool === 'compare')).toHaveLength(2);
     await reply('compare', 'plugins.error.busy', false);
-    expect($('#status')?.textContent).toBe('The plugin could not do that.');
+    expect($('#status')?.textContent).toBe('The plugin is still answering earlier requests.');
   });
 
   // RB-094-21: "at least two environments (Settings > Project > Environments)" links there.

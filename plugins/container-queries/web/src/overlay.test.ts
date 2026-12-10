@@ -2,11 +2,13 @@
 // their size and matching conditions, a drag on the handle pins the width - (min-width: 500px)
 // stops matching at 400 px - and a double click resets it (RB-094-01's acceptance).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadPage, pluginFile } from '../../../web-common/src/load';
+import { loadPage, pluginFiles } from '../../../web-common/src/load';
 import { fixtureEnv } from './fixture-env';
 import { HOST_TAG, Overlay, labelInk } from './overlay';
 import { ORIGINAL_ATTRIBUTE } from './resize';
 import { DEFAULT_SETTINGS } from './types';
+
+const { pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 let overlay: Overlay;
 let emitted: unknown[];

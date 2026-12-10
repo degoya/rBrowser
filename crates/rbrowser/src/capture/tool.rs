@@ -1,5 +1,5 @@
 //! The MCP tool `screenshot` (RB-050-03, extending RB-030-01's core tool): its name, its
-//! description, its arguments and its answer. Until the MCP server exists (RB-030-01) the
+//! arguments and its answer. Until the MCP server exists (RB-030-01) the
 //! commands `capture.*` take the same arguments; the server registers the tool with these
 //! types and calls [`super::screenshot`].
 
@@ -16,14 +16,6 @@ use super::cdp::MAX_SELECTOR_LEN;
 
 /// The tool's name (a core tool: no prefix).
 pub const TOOL_NAME: &str = "screenshot";
-/// The tool's description for the agent.
-pub const TOOL_DESCRIPTION: &str = "Capture views as PNG: the viewport at the breakpoint's \
-size, the full page, or one element (CSS selector, with padding), from one view or all \
-(target \"all\" or a view id; the active view when absent). overview: one image of all views \
-side by side with label and size, views out of sight included. delayMs waits first (at most \
-60000). save (default true) writes the files under the project's screenshot folder and answers \
-their paths; save false answers the PNGs as base64 instead. hideBanners and freezeAnimations \
-override capture.hideBanners and capture.freezeAnimations for this call.";
 /// The most bytes of PNG an answer carries inline (`save: false`).
 pub const MAX_INLINE_BYTES: usize = 16 * 1024 * 1024;
 

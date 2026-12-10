@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-110-19): a container's switch between two views is one sentence
   (`panel.switch_gains`, `panel.switch_loses`, `panel.switch_both` replace `panel.switch`,
   `panel.gains`, `panel.loses`); the lists of conditions and bounds follow the UI language.

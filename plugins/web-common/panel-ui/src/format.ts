@@ -79,6 +79,23 @@ export function format(template: string, params: Params = {}): string {
   return own ? own(template, params) : fill(template, params);
 }
 
+/** Where a key the texts lack is reported - the frame's one panel sets its log (createPanel). */
+let reportMissing: ((key: string) => void) | undefined;
+
+/** Sets where `textOf` reports a key the texts lack (createPanel: texts.js's log, once per key). */
+export function onMissingText(report: ((key: string) => void) | undefined): void {
+  reportMissing = report;
+}
+
+/** The text of the full `key` in `strings` with `params` filled (RB-100-45): what a panel's model
+ * writes with, as `panel.t` does - `fallback` (the key) when the locale lacks it, reported. */
+export function textOf(strings: Strings, key: string, params: Params = {}, fallback: string = key): string {
+  const template = strings[key];
+  if (template !== undefined) return format(template, params);
+  reportMissing?.(key);
+  return format(fallback, params);
+}
+
 /** A failure as older hosts sent it, `code key=value ...`, split into the code and its params. */
 export function splitError(error: string): { code: string; params: Params } {
   const [code = ''] = error.split(' ', 1);

@@ -8,11 +8,10 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_engine::ViewId;
 use rb_ipc::{CoreToShell, Notification, NotificationLevel, StatusAction, StatusCopy};
@@ -105,7 +104,7 @@ pub fn parse_args(args: &Value) -> Result<CreateArgs, String> {
     let parsed: CreateArgs = if args.is_null() {
         CreateArgs::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| error.to_string())?
+        serde::Deserialize::deserialize(args).map_err(|error| error.to_string())?
     };
     if parsed
         .note
@@ -170,25 +169,9 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(Arc::downgrade(core), def.id.as_str() == CREATE);
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(core: Weak<Core>, create: bool) -> Handler {
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        if create {
-            run_create(&core, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        if id == CREATE {
+            run_create(core, &args)
         } else {
             open_folder()
         }

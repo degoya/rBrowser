@@ -5,7 +5,8 @@
 import { computed } from 'vue';
 import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import { line } from './chart';
-import { millis, type Point } from './model';
+import { type Point } from './model';
+import { formatMillis } from '../../../../web-common/panel-ui/src/intl';
 
 const props = defineProps<{ series: Point[] }>();
 const t = usePanel().t;
@@ -25,7 +26,7 @@ const p95 = computed(() => line(props.series.map((point) => point.p95), WIDTH, H
     </svg>
     <figcaption class="flex flex-wrap gap-x-4 text-xs text-muted">
       <span>{{ t('panel.live.legendRate', { top: Math.round(rate.top) }) }}</span>
-      <span>{{ t('panel.live.legendP95', { top: millis(p95.top, fmt.locale.value) }) }}</span>
+      <span>{{ t('panel.live.legendP95', { top: formatMillis(p95.top, fmt.locale.value) }) }}</span>
     </figcaption>
   </figure>
 </template>

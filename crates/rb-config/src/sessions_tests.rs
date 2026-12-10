@@ -62,7 +62,10 @@ fn ids_that_could_leave_their_folder_are_refused() {
 
 #[test]
 fn windows_device_names_are_refused() {
-    for id in ["con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"] {
+    // RB-100-37: the one list of `rb_util::win_name`, `com0` and `lpt0` included.
+    for id in [
+        "prn", "con", "nul", "aux", "com0", "com1", "com9", "lpt0", "lpt1", "lpt9",
+    ] {
         assert!(!is_valid_session_id(id), "{id}");
     }
     assert!(is_valid_session_id("console"));

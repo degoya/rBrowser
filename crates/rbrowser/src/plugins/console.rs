@@ -19,7 +19,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use rb_engine::{ViewHost as _, ViewId};
+use rb_engine::ViewId;
 use rb_mcp::LogStore;
 use rb_mcp::logs::NetworkEntry;
 use serde_json::{Value, json};
@@ -66,7 +66,7 @@ fn snapshot(feed: &SharedLogs) -> Value {
     let views: Vec<ViewId> = feed
         .host()
         .upgrade()
-        .map(|host| host.views().iter().map(|view| view.id).collect())
+        .map(|host| host.view_ids())
         .unwrap_or_default();
     let mut answer = feed_of(feed.store(), &views);
     add_plugin_lines(&mut answer, super::page_log::lines_of);

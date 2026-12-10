@@ -5,10 +5,11 @@
 
 use std::ffi::OsString;
 use std::mem::MaybeUninit;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 
+use rb_process::wide;
 use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ, RegCloseKey,
@@ -145,11 +146,4 @@ fn string_value(root: HKEY, subkey: &[u16], name: Option<&[u16]>) -> Option<Stri
     }
     let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
     OsString::from_wide(&buffer[..length]).into_string().ok()
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    std::ffi::OsStr::new(text)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect()
 }

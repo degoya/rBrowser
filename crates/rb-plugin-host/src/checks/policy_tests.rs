@@ -123,3 +123,29 @@ fn a_plugin_reads_the_levels_of_its_own_rules_only() {
         json!({ "title": "info" })
     );
 }
+
+/// RB-100-39: the policy parses the overrides once, when it is built, and answers a plugin's
+/// levels from them - the same answer the settings give.
+#[test]
+fn the_policy_answers_a_plugin_s_levels_from_its_overrides_parsed_once() {
+    let settings = ChecksSettings::from_value(Some(&json!({
+        "rules": {
+            "outline.heading-skip": "off",
+            "outline.multiple-h1": "error",
+            "outline.h1-missing": "loud",
+            "outline.": "info",
+            "outline-extra.heading-skip": "error",
+            "seo.title": "info"
+        }
+    })));
+    let policy = ChecksPolicy::new(&settings);
+    for plugin in ["outline", "outline-extra", "seo", "a11y-axe"] {
+        assert_eq!(
+            policy.rule_levels(plugin),
+            settings.rule_levels(plugin),
+            "{plugin}"
+        );
+    }
+    assert_eq!(policy.level("outline.h1-missing"), None, "no level");
+    assert_eq!(policy.level("outline.multiple-h1"), Some(RuleLevel::Error));
+}

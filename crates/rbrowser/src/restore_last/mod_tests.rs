@@ -1,4 +1,3 @@
-use rb_config::Environment;
 use rb_engine::ViewId;
 use serde_json::json;
 
@@ -7,16 +6,7 @@ use super::*;
 use crate::host::ui::recording::UiCall;
 use crate::sync_hub;
 use crate::sync_hub::tests::{Setup, attach_all, setup};
-
-fn environment(id: &str, url: &str) -> Environment {
-    Environment {
-        id: id.to_owned(),
-        url: url.to_owned(),
-        color: None,
-        reload_interval_sec: None,
-        asset_origins: Vec::new(),
-    }
-}
+use crate::test_support::environment;
 
 /// Views 1 desktop, 2 tablet, 3 mobile with `local` and `staging`, `environment` in effect,
 /// sync and navigation sync started.

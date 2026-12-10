@@ -48,6 +48,26 @@ fn a_call_without_session_goes_to_the_root_with_the_clients_id() {
     assert_eq!(session.root(), "ROOT");
 }
 
+/// RB-100-39: the parameters are taken out of the message, whole - a large `Runtime.evaluate`
+/// script arrives as sent, and `null` is no parameters.
+#[test]
+fn the_params_arrive_whole_and_null_is_none() {
+    let session = ClientSession::browser("ROOT".to_owned());
+    let script = format!("(() => {{ {} }})()", "let x = 1; ".repeat(50_000));
+    let params = json!({ "expression": script, "awaitPromise": true, "returnByValue": true });
+    let sent = call(
+        &session,
+        json!({"id": 1, "method": "Runtime.evaluate", "params": params}),
+    );
+    assert_eq!(sent.method, "Runtime.evaluate");
+    assert_eq!(sent.params, params);
+    let empty = call(
+        &session,
+        json!({"id": 2, "method": "Runtime.evaluate", "params": null}),
+    );
+    assert_eq!(empty.params, json!({}));
+}
+
 #[test]
 fn malformed_messages_are_dropped_or_answered() {
     let session = ClientSession::browser("ROOT".to_owned());

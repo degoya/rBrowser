@@ -46,17 +46,14 @@ fn source(img: ElementRef<'_>) -> String {
             .unwrap_or_default()
             .to_owned()
     };
-    element
+    let found = element
         .attr("src")
         .filter(|src| !src.trim().is_empty() && !src.starts_with("data:"))
         .map(|src| src.trim().to_owned())
         .or_else(|| element.attr("data-src").map(|src| src.trim().to_owned()))
         .or_else(|| element.attr("srcset").map(srcset))
-        .or_else(|| element.attr("data-srcset").map(srcset))
-        .unwrap_or_default()
-        .chars()
-        .take(2048)
-        .collect()
+        .or_else(|| element.attr("data-srcset").map(srcset));
+    rb_util::text::cut(&found.unwrap_or_default(), 2048)
 }
 
 /// The rendered size by path, else the `width` and `height` attributes.

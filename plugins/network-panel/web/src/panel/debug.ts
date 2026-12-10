@@ -9,8 +9,6 @@ import { latestRefresh } from '../../../../web-common/panel-ui/src/refresh';
 import { breakpointArgs, composeArgs } from './model';
 import type { DebugAnswer, ListView } from './types';
 
-export type DebugStore = ReturnType<typeof createDebug>;
-
 export function createDebug(panel: Panel, views: () => ListView[]) {
   const answer = ref<DebugAnswer | null>(null);
   const note = ref('');

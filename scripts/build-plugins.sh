@@ -11,6 +11,11 @@
 # A plugin that lists web-common panel files in its web-common.txt is packed from a stage with
 # those files added to its panel/ (scripts/lib/plugin-stage.sh, RB-080-65).
 #
+# A first-party panel built against the shared panel runtime (RB-100-47) names
+# `/_runtime/<ABI>/` in its HTML; the app serves only its own ABI, so a package naming another
+# one is refused before anything is built (`RUNTIME_ABI` of
+# plugins/web-common/panel-ui/vite.runtime.ts).
+#
 # Every plugin is a workspace of its own, but they all build into one target directory,
 # `target/lanes/plugins` (RB-080-25; the plugin tests of scripts/check.sh use the same one), so
 # what they share - serde, wit-bindgen, rb-plugin-api - is compiled once, not per plugin.
@@ -80,6 +85,25 @@ if [[ ${#ids[@]} -eq 0 ]]; then
     echo "==> no first-party plugins in plugins/ yet"
     exit 0
 fi
+
+# Every panel document that names the shared runtime names the app's ABI.
+check_panel_runtime() {
+    local id="$1" abi html named
+    abi="$(sed -n 's/^export const RUNTIME_ABI = \([0-9]*\);$/\1/p' "$PLUGINS/web-common/panel-ui/vite.runtime.ts")"
+    [[ -n "$abi" ]] || { echo "!! no RUNTIME_ABI in plugins/web-common/panel-ui/vite.runtime.ts" >&2; return 1; }
+    for html in "$PLUGINS/$id"/panel/*.html; do
+        [[ -f "$html" ]] || continue
+        while IFS= read -r named; do
+            if [[ "$named" != "/_runtime/$abi/" ]]; then
+                echo "!! plugins/$id/panel/${html##*/} names the panel runtime $named, the app serves /_runtime/$abi/ (npm run build:runtime in plugins/web-common/panel-ui)" >&2
+                return 1
+            fi
+        done < <(grep -o '/_runtime/[^/"]*/' "$html" || true)
+    done
+}
+for id in "${ids[@]}"; do
+    check_panel_runtime "$id"
+done
 
 mkdir -p "$OUT" "$ARTIFACTS"
 cargo build --quiet --release -p rb-plugin-host --bin rb-plugin-pack

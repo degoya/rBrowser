@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use rb_config::{ConfigFile, Environment};
+use rb_config::ConfigFile;
 use rb_engine::ViewId;
 use serde_json::json;
 use tokio::runtime::Handle;
@@ -12,6 +12,7 @@ use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::sync_hub;
 use crate::sync_hub::tests::{Setup, attach_all, setup};
+use crate::test_support::{environment, without_nulls};
 
 fn bookmarks() -> Vec<rb_config::Bookmark> {
     serde_json::from_value(json!([
@@ -21,16 +22,6 @@ fn bookmarks() -> Vec<rb_config::Bookmark> {
         { "id": "tab", "label": "New tab", "path": "/", "shortcut": "Ctrl+T" }
     ]))
     .expect("bookmarks")
-}
-
-fn environment(id: &str, url: &str) -> Environment {
-    Environment {
-        id: id.to_owned(),
-        url: url.to_owned(),
-        color: None,
-        reload_interval_sec: None,
-        asset_origins: Vec::new(),
-    }
 }
 
 /// Views 1 desktop, 2 tablet, 3 mobile with `local` and `staging`, the bookmarks above, the
@@ -322,17 +313,6 @@ fn on_disk_as_in_effect(setup: &Setup) -> tempfile::TempDir {
         .expect("opens");
     host.update_shell_state(|shell| shell.environment = Some("local".to_owned()));
     dir
-}
-
-fn without_nulls(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            map.retain(|_, item| !item.is_null());
-            map.values_mut().for_each(without_nulls);
-        }
-        Value::Array(items) => items.iter_mut().for_each(without_nulls),
-        _ => {}
-    }
 }
 
 fn grid_count(ui: &RecordingUi) -> usize {

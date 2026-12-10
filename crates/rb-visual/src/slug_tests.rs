@@ -115,7 +115,15 @@ fn every_slug_is_a_valid_name_whatever_its_length() {
 
 #[test]
 fn windows_device_names_are_no_names_and_no_slugs() {
-    for bad in ["con", "CON", "nul.png", "Lpt9", "com1.meta.json", "aux"] {
+    for bad in [
+        "con",
+        "CON",
+        "nul.png",
+        "Lpt9",
+        "com1.meta.json",
+        "aux",
+        "lpt0.png",
+    ] {
         assert!(!valid_name(bad), "{bad}");
     }
     for good in ["console", "com10", "lpt", "con-tact", "_con"] {

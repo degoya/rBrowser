@@ -1,0 +1,7 @@
+/* The panel runtime's styles (RB-100-47): panel-ui's (Tailwind and Nuxt UI) with the classes every
+   first-party panel and panel-ui names - every file their own builds scan, tests included - so a
+   panel's own panel.css keeps only its own rules. */
+@import '../src/style.css';
+
+@source '../src';
+@source '../../../*/web/src/panel/**/*';

@@ -273,6 +273,7 @@ impl CommandRegistry {
     }
 
     /// The commands of one leader group.
+    #[cfg(test)]
     pub fn iter_group(&self, group: Group) -> impl Iterator<Item = &CommandDef> {
         self.iter().filter(move |def| def.group == group)
     }

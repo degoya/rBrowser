@@ -36,5 +36,6 @@ pub use finding::{
 pub use kind::{PluginKind, UnknownKind};
 pub use records::{
     ASKED_URL_ARG, CheckContext, ExportFormat, ExportOutput, Finding, HttpRequest, HttpResponse,
-    Proposal, RULE_LEVELS_SETTING, RuleInfo, Severity, VIEW_URL_ARG, ViewId, ViewInfo,
+    PLUGIN_ACTIVE_SETTING, Proposal, RULE_LEVELS_SETTING, RuleInfo, Severity, VIEW_URL_ARG, ViewId,
+    ViewInfo,
 };

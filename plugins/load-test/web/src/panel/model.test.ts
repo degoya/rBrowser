@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, cleaned, durationOf, emptyScenario, millis, overLimits, percent, shapeOf, snapshotOf, withShape } from './model';
+import { clock, cleaned, durationOf, emptyScenario, overLimits, percent, shapeOf, snapshotOf, withShape } from './model';
 
 describe('the load test model', () => {
   it('turns a constant profile into a ramp and back, keeping its length', () => {
@@ -31,18 +31,11 @@ describe('the load test model', () => {
     expect('environment' in out).toBe(false);
   });
 
-  it('formats times, shares and the clock', () => {
-    expect(millis(4.25)).toBe('4.3 ms');
-    expect(millis(250)).toBe('250 ms');
-    expect(millis(1250)).toBe('1.25 s');
-    expect(millis(null)).toBe('-');
+  it('formats shares and the clock', () => {
     expect(percent(0.025)).toBe('2.5 %');
     expect(percent(0.5)).toBe('50 %');
     expect(clock(75)).toBe('1:15');
     // RB-110-19: in the panel's language.
-    expect(millis(4.25, 'de')).toBe('4,3 ms');
-    expect(millis(1250, 'de')).toBe('1,25 s');
-    expect(millis(2500.4, 'en')).toBe('2.50 s');
     expect(percent(0.025, 'de')).toBe('2,5 %');
     expect(percent(0.5, 'fr')).toBe('50 %');
   });

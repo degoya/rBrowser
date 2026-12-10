@@ -10,7 +10,7 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::{
     Json, Router,
@@ -28,9 +28,11 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+use crate::McpToken;
 use crate::backend::Backend;
 use crate::instance::{self, FILE_VERSION, Instance};
-use crate::{McpToken, RbMcpServer};
+use crate::server::ToolCache;
+use crate::tools::plugins::PluginToolInfo;
 
 /// The header of every `/mcp` answer that names the revision of the tool list
 /// ([`tools_revision`]).
@@ -124,9 +126,12 @@ pub async fn serve_http(
     let addr = listener.local_addr()?;
     // A new server: no client has reached it yet (RB-091-09).
     crate::activity::SERVER.reset();
-    let tools = Arc::clone(&backend);
+    // One read of the plugin tools for the servers and the revisions of every request while
+    // they stay (RB-100-39).
+    let tools = Arc::new(ToolCache::new(backend));
+    let served = Arc::clone(&tools);
     let service = StreamableHttpService::new(
-        move || Ok(RbMcpServer::new(Arc::clone(&backend))),
+        move || Ok(served.server()),
         Arc::new(NeverSessionManager::default()),
         StreamableHttpServerConfig::default()
             .with_legacy_session_mode(false)
@@ -211,13 +216,9 @@ fn nonce_of(query: &str) -> Option<&str> {
 /// Every `/mcp` answer names the revision of the tool list in [`TOOLS_REVISION`]: the stateless
 /// server cannot send `notifications/tools/list_changed` itself, so `rbrowser mcp` compares it
 /// and sends the notification when plugin tools come or go (RB-060-12).
-async fn revision(
-    State(backend): State<Arc<dyn Backend>>,
-    request: Request,
-    next: Next,
-) -> Response {
+async fn revision(State(tools): State<Arc<ToolCache>>, request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
-    if let Ok(value) = HeaderValue::from_str(&tools_revision(backend.as_ref())) {
+    if let Ok(value) = HeaderValue::from_str(&tools.revision()) {
         response.headers_mut().insert(TOOLS_REVISION, value);
     }
     response
@@ -225,18 +226,26 @@ async fn revision(
 
 /// The revision of the tools `backend` serves: a hash over the plugin tools' names and their
 /// argument schemas (the core tools are fixed for a build) - a plugin updated live may keep a
-/// tool's name and change its arguments (RB-092-06).
+/// tool's name and change its arguments (RB-092-06). The server keeps it while the plugin tools
+/// stay as they are (`server::ToolCache`, RB-100-39).
 #[must_use]
 pub fn tools_revision(backend: &dyn Backend) -> String {
-    let mut names: Vec<(String, String)> = backend
-        .plugin_tools()
-        .into_iter()
-        .map(|tool| (tool.name, tool.input_schema.to_string()))
+    revision_of(&backend.plugin_tools())
+}
+
+/// [`tools_revision`] of the plugin tools `tools`, timed (the counter `mcp.toolsRevision`).
+pub(crate) fn revision_of(tools: &[PluginToolInfo]) -> String {
+    let started = Instant::now();
+    let mut names: Vec<(&str, String)> = tools
+        .iter()
+        .map(|tool| (tool.name.as_str(), tool.input_schema.to_string()))
         .collect();
     names.sort();
     let mut hasher = std::hash::DefaultHasher::new();
     std::hash::Hash::hash(&names, &mut hasher);
-    format!("{:016x}", std::hash::Hasher::finish(&hasher))
+    let revision = format!("{:016x}", std::hash::Hasher::finish(&hasher));
+    rb_util::perf::record(rb_util::perf::names::MCP_TOOLS_REVISION, started.elapsed());
+    revision
 }
 
 /// Host, Origin and token, before anything else runs.

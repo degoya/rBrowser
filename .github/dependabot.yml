@@ -27,6 +27,10 @@ updates:
     # CEF builds index (larger) with it; free again once cef-dll-sys moves on.
     ignore:
       - dependency-name: "ureq"
+      # Held on 0.61 by the owner (RB-100-12, RB-100-31): 0.101 moves Win32 functions the CDP pipe
+      # imports (ReadFile, WriteFile) and breaks the Windows build; a move is a job of its own.
+      - dependency-name: "windows-sys"
+        update-types: ["version-update:semver-major"]
     groups:
       cargo-compatible:
         update-types: [minor, patch]

@@ -71,7 +71,7 @@ async fn an_overlong_or_unfinished_line_is_refused() {
 
 #[tokio::test]
 async fn a_failing_request_is_answered_as_failed() {
-    let handler: Handler = Arc::new(|_| Err("the window is closed".to_owned()));
+    let handler: Handler = Arc::new(|_| Err(crate::commands::WINDOW_CLOSED.to_owned()));
     let line = protocol::encode(&Envelope::new(
         NONCE,
         Request::Reload {
@@ -82,7 +82,7 @@ async fn a_failing_request_is_answered_as_failed() {
     assert_eq!(result, Err(Refusal::Failed));
     assert_eq!(
         protocol::decode_reply(&answer),
-        Some(Reply::failed("the window is closed"))
+        Some(Reply::failed(crate::commands::WINDOW_CLOSED))
     );
 }
 

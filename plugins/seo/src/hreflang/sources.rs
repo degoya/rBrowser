@@ -51,8 +51,8 @@ impl Alternate {
     pub fn new(code: &str, href: &str, base: &Url) -> Self {
         let href = href.trim();
         Self {
-            code: code.trim().chars().take(MAX_CODE).collect(),
-            href: href.chars().take(crate::url::MAX_URL_CHARS).collect(),
+            code: rb_util::text::cut(code.trim(), MAX_CODE),
+            href: rb_util::text::cut(&href, crate::url::MAX_URL_CHARS),
             url: base.join(href),
         }
     }

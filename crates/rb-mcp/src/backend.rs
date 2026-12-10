@@ -151,6 +151,14 @@ pub trait Backend: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// A value that changes whenever [`Backend::plugin_tools`] may answer otherwise - a plugin
+    /// loaded, removed or updated, the workspace trusted or no longer - so the tools' revision
+    /// of every `/mcp` answer is computed again only then (`http::TOOLS_REVISION`, RB-100-39).
+    /// `None`, the default: it is computed for every answer.
+    fn plugin_tools_generation(&self) -> Option<u64> {
+        None
+    }
+
     /// The facts of Settings > About (`about::app_info`).
     fn app_info(&self) -> Value;
 

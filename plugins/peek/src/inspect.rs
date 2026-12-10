@@ -20,12 +20,7 @@ pub const MAX_NAME_CHARS: usize = 200;
 pub const MAX_PX: f64 = 10_000_000.0;
 
 fn text(value: &Value, max: usize) -> String {
-    value
-        .as_str()
-        .unwrap_or_default()
-        .chars()
-        .take(max)
-        .collect()
+    rb_util::text::cut(value.as_str().unwrap_or_default(), max)
 }
 
 /// A length: finite, clamped, two decimals; anything else is zero.

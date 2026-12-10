@@ -137,6 +137,22 @@ fn a_signature_under_another_domain_does_not_verify() {
     assert_eq!(error.code(), "update.bad_signature");
 }
 
+/// RB-100-38: the manifest's envelope is read leniently, as before the move to `rb-sign` - a field
+/// a later `rb-pack` adds, in the envelope or in a signature, must not lock an installed build out
+/// of updating. The payload and its signature still have to hold.
+#[test]
+fn an_unknown_envelope_field_is_read_past() {
+    let original = manifest(Channel::Stable, "1.1.0", 5);
+    let mut value: serde_json::Value = serde_json::from_slice(&signed(&original)).expect("json");
+    value["comment"] = serde_json::json!("added by a later rb-pack");
+    value["signatures"][0]["comment"] = serde_json::json!("added by a later rb-pack");
+    let bytes = serde_json::to_vec(&value).expect("encode");
+    let read = verified(&bytes, Channel::Stable).expect("verify");
+    assert_eq!(read.version, original.version);
+    assert_eq!(read.sequence, original.sequence);
+    assert_eq!(read.artifacts, original.artifacts);
+}
+
 #[test]
 fn a_manifest_below_the_floor_is_a_replay_and_one_at_it_is_the_same_manifest() {
     let bytes = signed(&manifest(Channel::Stable, "1.1.0", 5));

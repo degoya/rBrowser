@@ -19,6 +19,11 @@
 //! Folder: [`processes_in`] lists what runs from rBrowser's program folder, each with its
 //! [`ProcessRole`] (RB-099-32), so the diagnostics and the updater can name what holds it.
 //! [`keep_std_handles_to_self`] keeps a child from holding the pipes a process was given.
+//!
+//! Restarts: [`RestartPolicy`] is when a crashed child is started again, the one rule of the
+//! sidecar, the WSL helper and the external views (RB-100-57).
+//!
+//! Win32 strings: [`wide`] is a string as a `W` function takes it (RB-100-42).
 
 pub mod background;
 pub mod capped;
@@ -31,6 +36,7 @@ pub mod inherit;
 pub mod job;
 pub mod own;
 pub mod private_dir;
+pub mod restart;
 pub mod role;
 pub mod user_sid;
 
@@ -40,6 +46,7 @@ pub use inherit::keep_std_handles_to_self;
 pub use job::{ProcessJob, adopted_pids, spawn_in_job, untied_spawns};
 pub use own::{OwnProcess, processes_in};
 pub use private_dir::create_private_dir;
+pub use restart::RestartPolicy;
 pub use role::{ProcessRole, role_of};
 pub use user_sid::current_user_sid;
 
@@ -128,6 +135,13 @@ impl Detached for std::process::Command {
         }
         self
     }
+}
+
+/// `text` as a NUL-terminated UTF-16 string, as a Win32 `W` function takes it. Portable, so it
+/// is tested off Windows too.
+#[must_use]
+pub fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 #[cfg(test)]

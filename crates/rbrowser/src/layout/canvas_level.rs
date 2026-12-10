@@ -101,8 +101,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
     let args: ZoomArgs = if args.is_null() {
         ZoomArgs::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     let at = match (args.x, args.y) {
         (Some(x), Some(y)) => {

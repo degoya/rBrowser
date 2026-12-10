@@ -79,12 +79,10 @@ pub fn script(view: ViewId, request: &Request<'_>) -> Result<String, Failure> {
     let script =
         format!("(() => {{\n{RUNNER_SOURCE}\n;\nreturn rbHtmlValidate.start({options});\n}})()");
     if script.len() > MAX_JSON_CHARS {
-        return Err(
-            Failure::coded(FailureKind::Limit, &key("errors", "too_large"))
-                .with_param("view", view)
-                .with_param("size", script.len().div_ceil(1024))
-                .with_param("limit", MAX_JSON_CHARS / 1024),
-        );
+        return Err(Failure::coded(FailureKind::Limit, &key("errors.too_large"))
+            .with_param("view", view)
+            .with_param("size", script.len().div_ceil(1024))
+            .with_param("limit", MAX_JSON_CHARS / 1024));
     }
     Ok(script)
 }

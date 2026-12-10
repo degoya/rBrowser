@@ -1,8 +1,8 @@
 //! The plugin's settings (`settings.schema.json`, Settings > DevTools & Debugging > Storage),
 //! each read at the call that needs it; a missing or malformed value falls back to its default.
 
+use plugin_util::settings::{flag, value};
 use rb_plugin_api::PluginHost;
-use serde_json::Value;
 
 /// The panel's refresh interval by default, in milliseconds (`0`: no polling).
 pub const DEFAULT_POLL_MS: u64 = 2000;
@@ -31,17 +31,6 @@ impl Default for Settings {
             mcp_values: false,
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
-}
-
-fn flag(host: &mut dyn PluginHost, key: &str, default: bool) -> bool {
-    value(host, key)
-        .and_then(|value| value.as_bool())
-        .unwrap_or(default)
 }
 
 impl Settings {

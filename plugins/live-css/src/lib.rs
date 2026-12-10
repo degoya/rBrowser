@@ -30,7 +30,8 @@ pub mod tools;
 mod testing;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{Failure, FailureKind, PluginHost};
 use serde_json::{Value, json};
 
 /// The plugin's id: the prefix of its keys.
@@ -46,25 +47,10 @@ pub const TOGGLE_COMMAND: &str = "toggle";
 /// The panel the command `panel` shows.
 pub const EDITOR_PANEL: &str = "editor";
 
-/// The i18n key `plugin.live-css.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
-}
-
-/// `plugin.live-css.errors.bad_args` naming what does not read.
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    coded(FailureKind::BadData, "errors.bad_args")
-        .with_param("reason", reason.chars().take(64).collect::<String>())
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -80,10 +66,6 @@ pub fn parse(args: &str) -> Result<Value, Failure> {
         Ok(value) if value.is_object() => Ok(value),
         _ => Err(bad_args("arguments")),
     }
-}
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
 }
 
 /// The plugin's `feature` export.

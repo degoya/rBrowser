@@ -64,14 +64,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/public.sh
 source "$ROOT/scripts/lib/public.sh"
+# shellcheck source=lib/wiki.sh
+source "$ROOT/scripts/lib/wiki.sh"
 cd "$ROOT"
 
-if [[ -z "${RB_WIKI:-}" ]]; then
-    # The main checkout, also from a worktree: the parent of the common git directory.
-    common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2> /dev/null || echo "$ROOT/.git")"
-    RB_WIKI="$(dirname "$(dirname "$common")")/rbrowser.wiki"
-fi
-WIKI_SRC="$RB_WIKI"
+WIKI_SRC="$(rb_wiki_dir "$ROOT")"
 WIKI_DIR="${RB_PUBLIC_WIKI_DIR:-$HOME/projects/rBrowser-public.wiki}"
 WIKI_REMOTE="${RB_PUBLIC_WIKI_REMOTE:-git@github.com:degoya/rBrowser.wiki.git}"
 WIKI_BRANCH="${RB_PUBLIC_WIKI_BRANCH:-master}"

@@ -7,16 +7,17 @@
 //
 // The bar hears the Enter key itself: a form with two text fields and no submit button is never
 // submitted by the browser (HTML's implicit submission), which is why Enter did nothing.
-// Closed by Escape or done, the focus goes back to its opener (`returnFocus.ts`, RB-090-23).
+// Closed by Escape or done, the focus goes back to its opener (`useCommandBar.ts`, RB-090-23).
 // The fields are `UInput`s (RB-080-88).
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useErrorText } from '../notify/errorText';
 import UInput from '@nuxt/ui/components/Input.vue';
 import { parseSize } from '../breakpoint_keys/size';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import type { Subscribe } from '../whichkey/whichkey';
+import CommandBar from './CommandBar.vue';
+import { useCommandBar } from './useCommandBar';
 import { toMessage } from './actions';
 import { CUSTOM_SIZE_COMMAND } from './addView';
 
@@ -38,8 +39,7 @@ const reason = ref<Reason | null>(null);
 /** The core's own words for a refusal. */
 const refusal = ref('');
 const field = ref<{ inputRef?: HTMLInputElement | null } | null>(null);
-const focus = returnFocus();
-const form = ref<HTMLFormElement | null>(null);
+const bar = ref<InstanceType<typeof CommandBar> | null>(null);
 
 const hint = computed(() => {
   switch (reason.value) {
@@ -57,33 +57,31 @@ const hint = computed(() => {
 // Typing again takes the reason away.
 watch([text, name], () => (reason.value = null));
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type === 'uiCommand' && message.id === CUSTOM_SIZE_COMMAND) {
     text.value = '';
     name.value = '';
     reason.value = null;
-    focus.remember();
     open.value = true;
-    void nextTick(() => field.value?.inputRef?.focus());
+    strip.capture(() => field.value?.inputRef?.focus());
   }
 });
-onScopeDispose(stop);
 
 function close(): void {
   open.value = false;
-  focus.restore();
+  strip.release();
 }
 
 /** Closes without moving the focus: it left the bar for where the reader put it. */
 function leave(): void {
   open.value = false;
-  focus.forget();
+  strip.forget();
 }
 
 // Leaving the bar (not just one of its fields) closes it.
 function onFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget;
-  if (!(next instanceof Node) || !form.value?.contains(next)) {
+  if (!(next instanceof Node) || !bar.value?.el?.contains(next)) {
     leave();
   }
 }
@@ -125,15 +123,15 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <form
+  <CommandBar
     v-if="open"
-    ref="form"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
+    ref="bar"
+    as="form"
     data-testid="new-size"
     @submit.prevent
     @focusout="onFocusOut"
     @keydown.enter.prevent="onEnter"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <label for="rb-new-size" class="shrink-0 text-muted">{{ t('views.new_size.label') }}</label>
     <UInput
@@ -181,5 +179,5 @@ async function submit(): Promise<void> {
     >
       {{ hint }}
     </span>
-  </form>
+  </CommandBar>
 </template>

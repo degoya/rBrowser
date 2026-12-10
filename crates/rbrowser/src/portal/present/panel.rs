@@ -5,9 +5,10 @@
 //! the address.
 
 use std::sync::atomic::Ordering;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use rb_ipc::{PortalPairing, PortalPresentation, PresentationDownload, PresentationPhase};
+use rb_util::time::epoch_ms;
 use serde_json::{Value, json};
 
 use super::app::{DOWNLOADING, Phase, STATE};
@@ -100,11 +101,5 @@ pub fn status(core: &Core) -> Value {
         "linkOpen": left.is_some(),
         "linkExpiresInSec": left.map(|left| left.as_secs()),
         "startedAtMs": epoch_ms(started_at),
-    })
-}
-
-fn epoch_ms(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
     })
 }

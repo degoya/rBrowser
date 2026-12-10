@@ -56,7 +56,7 @@ fn a_socket_takes_each_origin_once_and_at_most_the_cap() {
 /// do about it.
 #[test]
 fn each_miss_is_logged_once_and_only_an_unmapped_loopback_one_is_offered() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)
@@ -125,7 +125,7 @@ fn each_miss_is_logged_once_and_only_an_unmapped_loopback_one_is_offered() {
 /// An origin a body named is not logged again when a device misses it.
 #[test]
 fn the_body_scan_and_the_device_log_an_origin_once_between_them() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)
@@ -151,7 +151,7 @@ fn the_body_scan_and_the_device_log_an_origin_once_between_them() {
 /// scan's: the body's evidence is still logged after a device named every origin it may.
 #[test]
 fn a_device_cannot_silence_the_body_scan() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)

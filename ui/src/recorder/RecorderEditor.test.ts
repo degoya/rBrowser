@@ -3,11 +3,10 @@
 // shortcut's command - and all of it saved with the draft.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, RecordingList, ShellToCore } from '../ipc/protocol';
-import { mountWithShell, settle } from '../test/mountShell';
+import type { RecordingList, ShellToCore } from '../ipc/protocol';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, pick, recordingsAnswer, unmountRecorder } from './testing';
 
 const css = (path: string) => ({ selectors: [{ kind: 'css' as const, path }] });
 const FILTER = { selectors: [{ kind: 'role' as const, role: 'button', name: 'Filter' }, { kind: 'css' as const, path: 'aside > button' }] };
@@ -36,46 +35,30 @@ const LIST: RecordingList = {
   recordings: [{ name: 'search', steps: 3, modifiedMs: 1763380900000 }],
 };
 
-let current: VueWrapper | null = null;
-afterEach(() => {
-  current?.unmount();
-  current = null;
-});
+afterEach(unmountRecorder);
 
 async function opened() {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const push = (message: CoreToShell) => listeners.forEach((listener) => listener(message));
-  const asked: ShellToCore[] = [];
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
+  const { wrapper, core, asked } = await mountRecorder(
+    (message) => {
       switch (message.type) {
         case 'getRecordings':
         case 'saveRecording':
-          return { type: 'recordings', ...LIST };
+          return recordingsAnswer(LIST);
         case 'getRecording':
           return { type: 'recording', name: message.name, recording: search() };
         case 'runCommand':
           if (message.id === 'recorder.pick_element') {
-            push({ type: 'recorderElementPicked', view: 2, locator: FILTER, text: 'Filter', onlyIn: ['desktop'] });
+            core.emit({ type: 'recorderElementPicked', view: 2, locator: FILTER, text: 'Filter', onlyIn: ['desktop'] });
           }
-          return { type: 'ack' };
+          return undefined;
         default:
-          return { type: 'ack' };
+          return undefined;
       }
     },
-    subscribe: () => () => undefined,
-  });
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const { wrapper } = await mountWithShell(RecorderPage, { mount: { props: { client, subscribe, inlineDialog: true } } });
-  current = wrapper;
-  await settle();
-  await wrapper.get('[data-testid="recording-search"]').trigger('click');
-  await settle();
-  return { wrapper, asked, push };
+    { inlineDialog: true },
+  );
+  await pick(wrapper, 'search');
+  return { wrapper, asked, push: core.emit };
 }
 
 function commands(asked: ShellToCore[]) {

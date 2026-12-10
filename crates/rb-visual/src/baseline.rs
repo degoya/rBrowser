@@ -71,10 +71,12 @@ impl BaselineStore {
     }
 
     /// Where the baseline of `breakpoint` on the page `slug` lies (or would).
+    #[cfg(test)]
     pub fn png_path(&self, slug: &str, breakpoint: &str) -> PathBuf {
         self.folder_path(slug).join(format!("{breakpoint}.png"))
     }
 
+    #[cfg(test)]
     fn folder_path(&self, slug: &str) -> PathBuf {
         BASELINES_DIR
             .iter()

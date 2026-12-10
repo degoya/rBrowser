@@ -14,10 +14,6 @@ fn the_section_reads_its_keys_and_defaults_the_rest() {
     assert_eq!(config.sitemap.include, ["/blog/**"]);
     assert_eq!(config.sitemap.host_interval_ms, 1000);
     assert!(config.sitemap.respect_robots, "defaults to true");
-    assert!(
-        config.sitemap.hide_selectors.is_empty(),
-        "the built-in list of capture.useBuiltinList holds the old defaults (RB-080-12)"
-    );
 }
 
 #[test]
@@ -32,7 +28,7 @@ fn the_shot_deadline_has_its_default() {
 #[test]
 fn where_the_gallery_opens_is_no_project_key() {
     // A checked-in config cannot send a foreign gallery to the system browser (security
-    // review, wave 090-w21): the key is the person's own (`user_sitemap`).
+    // review, wave 090-w21): the key is the person's own (`user::sitemap`).
     let config: ProjectConfig =
         serde_json::from_str(r#"{ "version": 1, "sitemap": { "galleryOpensIn": "system" } }"#)
             .expect("parses");

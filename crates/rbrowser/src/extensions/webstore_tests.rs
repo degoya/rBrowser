@@ -269,3 +269,14 @@ fn every_download_error_has_a_code() {
         );
     }
 }
+
+/// `rb_sign::fetch`'s rules but for the redirects, which [`fetch`] follows itself (RB-100-42).
+#[test]
+fn the_production_client_follows_no_redirect_and_stays_on_https() {
+    let config = config().build();
+    assert!(config.https_only());
+    assert_eq!(config.max_redirects(), 0);
+    assert!(!config.http_status_as_error());
+    assert_eq!(config.timeout_per_read(), Some(READ_TIMEOUT));
+    assert_eq!(config.timeouts().recv_body, Some(BODY_TIMEOUT));
+}

@@ -51,7 +51,8 @@ pub mod tools;
 mod testing;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost};
 use serde_json::{Value, json};
 
 /// The plugin's id, as in `manifest.toml`.
@@ -59,20 +60,7 @@ pub const PLUGIN_ID: &str = "screenshot-editor";
 /// The editor panel's id.
 pub const PANEL: &str = "editor";
 
-/// `plugin.screenshot-editor.errors.bad_args` naming what does not fit.
-#[must_use]
-pub fn bad_args(reason: &str) -> Failure {
-    Failure::coded(
-        FailureKind::BadData,
-        &format!("plugin.{PLUGIN_ID}.errors.bad_args"),
-    )
-    .with_param("reason", reason.chars().take(64).collect::<String>())
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, "plugins.error.unknown_contribution")
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// Opens the editor panel and posts `message` to it (an editor already open acts at once; one
 /// that opens now loads the newest screenshot by itself).

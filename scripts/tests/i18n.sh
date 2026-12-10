@@ -9,7 +9,8 @@
 # computed key pass; three dots, a > path and a pseudo-plural (s) fail, and so does a command
 # title with Toggle, on/off or in Title Case (RB-099-22); raw text in a plugin template and a
 # visible TypeScript string fail unless the allow list names them, and a stale entry fails
-# (RB-110-19). Last, the Python message parser agrees with the shared format vectors
+# (RB-110-19). A key of a plugin's catalogue no source of that plugin names or builds fails,
+# unless an allow entry names the place that builds it (RB-100-56). Last, the Python message parser agrees with the shared format vectors
 # (locales/tests/format-cases.json) that rb-i18n's tests hold the Rust side to.
 #
 # Pure python3 and bash: it runs in a second. check.sh --preflight runs it.
@@ -218,6 +219,8 @@ printf '{\n  "grid": {\n    "views": "{count, plural, one {# view} other {# view
 mkdir -p "$TREE/plugins/demo/locales"
 printf '{"plugin": {"demo": {"panel": {"failed": "Failed: {code}", "marked": "Marked {count} elements in {views, plural, one {# view} other {# views}}.", "size": "{width} pixels wide; it {count} is"}}}}' \
     > "$TREE/plugins/demo/locales/en.json"
+mkdir -p "$TREE/plugins/demo/src"
+printf 'const KEYS: [&str; 3] = ["panel.failed", "panel.marked", "panel.size"];\n' > "$TREE/plugins/demo/src/lib.rs"
 lint
 expect_true "a {code} text fails" '[[ $status -eq 1 ]] && has "plugin.demo.panel.failed\` sets an error code"'
 expect_true "a count without its plural form fails" '[[ $status -eq 1 ]] && has "\`{count} elements\` has no plural form"'
@@ -252,6 +255,71 @@ expect_true "a title below another plugin fails" '[[ $status -eq 1 ]] && has "no
 printf 'id = "demo"\n[[commands]]\nid = "run"\n' > "$TREE/plugins/demo/manifest.toml"
 lint
 expect_true "a plugin command without a title key fails" '[[ $status -eq 1 ]] && has "has no title key"'
+
+# --- every key of a plugin's catalogue is used by that plugin (RB-100-56) -------------------
+fresh
+P="$TREE/plugins/demo"
+mkdir -p "$P/locales" "$P/src" "$P/web/src/panel" "$P/runner/dist" "$TREE/crates/host/src" "$TREE/scripts/lib"
+printf 'id = "demo"\n[locales]\nen = "locales/en.json"\n[[commands]]\nid = "run"\ntitle = "plugin.demo.commands.run"\n' \
+    > "$P/manifest.toml"
+printf '{"properties": {"width": {"type": "integer", "x-order": 1}, "mode": {"enum": ["dark"], "x-order": 2}}}\n' \
+    > "$P/settings.schema.json"
+cat > "$P/src/lib.rs" <<'EOF2'
+plugin_skeleton!(PLUGIN_ID);
+const RULES: &str = include_str!("../runner/dist/rules.json");
+const SCROLLBAR: &str = "unneeded-scrollbar";
+fn rule(id: &str) -> String { key(&format!("rules.{}", id)) }
+fn finding(rule: &str) -> String { format!("plugin.demo.findings.{}", rule.replace('-', "_")) }
+fn kind(id: &str) -> String { key(&format!("types.{id}.name")) }
+EOF2
+printf '[{"id": "accesskeys"}]\n' > "$P/runner/dist/rules.json"
+cat > "$P/web/src/panel/App.ts" <<'EOF2'
+export const title = t('panel.title');
+export const align = (side: string) => t(`panel.align_${side}`);
+export const any = (name: string) => t(`panel.${name}`);
+EOF2
+printf 'fn fail() -> Failure { error(Kind::Bad, "host_only") }\n' > "$TREE/crates/host/src/lib.rs"
+printf '# the host half\nplugin.demo.errors.  crates/host/src  # error(): plugin.demo.errors.<name>\n' \
+    > "$TREE/scripts/lib/i18n-plugin-keys-allow.txt"
+base='"name": "Demo", "commands": {"run": "Demo: run"}, "types": {"dimmed": {"name": "Dimmed"}}, "findings": {"unneeded_scrollbar": "Scrollbar"}, "rules": {"accesskeys": "Access keys"}'
+settings='"width": {"label": "Width", "help": "How wide"}, "option": {"mode": {"dark": "Dark"}}'
+errors='"bad_args": "Bad: {reason}", "host_only": "Host"'
+panel='"title": "Demo", "align_left": "Left"'
+catalogue() {
+    printf '{"plugin": {"demo": {%s, "settings": {%s}, "errors": {%s}, "panel": {%s}}}}\n' \
+        "$base" "${1:-$settings}" "${2:-$errors}" "${3:-$panel}" > "$P/locales/en.json"
+}
+catalogue
+lint
+expect_true "keys named, built from a pattern, by the host, embedded or allowed pass" '[[ $status -eq 0 ]]'
+catalogue "" "" "$panel, \"orphan\": \"Orphan\""
+lint
+expect_true "an unused panel key fails" '[[ $status -eq 1 ]] && has "plugins/demo/locales/en.json: \`plugin.demo.panel.orphan\` is used nowhere in its plugin"'
+expect_true "a bare section looked up by a computed key covers no key" 'has "panel.orphan"'
+printf 'fn orphan() -> String { key("panel.orphan") }\n' > "$P/src/lib_tests.rs"
+mkdir -p "$TREE/plugins/other/src"
+printf 'fn orphan() -> String { key("panel.orphan") }\n' > "$TREE/plugins/other/src/lib.rs"
+lint
+expect_true "a test or another plugin naming it does not count" '[[ $status -eq 1 ]] && has "plugin.demo.panel.orphan"'
+printf 'export const orphan = t("panel.orphan");\n' > "$P/web/src/panel/orphan.ts"
+lint
+expect_true "the plugin naming it passes" '[[ $status -eq 0 ]]'
+catalogue "$settings, \"gone\": {\"label\": \"Gone\"}"
+lint
+expect_true "the label of a setting the schema lacks fails" '[[ $status -eq 1 ]] && has "plugin.demo.settings.gone.label"'
+catalogue "" "$errors, \"host_gone\": \"Gone\""
+lint
+expect_true "a key below an allow entry that its place does not build fails" '[[ $status -eq 1 ]] && has "plugin.demo.errors.host_gone"'
+catalogue
+printf 'plugin.demo.errors.  crates/host/src  # the host half\nplugin.demo.old.  crates/host/src  # gone\nplugin.demo.panel.  crates/nowhere  # moved\nplugin.demo.types.  crates/host/src\n' \
+    > "$TREE/scripts/lib/i18n-plugin-keys-allow.txt"
+lint
+expect_true "an allow entry that covers nothing fails" '[[ $status -eq 1 ]] && has "\`plugin.demo.old.\` covers no key otherwise unused"'
+expect_true "an allow entry whose place is gone fails" 'has "\`crates/nowhere\` does not exist"'
+expect_true "an allow entry without a reason fails" 'has "i18n-plugin-keys-allow.txt:4: not"'
+rm "$TREE/scripts/lib/i18n-plugin-keys-allow.txt"
+lint
+expect_true "without its allow entry a key the host builds fails" '[[ $status -eq 1 ]] && has "plugin.demo.errors.host_only"'
 
 # --- typography and command titles (RB-099-22) ---------------------------------------------
 fresh

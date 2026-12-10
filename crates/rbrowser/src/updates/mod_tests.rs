@@ -67,14 +67,6 @@ fn the_commands_sit_in_the_settings_group_and_are_covered_by_their_tools() {
     }
 }
 
-/// MCP never runs the install: its tool asks the person, whose click runs the command.
-#[test]
-fn mcp_cannot_run_the_install_command() {
-    assert!(refuse_mcp(INSTALL_COMMAND).is_err());
-    assert!(refuse_mcp(CHECK_COMMAND).is_ok());
-    assert!(refuse_mcp("app.about").is_ok());
-}
-
 #[test]
 fn every_locked_key_is_a_setting_with_a_text() {
     let (registry, issues) = crate::control::settings::settings_registry();

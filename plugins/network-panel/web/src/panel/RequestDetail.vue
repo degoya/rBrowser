@@ -9,7 +9,8 @@ import type { TableColumn } from '@nuxt/ui';
 import CodeBlock from '../../../../web-common/panel-ui/src/code/CodeBlock.vue';
 import { highlighter } from '../../../../web-common/panel-ui/src/code/highlight';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
-import { duration, keyOf, shortUrl, size } from './model';
+import { keyOf, shortUrl } from './model';
+import { formatBytes, formatMillis } from '../../../../web-common/panel-ui/src/intl';
 import type { ListView, Seen } from './types';
 import { useNetwork } from './store';
 
@@ -80,8 +81,8 @@ const lang = computed(() => (body.value && !body.value.base64 ? highlighter().de
           <span data-type class="text-muted">{{ [line.original.seen.mimeType ?? '-', line.original.seen.fromCache ? t('detail.fromCache') : ''].filter(Boolean).join(' · ') }}</span>
         </div>
       </template>
-      <template #size-cell="{ row: line }">{{ line.original.seen ? size(line.original.seen.size, locale) : '' }}</template>
-      <template #time-cell="{ row: line }">{{ line.original.seen ? duration(line.original.seen.durationMs, locale) : '' }}</template>
+      <template #size-cell="{ row: line }">{{ line.original.seen ? formatBytes(line.original.seen.size, locale) : '' }}</template>
+      <template #time-cell="{ row: line }">{{ line.original.seen ? formatMillis(line.original.seen.durationMs, locale) : '' }}</template>
       <template #body-cell="{ row: line }">
         <UButton
           v-if="line.original.seen"

@@ -53,9 +53,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           targets: wasm32-unknown-unknown
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: wasm-tools@1.261.0
+          tools: wasm-tools
       # Compiled without the key: cargo runs the build scripts and proc macros of every
       # dependency here, and none of them may find the signing key. The components and
       # rb-plugin-pack are what the step below signs with.

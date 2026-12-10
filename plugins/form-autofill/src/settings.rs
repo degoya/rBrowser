@@ -73,9 +73,7 @@ impl Default for Settings {
 }
 
 fn get(host: &mut dyn PluginHost, key: &str) -> Value {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(Value::Null)
+    plugin_util::settings::value(host, key).unwrap_or(Value::Null)
 }
 
 /// The whole number `key` holds within `min..=max`, else `default`.
@@ -127,7 +125,7 @@ impl Settings {
             profiles,
             active_profile: get(host, "activeProfile")
                 .as_str()
-                .map(|name| name.trim().chars().take(80).collect())
+                .map(|name| rb_util::text::cut(name.trim(), 80))
                 .unwrap_or_default(),
             strategy: get(host, "invalidStrategy")
                 .as_str()

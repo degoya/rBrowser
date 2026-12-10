@@ -1,10 +1,9 @@
-use std::time::Duration;
-
 use rb_engine::EngineKind;
 use serde_json::json;
 
 use super::*;
 use crate::cdp::fake::FakeBrowser;
+use crate::test_support::until_10s as until;
 
 struct OneView;
 
@@ -65,16 +64,6 @@ fn mock_user(delay_ms: u64) -> Value {
     json!({ "rules": [{ "id": "user", "origin": "project",
         "match": { "urlPattern": "*/api/user" },
         "action": { "type": "mock", "status": 500, "delayMs": delay_ms } }] })
-}
-
-async fn until(what: impl Fn() -> bool) {
-    for _ in 0..2000 {
-        if what() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("not reached in time");
 }
 
 fn paused(fake: &FakeBrowser, id: &str, url: &str) {

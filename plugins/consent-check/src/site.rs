@@ -155,7 +155,7 @@ pub fn kind_of(resource_type: &str) -> Kind {
 #[must_use]
 pub fn shown_url(url: &str) -> String {
     let end = url.find(['?', '#']).unwrap_or(url.len());
-    url[..end].chars().take(MAX_URL_CHARS).collect()
+    rb_util::text::cut(&url[..end], MAX_URL_CHARS)
 }
 
 #[cfg(test)]

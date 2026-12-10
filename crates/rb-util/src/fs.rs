@@ -1,7 +1,8 @@
 //! A file written whole or not at all (RB-094-10): the bytes go to a hidden temporary file
 //! beside the target (`.<name>.<pid>-<n>.tmp`, unique per process and write), are synced to the
 //! disk, and the file is renamed over the target, so a reader or a crash sees the old file or
-//! the new one, never half of it. A failed write removes its temporary file.
+//! the new one, never half of it. A failed write removes its temporary file. Beside it the
+//! symlink guard of the project stores and a path as a person reads it (RB-100-42).
 
 use std::fs::OpenOptions;
 use std::io::{self, Write as _};
@@ -51,6 +52,37 @@ fn write_through(path: &Path, bytes: &[u8], private: bool) -> io::Result<()> {
         let _ = std::fs::remove_file(&temporary);
     }
     written
+}
+
+/// Whether `path` is a symbolic link (a dangling one too); `false` when nothing is there.
+#[must_use]
+pub fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
+/// `relative` (`/`-separated) below `root`, when no step on the way - the file included - is a
+/// link (RB-100-42): a project file is read or written only where it lies, never through a link
+/// to elsewhere. What does not exist yet is no link.
+#[must_use]
+pub fn path_below(root: &Path, relative: &str) -> Option<PathBuf> {
+    let mut path = root.to_path_buf();
+    for step in relative.split('/') {
+        path.push(step);
+        if is_link(&path) {
+            return None;
+        }
+    }
+    Some(path)
+}
+
+/// `path` relative to `root`, `/`-separated, as a person reads it; `path` itself when it is not
+/// below `root`.
+#[must_use]
+pub fn relative(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
 }
 
 /// The temporary file beside `path` one write goes through.

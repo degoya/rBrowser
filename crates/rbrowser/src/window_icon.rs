@@ -3,8 +3,10 @@
 //! icon the executable carries. PNGs cut from `resources/rbrowser.ico`, one per scale factor.
 
 /// The title bar's icon in DIP.
+#[cfg(test)]
 pub const SMALL_DIP: u32 = 16;
 /// The taskbar's and Alt+Tab's icon in DIP.
+#[cfg(test)]
 pub const LARGE_DIP: u32 = 32;
 
 const PNG_16: &[u8] = include_bytes!("../resources/window-icon-16.png");

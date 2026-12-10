@@ -61,6 +61,22 @@ pub fn position_body(rect: WindowRect) -> Value {
     json!({ "x": rect.x, "y": rect.y })
 }
 
+/// The rectangle of a `GET /window/rect` answer, its numbers rounded (WebDriver answers
+/// floats); `None` when a side is missing or not a size (RB-100-63).
+pub fn rect_of(answer: &Value) -> Option<WindowRect> {
+    let number = |key: &str| {
+        let value = answer.get(key)?.as_f64()?.round();
+        // In range of i64 and whole: the cast is exact; out of range is no rectangle.
+        (value.is_finite() && value.abs() < 1e15).then_some(value as i64)
+    };
+    Some(WindowRect {
+        x: i32::try_from(number("x")?).ok()?,
+        y: i32::try_from(number("y")?).ok()?,
+        width: u32::try_from(number("width")?).ok()?,
+        height: u32::try_from(number("height")?).ok()?,
+    })
+}
+
 /// The report of `emulation` in Safari; `shown` is the viewport read back, when it was.
 pub fn report(emulation: &Emulation, shown: Option<(i64, i64)>) -> EmulationReport {
     let mut report = EmulationReport::for_engine(EngineKind::Safari, emulation);

@@ -1,12 +1,6 @@
 use super::*;
 
 #[test]
-fn a_fragment_is_dropped() {
-    assert_eq!(without_fragment("https://a.test/x#top"), "https://a.test/x");
-    assert_eq!(without_fragment("https://a.test/x"), "https://a.test/x");
-}
-
-#[test]
 fn only_plain_http_urls_are_checked() {
     assert!(is_checkable("https://example.test/a?b=1"));
     assert!(is_checkable("http://localhost:3000/"));

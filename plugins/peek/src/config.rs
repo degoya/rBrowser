@@ -2,6 +2,7 @@
 //! read through `settings.get` by property name, with the schema's defaults when a key is not
 //! answered, and handed to the page script, which has no settings access of its own.
 
+use plugin_util::settings::{flag, value as setting};
 use rb_plugin_api::PluginHost;
 use serde_json::{Value, json};
 
@@ -33,17 +34,6 @@ impl Default for Config {
             show_box_model: true,
         }
     }
-}
-
-fn setting(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
-}
-
-fn flag(host: &mut dyn PluginHost, key: &str, default: bool) -> bool {
-    setting(host, key)
-        .and_then(|value| value.as_bool())
-        .unwrap_or(default)
 }
 
 impl Config {

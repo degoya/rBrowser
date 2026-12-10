@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode, RpcError } from '../rpc.ts';
 import { Router } from '../router.ts';
@@ -368,6 +368,35 @@ describe('a view', () => {
     expect(service.views()).toEqual([]);
     expect(browser.closed).toBe(true);
     expect(browser.contexts.every((c) => c.closed)).toBe(true);
+  });
+
+  // RB-100-48: each view has its own browser and its own queue, so the order of the closes does
+  // not count - a slow browser holds back no other.
+  it('closes the views side by side on shutdown', async () => {
+    const { call, launcher, service } = setup();
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    class SlowBrowser extends FakeBrowser {
+      override async close(): Promise<void> {
+        await held;
+        await super.close();
+      }
+    }
+    const slow = new SlowBrowser();
+    const quick = new FakeBrowser();
+    const next = [slow, quick];
+    launcher.spawn = () => next.shift() ?? new FakeBrowser();
+    await call('webkit.view.create', { view: 1, options: PHONE });
+    await call('webkit.view.create', { view: 2, options: PHONE });
+    const done = service.shutdown();
+    await vi.waitFor(() => expect(quick.closed).toBe(true));
+    expect(slow.closed).toBe(false);
+    release();
+    await done;
+    expect(slow.closed).toBe(true);
+    expect(service.views()).toEqual([]);
   });
 
   it('refuses malformed input events', async () => {

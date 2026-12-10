@@ -96,10 +96,9 @@ fn sample() -> Vec<Notification> {
             vec![("error", "no project is open".to_owned())],
         ),
     ];
-    if let CoreToShell::Notification(failed) = crate::control::failure_notification(
-        "Reload",
-        &CommandError::Failed("the window is closed".to_owned()),
-    ) {
+    if let CoreToShell::Notification(failed) =
+        crate::control::failure_notification("Reload", &crate::commands::window_closed())
+    {
         sample.push(failed);
     }
     for notification in &mut sample {

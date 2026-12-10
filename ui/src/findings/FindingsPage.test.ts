@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
 import type { CoreToShell, ShellToCore } from '../ipc/protocol';
+import { fakeCore } from '../test/fakeCore';
 import { mountWithShell, settle } from '../test/mountShell';
 import FindingsPage from './FindingsPage.vue';
 import { PANEL_COMMAND, findingsChannel } from './host';
@@ -15,24 +15,12 @@ afterEach(() => {
 
 /** The page in its window, over a client whose `getFindings` answers `last`. */
 async function mounted(last: CoreToShell = { type: 'ack' }) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
-      return message.type === 'getFindings' ? last : { type: 'ack' };
-    },
-    subscribe: () => () => undefined,
-  });
+  const core = fakeCore((message) => (message.type === 'getFindings' ? last : undefined));
+  const { client, subscribe } = core;
   const result = await mountWithShell(FindingsPage, { mount: { props: { subscribe, client } } });
   current = result.wrapper;
   await settle();
-  const push = (message: CoreToShell) => listeners.forEach((listener) => listener(message));
-  return { ...result, push, asked };
+  return { ...result, push: core.emit, asked: core.sent };
 }
 
 describe('the findings page', () => {

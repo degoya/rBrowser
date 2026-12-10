@@ -34,10 +34,13 @@
 # Builds nothing and takes no lock: scripts/package-windows.sh makes the package. Exit: 0 every
 # criterion passed, 1 one failed, 2 the run could not start.
 # RB_E2E_STAGE_DIR (the staging folder) and RB_E2E_RUNNER (instead of `node tests/e2e/run.ts`)
-# are for scripts/tests/e2e-windows.sh.
+# are for scripts/tests/e2e-windows.sh. The parts it shares with scripts/e2e-linux.sh and
+# scripts/agent-instance.sh are scripts/lib/e2e.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/e2e.sh
+source "$ROOT/scripts/lib/e2e.sh"
 # shellcheck source=lib/npm.sh
 source "$ROOT/scripts/lib/npm.sh"
 # shellcheck source=lib/package.sh
@@ -52,22 +55,11 @@ usage() {
     exit 2
 }
 
-needs_value() {
-    [[ -n "${2:-}" && "${2:0:2}" != "--" ]] || { echo "e2e-windows.sh: $1 needs a value" >&2; exit 2; }
-}
-
 native=0
 list=0
 package=""
 app=""
 runner_args=()
-# A path the caller gave, read against the caller's folder (the script works from $ROOT).
-absolute() {
-    case "$1" in
-        /*) printf '%s\n' "$1" ;;
-        *) printf '%s\n' "$PWD/$1" ;;
-    esac
-}
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --native) native=1; runner_args+=(--native); shift ;;
@@ -76,11 +68,11 @@ while [[ $# -gt 0 ]]; do
         --dev-plugins) runner_args+=(--dev-plugins); shift ;;
         --install-webkit) runner_args+=(--install-webkit); shift ;;
         --only|--allow-missing)
-            needs_value "$1" "${2:-}"
+            rb_needs_value e2e-windows.sh "$1" "${2:-}"
             runner_args+=("$1" "$2"); shift 2 ;;
-        --report) needs_value "$1" "${2:-}"; runner_args+=("$1" "$(absolute "$2")"); shift 2 ;;
-        --package) needs_value "$1" "${2:-}"; package="$(absolute "$2")"; shift 2 ;;
-        --app) needs_value "$1" "${2:-}"; app="$(absolute "$2")"; shift 2 ;;
+        --report) rb_needs_value e2e-windows.sh "$1" "${2:-}"; runner_args+=("$1" "$(rb_absolute "$2")"); shift 2 ;;
+        --package) rb_needs_value e2e-windows.sh "$1" "${2:-}"; package="$(rb_absolute "$2")"; shift 2 ;;
+        --app) rb_needs_value e2e-windows.sh "$1" "${2:-}"; app="$(rb_absolute "$2")"; shift 2 ;;
         -h|--help) usage ;;
         *) echo "e2e-windows.sh: unknown argument $1" >&2; usage ;;
     esac
@@ -91,14 +83,7 @@ if [[ -n "$package" && -n "$app" ]]; then
 fi
 cd "$ROOT"
 
-runner() {
-    if [[ -n "${RB_E2E_RUNNER:-}" ]]; then
-        # shellcheck disable=SC2086  # a command line of the test, split on purpose
-        ${RB_E2E_RUNNER} "$@"
-    else
-        node tests/e2e/run.ts "$@"
-    fi
-}
+runner() { rb_e2e_runner "${RB_E2E_RUNNER:-}" node tests/e2e/run.ts "$@"; }
 
 if [[ -z "${RB_E2E_RUNNER:-}" ]]; then
     rb_use_pinned_node "$ROOT" || exit 2
@@ -116,43 +101,18 @@ stage_dir() {
         return
     fi
     local local_app
-    if [[ "$native" == 1 ]]; then
-        [[ -n "${LOCALAPPDATA:-}" ]] || { echo "!! LOCALAPPDATA is not set: --native runs on Windows" >&2; return 1; }
-        local_app="$(cygpath -u "$LOCALAPPDATA")"
-    else
-        local cmd
-        cmd="$(command -v cmd.exe || echo /mnt/c/Windows/System32/cmd.exe)"
-        if ! command -v wslpath > /dev/null 2>&1 || [[ ! -e "$cmd" ]]; then
-            echo "!! wslpath or cmd.exe not found: this needs WSL (or --native on Windows)" >&2
-            return 1
-        fi
-        # From /mnt/c, so cmd.exe does not warn about a UNC working folder.
-        local_app="$(cd /mnt/c && "$cmd" /d /c 'echo %LOCALAPPDATA%' 2> /dev/null | tr -d '\r')"
-        [[ -n "$local_app" && "$local_app" != "%LOCALAPPDATA%" ]] \
-            || { echo "!! could not read %LOCALAPPDATA% through cmd.exe" >&2; return 1; }
-        local_app="$(wslpath -u "$local_app")"
-    fi
+    local_app="$(rb_windows_local_appdata "$native")" || return 1
     echo "$local_app/rbrowser-e2e"
 }
 
 dest="$(stage_dir)" || exit 2
-if [[ "$(basename "$dest")" != rbrowser-e2e* ]]; then
-    echo "!! the staging folder must be named rbrowser-e2e*: $dest" >&2
-    exit 2
-fi
-if ! mkdir -p "$dest" 2> /dev/null || [[ ! -w "$dest" ]]; then
-    echo "!! $dest is not writable (C: mounted read-only in WSL? then run --native on the Windows host)" >&2
-    exit 2
-fi
+rb_e2e_stage_dir "$dest" "C: mounted read-only in WSL? then run --native on the Windows host" || exit 2
 
 if [[ -n "$app" ]]; then
     [[ -f "$app/rbrowser.exe" && -f "$app/rbrowser.com" ]] \
         || { echo "!! $app holds no rbrowser.exe and rbrowser.com" >&2; exit 2; }
     folder="$dest/app"
-    echo "==> copying $app to $folder"
-    rm -rf "$folder"
-    mkdir -p "$folder"
-    cp -r "$app/." "$folder/"
+    rb_e2e_copy_app "$app" "$folder"
 else
     [[ -n "$package" ]] || package="$ROOT/artifacts/windows/rbrowser-$(rb_workspace_version < Cargo.toml)-windows-x64.zip"
     if [[ ! -f "$package" ]]; then

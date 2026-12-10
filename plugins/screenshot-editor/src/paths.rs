@@ -72,7 +72,7 @@ fn failure(code: &str, path: &str) -> Failure {
         FailureKind::AccessDenied,
         &format!("plugin.{PLUGIN_ID}.errors.{code}"),
     )
-    .with_param("path", path.chars().take(128).collect::<String>())
+    .with_param("path", rb_util::text::cut(&path, 128))
 }
 
 /// `/`-separated, relative, no empty, `.` or `..` segment, no backslash, colon or control

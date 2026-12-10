@@ -40,8 +40,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     let args: SaveArgs = if args.is_null() {
         SaveArgs::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     let Some(raw) = args.id else {
         // The name field sits in the toolbar strip: the shell takes the keyboard.

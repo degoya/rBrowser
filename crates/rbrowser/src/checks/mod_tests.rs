@@ -1,26 +1,12 @@
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rb_engine::{ViewHost, ViewId};
 use rb_ipc::IpcErrorCode;
 use serde_json::{Value, json};
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::CoreSetup;
-use crate::host::Host;
-use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
-
-fn setup() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
+use crate::test_support::ui_and_core as setup;
 
 fn findings_events(ui: &RecordingUi) -> Vec<String> {
     ui.calls()

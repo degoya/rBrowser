@@ -204,7 +204,9 @@ pub fn enqueue(
         return Err(ConvertError::Unsupported);
     }
     let Some(worker) = core.arc() else {
-        return Err(ConvertError::Ffmpeg("the window is closed".to_owned()));
+        return Err(ConvertError::Ffmpeg(
+            crate::commands::WINDOW_CLOSED.to_owned(),
+        ));
     };
     let root = core
         .host()

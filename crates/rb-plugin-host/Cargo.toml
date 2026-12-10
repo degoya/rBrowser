@@ -20,6 +20,8 @@ base64.workspace = true
 ed25519-dalek.workspace = true
 globset.workspace = true
 rand.workspace = true
+# The page scripts' binding name from the one helper of the endpoint secrets (RB-100-37).
+rb-cdp = { path = "../rb-cdp" }
 rb-commands = { path = "../rb-commands" }
 # The folders workspace trust hashes: read by no plugin before a person trusts the project.
 rb-config = { path = "../rb-config" }
@@ -28,13 +30,15 @@ rb-plugin-api = { path = "../rb-plugin-api" }
 rb-plugin-types = { path = "../rb-plugin-types", features = ["schema"] }
 # The compile cache's folder, the user's alone (RB-090-21).
 rb-process = { path = "../rb-process" }
+# The signing primitives, the UTC instants and the https rules, shared with the self-update
+# (RB-100-38).
+rb-sign = { path = "../rb-sign" }
 rb-settings = { path = "../rb-settings" }
 rb-util = { path = "../rb-util" }
 schemars.workspace = true
 semver.workspace = true
 serde.workspace = true
-# The plugin index is signed as the bytes it arrived as (`index_sign.rs`, RB-091-01).
-serde_json = { workspace = true, features = ["raw_value"] }
+serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 # The plugin index's issue and expiry times (RB-091-01).

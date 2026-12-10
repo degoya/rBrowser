@@ -3,7 +3,6 @@
 //! (RB-080-55).
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use rb_config::{ProjectConfig, default_item_zoom};
 use rb_engine::ViewHost as _;
@@ -16,6 +15,7 @@ use crate::host::nav::marker_url;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::layout::canvas::Camera;
 use crate::layout::spec::ModeKind;
+use crate::test_support::until;
 
 const FIXTURE: &str = include_str!("../../../../tests/fixtures/grid-project/.rbrowser/config.json");
 
@@ -78,16 +78,6 @@ fn last_place(ui: &RecordingUi, view: ViewId) -> PlacedView {
 
 fn metrics(setup: &Setup) -> usize {
     setup.fake.sent("Emulation.setDeviceMetricsOverride").len()
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 fn off_screen(host: &Host, view: ViewId) -> bool {

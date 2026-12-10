@@ -201,14 +201,6 @@ fn the_book_offers_once_per_shown_environment_and_keeps_the_order() {
     assert_eq!(book.oldest(), None);
 }
 
-/// An MCP client cannot run it: only a person's click writes the project config.
-#[test]
-fn mcp_cannot_run_the_command() {
-    assert!(refuse_mcp(ADD_ASSET_ORIGIN).is_err());
-    assert!(refuse_mcp("portal.disconnect").is_ok());
-    assert!(refuse_mcp("view.reload").is_ok());
-}
-
 /// The portal hands every unmapped loopback origin a body names to the sink, exactly as named,
 /// with the page's origin (the book decides what to show); nothing without a sink.
 #[test]

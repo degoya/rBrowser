@@ -4,7 +4,9 @@
 // `evaluates_input` and reaches MCP only while `mcp.allowEvaluate` is on (the host's rule; the
 // panel calls it freely). `clear` sends nothing to the pages and stays open.
 import { describe, expect, it } from 'vitest';
-import { pluginFile } from '../../../web-common/src/load';
+import { pluginFiles } from '../../../web-common/src/load';
+
+const { pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 /** Each `[[tools]]` entry of manifest.toml: its name and whether it is flagged. */
 function tools(): Map<string, boolean> {

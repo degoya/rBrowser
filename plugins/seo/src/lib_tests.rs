@@ -70,3 +70,62 @@ fn the_hreflang_and_parity_commands_run_the_check_with_their_argument() {
     let findings = Seo.run(&mut host, &ctx).expect("run");
     assert!(findings.iter().all(|f| f.rule.starts_with("hreflang.")));
 }
+
+/// A page with a product missing its offers (a property its rich result needs), a JSON-LD block
+/// that is no JSON and two `h1`, checked for exactly those rules.
+fn schema_findings(structured_data: Option<&str>) -> Vec<String> {
+    let mut host = host();
+    let body = r#"<html><head><script type="application/ld+json">{</script></head><body>
+<h1>A</h1><h1>B</h1>
+<div itemscope itemtype="https://schema.org/Product"><span itemprop="sku">1</span></div>
+</body></html>"#;
+    host.responses
+        .get_mut("https://shop.test/")
+        .expect("served")
+        .body = body.as_bytes().to_vec();
+    if let Some(active) = structured_data {
+        host.settings.insert(
+            "plugins.active.structured-data".to_owned(),
+            active.to_owned(),
+        );
+    }
+    let ctx = CheckContext {
+        view: None,
+        url: Some("https://shop.test/".to_owned()),
+        rules: vec![
+            "microdata.required_missing".to_owned(),
+            "structured.jsonld_invalid".to_owned(),
+            "headings.h1_multiple".to_owned(),
+        ],
+        args: "{}".to_owned(),
+    };
+    let mut rules: Vec<String> = Seo
+        .run(&mut host, &ctx)
+        .expect("run")
+        .into_iter()
+        .map(|finding| finding.rule)
+        .collect();
+    rules.sort();
+    rules.dedup();
+    rules
+}
+
+#[test]
+fn the_schema_org_findings_are_left_to_structured_data_while_it_is_active() {
+    // RB-100-46: `structured-data` is the source of these findings; the SEO check stays silent.
+    assert_eq!(schema_findings(Some("true")), ["headings.h1_multiple"]);
+}
+
+#[test]
+fn the_schema_org_findings_are_reported_while_structured_data_is_not_active() {
+    for answer in [None, Some("false")] {
+        let rules = schema_findings(answer);
+        for rule in [
+            "microdata.required_missing",
+            "structured.jsonld_invalid",
+            "headings.h1_multiple",
+        ] {
+            assert!(rules.iter().any(|found| found == rule), "{rule}: {rules:?}");
+        }
+    }
+}

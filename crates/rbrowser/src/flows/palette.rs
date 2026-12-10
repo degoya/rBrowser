@@ -34,23 +34,11 @@ fn answers(message: &ShellToCore) -> bool {
     matches!(message, ShellToCore::ListFlows)
 }
 
-/// Answers the shell's `listFlows`; `None` for every other message.
+/// Answers the shell's `listFlows`; `None` for every other message. `crate::ipc` runs it on a
+/// blocking thread of the core's runtime ([`crate::ipc::off_thread`], RB-090-36): the flows
+/// folder is never read on the CEF UI thread the query comes in on.
 pub fn ipc(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Failure>> {
     answers(message).then(|| list(core))
-}
-
-/// The shell's `listFlows` off the calling thread (RB-090-36): the flows folder is read on a
-/// blocking thread of the core's runtime, never on the CEF UI thread the query comes in on.
-pub fn list_off_thread(
-    core: &Core,
-    reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
-) {
-    let Some(core) = core.arc() else {
-        reply(Err(crate::ipc::window_closed()));
-        return;
-    };
-    let runtime = core.runtime().clone();
-    runtime.spawn_blocking(move || reply(list(&core)));
 }
 
 fn list(core: &Core) -> Result<CoreToShell, Failure> {

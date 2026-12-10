@@ -7,13 +7,12 @@
 //! each run gets a fresh instance with [`MEMORY_BYTES`] of memory and the run's deadline, at
 //! most [`MAX_CONCURRENT`] at once.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_mcp::scripts::{ENABLED_KEY, ScriptRequest, ScriptRunner, ScriptStop, ScriptTools, TOOL};
 use rb_script::{Limits, RunError, Sandbox};
@@ -48,23 +47,10 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
     }])
 }
 
-/// Registers the command with `registry`; returns what the registry refused.
+/// Registers the command with `registry`; returns what the registry refused. The command opens
+/// the settings at `mcp.scripts.enabled`.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-/// Opens the settings at `mcp.scripts.enabled`.
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    crate::commands::register_all(registry, core, definitions(), |core, _, _| {
         core.run_command(
             crate::settings_window::OPEN_COMMAND,
             json!({ "key": ENABLED_KEY }),

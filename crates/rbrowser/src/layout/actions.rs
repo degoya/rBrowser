@@ -122,8 +122,7 @@ fn switch(core: &Core, mode: LayoutMode, args: &Value) -> Result<Value, CommandE
     let patch: ModeFields = if args.is_null() {
         ModeFields::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     let selection = Selection {
         preset: current.preset,

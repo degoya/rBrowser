@@ -20,6 +20,8 @@ pub mod export;
 pub mod feature;
 mod guest;
 mod host;
+pub mod peers;
+pub mod skeleton;
 
 /// The in-memory host a plugin's native tests run against; never part of a component or the host.
 #[cfg(all(any(test, feature = "test-support"), not(target_arch = "wasm32")))]

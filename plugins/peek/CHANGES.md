@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0
+
 - Changed (RB-110-19): the tooltip's contrast, spacing, box and content lines are whole messages
   with placeholders (`tooltip.contrastValue`, `tooltip.spacing`, `tooltip.boxSides`,
   `tooltip.contentSize`) instead of labels put together with values.

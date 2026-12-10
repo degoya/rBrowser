@@ -4,6 +4,7 @@
 
 import type { CommandInfo, DevicePreset, FlowSummary, JsonValue, ShellToCore, StateSnapshot } from '../ipc/protocol';
 import type { SettingsSchema } from '../settings/schema';
+import type { Translate } from '../i18n/translate';
 
 /** Which prefix shows an entry on its own: `>` commands, `@` views, `#` settings. */
 export type EntryScope = 'command' | 'view' | 'setting' | 'other';
@@ -54,7 +55,7 @@ export interface ProviderContext {
   devices?: readonly DevicePreset[];
   /** The project's flows (`listFlows`); absent until the core answered. */
   flows?: readonly FlowSummary[];
-  t: (key: string, args?: Record<string, string | number>) => string;
+  t: Translate;
 }
 
 export interface PaletteProvider {

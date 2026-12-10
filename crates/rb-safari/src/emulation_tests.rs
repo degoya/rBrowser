@@ -101,3 +101,36 @@ fn ios_reports_the_device_and_the_size_it_shows() {
         EmulationReport::for_engine(EngineKind::Ios, &emulation)
     );
 }
+
+#[test]
+fn the_window_rect_answer_is_read() {
+    assert_eq!(
+        rect_of(&json!({ "x": -1400, "y": 25, "width": 390, "height": 918 })),
+        Some(rb_engine::external::WindowRect {
+            x: -1400,
+            y: 25,
+            width: 390,
+            height: 918,
+        })
+    );
+    // WebDriver answers floats.
+    assert_eq!(
+        rect_of(&json!({ "x": -1400.4, "y": 24.6, "width": 390.0, "height": 918.0 })),
+        Some(rb_engine::external::WindowRect {
+            x: -1400,
+            y: 25,
+            width: 390,
+            height: 918,
+        })
+    );
+    assert_eq!(rect_of(&json!({ "x": 0, "y": 0, "width": 390 })), None);
+    assert_eq!(
+        rect_of(&json!({ "x": 1e300, "y": 0, "width": 390, "height": 9 })),
+        None
+    );
+    assert_eq!(
+        rect_of(&json!({ "x": 0, "y": 0, "width": -1, "height": 9 })),
+        None
+    );
+    assert_eq!(rect_of(&json!(null)), None);
+}

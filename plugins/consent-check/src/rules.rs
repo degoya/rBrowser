@@ -96,7 +96,7 @@ pub fn finding(
             .map(|(name, value)| {
                 (
                     (*name).to_owned(),
-                    value.chars().take(MAX_PARAM_CHARS).collect(),
+                    rb_util::text::cut(&value, MAX_PARAM_CHARS),
                 )
             })
             .collect(),

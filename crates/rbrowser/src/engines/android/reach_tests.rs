@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::engines::android::adb::tests::{FakeAdb, Log};
+use crate::engines::android::adb::tests::FakeAdb;
 use crate::engines::android::reverse::{reverse_args, reverse_list_args, unreverse_args};
 use crate::engines::android::reverse_ledger::{Entry, FOLDER_NAME, device_key};
+use crate::test_support::Log;
 
 const SERIAL: &str = "R58N123ABC";
 const URL: &str = "http://localhost:3000/app";

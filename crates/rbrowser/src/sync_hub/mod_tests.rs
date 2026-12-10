@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use rb_engine::CellRect;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -10,6 +8,7 @@ use crate::control::CoreSetup;
 use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::recording::RecordingUi;
+use crate::test_support::until;
 
 /// A window with the default config's three views (1 desktop, 2 tablet, 3 mobile).
 pub(crate) struct Setup {
@@ -28,17 +27,6 @@ pub(crate) fn setup() -> Setup {
     }
     let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
     Setup { fake, ui, core }
-}
-
-/// Lets the spawned tasks run until `done` holds (or fails the test after a second).
-pub(crate) async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// Attaches views 1 to 3 in order - sessions `S1` to `S3` - each with its agent's world as

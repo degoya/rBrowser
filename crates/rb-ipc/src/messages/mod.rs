@@ -2,7 +2,7 @@
 //! variant names and fields in camelCase. Mirrored by hand in `ui/src/ipc/protocol.ts`; the
 //! JSON shape is pinned by `lib_tests.rs` and, against the TS mirror, by
 //! `tests/contract_fixtures.rs` over `ui/src/ipc/contract-fixtures.json`. The payloads of the
-//! messages are in `payloads.rs`; the messages of wave 0.1-w1b (`docs/contracts-0.1-w1b.md`)
+//! messages are in `payloads/`; the messages of wave 0.1-w1b (`docs/contracts-0.1-w1b.md`)
 //! name their job.
 //!
 //! One file per direction, so a wave can add variants side by side: the shell's requests

@@ -54,18 +54,7 @@ impl Setup {
 
     /// The messages sent to the shell, as JSON.
     pub(super) fn sent(&self) -> Vec<Value> {
-        self.ui
-            .calls()
-            .into_iter()
-            .filter_map(|call| match call {
-                UiCall::Shell(script) => {
-                    let start = script.find("detail:")? + "detail:".len();
-                    let end = script.rfind("}));")?;
-                    serde_json::from_str(&script[start..end]).ok()
-                }
-                _ => None,
-            })
-            .collect()
+        crate::test_support::shell_messages(&self.ui)
     }
 
     pub(super) fn prompts(&self) -> Vec<Value> {

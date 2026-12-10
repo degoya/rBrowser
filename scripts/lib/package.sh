@@ -17,8 +17,9 @@
 #   rb_package_iso_time "$epoch"               # 2026-01-02T03:04:05Z
 #   rb_package_zip "$OUT" "<stage name>" "$ZIP"   # reproducible under SOURCE_DATE_EPOCH
 #   rb_package_sums "$OUT" <file>...           # $OUT/SHA256SUMS of the named files of $OUT
-#   rb_package_unportable "$STAGE"            # rb_package_zip runs it; the tarball calls it
+#   rb_package_unportable "$STAGE"            # rb_package_zip and rb_package_tar run it
 #   rb_package_unzip "$ZIP" "$DEST"           # unpacks a package's one folder, prints its path
+#   (and the frame of scripts/lib/package-frame.sh, sourced here)
 #
 # rb_package_guard fails when the package already exists and was built from another commit, from
 # a dirty tree, or names no commit at all - then the version is raised (scripts/set-version.sh).
@@ -26,6 +27,10 @@
 
 # shellcheck source=scripts/lib/workspace-version.sh
 source "$(dirname "${BASH_SOURCE[0]}")/workspace-version.sh"
+# The frame of the three package scripts: their options, the build time, the front ends, the
+# texts, VERSION.txt and the tarball (RB-100-54).
+# shellcheck source=scripts/lib/package-frame.sh
+source "$(dirname "${BASH_SOURCE[0]}")/package-frame.sh"
 
 # The workspace version of the checkout $1, after scripts/set-version.sh --check held it; nothing
 # and a failure when there is none or it is inconsistent, so no package is named `rbrowser--...`.

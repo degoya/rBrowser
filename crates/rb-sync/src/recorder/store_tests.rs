@@ -92,10 +92,13 @@ fn names_are_plain() {
     }
     assert!(check_name("Login_2-b").is_ok());
     // RB-050-01 review: a Windows device name is no file name.
-    for device in ["CON", "prn", "Aux", "nul", "COM1", "com9", "LPT1", "lpt9"] {
+    // RB-100-37: the one list of `rb_util::win_name`, `COM0` and `LPT0` included.
+    for device in [
+        "CON", "prn", "Aux", "nul", "COM0", "COM1", "com9", "lpt0", "LPT1", "lpt9",
+    ] {
         assert!(check_name(device).is_err(), "{device}");
     }
-    for fine in ["console", "com10", "lpt0", "nul-2", "conx"] {
+    for fine in ["console", "com10", "nul-2", "conx"] {
         assert!(check_name(fine).is_ok(), "{fine}");
     }
     let root = project();

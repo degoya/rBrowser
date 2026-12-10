@@ -1,10 +1,9 @@
 // The security header panel's model (RB-093-03), without DOM: the answer of the tool `compare`
 // (header x environment) as the table's rows and columns, the environments' findings and the one
-// status line. App.vue draws it. Texts are catalogue messages (plurals included) through the
-// shared texts.js.
+// status line. App.vue draws it. Texts are catalogue messages (plurals included) through
+// panel-ui's textOf, which logs a missing key (RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 
 export const PREFIX = 'plugin.security-headers.';
@@ -56,16 +55,14 @@ export interface Line {
   cells: Record<string, { text: string; sent: boolean }>;
 }
 
-const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
-
 /** The plugin's text `key` (below its prefix) with `params`. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return PanelTexts.format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** A full key's text (a finding's message, a host failure's code) with `params`. */
 export function keyText(strings: Strings, key: string, params: Record<string, string> = {}): string {
-  return PanelTexts.format(strings[key] ?? key, params);
+  return textOf(strings, key, params);
 }
 
 /** A finding's sentence. */
@@ -102,14 +99,6 @@ export function lines(strings: Strings, comparison: Comparison, onlyDifferences:
         }),
       ),
     }));
-}
-
-/** An environment's findings, errors first, otherwise in the answer's order. */
-export function sortedFindings(environment: Environment): Finding[] {
-  return (environment.findings ?? [])
-    .map((finding, index) => ({ finding, index }))
-    .sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity] || a.index - b.index)
-    .map((one) => one.finding);
 }
 
 /** The panel's status line. */

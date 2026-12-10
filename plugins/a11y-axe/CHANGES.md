@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0
+
 - Fixed (RB-099-43): a check run that asks for another page (`checks_run`'s `url`) than the
   views show is skipped with reason `url` instead of filing the views' violations under it.
 - Changed: axe-core 4.14.1 (bundled).

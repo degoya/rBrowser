@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-seo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The panel of rBrowser's SEO plugin (RB-080-11: the social previews), on Nuxt UI since RB-080-85: web/src/panel built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

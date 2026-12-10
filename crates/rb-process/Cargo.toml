@@ -1,6 +1,6 @@
 [package]
 name = "rb-process"
-description = "Spawning helpers shared by every crate that starts a program, and the user-only folder"
+description = "Spawning helpers shared by every crate that starts a program, the restart policy of a crashed child, and the user-only folder"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,8 @@ publish = false
 test-support = []
 
 [dependencies]
+# The poison-tolerant locks (RB-100-42).
+rb-util = { path = "../rb-util" }
 tokio.workspace = true
 
 [target.'cfg(windows)'.dependencies]

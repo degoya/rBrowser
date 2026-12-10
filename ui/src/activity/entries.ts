@@ -14,9 +14,9 @@ import { checkCounts, elapsedSeconds, flowCounts, runningSteps, videoSeconds, ty
 import { forcedStatesEntry } from './forcedStatesEntry';
 import { pluginsEntry } from './pluginsEntry';
 import { formatList } from '../i18n/intl';
+import type { Translate } from '../i18n/translate';
 
 /** `t` of vue-i18n, as far as the entries need it. */
-export type Translate = (key: string, args?: Record<string, unknown>) => string;
 
 /** One control of an entry. */
 export interface EntryAction {

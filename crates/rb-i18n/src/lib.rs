@@ -29,7 +29,7 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{OnceLock, PoisonError, RwLock},
+    sync::{OnceLock, RwLock},
 };
 
 mod catalogue;
@@ -46,6 +46,7 @@ pub use number::format_number_in;
 pub use pseudo::pseudo_localize;
 
 /// The English catalogue, relative to the repository root. Shared by Rust and the Vue shell.
+#[cfg(test)]
 pub const CATALOGUE_PATH: &str = "locales/en.json";
 /// Where wave jobs deliver their keys, one `<job-id>.json` each.
 pub const PARTS_DIR: &str = "locales/parts";
@@ -59,6 +60,7 @@ pub const PSEUDO_LOCALE: &str = "en-XA";
 const CATALOGUE_JSON: &str = include_str!("../../../locales/en.json");
 
 /// The path of the part file job `job_id` delivers (`RB-010-05` -> `locales/parts/RB-010-05.json`).
+#[cfg(test)]
 pub fn part_path(job_id: &str) -> String {
     format!("{PARTS_DIR}/{job_id}.json")
 }
@@ -225,11 +227,11 @@ static STATE: RwLock<State> = RwLock::new(State {
 // A panic while the lock was held cannot leave the state half-written (every write is one
 // assignment or insert), so a poisoned lock is used as it is.
 fn read_state() -> std::sync::RwLockReadGuard<'static, State> {
-    STATE.read().unwrap_or_else(PoisonError::into_inner)
+    rb_util::read_lock(&STATE)
 }
 
 fn write_state() -> std::sync::RwLockWriteGuard<'static, State> {
-    STATE.write().unwrap_or_else(PoisonError::into_inner)
+    rb_util::write_lock(&STATE)
 }
 
 /// The message of `key`: a plugin's key from that plugin's catalogue, any other from the core.

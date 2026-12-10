@@ -1,27 +1,13 @@
-use std::sync::Arc;
-
 use rb_commands::lint::lint_defaults;
 use rb_commands::{Platform, builtin, builtin_reserved};
 use rb_config::{PseudoLocaleSettings, TextDirection};
 use rb_engine::{ViewHost, ViewId};
 use rb_sync::PseudoLocale;
 use serde_json::json;
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::{Core, CoreSetup};
-use crate::host::Host;
-use crate::host::state::default_config;
-use crate::host::ui::recording::RecordingUi;
-
-fn core() -> Arc<Core> {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    Core::new(host, ui, Handle::current(), CoreSetup::default())
-}
+use crate::control::Core;
+use crate::test_support::core;
 
 fn dir(core: &Core, view: u32) -> Option<TextDirection> {
     core.host()

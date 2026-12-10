@@ -96,6 +96,7 @@ impl Hub {
     }
 
     /// Leader-only submit on or off.
+    #[cfg(test)]
     pub fn set_leader_only_submit(&mut self, on: bool) {
         self.switches.leader_only_submit = on;
     }

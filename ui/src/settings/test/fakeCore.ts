@@ -6,7 +6,7 @@ import categorySource from '../../../../crates/rb-settings/src/category.rs?raw';
 import configSchema from '../../../../schema/config.v1.json';
 import userSchema from '../../../../schema/settings.v1.json';
 import { shellMessages } from '../../i18n';
-import { IpcClient } from '../../ipc/client';
+import type { IpcClient } from '../../ipc/client';
 import type {
   CommandInfo,
   CoreToShell,
@@ -16,10 +16,11 @@ import type {
   SettingValue,
   ShellToCore,
 } from '../../ipc/protocol';
-import { IpcError, type Transport } from '../../ipc/transport';
+import { IpcError } from '../../ipc/transport';
 import type { InstalledMessage } from '../../panels/protocol';
 import type { JsonSchema, SettingDef } from '../schema';
 import { isObject } from '../../../../plugins/web-common/src/is-object';
+import { fakeCore } from '../../test/fakeCore';
 
 type Json = { [key: string]: JsonValue };
 
@@ -197,8 +198,6 @@ export interface FakeCoreOptions {
 
 export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   const defs = realDefs();
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const sent: ShellToCore[] = [];
   const values = new Map<string, SettingValue>(
     defs.map((def) => [
       def.key,
@@ -207,7 +206,6 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   );
   const commands = structuredClone(SAMPLE_COMMANDS);
   const sources: Record<string, JsonValue> = {};
-  const emit = (message: CoreToShell): void => listeners.forEach((listener) => listener(message));
   const list = (): CoreToShell => ({
     type: 'commands',
     leader: 'Ctrl+Shift+Space',
@@ -259,7 +257,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       case 'getSettingSources':
         return { type: 'settingSources', sources: structuredClone(sources) };
       case 'pickPath':
-        setTimeout(() => emit({ type: 'pickedPath', path: 'C:\\node\\node.exe' }), 0);
+        setTimeout(() => core.emit({ type: 'pickedPath', path: 'C:\\node\\node.exe' }), 0);
         return { type: 'ack' };
       case 'listCommands':
         return list();
@@ -315,21 +313,12 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     }
   };
 
-  const transport: Transport = {
-    send(message) {
-      sent.push(message);
-      return Promise.resolve(handle(message));
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
+  const core = fakeCore(handle);
   const addDefs = (more: SettingDef[]): void => {
     for (const def of more) {
       defs.push(def);
       values.set(def.key, { key: def.key, value: def.schema.default ?? null, origin: 'default' });
     }
   };
-  return { client: new IpcClient(transport), sent, values, sources, commands, emit, addDefs };
+  return { client: core.client, sent: core.sent, values, sources, commands, emit: core.emit, addDefs };
 }

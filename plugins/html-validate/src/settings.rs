@@ -94,7 +94,7 @@ impl Default for Settings {
 
 /// `plugin.html-validate.errors.bad_setting` for key `name`.
 pub fn bad_setting(name: &str, reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_setting"))
+    Failure::coded(FailureKind::BadData, &key("errors.bad_setting"))
         .with_param("key", name)
         .with_param("reason", reason)
 }
@@ -186,10 +186,7 @@ impl Settings {
         {
             return Err(bad_setting(
                 "disabledRules",
-                &format!(
-                    "`{}` is no rule id",
-                    id.chars().take(64).collect::<String>()
-                ),
+                &format!("`{}` is no rule id", rb_util::text::cut(&id, 64)),
             ));
         }
         Ok(settings)

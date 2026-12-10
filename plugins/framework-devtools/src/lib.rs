@@ -5,7 +5,8 @@
 //!   main-world scripts (`agent/src/framework/`), speaking over DOM events of the page.
 //! - The **page script** (`page/bridge.js`, built from `web/`) relays those events to the panels
 //!   over the plugin bridge (`rbPlugin.emit`, chunked under the message limit) and the panels'
-//!   messages back (`rbPlugin.on`).
+//!   messages back (`rbPlugin.on`); a backend's events only while its panel is connected, every
+//!   stage with a fixed size limit (RB-100-35, `web/src/protocol.ts`).
 //! - The **panels** (`panel/`, their scripts in `panel/dist/`, built from `web/`) are the React
 //!   DevTools frontend and a Vue panel over the kit's RPC: the component tree, the custom
 //!   inspectors (Pinia, the router's routes), the current route and the timeline (RB-080-31).
@@ -20,6 +21,7 @@
 mod guest;
 
 use rb_plugin_api::feature::Feature;
+use rb_plugin_api::skeleton::unknown;
 use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId, codes};
 use serde_json::{Value, json};
 
@@ -34,11 +36,6 @@ pub const SEND: &str = "send";
 /// The largest envelope the component posts, in bytes of its JSON text (under the host's
 /// 64 KiB message limit, with the post's own envelope).
 pub const MAX_ENVELOPE_BYTES: usize = 60 * 1024;
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
 
 fn invalid(reason: &str) -> Failure {
     Failure::coded(FailureKind::BadData, codes::INVALID).with_param("reason", reason)

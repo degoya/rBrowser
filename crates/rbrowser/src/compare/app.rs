@@ -292,9 +292,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
         }
         RUN => {
             let args = CompareArgs::parse(args).map_err(CommandError::InvalidArgs)?;
-            let core = core
-                .arc()
-                .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+            let core = core.arc().ok_or_else(crate::commands::window_closed)?;
             let runtime = core.runtime().clone();
             runtime.spawn(async move {
                 if let Err(error) = start(&core, args).await {
@@ -311,9 +309,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
         }
         REPORT => {
             let args = ResultArgs::parse(args).map_err(CommandError::InvalidArgs)?;
-            let core = core
-                .arc()
-                .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+            let core = core.arc().ok_or_else(crate::commands::window_closed)?;
             let runtime = core.runtime().clone();
             runtime.spawn(async move {
                 if let Err(error) = open_report(&core, args).await {

@@ -162,7 +162,7 @@ fn a_relative_path_entry_is_skipped() {
 // RB-096-10: the debug log names the adb that runs and where it was found.
 #[test]
 fn the_adb_in_use_is_in_the_debug_log() {
-    let log = crate::engines::android::adb::tests::Log::default();
+    let log = crate::test_support::Log::default();
     let _guard = tracing::subscriber::set_default(log.subscriber());
     let found = locate(
         None,

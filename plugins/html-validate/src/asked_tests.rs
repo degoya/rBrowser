@@ -93,7 +93,10 @@ fn a_redirect_is_followed_and_the_findings_keep_the_address_asked_for() {
 fn skipped(host: &mut FakeHost, url: &str, code: &str) -> rb_plugin_api::Failure {
     let failure = fetch(host, url).expect_err("not checked");
     assert!(failure.skips_url(), "a skip, not a failure: {failure:?}");
-    assert_eq!(failure.code(), Some(key("errors", code).as_str()));
+    assert_eq!(
+        failure.code(),
+        Some(key(&format!("errors.{code}")).as_str())
+    );
     if !url.contains('@') {
         assert_eq!(failure.param("url"), Some(url));
     }

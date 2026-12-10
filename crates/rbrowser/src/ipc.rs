@@ -33,7 +33,7 @@ pub fn coded_failure(code: IpcErrorCode, error: &CoreError) -> Failure {
 pub fn window_closed() -> Failure {
     coded_failure(
         IpcErrorCode::Internal,
-        &CoreError::new(IPC_WINDOW_CLOSED, "the window is closed"),
+        &CoreError::new(IPC_WINDOW_CLOSED, crate::commands::WINDOW_CLOSED),
     )
 }
 
@@ -49,10 +49,11 @@ fn bad_request(error: &IpcError) -> Failure {
 }
 
 /// Answers one query of the shell through `reply`: `runCommand`, `setSetting`, `getSettings`,
-/// the shortcut editor's changes and `listFlows` off the calling thread (the CEF UI thread; a
-/// command such as `diagnostics.create` takes a while, a setting or a binding is written to a
-/// file, the settings and the flows are read from disk - RB-090-36, RB-099-19), the rest at
-/// once.
+/// the shortcut editor's changes, `listFlows` and the panels' queries that read the disk, a
+/// credential store or a plugin off the calling thread (the CEF UI thread; a command such as
+/// `diagnostics.create` takes a while, a setting or a binding is written to a file, the settings
+/// and the flows are read from disk - RB-090-36, RB-099-19, RB-100-40, [`off_thread`]), the rest
+/// at once.
 ///
 /// The time from here to the answer is the timing counter `ipc.query` (RB-090-32).
 pub fn dispatch_to(
@@ -81,15 +82,16 @@ pub fn dispatch_to(
         }
         // The Recorder panel reads and writes the disk and waits for the export plugin (RB-090-60).
         Ok(message) if crate::recorder::panel::is_off_thread(&message) => {
-            crate::recorder::panel::dispatch_off_thread(core, message, move |answer| {
-                reply(answer.and_then(|answer| encode(&answer)));
-            });
+            off_thread(core, message, crate::recorder::panel::answer, reply);
         }
         // The sitemap gallery reads `run.json`, which may be large (RB-090-86).
         Ok(message) if crate::sitemap::gallery_page::is_gallery_request(&message) => {
-            crate::sitemap::gallery_page::dispatch_off_thread(core, message, move |answer| {
-                reply(answer.and_then(|answer| encode(&answer)));
-            });
+            off_thread(core, message, crate::sitemap::gallery_page::ipc, reply);
+        }
+        // The Videos panel reads its registry, lists, deletes and stats the recordings
+        // (RB-100-40).
+        Ok(message) if crate::video::panel::is_off_thread(&message) => {
+            off_thread(core, message, crate::video::panel::ipc, reply);
         }
         // The sitemap start page's discovery reads the site's sitemaps (RB-099-09).
         Ok(message) if crate::sitemap::discover::is_request(&message) => {
@@ -125,24 +127,56 @@ pub fn dispatch_to(
         // The credential store may wait for an unlock prompt (Keychain, Secret Service): the
         // Basic auth status and the sign-in dialog's answer never block the UI thread (review w35).
         Ok(message) if crate::basic_auth::status::is_off_thread(&message) => {
-            crate::basic_auth::status::dispatch_off_thread(core, message, move |answer| {
-                reply(answer.and_then(|answer| encode(&answer)));
-            });
+            off_thread(core, message, crate::basic_auth::status::ipc, reply);
         }
         // The own CEF runtime's state and confirmation hash its library (RB-100-11).
         Ok(message) if crate::cef_runtime::view::is_request(&message) => {
-            crate::cef_runtime::view::dispatch_off_thread(core, message, move |answer| {
-                reply(answer.and_then(|answer| encode(&answer)));
-            });
+            off_thread(
+                core,
+                message,
+                |core, message| Some(crate::cef_runtime::view::answer(core, message)),
+                reply,
+            );
         }
-        Ok(ShellToCore::ListFlows) => {
-            crate::flows::palette::list_off_thread(core, |answer| {
-                reply(answer.and_then(|answer| encode(&answer)));
-            });
+        Ok(message @ ShellToCore::ListFlows) => {
+            off_thread(core, message, crate::flows::palette::ipc, reply);
         }
         Ok(message) => reply(answer(core, message)),
         Err(error) => reply(Err(bad_request(&error))),
     }
+}
+
+/// Answers `message` with `answer` on a blocking thread of the core's runtime and sends the
+/// encoded answer to `reply`: `dispatch_to` runs on the CEF UI thread (`cef_app/queries.rs`, the
+/// message router's browser side), which never waits for the disk, a credential store or a plugin
+/// (RB-100-40). A message `answer` does not know (`None`) is a bad request; a closed window
+/// answers [`window_closed`].
+pub(crate) fn off_thread(
+    core: &Core,
+    message: ShellToCore,
+    answer: impl FnOnce(&Core, &ShellToCore) -> Option<Result<CoreToShell, Failure>> + Send + 'static,
+    reply: impl FnOnce(Result<String, Failure>) + Send + 'static,
+) {
+    let Some(core) = core.arc() else {
+        reply(Err(window_closed()));
+        return;
+    };
+    let runtime = core.runtime().clone();
+    runtime.spawn_blocking(move || {
+        let answered = answer(&core, &message).unwrap_or_else(|| Err(not_handled_here(&message)));
+        reply(answered.and_then(|answer| encode(&answer)));
+    });
+}
+
+/// The answer to a message routed off the UI thread that its module does not answer. It names
+/// the request's type only: a message can carry what a person typed (Basic auth's reply).
+fn not_handled_here(message: &ShellToCore) -> Failure {
+    let request = request_type(message);
+    coded_failure(
+        IpcErrorCode::BadRequest,
+        &CoreError::new(IPC_NOT_HANDLED, format!("{request} is not handled here"))
+            .with("request", request),
+    )
 }
 
 /// Answers one query of the shell on this thread (a `runCommand` included).

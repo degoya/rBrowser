@@ -4,7 +4,7 @@
 //! removed one, so both show it at once. MCP has no tool for it (`environment.auth` is
 //! `omitted(secrets)`).
 
-use rb_ipc::{CoreToShell, IpcErrorCode, ShellToCore};
+use rb_ipc::{CoreToShell, ShellToCore};
 
 use super::service::service;
 use crate::control::Core;
@@ -42,31 +42,14 @@ pub fn ipc(core: &Core, request: &ShellToCore) -> Option<Result<CoreToShell, Fai
 
 /// Whether `message` reads or writes the credential store: `getBasicAuthStatus` and the sign-in
 /// dialog's `authPromptReply` (a save). Keychain or Secret Service may wait for an unlock prompt,
-/// so they never run on the CEF UI thread the query comes in on (review w35).
+/// so they never run on the CEF UI thread the query comes in on (review w35): `crate::ipc`
+/// answers them through [`crate::ipc::off_thread`].
 #[must_use]
 pub fn is_off_thread(message: &ShellToCore) -> bool {
     matches!(
         message,
         ShellToCore::GetBasicAuthStatus | ShellToCore::AuthPromptReply(_)
     )
-}
-
-/// Answers `message` (see [`is_off_thread`]) on a blocking thread of the core's runtime.
-pub fn dispatch_off_thread(
-    core: &Core,
-    message: ShellToCore,
-    reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
-) {
-    let Some(core) = core.arc() else {
-        reply(Err(crate::ipc::window_closed()));
-        return;
-    };
-    let runtime = core.runtime().clone();
-    runtime.spawn_blocking(move || {
-        reply(ipc(&core, &message).unwrap_or_else(|| {
-            Err((IpcErrorCode::BadRequest, "no Basic auth request".to_owned()))
-        }));
-    });
 }
 
 #[cfg(test)]

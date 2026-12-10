@@ -221,6 +221,12 @@ fn local_address(address: IpAddr) -> bool {
     }
 }
 
+/// `url` without its `#fragment`, as text: for a URL the page hands over, which is not parsed.
+#[must_use]
+pub fn without_fragment(url: &str) -> &str {
+    url.split_once('#').map_or(url, |(base, _)| base)
+}
+
 impl fmt::Display for Url {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

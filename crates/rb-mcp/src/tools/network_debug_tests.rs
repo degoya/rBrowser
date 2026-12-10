@@ -154,12 +154,4 @@ fn unknown_arguments_are_refused() {
             .is_err()
     );
     assert!(serde_json::from_value::<ComposeParams>(json!({ "request": {} })).is_err());
-    assert_eq!(
-        breakpoint_fields(&BreakpointsParams {
-            id: Some("bp-1".to_owned()),
-            enabled: Some(false),
-            ..BreakpointsParams::default()
-        }),
-        json!({ "id": "bp-1", "enabled": false })
-    );
 }

@@ -61,11 +61,10 @@ pub mod state;
 pub mod stream_body;
 mod url_forms;
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
 use serde_json::{Value, json};
@@ -147,30 +146,13 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    let mut refused: Vec<CommandError> = defs
-        .into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect();
+    let mut refused =
+        crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+            run(core, id, &args)
+        });
     // The presentation over the internet (RB-096-05).
     refused.extend(present::register(registry, core));
     refused
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run(&core, &id, &args)
-    })
 }
 
 /// Runs the command `id`.

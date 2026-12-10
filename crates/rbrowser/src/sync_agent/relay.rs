@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use rb_engine::{ViewHost as _, ViewId};
+use rb_engine::ViewId;
 use rb_sync::{BusMessage, BusPayload};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
@@ -45,7 +45,7 @@ impl BusRelay {
         let Some((targets, payload)) = super::bus::accepted_targets(host, from, message) else {
             return;
         };
-        let views: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
+        let views: Vec<ViewId> = host.view_ids();
         self.queues.retain(|view, _| views.contains(view));
         let delivery = Arc::new(Delivery {
             from,

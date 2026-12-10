@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use rb_commands::CommandRegistry;
+use rb_commands::{CommandRegistry, Handler};
 use rb_mcp::scripts::codes;
 
 use super::*;

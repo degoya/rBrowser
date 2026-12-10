@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::host::state::default_config;
-use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup, until};
+use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup};
+use crate::test_support::until;
 
 const PASSWORD: &str = "hunter2-Secret";
 

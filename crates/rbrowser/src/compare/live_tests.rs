@@ -1,17 +1,8 @@
-use rb_config::{Environment, Zoom};
+use rb_config::Zoom;
 use rb_sync::nav_url::follow_url;
 
 use super::*;
-
-fn environment(id: &str, url: &str) -> Environment {
-    Environment {
-        id: id.to_owned(),
-        url: url.to_owned(),
-        color: None,
-        reload_interval_sec: None,
-        asset_origins: Vec::new(),
-    }
-}
+use crate::test_support::environment;
 
 #[test]
 fn the_grid_shows_the_breakpoint_once_per_environment() {

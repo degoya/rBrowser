@@ -5,7 +5,7 @@
 //! The types and signatures are the contract; RB-010-01 implements them: discovery
 //! (`discover`), loading with migration, the local-only rule, the merge `config.json` <-
 //! `config.local.json` and validation (`load`, `migrate`, `local_only`, `merge`, `validate`),
-//! writing (`jsonio`), the user settings file (`user_file`), the watcher hook (`watch`) and the
+//! writing (`jsonio`), the user settings file (`user::file`), the watcher hook (`watch`) and the
 //! annotated schemas (`annotate`, `schema`).
 //!
 //! Wave 0.1-w1b adds (`docs/contracts-0.1-w1b.md`): the app's folders and the portable mode
@@ -69,25 +69,7 @@ mod title_bar_settings;
 mod toolbar_settings;
 pub mod trust;
 mod ui_theme;
-mod user_android;
-mod user_automation;
-mod user_cdp;
-mod user_engines;
-mod user_file;
-mod user_ios;
-mod user_logs;
-mod user_mcp;
-mod user_portal;
-mod user_presentation;
-mod user_reload;
-mod user_report;
-mod user_safari;
-mod user_settings;
-mod user_shortcuts;
-mod user_sitemap;
-mod user_updates;
-mod user_view;
-mod user_vitals;
+mod user;
 mod validate;
 mod video_settings;
 mod view_footer_settings;
@@ -185,35 +167,35 @@ pub use status_bar_settings::{
 };
 pub use title_bar_settings::TitleBarSettings;
 pub use toolbar_settings::{ToolbarOverflow, ToolbarSettings};
-pub use user_android::AndroidSettings;
-pub use user_automation::{
+pub use user::android::AndroidSettings;
+pub use user::automation::{
     AutomationSettings, DEFAULT_FLOWS_DIR, FlowSettings, HiddenViews, RUN_LAYOUTS,
 };
-pub use user_engines::{CookieSettings, ExternalWindowSettings, FirefoxSettings, WebkitSettings};
-pub use user_ios::IosSettings;
-pub use user_report::UserReportSettings;
-pub use user_safari::SafariSettings;
-pub use user_sitemap::{GalleryOpensIn, UserSitemapSettings};
+pub use user::engines::{CookieSettings, ExternalWindowSettings, FirefoxSettings, WebkitSettings};
+pub use user::ios::IosSettings;
+pub use user::report::UserReportSettings;
+pub use user::safari::SafariSettings;
+pub use user::sitemap::{GalleryOpensIn, UserSitemapSettings};
 // The plugin catalogue's settings (RB-091-01).
 pub use plugin_settings::{CatalogRepository, CatalogSettings};
-pub use user_file::settings_path_for;
-pub use user_portal::{MAX_DEVICES, MAX_PAIRING_TTL_SEC, MIN_PAIRING_TTL_SEC, PortalSettings};
+pub use user::file::settings_path_for;
+pub use user::portal::{MAX_DEVICES, MAX_PAIRING_TTL_SEC, MIN_PAIRING_TTL_SEC, PortalSettings};
 // The portal over the internet (RB-096-05).
-pub use user_presentation::{
+pub use user::presentation::{
     MAX_LINK_TTL_SEC, MAX_VIEWERS, MIN_LINK_TTL_SEC, PresentationSettings,
 };
-pub use user_settings::{
+pub use user::settings::{
     BreakpointShortcutSettings, CdpSettings, ChromiumSettings, DeviceSettings, DevtoolsMode,
     DevtoolsSettings, EngineSettings, LogSettings, McpClient, McpScriptSettings, McpSettings,
     NewViewModifier, PluginId, PluginSettings, ShortcutSettings, Theme, TrustedPluginKey,
     UiSettings, UpdateAutoInstall, UpdateChannel, UpdateCheck, UpdateSettings, UserReloadSettings,
     UserSettings, WslNetworkingMode, WslSettings,
 };
-pub use user_view::{
+pub use user::view::{
     BookmarkSettings, FocusModeSettings, GridViewSettings, SettingsWindowSettings, StartupRestore,
     StartupSettings,
 };
-pub use user_vitals::{ResourcesSettings, VitalThreshold, VitalThresholds, VitalsSettings};
+pub use user::vitals::{ResourcesSettings, VitalThreshold, VitalThresholds, VitalsSettings};
 pub use validate::{
     ASSET_ORIGIN_KEY, ASSET_ORIGIN_LOOPBACK_KEY, DEFAULT_SESSION, ENVIRONMENT_URL_KEY,
     MAX_BREAKPOINT_SIZE, START_URL_KEY, check, is_http_origin, is_loopback_http_origin,
@@ -291,7 +273,7 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
 /// or the types refuse falls back to its default and the rest of the file applies (see
 /// [`load_user_settings_with_warnings`]). RB-010-01.
 pub fn load_user_settings(path: &Path) -> Result<UserSettings, ConfigError> {
-    user_file::load_user_settings(path)
+    user::file::load_user_settings(path)
 }
 
 /// [`load_user_settings`] with a warning (`config.error.invalid_value`, the key's JSON pointer)
@@ -300,13 +282,13 @@ pub fn load_user_settings(path: &Path) -> Result<UserSettings, ConfigError> {
 pub fn load_user_settings_with_warnings(
     path: &Path,
 ) -> Result<(UserSettings, Vec<ConfigIssue>), ConfigError> {
-    user_file::load_user_settings_with_warnings(path)
+    user::file::load_user_settings_with_warnings(path)
 }
 
 /// The user settings path, `%APPDATA%\rBrowser\settings.json` (portable: beside the executable,
 /// [`roaming_dir`]); `None` when the platform has no such directory. RB-010-01.
 pub fn user_settings_path() -> Option<PathBuf> {
-    user_file::user_settings_path()
+    user::file::user_settings_path()
 }
 
 /// Moves a config value of any older `version` to [`CURRENT_VERSION`] and says what changed.

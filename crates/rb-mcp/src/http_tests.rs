@@ -117,3 +117,64 @@ fn the_tools_revision_changes_with_a_plugin_tool_s_arguments() {
     backend.set_plugin_tools(vec![tool("b_two", v1.clone()), tool("a_one", v1)]);
     assert_eq!(super::tools_revision(&backend), ordered);
 }
+
+/// RB-100-39: N `/mcp` calls - a server made for each, its answer naming the revision - read
+/// the plugin tools once while they stay as they are; a change is read once more.
+#[test]
+fn n_calls_read_the_plugin_tools_once_while_they_stay() {
+    let fake = std::sync::Arc::new(crate::testing::FakeBackend::new(Vec::new()));
+    fake.set_plugin_tools(vec![tool("seo_audit", json_object())]);
+    let backend: std::sync::Arc<dyn crate::Backend> = fake.clone();
+    let tools = crate::server::ToolCache::new(backend);
+    let first = tools.revision();
+    for _ in 0..20 {
+        let server = tools.server();
+        assert!(server.tool_router.has_route("seo_audit"));
+        assert!(server.tool_router.has_route("views_list"), "the core tools");
+        assert_eq!(tools.revision(), first);
+    }
+    assert_eq!(fake.plugin_tool_reads(), 1);
+    fake.set_plugin_tools(vec![
+        tool("seo_audit", json_object()),
+        tool("a11y_scan", json_object()),
+    ]);
+    assert!(tools.server().tool_router.has_route("a11y_scan"));
+    assert_ne!(tools.revision(), first);
+    assert_eq!(fake.plugin_tool_reads(), 2);
+}
+
+/// A plugin loaded, removed or updated with other arguments: the next answer names another
+/// revision.
+#[test]
+fn a_plugin_loaded_removed_or_updated_changes_the_next_revision() {
+    let fake = std::sync::Arc::new(crate::testing::FakeBackend::new(Vec::new()));
+    let backend: std::sync::Arc<dyn crate::Backend> = fake.clone();
+    let revision = crate::server::ToolCache::new(backend);
+    let none = revision.revision();
+    let v1 = serde_json::json!({ "type": "object", "properties": { "url": { "type": "string" } } });
+    fake.set_plugin_tools(vec![tool("seo_audit", v1.clone())]);
+    let loaded = revision.revision();
+    assert_ne!(loaded, none, "loaded");
+    let v2 =
+        serde_json::json!({ "type": "object", "properties": { "depth": { "type": "integer" } } });
+    fake.set_plugin_tools(vec![tool("seo_audit", v2)]);
+    let updated = revision.revision();
+    assert_ne!(updated, loaded, "updated");
+    fake.set_plugin_tools(vec![
+        tool("seo_audit", v1),
+        tool("a11y_scan", json_object()),
+    ]);
+    let added = revision.revision();
+    assert_ne!(added, updated, "a second plugin loaded");
+    fake.set_plugin_tools(Vec::new());
+    let removed = revision.revision();
+    assert_ne!(removed, added, "removed");
+    assert_eq!(removed, none, "the same list, the same revision");
+    // One computation per change, none in between.
+    assert_eq!(revision.revision(), removed);
+    assert_eq!(fake.plugin_tool_reads(), 5);
+}
+
+fn json_object() -> serde_json::Value {
+    serde_json::json!({ "type": "object" })
+}

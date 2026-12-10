@@ -48,10 +48,7 @@ fn out_of(root: &Path) -> PathBuf {
 }
 
 fn refused(text: &str, why: &str) -> PathError {
-    PathError::Refused(format!(
-        "{}: {why}",
-        text.chars().take(80).collect::<String>()
-    ))
+    PathError::Refused(format!("{}: {why}", rb_util::text::cut(text, 80)))
 }
 
 /// The parts of the relative path `text`: no leading separator, no `:` (a drive or a stream
@@ -179,10 +176,11 @@ pub fn resolve(
         .fold(bases.folder.clone(), |path, part| path.join(part)))
 }
 
-/// Writes `text` to `path` (from [`resolve`]), making its folders one by one from the project's
-/// root (for `.rbrowser/out/`) or the user's folder - refused when a folder on the way is a link
-/// (a checked-in project could carry one that leads elsewhere), when `path` lies in no allowed
-/// folder, or when it is a link itself. Nothing is made outside the allowed folders.
+/// Writes `text` whole to `path` (from [`resolve`]; `rb_util::fs::write_atomic`), making its
+/// folders one by one from the project's root (for `.rbrowser/out/`) or the user's folder -
+/// refused when a folder on the way is a link (a checked-in project could carry one that leads
+/// elsewhere), when `path` lies in no allowed folder, or when it is a link itself. Nothing is made
+/// outside the allowed folders.
 ///
 /// # Errors
 ///
@@ -206,7 +204,7 @@ pub fn write_inside(bases: &Bases, path: &Path, text: &str) -> io::Result<()> {
     };
     make_folders(&anchor, parent)?;
     refuse_link(path)?;
-    std::fs::write(path, text)
+    rb_util::fs::write_atomic(path, text.as_bytes())
 }
 
 fn denied(why: &str) -> io::Error {
@@ -246,7 +244,8 @@ fn make_folders(anchor: &Path, folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Writes `text` to the person's own file `path` (`rbrowser check --out`), making its folders.
+/// Writes `text` whole to the person's own file `path` (`rbrowser check --out`), making its
+/// folders.
 ///
 /// # Errors
 ///
@@ -256,7 +255,7 @@ pub fn write_file(path: &Path, text: &str) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     refuse_link(path)?;
-    std::fs::write(path, text)
+    rb_util::fs::write_atomic(path, text.as_bytes())
 }
 
 fn refuse_link(path: &Path) -> io::Result<()> {

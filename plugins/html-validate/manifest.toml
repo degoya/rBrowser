@@ -13,7 +13,7 @@
 manifest_version = 1
 id = "html-validate"
 name = "HTML validation"
-version = "0.1.0"
+version = "0.2.0"
 api_version = "0.1.0"
 # `check.run` answers findings; the command and the MCP tool need the `feature` export.
 kinds = ["check-plugin", "feature-plugin"]

@@ -90,12 +90,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: e2e-package
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-xwin@0.23.1,wasm-tools@1.261.0
+          node: "true"
+          tools: cargo-xwin wasm-tools
       - name: The plugins, unsigned
         run: mkdir -p artifacts/plugins && scripts/build-plugins.sh --unsigned
       - name: scripts/package-windows.sh --profile release-test
@@ -177,12 +173,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: e2e-linux-package
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: wasm-tools@1.261.0
+          node: "true"
+          tools: wasm-tools
       - name: The plugins, unsigned
         run: mkdir -p artifacts/plugins && scripts/build-plugins.sh --unsigned
       - name: scripts/package-linux.sh --profile release-test
@@ -240,17 +232,9 @@ jobs:
           tarballs=(artifacts/linux/rbrowser-*-linux-x64.tar.gz)
           [[ ${#tarballs[@]} -eq 1 && -f "${tarballs[0]}" ]] || { echo "::error::not one package tarball: ${tarballs[*]}"; exit 1; }
           # Unsigned plugins (the job above has no signing key): development mode on, as on Windows.
-          # Every criterion but K11, which runs on its own below.
-          scripts/e2e-linux.sh --dev-plugins --package "${tarballs[0]}" \
-            --only K5,K12,K1,K2,SYNC,K4,K6,K7,K8,K10,M7,M9,M10,M11,M12,K9,K3
-      # K11 on Linux reports and does not gate yet (RB-097-05): Firefox's replay under Xvfb took a
-      # p95 of 2.5 s against the 300 ms budget on the runner (WebKit 52 ms), its cause still open.
-      - name: scripts/e2e-linux.sh, K11
-        continue-on-error: true
-        run: |
-          tarballs=(artifacts/linux/rbrowser-*-linux-x64.tar.gz)
-          scripts/e2e-linux.sh --dev-plugins --install-webkit --package "${tarballs[0]}" \
-            --only K11 --report artifacts/e2e/k11/report.json
+          # Every criterion gates, K11 too (RB-100-32): its notes name the Firefox replay's
+          # times per event kind and step.
+          scripts/e2e-linux.sh --dev-plugins --install-webkit --package "${tarballs[0]}"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -259,8 +243,6 @@ jobs:
           path: |
             artifacts/e2e/report.json
             artifacts/e2e/report.md
-            artifacts/e2e/k11/report.json
-            artifacts/e2e/k11/report.md
             artifacts/e2e/**/*.log
             artifacts/e2e/app-logs/**
           if-no-files-found: warn

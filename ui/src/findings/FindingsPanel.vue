@@ -15,7 +15,7 @@
 // into the last run (RB-094-17). RB-099-10: Run checks and visual regression (`VisualStart.vue`)
 // each run over the views of their scope pick list (`ScopePicker.vue`), the last choice kept per
 // function; a run again takes the scope of the run before, and the run names the views checked.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useLocaleFormat } from '../i18n/intl';
 import { useErrorText } from '../notify/errorText';
@@ -68,12 +68,14 @@ const { list: localeList } = useLocaleFormat();
 const { localParams } = useErrorText();
 const joinList = (items: readonly string[]): string => localeList(items, 'unit');
 
-const run = ref<FindingsRun | null>(null);
+// A run and a progress arrive whole and are replaced whole: no deep proxy over thousands of
+// findings (RB-100-48).
+const run = shallowRef<FindingsRun | null>(null);
 const projectOff = ref<ProjectOff | null>(null);
 /** Asked for and not yet told it is over. */
 const running = ref(false);
 /** The progress of the run in progress or the last one, with when it came. */
-const progress = ref<ChecksProgress | null>(null);
+const progress = shallowRef<ChecksProgress | null>(null);
 const progressAt = ref(0);
 const now = ref(Date.now());
 const failed = ref(false);

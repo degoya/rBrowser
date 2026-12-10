@@ -5,6 +5,7 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 
 use super::*;
 use crate::cdp::fake::FakeBrowser;
+use crate::test_support::until_2s as until;
 
 struct Setup {
     fake: Arc<FakeBrowser>,
@@ -64,16 +65,6 @@ async fn next_json(ws: &mut WsStream) -> Value {
         .expect("open")
         .expect("no error");
     serde_json::from_str(frame.to_text().expect("text")).expect("json")
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 #[tokio::test]

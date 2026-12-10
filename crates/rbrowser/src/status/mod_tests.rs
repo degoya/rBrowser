@@ -1,25 +1,10 @@
-use std::sync::Arc;
-
 use rb_ipc::{IpcErrorCode, Notification, NotificationLevel};
 use serde_json::{Value, json};
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::CoreSetup;
-use crate::host::Host;
-use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::page_window::PageWindow;
-
-fn core() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
+use crate::test_support::ui_and_core as core;
 
 /// The messages sent to the shell pages and to the status bar, as JSON.
 fn sent(ui: &RecordingUi) -> Vec<Value> {

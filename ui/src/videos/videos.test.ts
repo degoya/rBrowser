@@ -51,11 +51,12 @@ describe('the recordings list', () => {
   });
 
   it('writes sizes and durations the way people read them', () => {
-    expect(sizeText(512)).toEqual({ key: 'videos.size.bytes', args: { size: 512 } });
-    expect(sizeText(1536)).toEqual({ key: 'videos.size.kb', args: { size: '1.5' } });
-    expect(sizeText(1536, 'de')).toEqual({ key: 'videos.size.kb', args: { size: '1,5' } });
-    expect(sizeText(5 * 1024 * 1024)).toEqual({ key: 'videos.size.mb', args: { size: '5.0' } });
-    expect(sizeText(3 * 1024 ** 3)).toEqual({ key: 'videos.size.gb', args: { size: '3.0' } });
+    // Decimal units as in every panel (RB-100-45).
+    expect(sizeText(512)).toBe('512 B');
+    expect(sizeText(1536)).toBe('1.5 kB');
+    expect(sizeText(1536, 'de')).toBe('1,5 kB');
+    expect(sizeText(5_000_000)).toBe('5.0 MB');
+    expect(sizeText(3_000_000_000)).toBe('3.0 GB');
     expect(durationText(0)).toBe('0:00');
     expect(durationText(42.6)).toBe('0:42');
     expect(durationText(62)).toBe('1:02');
@@ -115,7 +116,7 @@ describe('the recordings list', () => {
     });
     expect(tooLargeError('desktop.webm', 600 * 1024 ** 2 + 1, 512 * 1024 ** 2, { code: 2, detail: 'PIPELINE_ERROR_NETWORK' })).toEqual({
       key: 'videos.error.too_large',
-      args: { name: 'desktop.webm', size: '601', limit: '512', code: '2', detail: 'PIPELINE_ERROR_NETWORK' },
+      args: { name: 'desktop.webm', size: '629.1 MB', limit: '536.9 MB', code: '2', detail: 'PIPELINE_ERROR_NETWORK' },
     });
   });
 

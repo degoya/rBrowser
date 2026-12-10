@@ -24,6 +24,8 @@ pub mod installed_keys;
 pub mod latest;
 pub mod network_tools;
 pub mod origin;
+pub mod plugin_generation;
+pub mod refusal;
 pub mod scripts;
 pub mod settings;
 pub mod setup;
@@ -33,11 +35,10 @@ pub mod url_policy;
 pub mod wsl;
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
 use rb_mcp::{HttpHandle, McpHttpConfig, McpToken};
@@ -140,39 +141,25 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    let mut refused: Vec<CommandError> = defs
-        .into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect();
+    let mut refused =
+        crate::commands::register_all(registry, core, definitions(), |core, id, _| run(core, id));
     // MCP code mode's command (RB-098-01).
     refused.extend(scripts::register(registry, core));
     refused
 }
 
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        match id.as_str() {
-            TOGGLE => toggle(&core),
-            COPY_CONFIG => Ok(copy_config(&core)),
-            SETUP => {
-                core.ui()
-                    .open_settings_window(crate::shell::page_url(&setup_route()));
-                Ok(Value::Null)
-            }
-            other => Err(CommandError::UnknownCommand(other.to_owned())),
+/// Runs the command `id`: the toggle, the client config or the setup page.
+fn run(core: &Core, id: &str) -> Result<Value, CommandError> {
+    match id {
+        TOGGLE => toggle(core),
+        COPY_CONFIG => Ok(copy_config(core)),
+        SETUP => {
+            core.ui()
+                .open_settings_window(crate::shell::page_url(&setup_route()));
+            Ok(Value::Null)
         }
-    })
+        other => Err(CommandError::UnknownCommand(other.to_owned())),
+    }
 }
 
 /// `mcp.toggle`: writes the opposite of `mcp.enabled` as the settings window would; the server
@@ -218,7 +205,7 @@ fn copy_config(core: &Core) -> Value {
     let exe = bridge::command_here();
     let root = core.host().project_root();
     let snippet = config_snippet(&exe, root.as_deref());
-    let wsl = wsl_config_snippet(&exe, root.as_deref());
+    let wsl = wsl_config_snippet(&exe, root.as_deref(), &mount_root(core, root.as_deref()));
     let shown = match &wsl {
         Some(wsl) => notification(
             NotificationLevel::Info,
@@ -252,20 +239,44 @@ pub fn config_snippet(exe: &Path, root: Option<&Path>) -> String {
     line
 }
 
-/// The same line for Claude Code inside WSL: the program at its `/mnt/<drive>/` path (run
-/// through interop), the project at its Linux path; `None` when the program is on no drive.
-pub fn wsl_config_snippet(exe: &Path, root: Option<&Path>) -> Option<String> {
-    let exe = wsl_path(&exe.to_string_lossy())?;
+/// The same line for Claude Code inside WSL: the program at its drive's mount under
+/// `mount_root` (`/mnt/<drive>/...` by default; run through interop), the project at its Linux
+/// path; `None` when the program is on no drive.
+pub fn wsl_config_snippet(exe: &Path, root: Option<&Path>, mount_root: &str) -> Option<String> {
+    let exe = wsl_path(&exe.to_string_lossy(), mount_root)?;
     let mut line = format!("claude mcp add rbrowser -- \"{exe}\" mcp");
-    if let Some(root) = root.and_then(|root| wsl_path(&root.to_string_lossy())) {
+    if let Some(root) = root.and_then(|root| wsl_path(&root.to_string_lossy(), mount_root)) {
         line.push_str(&format!(" --project \"{root}\""));
     }
     Some(line)
 }
 
+/// The automount root the WSL line is written for (RB-100-65): that of [`wsl_distro`]'s
+/// distribution, read from its `wsl.conf` once per run (`rb_wsl::automount`); `/mnt` without
+/// one. The first read may wait for the share: the commands and the MCP setup run off the UI
+/// thread.
+pub fn mount_root(core: &Core, root: Option<&Path>) -> String {
+    let user = core.user_settings();
+    let settings =
+        rb_wsl::settings::WslSettings::from_value(serde_json::to_value(&user.wsl).ok().as_ref());
+    wsl_distro(settings.distro(), root)
+        .and_then(|distro| rb_wsl::automount::mount_root(&distro).ok())
+        .unwrap_or_else(|| rb_wsl::path::DEFAULT_MOUNT_ROOT.to_owned())
+}
+
+/// The distribution a WSL line is for: `wsl.distro` when set (`setting`), else the one the
+/// project `root` is in - the order the hot-reload helper takes.
+pub fn wsl_distro(setting: Option<&str>, root: Option<&Path>) -> Option<String> {
+    setting.map(str::to_owned).or_else(|| {
+        root.and_then(|root| rb_wsl::path::parse_unc(&root.to_string_lossy()).ok())
+            .map(|path| path.distro)
+    })
+}
+
 /// The Linux path of a Windows path as WSL sees it: a share path of a distribution its path
-/// inside, a drive path its default mount (`C:\a` is `/mnt/c/a`).
-pub fn wsl_path(windows: &str) -> Option<String> {
+/// inside, a drive path its mount under `mount_root` (`C:\a` is `/mnt/c/a` under `/mnt`,
+/// `/c/a` under `/`).
+pub fn wsl_path(windows: &str, mount_root: &str) -> Option<String> {
     if rb_wsl::path::is_wsl_unc(windows) {
         return rb_wsl::path::parse_unc(windows)
             .ok()
@@ -279,7 +290,8 @@ pub fn wsl_path(windows: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "/mnt/{}{}",
+        "{}/{}{}",
+        mount_root.trim_end_matches('/'),
         letter.to_ascii_lowercase(),
         rest.replace('\\', "/")
     ))
@@ -404,6 +416,19 @@ fn notification(level: NotificationLevel, key: &str, args: &[(&str, String)]) ->
             .collect(),
         settings_key: Some(ENABLED_KEY.to_owned()),
     })
+}
+
+/// The description a core tool has in the MCP tool list - `rb-mcp`'s, the one an agent reads
+/// (RB-100-43: the feature modules keep no copy of it). Panics for a tool `rb-mcp` lacks.
+#[cfg(test)]
+pub(crate) fn core_tool_description(name: &str) -> String {
+    let tools = rb_mcp::tool_defs::definitions(rb_mcp::tool_defs::ToolFormat::Mcp, None);
+    tools
+        .as_array()
+        .and_then(|tools| tools.iter().find(|tool| tool["name"] == name))
+        .and_then(|tool| tool["description"].as_str())
+        .unwrap_or_else(|| panic!("rb-mcp lists the core tool {name}"))
+        .to_owned()
 }
 
 #[cfg(test)]

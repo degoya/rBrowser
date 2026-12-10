@@ -5,11 +5,12 @@
 // Firefox links to Settings > Engines. A link opens in the grid's views (`navigate`) or goes to
 // the clipboard; only http(s) addresses do either. The update status is the core's (`updates`):
 // not in this build, off, by hand or at every start.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import logoLight from '@assets/rBrowser-logo.svg';
 import logoDark from '@assets/rBrowser-logo-dark.svg';
+import { useCopy } from '../clipboard/useCopy';
 import type { IpcClient } from '../ipc/client';
 import type { AboutInfo, AboutUpdates } from '../ipc/protocol';
 import { SETTINGS_ICONS } from '../settings/icons';
@@ -27,7 +28,14 @@ import {
 
 const props = defineProps<{ client: IpcClient; info: AboutInfo }>();
 const { t } = useI18n();
-const note = ref<{ key: string; error: boolean } | null>(null);
+const { copy, copied, failed } = useCopy();
+/** What the last copy did: the text's own "copied" sentence (its key) or the failure. */
+const note = computed(() => {
+  if (failed.value) {
+    return { key: 'settings.about.copy_failed', error: true };
+  }
+  return copied.value === null ? null : { key: copied.value, error: false };
+});
 
 const build = computed(() => [
   { key: 'settings.about.version', value: props.info.version },
@@ -58,15 +66,6 @@ const LINK_KEYS = {
   handbook: 'settings.about.link.handbook',
   changelog: 'settings.about.link.changelog',
 } as const;
-
-async function copy(text: string, doneKey: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    note.value = { key: doneKey, error: false };
-  } catch {
-    note.value = { key: 'settings.about.copy_failed', error: true };
-  }
-}
 
 function copyVersion(): void {
   void copy(versionInfo(props.info, t), 'settings.about.version_copied');

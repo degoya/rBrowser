@@ -158,6 +158,21 @@ pub const RULES: &[Rule] = &[
     rule("head.rendered_differs", Info),
 ];
 
+/// The plugin that is the source of the schema.org findings (RB-100-46, owner 2026-12-09): while
+/// it is active, the check leaves [`SCHEMA_RULES`] to it.
+pub const SCHEMA_SOURCE: &str = "structured-data";
+
+/// The rules `structured-data` reports from the same library (`plugins/schema-org`): an item
+/// without a type (its `type.missing`), a type the table does not know (`type.unknown`), a
+/// property a rich result needs (`rich.required`) and a JSON-LD block that is no JSON
+/// (`jsonld.invalid`). `microdata.jsonld_conflict` has no twin there and stays.
+pub const SCHEMA_RULES: [&str; 4] = [
+    "microdata.type_missing",
+    "microdata.type_unknown",
+    "microdata.required_missing",
+    "structured.jsonld_invalid",
+];
+
 /// The rule groups a run may be narrowed to (`seo_check`'s `groups`).
 pub const GROUPS: [&str; 14] = [
     "index",

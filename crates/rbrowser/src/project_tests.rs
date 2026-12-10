@@ -84,3 +84,17 @@ fn the_wsl_share_is_recognised() {
     )));
     assert!(!is_wsl_share(Path::new("\\\\server\\share\\rbrowser.exe")));
 }
+
+#[test]
+fn a_missing_file_reads_as_an_empty_object() {
+    let folder = tempfile::tempdir().expect("temp dir");
+    let path = folder.path().join("config.local.json");
+    assert_eq!(read_or_empty(&path).expect("empty"), serde_json::json!({}));
+    std::fs::write(&path, br#"{"a": 1}"#).expect("written");
+    assert_eq!(
+        read_or_empty(&path).expect("read"),
+        serde_json::json!({"a": 1})
+    );
+    std::fs::write(&path, b"{").expect("written");
+    assert!(read_or_empty(&path).is_err(), "a broken file is an error");
+}

@@ -9,6 +9,8 @@ publish = false
 
 [dependencies]
 rb-api-model = { path = "../rb-api-model" }
+# The one list of secret names (RB-100-37).
+rb-util = { path = "../rb-util" }
 serde.workspace = true
 serde_json.workspace = true
 # Insomnia's YAML export and OpenAPI/Swagger in YAML: pure Rust, no libyaml; without the

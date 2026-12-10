@@ -10,6 +10,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
+import { copyText } from '../../../../web-common/panel-ui/src/clipboard';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
@@ -120,25 +121,6 @@ function remove(index: number): void {
   edited();
 }
 
-/** Writes `text` to the clipboard; the sandboxed frame may refuse the async clipboard. */
-async function write(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const field = document.createElement('textarea');
-    field.value = text;
-    field.setAttribute('readonly', '');
-    field.style.position = 'fixed';
-    field.style.opacity = '0';
-    document.body.append(field);
-    field.select();
-    const copied = document.execCommand('copy');
-    field.remove();
-    return copied;
-  }
-}
-
 async function copy(index: number): Promise<void> {
   if (!(await send())) return;
   const text = state.value?.blocks[index]?.copy;
@@ -146,7 +128,7 @@ async function copy(index: number): Promise<void> {
     note.value = { tone: 'error', text: t('panel.copyNothing', { n: index + 1 }) };
     return;
   }
-  note.value = (await write(text))
+  note.value = (await copyText(text))
     ? { tone: 'ok', text: t('panel.copied', { n: index + 1 }) }
     : { tone: 'error', text: t('panel.copyFailed') };
 }

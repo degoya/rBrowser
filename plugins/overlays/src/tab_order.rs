@@ -264,7 +264,7 @@ pub fn tool(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
     let args = tools::object(args)?;
     let include_iframes = match args.get("includeIframes") {
         None => settings::page_settings(host).tab_order_include_iframes,
-        Some(value) => value.as_bool().ok_or_else(tools::bad_args)?,
+        Some(value) => value.as_bool().ok_or_else(tools::invalid_args)?,
     };
     let target = tools::target_of(host, &args);
     let views = tools::target_views(host, target)?;
@@ -291,7 +291,7 @@ pub fn focus(host: &mut dyn PluginHost, view: ViewId, message: &Value) -> Result
                 && path.chars().count() <= MAX_TEXT_CHARS
                 && !path.chars().any(char::is_control)
         })
-        .ok_or_else(tools::bad_args)?;
+        .ok_or_else(tools::invalid_args)?;
     if !settings::page_settings(host).tab_order_live {
         return Ok("{}".to_owned());
     }

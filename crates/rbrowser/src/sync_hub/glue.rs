@@ -228,7 +228,7 @@ impl HostSync {
         let result = match self.host.upgrade() {
             Some(host) => host.navigate(Target::View(view), url),
             None => Err(rb_engine::EngineError::Invalid(
-                "the window is closed".into(),
+                crate::commands::WINDOW_CLOSED.into(),
             )),
         };
         if let Err(error) = result {
@@ -263,9 +263,9 @@ impl HostSync {
             return false;
         };
         let now = Instant::now();
-        host.views()
-            .iter()
-            .any(|info| self.hub.with(|hub| hub.is_loading(info.id, now)))
+        host.view_ids()
+            .into_iter()
+            .any(|view| self.hub.with(|hub| hub.is_loading(view, now)))
     }
 
     /// The project's `sync.*` changed.
@@ -333,7 +333,7 @@ impl HostSync {
         let Some(host) = self.host.upgrade() else {
             return;
         };
-        let views: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
+        let views: Vec<ViewId> = host.view_ids();
         self.hub.set_views(&views);
         let active = host.active_view();
         self.hub.with(|hub| hub.set_active(active));

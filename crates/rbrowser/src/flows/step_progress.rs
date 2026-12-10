@@ -69,7 +69,7 @@ pub fn event(run_id: &str, flow: &str, progress: &Value) -> Option<FlowStep> {
         run_id: run_id.to_owned(),
         flow: flow.to_owned(),
         view,
-        name: name.chars().take(MAX_NAME).collect(),
+        name: rb_util::text::cut(name, MAX_NAME),
         step_id: step
             .get("id")
             .and_then(Value::as_u64)
@@ -78,7 +78,7 @@ pub fn event(run_id: &str, flow: &str, progress: &Value) -> Option<FlowStep> {
         message: step
             .get("message")
             .and_then(Value::as_str)
-            .map(|message| rb_diag::redact(message).chars().take(MAX_MESSAGE).collect()),
+            .map(|message| rb_util::text::cut(&rb_diag::redact(message), MAX_MESSAGE)),
         number: None,
         total: None,
     })

@@ -31,18 +31,14 @@ pub mod tool;
 mod testing;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost};
 use serde_json::json;
 
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "peek";
 /// The tool a page script's request reaches `call-tool` with (`rb_plugin_host::PAGE_MESSAGE_TOOL`).
 pub const PAGE_TOOL: &str = "@page";
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
 
 /// `toggle`: every view's page script switches the inspector on or off for its document; a new
 /// document starts from `peek.enabled` again.

@@ -203,6 +203,47 @@ async fn the_panel_lists_and_deletes_through_the_ipc() {
     assert!(ipc_in(&core, &ShellToCore::GetState, dir).is_none());
 }
 
+/// RB-100-40: one `getVideos` reads the registry once. A pending folder it settles adds only the
+/// read of the registry's own read-modify-write (`Registry::clear_pending`).
+#[tokio::test]
+async fn one_list_reads_the_registry_once() {
+    let project = tempfile::tempdir().expect("temp dir");
+    let data = tempfile::tempdir().expect("temp dir");
+    let root = project.path();
+    recorded(data.path(), root, NEW, "mobile.mp4");
+    let core = core(Some(root));
+    let dir = Some(data.path());
+    let loads = || registry::LOADS.with(std::cell::Cell::get);
+    let list = || match ipc_in(&core, &ShellToCore::GetVideos, dir) {
+        Some(Ok(CoreToShell::Videos(list))) => list,
+        other => panic!("getVideos is this module's: {other:?}"),
+    };
+    let before = loads();
+    assert_eq!(list().recordings.len(), 1);
+    assert_eq!(loads() - before, 1, "nothing pending: one read");
+    // A recording whose files went while its folder stayed (a player held a file).
+    recorded(data.path(), root, OLD, "mobile.mp4");
+    let old = root.join(".rbrowser/out/video").join(OLD);
+    fs::remove_file(old.join("mobile.mp4")).expect("the file goes");
+    let registry = Registry::for_project(data.path(), root);
+    registry
+        .forget_deleted(OLD, None, false)
+        .expect("kept as pending");
+    let before = loads();
+    let after = list();
+    assert_eq!(
+        loads() - before,
+        2,
+        "the list's read and the write's own read-modify-write"
+    );
+    assert!(!old.exists(), "the empty folder is settled");
+    assert_eq!(after.recordings.len(), 1);
+    assert!(registry.load().pending.is_empty());
+    let before = loads();
+    let _settled = list();
+    assert_eq!(loads() - before, 1, "settled: one read again");
+}
+
 #[tokio::test]
 async fn reveal_refuses_what_is_no_recording_and_needs_a_project() {
     let project = tempfile::tempdir().expect("temp dir");

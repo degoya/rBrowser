@@ -20,15 +20,6 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-check=()
-if [[ "${1:-}" == --check ]]; then
-    check=(--check)
-    shift
-fi
-[[ $# -le 1 ]] || { echo "usage: scripts/mcp-reference.sh [--check] [<root>]" >&2; exit 2; }
-if [[ -z "${RB_WIKI:-}" ]]; then
-    # The main checkout, also from a worktree: the parent of the common git directory.
-    common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2> /dev/null || echo "$ROOT/.git")"
-    RB_WIKI="$(dirname "$(dirname "$common")")/rbrowser.wiki"
-fi
-exec python3 -I "$ROOT/scripts/lib/mcp_reference.py" "${1:-$ROOT}" "$RB_WIKI" "${check[@]}"
+# shellcheck source=lib/wiki.sh
+source "$ROOT/scripts/lib/wiki.sh"
+rb_wiki_reference "$ROOT" mcp_reference.py mcp-reference.sh "$@"

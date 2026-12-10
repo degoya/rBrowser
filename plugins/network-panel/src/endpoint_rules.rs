@@ -116,7 +116,7 @@ impl Out<'_> {
             message: crate::key(&format!("findings.{rule}")),
             params: params
                 .into_iter()
-                .map(|(name, value)| (name.to_owned(), value.chars().take(MAX_PARAM).collect()))
+                .map(|(name, value)| (name.to_owned(), rb_util::text::cut(&value, MAX_PARAM)))
                 .collect(),
             view: Some(view),
             url: page.map(|page| {

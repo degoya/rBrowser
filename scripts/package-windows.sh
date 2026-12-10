@@ -30,8 +30,9 @@
 # and prints a size report. Only the CEF locales en-US, de, es and fr are shipped
 # (rb_trim_locales), and the folder is held to packaging/windows/package-content.txt
 # (rb_check_stage) before it is zipped. The ZIP is reproducible: its members sorted, their times
-# the commit's (SOURCE_DATE_EPOCH, rb_package_epoch; the build time build.rs and VERSION.txt name
-# too), so two runs on one commit write the same bytes; artifacts/windows/SHA256SUMS lists it. Downloads land in the build cache (~/.cache/rbrowser/package).
+# the commit's (SOURCE_DATE_EPOCH, rb_package_build_time; the build time build.rs and VERSION.txt
+# name too), so two runs on one commit write the same bytes; artifacts/windows/SHA256SUMS lists
+# it. Downloads land in the build cache (~/.cache/rbrowser/package).
 # The front ends ui/, agent/ (embedded by build.rs) and sidecar/ are built here from their lock
 # files, without the packages' install scripts, by the node .nvmrc pins (fnm or nvm switch to it
 # when another one is first on PATH). rbrowser-wsl, the static helper inside WSL (RB-030-04),
@@ -77,31 +78,17 @@ source "$ROOT/scripts/lib/package-stage.sh"
 source "$ROOT/scripts/lib/wsl-helper.sh"
 cd "$ROOT"
 
-profile=release
-prebuilt=""
-allow_dirty=0
+rb_package_defaults
 sign=0
 msi=0
 usage="usage: scripts/package-windows.sh [--profile release|release-test] [--plugins <dir>] [--allow-dirty] [--sign] [--msi]"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --profile)
-            [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
-            profile="$2"
-            shift 2
-            ;;
-        --plugins)
-            [[ $# -ge 2 && -d "$2" ]] || { echo "$usage (an existing directory)" >&2; exit 2; }
-            prebuilt="$(cd "$2" && pwd)"
-            shift 2
-            ;;
-        --allow-dirty) allow_dirty=1; shift ;;
         --sign) sign=1; shift ;;
         --msi) msi=1; shift ;;
-        *) echo "$usage" >&2; exit 2 ;;
+        *) rb_package_option "$usage" "$@"; shift "$RB_PACKAGE_TAKEN" ;;
     esac
 done
-case "$profile" in release | release-test) ;; *) echo "!! unknown profile '$profile'" >&2; exit 2 ;; esac
 
 version="$(rb_package_version "$ROOT")"
 OUT="$ROOT/artifacts/windows"
@@ -123,24 +110,17 @@ if [[ "$msi" == 1 ]] && ! command -v wix > /dev/null; then
     exit 1
 fi
 
-# The commit and the time, exported so the binary and VERSION.txt name the same ones (build.rs
+# The commit and its time, exported so the binary and VERSION.txt name the same ones (build.rs
 # takes them verbatim). An existing package of this version from another build stops the run.
-# The time is the commit's (rb_package_epoch): two builds of one commit name the same one, and
-# SOURCE_DATE_EPOCH dates the ZIP's members to it.
+# The time is the commit's (rb_package_build_time): two builds of one commit name the same one,
+# and SOURCE_DATE_EPOCH dates the ZIP's members to it.
 commit="$(rb_package_commit)"
 rb_package_clean "$commit" "$allow_dirty"
 rb_package_guard "$ZIP" "$(basename "$STAGE")/VERSION.txt" "$commit"
-SOURCE_DATE_EPOCH="$(rb_package_epoch "$commit")"
-RB_BUILD_COMMIT="$commit"
-RB_BUILD_TIME="$(rb_package_iso_time "$SOURCE_DATE_EPOCH")"
-export SOURCE_DATE_EPOCH RB_BUILD_COMMIT RB_BUILD_TIME
+rb_package_build_time "$commit"
 
 # The bundled plugins, once there are any (RB-010-03).
-plugins=()
-if [[ -n "$prebuilt" || -x scripts/build-plugins.sh ]]; then
-    plugin_list="$(rb_package_plugins "$ROOT" "$prebuilt")"
-    while IFS= read -r package; do [[ -z "$package" ]] || plugins+=("$package"); done <<< "$plugin_list"
-fi
+rb_package_bundled_plugins "$ROOT" "$prebuilt"
 
 # The front ends and the sidecar's install run with the node .nvmrc pins, activated with fnm or
 # nvm when another one is first on PATH; without it the run stops here, before anything is built.
@@ -155,13 +135,9 @@ rb_stage_node "$ROOT" "$CACHE" "$NODE_STAGE"
 rb_fetch_pinned "https://github.com/electron/rcedit/releases/download/v$RB_RCEDIT_VERSION/rcedit-x64.exe" \
     "$CACHE/rcedit-x64.exe" "$RB_RCEDIT_SHA256"
 
-# The front ends, built from the tracked sources: never a stale dist/. The sync agent and the
-# page API are embedded by build.rs (RB-020-01, RB-020-08), so they are built before the app; a
-# package without them would not sync and give the pages no window.__rbrowser.
-for dir in ui agent sidecar; do rb_build_frontend "$ROOT/$dir"; done
-for built in ui/dist/index.html agent/dist/rb-agent.js agent/dist/rb-page-api.js sidecar/dist/main.js; do
-    [[ -s "$built" ]] || { echo "!! $built is missing after the build" >&2; exit 1; }
-done
+# The front ends, built from the tracked sources before the app, which embeds the sync agent and
+# the page API (rb_package_frontends).
+rb_package_frontends "$ROOT"
 
 # cargo-xwin brings the MSVC libraries to WSL; on Windows itself cargo has them.
 build=(xwin build)
@@ -206,21 +182,11 @@ rb_write_crash_reporter_cfg packaging/windows/crash_reporter.cfg.in "$STAGE" "$v
 mv "$NODE_STAGE/node" "$STAGE/node"
 rm -rf "$NODE_STAGE"
 rb_stage_sidecar "$ROOT/sidecar" "$STAGE/sidecar"
-mkdir -p "$STAGE/licenses"
-credits="$CEF_PATH/$RB_CEF_VERSION/cef_windows_x86_64/CREDITS.html"
-[[ -f "$credits" ]] || { echo "!! no $credits: the Chromium licences cannot be shipped" >&2; exit 1; }
-install -m 644 "$credits" "$STAGE/licenses/chromium-credits.html"
-install -m 644 packaging/windows/README.txt packaging/windows/NOTICE packaging/THIRD-PARTY-LICENSES.txt \
-    LICENSE CHANGELOG.md "$STAGE/"
-if ((${#plugins[@]})); then
-    mkdir -p "$STAGE/plugins"
-    install -m 644 "${plugins[@]}" "$STAGE/plugins/"
-fi
+rb_package_texts "$ROOT" packaging/windows "$CEF_PATH/$RB_CEF_VERSION/cef_windows_x86_64/CREDITS.html" \
+    "$STAGE" "${plugins[@]}"
 cef_build="${RB_CEF_ARCHIVE#cef_binary_}"
-printf '%s\n' "rBrowser $version" "commit $RB_BUILD_COMMIT" "built $RB_BUILD_TIME" \
-    "target $TARGET, profile $profile" "cef ${cef_build%_windows64*}" \
-    "node $(rb_node_version "$ROOT") (node.exe SHA-256 $(sha256sum "$STAGE/node/node.exe" | cut -d ' ' -f 1))" \
-    > "$STAGE/VERSION.txt"
+rb_package_version_txt "$STAGE/VERSION.txt" "$version" "$TARGET" "$profile" "${cef_build%_windows64*}" \
+    "$(rb_node_version "$ROOT") (node.exe SHA-256 $(sha256sum "$STAGE/node/node.exe" | cut -d ' ' -f 1))"
 
 # The folder holds what packaging/windows/package-content.txt lists, and the bundled plugins.
 plugin_entries=()

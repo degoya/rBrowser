@@ -3,6 +3,7 @@ use rb_plugin_api::feature::Feature;
 
 use super::*;
 use crate::fake::FakeHost;
+use rb_plugin_api::codes;
 
 #[test]
 fn the_panel_command_opens_the_panel() {

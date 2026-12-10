@@ -4,7 +4,7 @@
 import { vi } from 'vitest';
 import { nextTick } from 'vue';
 import { settle as rounds } from '../../../web-common/src/harness';
-import { mountPanel } from '../../../web-common/panel-ui/src/mount';
+import { flattenTexts, fromPanelsWindow, mountPanelForTest } from '../../../web-common/panel-ui/src/testing';
 import en from '../../locales/en.json';
 import App from './panel/App.vue';
 import { fakeContext } from './support';
@@ -15,33 +15,21 @@ export async function settle(): Promise<void> {
   await nextTick();
 }
 
-function flatten(value: unknown, prefix: string, into: Record<string, string>): Record<string, string> {
-  if (typeof value === 'string') into[prefix] = value;
-  else if (value && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) flatten(child, prefix ? `${prefix}.${key}` : key, into);
-  }
-  return into;
-}
-
 /** The plugin's English texts by full key. */
-export const strings = (): Record<string, string> => flatten(en, '', {});
+export const strings = (): Record<string, string> => flattenTexts(en);
 
 export type Sent = { type: string; id?: number; tool?: string; args?: Record<string, unknown>; dirty?: boolean };
 
 /** A message of the panels window. */
 export function fromHost(data: unknown): void {
-  window.dispatchEvent(new MessageEvent('message', { data, source: window }));
+  fromPanelsWindow(data);
 }
 
 /** The panel mounted on `#app`, its posts recorded in `sent`; answers what takes it down. */
 export function mountEditor(sent: Sent[]): () => void {
-  document.body.innerHTML = '<div id="app"></div>';
-  vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
-    sent.push(message as Sent);
-  });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => fakeContext() as never);
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 100, height: 80 })));
-  return mountPanel(App, { prefix: 'plugin.screenshot-editor.', name: 'screenshot-editor panel' }).unmount;
+  return mountPanelForTest(App, { prefix: 'plugin.screenshot-editor.', name: 'screenshot-editor panel', posted: sent }).unmount;
 }
 
 export const SHOT = '.rbrowser/out/screenshots/2026-11-12_10-00-00/mobile.png';

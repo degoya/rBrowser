@@ -40,7 +40,9 @@ pub mod manifest;
 pub mod offer;
 pub mod sign;
 pub mod sources;
-pub mod utc;
+/// The UTC instants of the manifests and the journal as text: `rb_sign::utc` (RB-100-38), under
+/// the path the files' serde attributes and the app always used.
+pub use rb_sign::utc;
 
 pub use download::{Progress, already_downloaded, check_space, download_verified};
 pub use error::{UPDATE_ERROR_CODES, UpdateError};

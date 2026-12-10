@@ -261,8 +261,7 @@ function setRate(value: unknown): void {
 }
 
 function size(bytes: number): string {
-  const text = sizeText(bytes, locale.value);
-  return t(text.key, text.args);
+  return sizeText(bytes, locale.value);
 }
 </script>
 

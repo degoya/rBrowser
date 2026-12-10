@@ -182,6 +182,7 @@ pub fn fit_lines(text: &str, available: Option<u32>, lines: usize, wrap: FooterW
 /// [`fit`] for a strip `available` DIP wide under a view `height` DIP high
 /// ([`lines_for_height`]): one line, cut at its end, where two do not fit the height; no line
 /// where one does not.
+#[cfg(test)]
 pub fn fit_room(
     text: &str,
     available: Option<u32>,

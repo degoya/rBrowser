@@ -3,6 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::fake_host::{FakeHost, view};
 use crate::feed::FEED_KEY;
+use rb_plugin_api::codes;
 
 fn host() -> FakeHost {
     FakeHost::with_views(vec![
@@ -243,6 +244,50 @@ fn the_check_reports_js_errors_with_the_right_views() {
         ..CheckContext::default()
     };
     assert!(Console.run(&mut host, &empty).expect("runs").is_empty());
+}
+
+/// The check's findings over the four views of the fixture.
+fn checked(host: &mut FakeHost) -> Vec<Finding> {
+    let mut all = Vec::new();
+    for view in 1..=4 {
+        let ctx = CheckContext {
+            view: Some(view),
+            url: None,
+            rules: vec![
+                findings::JS_ERROR.to_owned(),
+                findings::CONSOLE_ERROR.to_owned(),
+            ],
+            args: fixture_args(json!({})).to_string(),
+        };
+        all.extend(Console.run(host, &ctx).expect("runs"));
+    }
+    all
+}
+
+#[test]
+fn uncaught_exceptions_are_left_to_the_error_report_while_it_is_active() {
+    // RB-100-46: `error-report` is the source of the finding; the console stays silent on it.
+    let mut host = host();
+    host.set("plugins.active.error-report", "true");
+    assert!(
+        checked(&mut host)
+            .iter()
+            .all(|finding| finding.rule != findings::JS_ERROR)
+    );
+}
+
+#[test]
+fn uncaught_exceptions_are_reported_while_the_error_report_is_not_active() {
+    let mut host = host();
+    host.set("plugins.active.error-report", "false");
+    let all = checked(&mut host);
+    assert_eq!(
+        all.iter()
+            .filter(|finding| finding.rule == findings::JS_ERROR)
+            .map(|finding| finding.view)
+            .collect::<Vec<_>>(),
+        [Some(1), Some(2)]
+    );
 }
 
 fn asking(asked: &str) -> CheckContext {

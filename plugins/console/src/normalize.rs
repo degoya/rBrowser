@@ -98,15 +98,7 @@ pub fn fnv1a(text: &str) -> u64 {
 }
 
 /// `text` cut to `max` characters, an ellipsis (`...`) marking the cut.
-#[must_use]
-pub fn cut(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_owned();
-    }
-    let mut out: String = text.chars().take(max.saturating_sub(3)).collect();
-    out.push_str("...");
-    out
-}
+pub use rb_util::text::cut_ellipsis as cut;
 
 #[cfg(test)]
 #[path = "normalize_tests.rs"]

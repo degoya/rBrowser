@@ -14,7 +14,22 @@ fn names_of_secrets_are_told_from_their_neighbours() {
         "Cookie",
         "key",
         "X-CSRF-Token",
+        // RB-100-37: every name of the one list `rb_util::mask`, before the neighbour rule.
+        "session_id",
+        "sessionid",
+        "sid",
+        "code",
+        "oauth_verifier",
+        "SAMLResponse",
+        "X-Amz-Credential",
+        "iosDevice",
     ] {
+        assert!(is_secret_name(name), "{name}");
+    }
+    for name in rb_util::mask::SENSITIVE_PARAMS
+        .iter()
+        .chain(rb_util::mask::SENSITIVE_HEADERS)
+    {
         assert!(is_secret_name(name), "{name}");
     }
     for name in [

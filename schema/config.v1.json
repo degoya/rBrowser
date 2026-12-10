@@ -3527,21 +3527,6 @@
             "local"
           ]
         },
-        "hideSelectors": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Deprecated, kept so older configs work: more elements to hide before every capture, as\nCSS selectors - they join `capture.hideSelectors` (RB-080-12), which also holds the\nbuilt-in list of consent managers.",
-          "default": [],
-          "x-category": "capture",
-          "x-section": "sitemap",
-          "x-order": 14,
-          "x-scope": [
-            "project",
-            "local"
-          ]
-        },
         "retries": {
           "type": "integer",
           "format": "uint32",
@@ -3551,7 +3536,7 @@
           "default": 1,
           "x-category": "capture",
           "x-section": "sitemap",
-          "x-order": 15,
+          "x-order": 14,
           "x-scope": [
             "project",
             "local"
@@ -3566,7 +3551,7 @@
           "default": 3,
           "x-category": "capture",
           "x-section": "sitemap",
-          "x-order": 16,
+          "x-order": 15,
           "x-scope": [
             "project",
             "local"
@@ -3581,7 +3566,7 @@
           "default": 10,
           "x-category": "capture",
           "x-section": "sitemap",
-          "x-order": 17,
+          "x-order": 16,
           "x-scope": [
             "project",
             "local"
@@ -3596,7 +3581,7 @@
           "default": 50000,
           "x-category": "capture",
           "x-section": "sitemap",
-          "x-order": 18,
+          "x-order": 17,
           "x-scope": [
             "project",
             "local"

@@ -18,10 +18,7 @@ pub const MAX_PATTERN: usize = 1024;
 pub const MAX_FORMS: usize = 50;
 
 /// `text` cut to `max` characters.
-#[must_use]
-pub fn cut(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
-}
+pub use rb_util::text::cut;
 
 fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let value = Value::deserialize(deserializer)?;

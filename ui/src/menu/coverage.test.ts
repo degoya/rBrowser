@@ -7,8 +7,24 @@ import type { CommandInfo, Group } from '../ipc/protocol';
 import { BUTTONS } from './buttonMenus';
 import { MENU_OMITTED, OTHER_WAYS } from './coverage';
 import { MAIN_MENU } from './mainMenu';
-import { buildMenu, isPluginCommand, namedCommands, pluginGroups, type MenuContext } from './menuModel';
+import { buildMenu, isPluginCommand, namedCommands, type MenuContext, type MenuNode } from './menuModel';
 import { coreCommands, pluginCommands } from './testRegistry';
+
+/** The leader groups whose plugin commands a tree takes in. */
+function pluginGroups(nodes: readonly MenuNode[]): Set<Group> {
+  const out = new Set<Group>();
+  const walk = (list: readonly MenuNode[]) => {
+    for (const node of list) {
+      if (node.kind === 'plugins') {
+        out.add(node.group);
+      } else if (node.kind === 'submenu') {
+        walk(node.children);
+      }
+    }
+  };
+  walk(nodes);
+  return out;
+}
 
 const TREES = [MAIN_MENU, ...Object.values(BUTTONS).map((button) => button.menu)];
 

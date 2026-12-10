@@ -1,20 +1,13 @@
-// The responsive images panel's test fixtures (RB-093-02): the English texts by full key and an
-// answer of the tool `check` for the acceptance fixture in two breakpoints and a Firefox view, the
-// issues with their severity and message as src/tool.rs writes them.
-import en from '../../../locales/en.json';
+// The responsive images panel's test fixtures (RB-093-02): the English texts as the panels window
+// sends them and an answer of the tool `check` for the acceptance fixture in two breakpoints and a
+// Firefox view, the issues with their severity and message as src/tool.rs writes them.
+import { panelStrings } from '../../../../web-common/panel-ui/src/testing';
 import { analyze, DEFAULTS } from '../analyze';
 import { BREAKPOINTS, fixtureImages, PAGE_URL } from '../fixtures';
 import type { Measured } from '../types';
 import type { Answer, PanelImage, ViewAnswer } from './model';
 
-function flatten(value: unknown, prefix = ''): Record<string, string> {
-  if (typeof value === 'string') return { [prefix]: value };
-  return Object.entries(value as Record<string, unknown>).reduce<Record<string, string>>(
-    (all, [key, child]) => ({ ...all, ...flatten(child, prefix ? `${prefix}.${key}` : key) }),
-    {},
-  );
-}
-export const STRINGS = flatten(en);
+export const STRINGS = panelStrings('responsive-images');
 
 function panelImage(image: Measured): PanelImage {
   return {

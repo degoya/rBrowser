@@ -58,6 +58,7 @@ pub enum Verdict {
 impl Verdict {
     /// Whether the start stops here, with [`message`], instead of in Chromium's abort.
     #[must_use]
+    #[cfg(test)]
     pub fn stops_start(self) -> bool {
         self == Verdict::Unavailable
     }

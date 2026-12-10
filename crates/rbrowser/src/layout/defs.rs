@@ -5,11 +5,10 @@
 //! The canvas zooms with `L 0` (100 %), `L Plus` and `L -`, RB-080-94; every view in sight is
 //! `layout.zoom_to_fit` (`L Z`, RB-090-63).
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::McpCoverage;
-use rb_commands::{Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler};
-use serde_json::Value;
+use rb_commands::{Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group};
 
 use crate::control::Core;
 
@@ -114,25 +113,8 @@ pub fn is_own(id: &str) -> bool {
 /// Registers the commands with `registry`, each running [`super::actions::run`]; returns what
 /// the registry refused (a test holds it empty).
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        super::actions::run(&core, &id, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        super::actions::run(core, id, &args)
     })
 }
 

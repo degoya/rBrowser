@@ -2,7 +2,7 @@
 name = "snippets-plugin"
 description = "rBrowser's first-party snippets: JavaScript snippets of the person and the project, run in every view or the active one, results joined per view (RB-070-04)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -14,6 +14,8 @@ publish = false
 
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+rb-util = { path = "../../crates/rb-util" }
+plugin-util = { path = "../plugin-util" }
 serde_json = "1.0.157"
 
 # The guest binding (src/guest.rs) needs wit-bindgen on wasm32 only, against

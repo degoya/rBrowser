@@ -34,11 +34,13 @@ clap.workspace = true
 ed25519-dalek.workspace = true
 rand.workspace = true
 rb-process = { path = "../rb-process" }
+# The signing primitives, the UTC instants and the https rules, shared with the plugin host
+# (RB-100-38); a leaf without Wasmtime.
+rb-sign = { path = "../rb-sign" }
 rb-util = { path = "../rb-util" }
 semver.workspace = true
 serde.workspace = true
-# The manifest's payload is signed as the bytes it arrived as (`sign/envelope.rs`).
-serde_json = { workspace = true, features = ["raw_value"] }
+serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 time.workspace = true

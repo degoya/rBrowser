@@ -28,7 +28,7 @@ mkdir -p "$TOOLS/scripts/lib"
 cp "$ROOT/scripts/export-public-wiki.sh" "$TOOLS/scripts/"
 cp "$ROOT/scripts/lib/public.sh" "$ROOT/scripts/lib/public_wiki.py" \
     "$ROOT/scripts/lib/public-links.py" "$ROOT/scripts/lib/public-names.py" \
-    "$ROOT/scripts/lib/wiki_text.py" \
+    "$ROOT/scripts/lib/wiki_text.py" "$ROOT/scripts/lib/wiki.sh" \
     "$TOOLS/scripts/lib/"
 HOST="private.example""-host.test"
 printf '%s\n' 'docs/' > "$TOOLS/scripts/public-exclude.txt"

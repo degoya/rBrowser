@@ -6,11 +6,10 @@
 //! `settings_get` reads it.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_config::Theme;
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
@@ -53,25 +52,8 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers both commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run(&core, &id, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        run(core, id, &args)
     })
 }
 

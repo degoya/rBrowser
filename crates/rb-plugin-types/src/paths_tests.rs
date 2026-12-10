@@ -52,6 +52,11 @@ fn segments_windows_would_change_are_refused() {
         "conout$.todo",
         "COM\u{b9}.todo",
         "x/lpt\u{b3}",
+        // RB-100-37: the one list of `rb_util::win_name`, `COM0`, `LPT0` and a stem with
+        // trailing spaces included.
+        "COM0",
+        "x/lpt0.txt",
+        "con .txt",
     ] {
         assert_eq!(relative_segments(path), Err(PathRefusal::Segment), "{path}");
     }

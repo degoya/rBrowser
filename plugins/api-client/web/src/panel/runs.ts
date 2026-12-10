@@ -4,7 +4,8 @@
 import { reactive } from 'vue';
 import type { Panel } from '../../../../web-common/panel-ui/src/panel';
 import type { Bench } from './checks';
-import { type CodeAnswer, type Language, writeClipboard } from './code';
+import { type CodeAnswer, type Language } from './code';
+import { copyText } from '../../../../web-common/panel-ui/src/clipboard';
 import type { ApiRequest } from './model';
 
 export interface CodeRun {
@@ -31,7 +32,7 @@ export function createCodeRun(panel: Panel): CodeRun {
       try {
         const answer = (await panel.call({ tool: 'panel' }, { op: { op: 'code', request, language: run.language, environment: environment ?? null } })) as CodeAnswer;
         run.snippet = answer;
-        run.copied = await writeClipboard(answer.text);
+        run.copied = await copyText(answer.text);
       } catch (error) {
         run.snippet = null;
         run.failure = panel.error(error);

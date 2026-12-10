@@ -38,17 +38,15 @@ pub mod tools;
 mod fake_host;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{Failure, FailureKind, PluginHost};
 use serde_json::{Value, json};
 
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "todo";
 /// The panel the commands show.
 pub const PANEL_ID: &str = "todo";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
-/// The answer key of the posts.
-pub const POST_KEY: &str = "$post";
+pub use rb_plugin_api::skeleton::{OPEN_KEY, POST_KEY};
 
 /// The tools.
 pub const LIST: &str = "list";
@@ -60,24 +58,10 @@ pub const ARCHIVE: &str = "archive";
 pub const PANEL: &str = "panel";
 pub const NEW: &str = "new";
 
-/// The i18n key `plugin.todo.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    let reason: String = reason.chars().take(200).collect();
-    coded(FailureKind::BadData, "errors.bad_args").with_param("reason", reason)
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -106,10 +90,6 @@ fn open_panel(message: Option<Value>) -> Value {
 
 /// The plugin.
 pub struct Todo;
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
 
 impl Feature for Todo {
     fn run_command(

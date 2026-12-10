@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { IpcClient } from '../ipc/client';
 import type { NotificationLevel } from '../ipc/protocol';
 import { createStatusFeed } from './feed';
@@ -23,7 +24,14 @@ const { t } = useI18n();
 const { localArgs } = useErrorText();
 const feed = createStatusFeed(props.client);
 const filter = ref<LevelFilter>('all');
-const note = ref<{ key: string; error: boolean } | null>(null);
+const { copy: write, copied, failed } = useCopy();
+/** What the last copy did, said beside the button. */
+const note = computed(() => {
+  if (failed.value) {
+    return { key: 'status.history.copy_failed', error: true };
+  }
+  return copied.value === null ? null : { key: 'status.history.copied', error: false };
+});
 
 const FILTERS: readonly LevelFilter[] = ['all', ...LEVELS];
 const messages = computed(() => shown(feed.items.value, filter.value));
@@ -32,12 +40,7 @@ const filterLabel = (value: LevelFilter): string => (value === 'all' ? t('status
 
 async function copy(): Promise<void> {
   const text = copiedText(messages.value, word, (message) => t(message.messageKey, localArgs(message.args)));
-  try {
-    await navigator.clipboard.writeText(text);
-    note.value = { key: 'status.history.copied', error: false };
-  } catch {
-    note.value = { key: 'status.history.copy_failed', error: true };
-  }
+  await write(text);
 }
 
 function close(): void {

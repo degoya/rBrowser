@@ -3,7 +3,7 @@
 // measuring a second way.
 
 import { spawn } from 'node:child_process';
-import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Context } from './context.ts';
@@ -61,9 +61,4 @@ export async function runPerf(ctx: Context, name: string, args: readonly string[
   } finally {
     rmSync(secret, { force: true });
   }
-}
-
-/** Appends `text` to `file` redacted (the per-case logs). */
-export function appendLog(file: string, text: string): void {
-  appendFileSync(file, `${redact(text)}\n`);
 }

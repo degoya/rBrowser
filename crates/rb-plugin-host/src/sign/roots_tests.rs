@@ -1,5 +1,4 @@
-use super::{EMBEDDED_KEYS, EmbeddedKey, RELEASE_KEY_ID, root_keys_at};
-use crate::sign::TrustStore;
+use super::{EMBEDDED_KEYS, EmbeddedKey, RELEASE_KEY_ID, root_keys_at, root_store};
 
 static TABLE: &[EmbeddedKey] = &[
     EmbeddedKey {
@@ -35,5 +34,5 @@ fn a_rotated_key_expires_and_an_empty_one_is_skipped() {
 fn the_release_key_is_the_one_root_and_every_configured_root_decodes() {
     assert_eq!(EMBEDDED_KEYS.len(), 1);
     assert_eq!(EMBEDDED_KEYS[0].key_id, RELEASE_KEY_ID);
-    TrustStore::with_roots().expect("every configured root decodes");
+    root_store().expect("every configured root decodes");
 }

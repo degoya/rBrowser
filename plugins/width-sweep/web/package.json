@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-width-sweep",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The detector of rBrowser's width sweep plugin (RB-093-01): what one width of the sweep finds in the page, built into ../src/detect.js, which the component embeds.",
   "license": "GPL-3.0-or-later",
   "type": "module",

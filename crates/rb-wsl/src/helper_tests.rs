@@ -130,12 +130,22 @@ fn restarts_back_off_and_give_up() {
     );
 }
 
+/// The WSL helper's values (RB-100-57): five restarts in a minute from 500 ms, at most 8 s.
+#[test]
+fn the_default_policy_of_the_helper() {
+    let policy = RestartPolicy::WSL_HELPER;
+    assert_eq!(policy.max_crashes, 5);
+    assert_eq!(policy.window, Duration::from_secs(60));
+    assert_eq!(policy.first_delay, Duration::from_millis(500));
+    assert_eq!(policy.max_delay, Duration::from_secs(8));
+}
+
 #[test]
 fn old_crashes_leave_the_window() {
     let policy = RestartPolicy {
         max_crashes: 1,
         window: Duration::from_secs(10),
-        ..RestartPolicy::default()
+        ..RestartPolicy::WSL_HELPER
     };
     let mut tracker = RestartTracker::new(policy);
     let t0 = Instant::now();

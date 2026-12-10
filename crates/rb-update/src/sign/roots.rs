@@ -15,7 +15,7 @@
 
 use time::OffsetDateTime;
 
-use super::trust::TrustStore;
+use rb_sign::TrustStore;
 
 /// The key id update manifests are signed under: a key of its own, never the plugin key
 /// `rbrowser-plugin-v1`.

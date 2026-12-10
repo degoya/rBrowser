@@ -84,6 +84,8 @@ pub mod start_failure;
 pub mod status;
 pub mod sync_agent;
 pub mod sync_hub;
+#[cfg(test)]
+pub(crate) mod test_support;
 pub mod text_scale;
 pub mod time_control;
 pub mod toolbar_rows;

@@ -174,7 +174,13 @@ impl FirefoxEngine {
             .await
             .map_err(engine_error)?;
         let browser = Arc::new(browser);
-        tracing::info!(version = %browser.version, "Firefox started");
+        // The steps of the start name where a slow one spends its time (RB-100-32).
+        tracing::info!(
+            version = %browser.version,
+            launch_ms = u64::try_from(browser.start_times.launch.as_millis()).unwrap_or(u64::MAX),
+            session_ms = u64::try_from(browser.start_times.session.as_millis()).unwrap_or(u64::MAX),
+            "Firefox started"
+        );
         self.running.store(true, Ordering::Release);
         *slot = Some(browser.clone());
         self.runtime

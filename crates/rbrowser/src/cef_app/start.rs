@@ -89,6 +89,8 @@ fn start() {
         return;
     }
     window::open(&launch.title, launch.background);
+    // Before the engines start: their first window is placed on it (RB-100-63).
+    super::external_screen::start();
     super::ui_watchdog::start(&launch.runtime);
     crate::trust::start_trust(&host, launch.trusted);
     // Before the first grid: its cells are built with their footers (RB-080-44).

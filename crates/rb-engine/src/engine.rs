@@ -297,6 +297,14 @@ pub trait ViewHandle: Send + Sync {
     /// Brings an external view's window to the front; [`EngineError::Unsupported`] in the grid.
     async fn raise(&self) -> Result<(), EngineError>;
 
+    /// Where an external view's window is now, as the person left it (RB-100-63): its outer
+    /// rectangle in the unit [`ViewHandle::set_window`] takes. `None` in the grid, while the
+    /// window is not a normal one (minimised, maximised, full screen) and where the engine
+    /// cannot tell.
+    async fn window_rect(&self) -> Result<Option<WindowRect>, EngineError> {
+        Ok(None)
+    }
+
     /// How to find an external view's native window, so the app can show it in its grid cell
     /// (RB-080-39): `None` in the grid, or while the engine does not know its process.
     fn native_window(&self) -> Option<NativeWindow> {

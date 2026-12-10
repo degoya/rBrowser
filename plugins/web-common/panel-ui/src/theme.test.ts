@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { applyTextScale, applyTheme, textScaleOf, themeFollower, themeOf } from './theme';
+import { applyColorScheme, applyTextScale, applyTheme, parseTheme, resolveTheme, textScaleOf, themeFollower, themeOf } from './theme';
 
 describe('the panel theme', () => {
+  it('parses and resolves the setting as the shell does (RB-100-45)', () => {
+    expect(parseTheme('dark')).toBe('dark');
+    expect(parseTheme('light')).toBe('light');
+    expect(parseTheme('auto')).toBe('system');
+    expect(parseTheme(null)).toBe('system');
+    expect(parseTheme(undefined)).toBe('system');
+    expect(resolveTheme('system', true)).toBe('dark');
+    expect(resolveTheme('system', false)).toBe('light');
+    expect(resolveTheme('light', true)).toBe('light');
+    const root = document.createElement('html');
+    applyColorScheme(root, 'dark');
+    expect(root.classList.contains('dark')).toBe(true);
+    expect(root.style.colorScheme).toBe('dark');
+    expect(root.dataset.theme).toBeUndefined();
+    applyColorScheme(root, 'light');
+    expect(root.classList.contains('dark')).toBe(false);
+    expect(root.style.colorScheme).toBe('light');
+  });
+
   it('reads ui.theme, system for anything else', () => {
     expect(themeOf({ 'ui.theme': 'dark' })).toBe('dark');
     expect(themeOf({ 'ui.theme': 'light' })).toBe('light');

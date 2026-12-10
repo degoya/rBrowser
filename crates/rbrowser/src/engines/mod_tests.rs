@@ -14,18 +14,7 @@ use crate::control::CoreSetup;
 use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::recording::RecordingUi;
-
-/// Lets the spawned tasks run until `done` holds (or fails the test after about ten seconds - a
-/// give-up deadline, generous for a loaded machine running every test at once).
-pub(crate) async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..2000 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
-}
+use crate::test_support::until_10s as until;
 
 /// A window whose third view (mobile) runs on Firefox: views 1 and 2 on Chromium, 3 external.
 pub(crate) fn setup_with_firefox() -> Arc<Core> {

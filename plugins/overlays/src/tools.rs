@@ -28,7 +28,7 @@ use crate::settings;
 use crate::state::{OverlayState, State, Target};
 use crate::tab_order;
 
-pub(crate) fn bad_args() -> Failure {
+pub(crate) fn invalid_args() -> Failure {
     Failure::coded(FailureKind::BadData, codes::INVALID).with_param("reason", "arguments")
 }
 
@@ -36,7 +36,7 @@ pub(crate) fn bad_args() -> Failure {
 pub(crate) fn object(args: &str) -> Result<Map<String, Value>, Failure> {
     match serde_json::from_str(args) {
         Ok(Value::Object(map)) => Ok(map),
-        _ => Err(bad_args()),
+        _ => Err(invalid_args()),
     }
 }
 
@@ -231,12 +231,12 @@ pub fn set(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         .ok_or_else(|| refusal("unknown_overlay", &[("overlay", "")]))?;
     let enabled = match args.get("enabled") {
         None => true,
-        Some(value) => value.as_bool().ok_or_else(bad_args)?,
+        Some(value) => value.as_bool().ok_or_else(invalid_args)?,
     };
     let options = match args.get("options") {
         None | Some(Value::Null) => Map::new(),
         Some(Value::Object(options)) => options.clone(),
-        Some(_) => return Err(bad_args()),
+        Some(_) => return Err(invalid_args()),
     };
     let mut state = State::load(host);
     if overlay == "all" {
@@ -279,7 +279,7 @@ pub fn command(host: &mut dyn PluginHost, command: &str, args: &str) -> Result<S
     } else if args.get("selector").and_then(Value::as_str).is_some() {
         (true, args)
     } else if let Some(step) = args.get("step") {
-        let step = step.as_i64().ok_or_else(bad_args)?;
+        let step = step.as_i64().ok_or_else(invalid_args)?;
         let index = current
             .options
             .get("index")
@@ -323,7 +323,7 @@ pub fn overflow(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure
     let args = object(args)?;
     let show100vw = match args.get("show100vw") {
         None => settings::page_settings(host).show100vw,
-        Some(value) => value.as_bool().ok_or_else(bad_args)?,
+        Some(value) => value.as_bool().ok_or_else(invalid_args)?,
     };
     let script = report::measure_script(show100vw);
     let mut entries = Vec::new();
@@ -368,8 +368,8 @@ pub fn page(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         .get("view")
         .and_then(Value::as_u64)
         .and_then(|view| ViewId::try_from(view).ok())
-        .ok_or_else(bad_args)?;
-    let message = args.get("message").ok_or_else(bad_args)?;
+        .ok_or_else(invalid_args)?;
+    let message = args.get("message").ok_or_else(invalid_args)?;
     match message.get("type").and_then(Value::as_str) {
         Some("hello") => {
             let state = State::load(host);
@@ -382,14 +382,14 @@ pub fn page(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
             let report = message
                 .get("report")
                 .and_then(|report| Report::parse(&report.to_string()))
-                .ok_or_else(bad_args)?;
+                .ok_or_else(invalid_args)?;
             match report.log_line(view) {
                 Some(line) => host.log("warn", &line),
                 None => host.log("info", &format!("view {view}: no horizontal scroll")),
             }
             Ok("{}".to_owned())
         }
-        _ => Err(bad_args()),
+        _ => Err(invalid_args()),
     }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-todo-panel",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The todo plugin's panel (RB-110-13) on Nuxt UI: web/src/panel built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

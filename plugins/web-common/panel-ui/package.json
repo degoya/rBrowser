@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "build:runtime": "node scripts/build-runtime.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e.mjs"
   },

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import '../../panel/texts.js';
+import { textOf } from './format';
 import { createPanel } from './panel';
 
 type Posted = Record<string, unknown>;
@@ -138,5 +139,18 @@ describe('a Nuxt UI panel\'s link', () => {
     expect(panel.error(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe(
       "The plugin could not do that. TypeError: Cannot read properties of undefined (reading 'id')",
     );
+  });
+
+  it('logs a key the texts lack once, through t or the textOf of a model (RB-100-45)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const panel = createPanel({ prefix: 'plugin.demo.', name: 'demo' });
+    panel.start();
+    fromHost({ type: 'settings', strings: { 'plugin.demo.panel.title': 'Demo' } });
+    await nextTick();
+    expect(panel.t('panel.gone')).toBe('panel.gone');
+    expect(textOf(panel.strings.value, 'plugin.demo.findings.gone')).toBe('plugin.demo.findings.gone');
+    expect(textOf(panel.strings.value, 'plugin.demo.findings.gone')).toBe('plugin.demo.findings.gone');
+    const logged = warn.mock.calls.map((call) => call.join(' '));
+    expect(logged).toEqual(['demo: no text for plugin.demo.panel.gone', 'demo: no text for plugin.demo.findings.gone']);
   });
 });

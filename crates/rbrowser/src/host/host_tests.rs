@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use rb_config::ProjectConfig;
 use serde_json::json;
 
@@ -7,6 +5,7 @@ use super::nav::marker_url;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::layout_plan::NodeKind;
+use crate::test_support::until;
 use ui::recording::{RecordingUi, UiCall};
 
 const FIXTURE: &str = include_str!("../../../../tests/fixtures/grid-project/.rbrowser/config.json");
@@ -30,17 +29,6 @@ fn setup(config: ProjectConfig) -> Setup {
         fake.add_target(&format!("T{id}"), &marker_url(ViewId(id)));
     }
     Setup { fake, ui, host }
-}
-
-/// Lets the spawned tasks run until `done` holds (or fails the test after a second).
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 fn rect(width: u32, height: u32) -> CellRect {
@@ -207,10 +195,15 @@ async fn a_new_breakpoint_in_the_layout_opens_one_view_and_closes_the_dropped_on
     let setup = setup(config.clone());
     config.layout.cells[5].breakpoint = "desktop".to_owned();
     setup.host.open_config(config, None).expect("reloads");
-    let views: Vec<ViewId> = setup.host.views().iter().map(|view| view.id).collect();
+    let views = setup.host.view_ids();
     assert_eq!(views[..5], (1..=5).map(ViewId).collect::<Vec<_>>()[..]);
     assert_eq!(views[5], ViewId(7));
     assert!(setup.host.view(ViewId(6)).is_none());
+    // RB-100-40: the ids alone, in the order and with the views `views()` describes.
+    let described: Vec<ViewId> = setup.host.views().into_iter().map(|info| info.id).collect();
+    assert_eq!(views, described);
+    assert!(setup.host.has_view(ViewId(7)));
+    assert!(!setup.host.has_view(ViewId(6)));
 }
 
 #[tokio::test]

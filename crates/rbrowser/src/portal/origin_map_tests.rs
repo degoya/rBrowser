@@ -317,7 +317,7 @@ fn a_mapped_origin_in_a_form_the_rewrite_skips_is_a_gap() {
 /// to list in `assetOrigins`.
 #[test]
 fn a_rewrite_gap_is_logged_as_unrewritten() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)

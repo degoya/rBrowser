@@ -159,9 +159,7 @@ impl ModeCache {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Detection>> {
         // A panic while holding the lock leaves a map that is still whole.
-        self.modes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        rb_util::lock(&self.modes)
     }
 }
 

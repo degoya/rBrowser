@@ -7,7 +7,7 @@
 // form's submission before any `submit` handler runs (`blocked` counts them).
 import { vi } from 'vitest';
 import { nextTick } from 'vue';
-import { mountPanel } from '../../../../web-common/panel-ui/src/mount';
+import { fromPanelsWindow, mountPanelForTest } from '../../../../web-common/panel-ui/src/testing';
 import App from './App.vue';
 
 export type Op = { op?: string } & Record<string, unknown>;
@@ -22,7 +22,7 @@ export const STATE = {
   allowedHosts: [],
 };
 
-export const VARIABLES = {
+const VARIABLES = {
   file: { $shared: { user: 'ada' }, staging: { path: '/v1' } },
   private: { staging: ['token'] },
   baseUrls: { staging: 'https://staging.example.com', local: 'http://localhost:3000' },
@@ -59,7 +59,7 @@ export const settle = async (): Promise<void> => {
 };
 
 export async function fromHost(data: unknown): Promise<void> {
-  window.dispatchEvent(new MessageEvent('message', { data, source: window }));
+  fromPanelsWindow(data);
   await settle();
 }
 
@@ -82,12 +82,8 @@ export async function start(strings: Record<string, string>, state: unknown = ST
   posted.length = 0;
   answered.clear();
   blocked = 0;
-  document.body.innerHTML = '<div id="app"></div>';
   window.addEventListener('submit', sandboxed, true);
-  vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
-    posted.push(structuredClone(message) as Posted);
-  });
-  unmount = mountPanel(App, { prefix: 'plugin.api-client.', name: 'API client panel' }).unmount;
+  unmount = mountPanelForTest(App, { prefix: 'plugin.api-client.', name: 'API client panel', clone: true, posted }).unmount;
   await fromHost({ type: 'settings', strings, settings: {} });
   await reply('state', state);
   await reply('history', { entries: [] });

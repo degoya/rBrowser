@@ -79,7 +79,7 @@ fn the_builtin_list_covers_the_named_managers_and_the_old_sitemap_defaults() {
 
 #[test]
 fn the_defaults_hide_the_builtin_list_and_freeze() {
-    let plan = CleanSettings::default().plan(&[], CleanOverrides::default());
+    let plan = CleanSettings::default().plan(CleanOverrides::default());
     assert!(plan.hide && plan.freeze);
     assert_eq!(plan.selectors, *BUILTIN);
     assert_eq!(plan.settle(), Duration::from_millis(100));
@@ -96,11 +96,9 @@ fn the_project_list_adds_to_the_builtin_one_without_duplicates() {
         ],
         ..CleanSettings::default()
     };
-    let extra = vec![".old-sitemap-banner".to_owned()];
-    let plan = settings.plan(&extra, CleanOverrides::default());
-    assert_eq!(plan.selectors.len(), BUILTIN.len() + 2);
+    let plan = settings.plan(CleanOverrides::default());
+    assert_eq!(plan.selectors.len(), BUILTIN.len() + 1);
     assert_eq!(plan.selectors[BUILTIN.len()], "#own-promo");
-    assert_eq!(plan.selectors[BUILTIN.len() + 1], ".old-sitemap-banner");
 }
 
 #[test]
@@ -110,13 +108,13 @@ fn without_the_builtin_list_only_the_projects_count() {
         hide_selectors: vec!["#own".to_owned()],
         ..CleanSettings::default()
     };
-    let plan = settings.plan(&[], CleanOverrides::default());
+    let plan = settings.plan(CleanOverrides::default());
     assert_eq!(plan.selectors, ["#own"]);
     let none = CleanSettings {
         use_builtin_list: false,
         ..CleanSettings::default()
     };
-    assert!(!none.plan(&[], CleanOverrides::default()).hide);
+    assert!(!none.plan(CleanOverrides::default()).hide);
 }
 
 #[test]
@@ -125,7 +123,7 @@ fn the_call_overrides_the_settings_both_ways() {
         hide_banners: Some(false),
         freeze_animations: Some(false),
     };
-    let plan = CleanSettings::default().plan(&[], off);
+    let plan = CleanSettings::default().plan(off);
     assert!(plan.is_noop());
     assert!(plan.selectors.is_empty());
     assert_eq!(plan.settle(), Duration::ZERO);
@@ -138,7 +136,7 @@ fn the_call_overrides_the_settings_both_ways() {
         hide_banners: Some(true),
         freeze_animations: None,
     };
-    let plan = settings.plan(&[], on);
+    let plan = settings.plan(on);
     assert!(plan.hide && !plan.freeze);
 }
 
@@ -164,15 +162,19 @@ fn overrides_fall_back_per_field() {
 #[test]
 fn the_selectors_are_bounded() {
     let settings = CleanSettings {
-        hide_selectors: (0..400).map(|n| format!("#s{n}")).collect(),
+        hide_selectors: std::iter::once("x".repeat(MAX_SELECTOR_LEN + 1))
+            .chain((0..400).map(|n| format!("#s{n}")))
+            .collect(),
         settle_ms: u32::MAX,
         ..CleanSettings::default()
     };
-    let plan = settings.plan(
-        &["x".repeat(MAX_SELECTOR_LEN + 1)],
-        CleanOverrides::default(),
-    );
+    let plan = settings.plan(CleanOverrides::default());
     assert_eq!(plan.selectors.len(), MAX_SELECTORS);
+    assert!(
+        plan.selectors
+            .iter()
+            .all(|selector| selector.len() <= MAX_SELECTOR_LEN)
+    );
     assert_eq!(plan.settle_ms, MAX_SETTLE_MS);
 }
 
@@ -252,7 +254,7 @@ fn the_password_mask_alone_prepares_the_page() {
         hide_banners: Some(false),
         freeze_animations: Some(false),
     };
-    let mut plan = CleanSettings::default().plan(&[], off);
+    let mut plan = CleanSettings::default().plan(off);
     assert!(!plan.mask, "no capture masks unless asked");
     assert!(plan.is_noop());
     plan.mask = true;

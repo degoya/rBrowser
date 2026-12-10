@@ -3,6 +3,7 @@
 //! hold anything). Rules on/off and their severity are the host's
 //! `checks.rules.responsive-images.<rule>`, as for every check plugin.
 
+use plugin_util::settings::value as read;
 use rb_plugin_api::PluginHost;
 use serde_json::Value;
 
@@ -30,11 +31,6 @@ impl Default for Settings {
             check_lcp: true,
         }
     }
-}
-
-fn read(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 fn factor(value: Option<Value>, (low, high): (f64, f64)) -> Option<f64> {

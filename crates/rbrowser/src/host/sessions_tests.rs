@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use rb_config::ProjectConfig;
 use rb_engine::{Target, ViewHost, ViewId};
@@ -11,6 +10,7 @@ use super::super::nav::marker_url;
 use super::super::ui::recording::{RecordingUi, UiCall};
 use crate::cdp::fake::FakeBrowser;
 use crate::sessions::{Moved, SessionBadge, auto_color};
+use crate::test_support::until;
 
 /// Desktop in `default`, mobile in `admin`; `qa` is listed but unused.
 fn config() -> ProjectConfig {
@@ -48,16 +48,6 @@ fn setup() -> Setup {
         fake.add_target(&format!("T{id}"), &marker_url(ViewId(id)));
     }
     Setup { fake, ui, host }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// Attaches `view` and lets it show `url`.

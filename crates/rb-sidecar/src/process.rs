@@ -13,7 +13,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{PoisonError, RwLock};
+use std::sync::RwLock;
 
 use rb_process::{NoConsoleWindow, ProcessJob, spawn_in_job};
 use tokio::io::{AsyncRead, BufReader};
@@ -168,18 +168,12 @@ impl ConfiguredLauncher {
 
     /// Puts changed settings in effect for the next start.
     pub fn set_settings(&self, settings: SidecarSettings) {
-        *self
-            .settings
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = settings;
+        *rb_util::write_lock(&self.settings) = settings;
     }
 
     /// The settings in effect.
     pub fn settings(&self) -> SidecarSettings {
-        self.settings
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        rb_util::read_lock(&self.settings).clone()
     }
 
     /// The launcher the settings in effect describe.

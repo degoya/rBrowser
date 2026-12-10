@@ -1,5 +1,5 @@
 {
-  "lighthouseVersion": "13.7.0",
+  "lighthouseVersion": "13.8.0",
   "audits": [
     {
       "id": "accesskeys",
@@ -421,6 +421,13 @@
         "accessibility"
       ],
       "weight": 7
+    },
+    {
+      "id": "frame-title-unique",
+      "categories": [
+        "accessibility"
+      ],
+      "weight": 0
     },
     {
       "id": "geolocation-on-start",

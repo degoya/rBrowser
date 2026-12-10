@@ -6,7 +6,9 @@
 //! files carry a CSP without network ([`PANEL_CSP`]) - as a header with `sandbox allow-scripts`,
 //! and as the document's first element - and the shell's own CSP lets the frame navigate to
 //! nothing but `rbrowser://plugin`. It talks to its plugin only through the shell's bridge
-//! (`ui/src/panels/bridge.ts`), which this module answers.
+//! (`ui/src/panels/bridge.ts`), which this module answers. Vue, Nuxt UI and panel-ui come once
+//! for every first-party panel, from the shared runtime under the same origin (RB-100-47,
+//! [`runtime`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -15,6 +17,10 @@ use rb_plugin_host::{LoadedEntry, PanelPlacement, PluginManifest};
 use rb_plugin_types::PluginKind;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+#[path = "panels_runtime.rs"]
+pub mod runtime;
+use runtime::runtime_file;
 
 /// The host of the panels' files under the app's scheme.
 pub const PANEL_HOST: &str = "plugin";
@@ -135,11 +141,12 @@ pub struct PanelFile {
     pub mime: &'static str,
 }
 
-/// Where a panel file's bytes are: its own (an HTML file with the CSP put first), or the plugin's
-/// loaded files, shared and not copied (RB-090-38).
+/// Where a panel file's bytes are: its own (an HTML file with the CSP put first), the plugin's
+/// loaded files, shared and not copied (RB-090-38), or the app's own (the shared runtime).
 #[derive(Clone, Debug)]
 enum Body {
     Own(Vec<u8>),
+    Static(&'static [u8]),
     Shared {
         files: Arc<BTreeMap<String, Vec<u8>>>,
         path: String,
@@ -160,7 +167,7 @@ impl PanelFile {
     #[must_use]
     pub fn detached(self) -> Self {
         match self.body {
-            Body::Own(_) => self,
+            Body::Own(_) | Body::Static(_) => self,
             Body::Shared { .. } => Self::owned(self.bytes().to_vec(), self.mime),
         }
     }
@@ -170,6 +177,7 @@ impl PanelFile {
     pub fn bytes(&self) -> &[u8] {
         match &self.body {
             Body::Own(bytes) => bytes,
+            Body::Static(bytes) => bytes,
             Body::Shared { files, path } => files.get(path).map(Vec::as_slice).unwrap_or_default(),
         }
     }
@@ -233,6 +241,10 @@ pub fn resource(url: &str) -> Option<&'static PanelFile> {
     let path = url.split(['?', '#']).next().unwrap_or_default();
     if !path.starts_with(PANEL_ORIGIN) {
         return None;
+    }
+    // The shared runtime is the app's, not a plugin's: served while the plugins load too.
+    if let Some(file) = runtime_file(path) {
+        return Some(file);
     }
     // The generation first: a swap after it builds once more, never a stale set for good.
     let generation = crate::analyzer::plugins::generation();

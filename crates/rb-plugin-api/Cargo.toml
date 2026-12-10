@@ -16,7 +16,7 @@ test-support = []
 # the native traits here.
 [dependencies]
 rb-plugin-types = { path = "../rb-plugin-types" }
-serde.workspace = true
+rb-util = { path = "../rb-util" }
 
 [dev-dependencies]
 serde_json.workspace = true

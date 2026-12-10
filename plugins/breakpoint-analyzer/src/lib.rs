@@ -35,7 +35,8 @@ pub mod suggest;
 
 use rb_plugin_api::analyzer::Analyzer;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, Proposal, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost, Proposal};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -201,14 +202,7 @@ pub fn detect(args: &DetectArgs) -> (Detection, Vec<View>) {
     (detection, views)
 }
 
-/// The full key of one of the plugin's texts.
-fn key(rest: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{rest}")
-}
-
-fn bad_args(error: &serde_json::Error) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors.bad_args")).with_param("reason", error)
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 fn parse<T: for<'de> Deserialize<'de>>(args: &str) -> Result<T, Failure> {
     serde_json::from_str(args).map_err(|error| bad_args(&error))
@@ -296,10 +290,6 @@ impl Feature for BreakpointAnalyzer {
         };
         answer.map_err(|error| bad_args(&error))
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

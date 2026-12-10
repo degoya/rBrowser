@@ -11,10 +11,10 @@
 //! (`engines.android.enabled`, `engines.android.adbPath`); without adb the consent notice of
 //! the download is shown as well.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, McpCoverage,
+    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, McpCoverage,
 };
 use rb_config::EngineKind;
 use rb_ipc::NotificationLevel;
@@ -110,23 +110,9 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let id = def.id.as_str().to_owned();
-            let weak: Weak<Core> = Arc::downgrade(core);
-            let handler: Handler = Arc::new(move |args: Value| {
-                let core = weak
-                    .upgrade()
-                    .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-                run(&core, &id, &args)
-            });
-            registry.register(def, handler).err()
-        })
-        .collect()
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        run(core, id, &args)
+    })
 }
 
 /// Runs the command `id`: answers at once, the work goes on in the background.
@@ -136,8 +122,7 @@ fn run(core: &Arc<Core>, id: &str, args: &Value) -> Result<Value, CommandError> 
             let args: AddArgs = if args.is_null() {
                 AddArgs::default()
             } else {
-                serde_json::from_value(args.clone())
-                    .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+                crate::commands::parse_args(args)?
             };
             let runner = core.clone();
             core.runtime().spawn(async move {

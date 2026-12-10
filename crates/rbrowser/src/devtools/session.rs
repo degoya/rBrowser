@@ -314,6 +314,7 @@ impl Devtools {
     }
 
     /// The node waiting to be revealed in `view`'s frontend, if any (tests).
+    #[cfg(test)]
     pub fn pending_inspect(&self, view: ViewId) -> Option<i64> {
         lock(&self.inner)
             .endpoint
@@ -395,7 +396,7 @@ impl Devtools {
         let Some(open) = self.current() else {
             return;
         };
-        if !host.views().iter().any(|info| info.id == open.view) {
+        if !host.has_view(open.view) {
             self.on_view_closed(open.view);
         } else if let Some(active) = host.active_view() {
             self.on_active_changed(active);

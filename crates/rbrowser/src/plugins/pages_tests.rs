@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::cdp::fake::FakeBrowser;
+use crate::test_support::until;
 
 /// An inbox that answers every request with `{"echo": <message>}` and keeps what it got.
 #[derive(Default)]
@@ -53,16 +54,6 @@ fn setup() -> (Arc<FakeBrowser>, Arc<FakeInbox>, Arc<PluginPages>) {
     let weak: Weak<dyn Inbox> = Arc::downgrade(&(inbox.clone() as Arc<dyn Inbox>));
     let pages = PluginPages::new(router, Handle::current(), weak);
     (fake, inbox, pages)
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 fn context_created(session: &str, id: i64, name: &str) -> Value {

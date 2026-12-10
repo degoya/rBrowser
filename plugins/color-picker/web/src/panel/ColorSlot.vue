@@ -9,7 +9,7 @@ import IconAction from '../../../../web-common/panel-ui/src/components/IconActio
 import type { Format, Formats, Slot } from './model';
 
 const props = defineProps<{ which: Slot; value: string; formats: Formats | null; order: Format[] }>();
-const emit = defineEmits<{ change: [value: string]; copy: [value: string, field: HTMLInputElement | null] }>();
+const emit = defineEmits<{ change: [value: string]; copy: [value: string] }>();
 const { t } = usePanel();
 
 const draft = ref(props.value);
@@ -30,9 +30,9 @@ function change(): void {
 const fieldId = (format: Format): string => `${props.which}-${format}`;
 const label = (format: Format): string => t(`panel.format.${format}`);
 
-/** Copies a format's value; the field is the fallback's selection when the clipboard is shut. */
+/** Copies a format's value. */
 function copy(format: Format): void {
-  if (props.formats) emit('copy', props.formats[format], document.getElementById(fieldId(format)) as HTMLInputElement | null);
+  if (props.formats) emit('copy', props.formats[format]);
 }
 </script>
 

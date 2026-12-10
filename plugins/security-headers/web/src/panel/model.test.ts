@@ -2,7 +2,8 @@
 // the failures and the status line.
 import { describe, expect, it } from 'vitest';
 import { COMPARISON, STRINGS } from './fixtures';
-import { failureText, findingText, lines, readEnvironments, sortedFindings, statusOf, text } from './model';
+import { failureText, findingText, lines, readEnvironments, statusOf, text } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 describe('the table', () => {
   it('has a line per row with a cell per environment', () => {
@@ -34,7 +35,7 @@ describe('the environments', () => {
 
   it('sorts the findings errors first and words them', () => {
     const staging = COMPARISON.environments[0];
-    const sorted = staging ? sortedFindings(staging) : [];
+    const sorted = staging ? sortedFindings(staging.findings ?? []) : [];
     expect(sorted.map((finding) => finding.rule)).toEqual(['csp.unsafe', 'nosniff.missing']);
     expect(sorted[0] && findingText(STRINGS, sorted[0])).toBe("The Content-Security-Policy lets 'unsafe-inline' work for scripts.");
   });

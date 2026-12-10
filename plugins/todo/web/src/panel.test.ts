@@ -2,7 +2,6 @@
 // answers. The panels window is played by spying on postMessage and dispatching `message` events
 // from window.parent (the test window itself).
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../web-common/panel-ui/src/mount';
@@ -10,8 +9,7 @@ import App from './panel/App.vue';
 
 type Posted = { type?: string; id?: number; tool?: string; args?: Record<string, unknown>; dirty?: boolean };
 
-// The tests run in plugins/todo/web (`npm test`).
-const LOCALE = JSON.parse(readFileSync(join(process.cwd(), '..', 'locales', 'en.json'), 'utf8')) as {
+const LOCALE = JSON.parse(readFileSync(`${import.meta.dirname}/../../locales/en.json`, 'utf8')) as {
   plugin: { todo: Record<string, unknown> };
 };
 

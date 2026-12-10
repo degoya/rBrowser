@@ -156,7 +156,10 @@ impl CdpDriver {
 
     /// Has the window make the browser at `marker` in the probe session.
     async fn make(&self, marker: &str) -> Result<(), ProbeError> {
-        let host = self.host.upgrade().ok_or(failed("the window is closed"))?;
+        let host = self
+            .host
+            .upgrade()
+            .ok_or(failed(crate::commands::WINDOW_CLOSED))?;
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let view = RenderView::new(marker, super::PROBE_SESSION, WIDTH, HEIGHT, 1.0);
         host.ui().open_render_view(

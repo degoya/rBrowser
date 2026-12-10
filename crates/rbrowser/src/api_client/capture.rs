@@ -201,7 +201,7 @@ fn slug(text: &str, most: usize) -> String {
             out.push('-');
         }
     }
-    let cut: String = out.trim_end_matches('-').chars().take(most).collect();
+    let cut = rb_util::text::cut(out.trim_end_matches('-'), most);
     cut.trim_end_matches('-').to_owned()
 }
 

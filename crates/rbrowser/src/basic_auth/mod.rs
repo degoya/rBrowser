@@ -21,8 +21,9 @@
 //! environment's origin at the time it was set, so an environment pointed elsewhere (MCP may edit
 //! `environments`) sends nothing; a proxy, another scheme, another host, port or scheme, a
 //! redirect target elsewhere and plain `http` to another machine are never answered; a refused
-//! credential is not sent in a loop; MCP can neither read nor set one (`refuse_mcp`, the
-//! `config_set` refusal of `basicAuth`); no error repeats what was sent.
+//! credential is not sent in a loop; MCP can neither read nor set one (the command's
+//! `secrets:` coverage, `crate::mcp::refusal`; the `config_set` refusal of `basicAuth`); no
+//! error repeats what was sent.
 
 pub mod ask;
 pub mod attempts;
@@ -40,7 +41,7 @@ pub mod store;
 mod store_windows;
 
 pub use decide::{Challenge, Refusal};
-pub use defs::{AUTH, SECRETS_OMITTED, definitions, refuse_mcp, register};
+pub use defs::{AUTH, SECRETS_OMITTED, definitions, register};
 pub use service::{AuthError, BasicAuth, service};
 pub use store::Credential;
 

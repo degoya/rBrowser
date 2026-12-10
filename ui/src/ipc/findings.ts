@@ -2,8 +2,7 @@
 // mirror of `rb_plugin_types::FindingsFile` (`schema/findings.v1.json`). On the Rust side the
 // run is plain JSON in `crates/rb-ipc` (no plugin crate there); `protocol.ts` embeds it.
 
-/** A view id, as in `protocol.ts`. */
-type ViewId = number;
+import type { ViewId } from './protocol';
 
 export type Severity = 'info' | 'warning' | 'error';
 

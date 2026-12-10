@@ -7,7 +7,7 @@
 //! `x-restart` ([`RESTART_KEYS`], RB-094-23). A root property that is no key is a **group**
 //! (`sync`, `network`): it stays unannotated and each of its properties is a key
 //! (`sync.scroll`). The root's `$schema` and `version` are file structure, neither. The tables
-//! (`project_keys.rs`, `user_keys.rs`) are the keys in display order; `x-order` numbers them per
+//! (`project_keys.rs`, `user_keys/`) are the keys in display order; `x-order` numbers them per
 //! section in that order, counted across the project and the user schema together (a key may
 //! fix its number), and `annotate_tests` holds it unique per section.
 

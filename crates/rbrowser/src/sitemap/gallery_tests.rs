@@ -132,3 +132,50 @@ fn a_running_runs_answer_has_no_gallery_file_yet() {
         serde_json::json!({ "runId": "r1", "gallery": null, "openedIn": "window" })
     );
 }
+
+#[test]
+fn the_plugins_page_gets_its_texts_from_the_catalogue() {
+    // RB-100-62: the plugin's own catalogue, one text changed; the core hands the gallery texts to
+    // the plugin's `gallery` tool by name, so a change in the catalogue reaches the page
+    // (`plugins/sitemap-capture/src/lib_tests.rs` renders such labels).
+    let plugin = "sitemap-capture";
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../plugins/sitemap-capture/locales/en.json");
+    let mut catalogue: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(file).expect("the plugin's catalogue"))
+            .expect("json");
+    let gallery = &mut catalogue["plugin"][plugin]["gallery"];
+    let names: std::collections::BTreeSet<String> = gallery
+        .as_object()
+        .expect("the gallery's texts")
+        .keys()
+        .cloned()
+        .collect();
+    gallery["title"] = serde_json::json!("Pages at every breakpoint");
+    let bytes = serde_json::to_vec(&catalogue).expect("json");
+    rb_i18n::register_plugin_locale(plugin, "en", &bytes).expect("registers");
+    let labels = labels(plugin);
+    rb_i18n::unregister_plugin_locales(plugin);
+    assert_eq!(
+        labels.get("title").map(String::as_str),
+        Some("Pages at every breakpoint")
+    );
+    assert_eq!(
+        labels.get("summary").map(String::as_str),
+        Some("{pages} pages in {breakpoints} breakpoints"),
+        "unformatted: the plugin fills the placeholders"
+    );
+    assert_eq!(
+        labels
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>(),
+        names,
+        "every gallery text by its name, nothing else of the catalogue"
+    );
+}
+
+#[test]
+fn a_plugin_without_a_catalogue_leaves_the_pages_defaults() {
+    assert!(labels("gallery-labels-none").is_empty());
+}

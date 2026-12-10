@@ -63,8 +63,8 @@ pub(crate) fn from_wit_failure(failure: types::Failure) -> Failure {
         .code
         .filter(|code| rb_i18n::is_well_formed_key(code) && short(code));
     for (name, value) in failure.params.into_iter().take(MAX_PARAMS) {
-        let value: String = value.chars().take(MAX_SHORT_CHARS).collect();
-        native = native.with_param(&name.chars().take(64).collect::<String>(), value);
+        let value = rb_util::text::cut(&value, MAX_SHORT_CHARS);
+        native = native.with_param(&rb_util::text::cut(&name, 64), value);
     }
     native
 }

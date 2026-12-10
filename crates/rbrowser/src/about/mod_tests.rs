@@ -48,5 +48,5 @@ fn the_command_is_defined_with_its_chord_and_tool() {
         .expect("app.about is a core command");
     let chord: Binding = "Ctrl+Shift+Space , A".parse().expect("a chord");
     assert_eq!(def.default_bindings, [chord]);
-    assert_eq!(def.mcp, McpCoverage::Covered(APP_INFO_TOOL.to_owned()));
+    assert_eq!(def.mcp, McpCoverage::Covered("app_info".to_owned()));
 }

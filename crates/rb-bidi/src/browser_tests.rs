@@ -51,3 +51,31 @@ fn the_version_is_read_and_checked() {
         "an unreadable version is given the benefit of the doubt"
     );
 }
+
+#[test]
+fn where_a_window_is_is_read_from_the_client_windows() {
+    assert_eq!(get_client_windows().method, "browser.getClientWindows");
+    assert_eq!(get_client_windows().params, json!({}));
+    let answer = json!({ "clientWindows": [
+        { "clientWindow": "w0", "state": "normal", "active": false, "x": 0, "y": 0, "width": 800, "height": 600 },
+        { "clientWindow": "w1", "state": "normal", "active": true, "x": -1910, "y": 40, "width": 500, "height": 900 },
+        { "clientWindow": "w2", "state": "minimized", "active": false, "x": -32000, "y": -32000, "width": 160, "height": 28 },
+    ]});
+    assert_eq!(
+        client_window_rect(&answer, "w1"),
+        Some(WindowRect {
+            x: -1910,
+            y: 40,
+            width: 500,
+            height: 900,
+        })
+    );
+    // Not a normal window, not there, or an answer without one: nothing to keep.
+    assert_eq!(client_window_rect(&answer, "w2"), None);
+    assert_eq!(client_window_rect(&answer, "w9"), None);
+    assert_eq!(client_window_rect(&json!({}), "w1"), None);
+    let broken = json!({ "clientWindows": [
+        { "clientWindow": "w1", "state": "normal", "x": 0, "y": 0, "width": -5, "height": 900 },
+    ]});
+    assert_eq!(client_window_rect(&broken, "w1"), None);
+}

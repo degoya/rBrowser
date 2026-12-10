@@ -16,17 +16,18 @@ use rbrowser::plugin::{host, views};
 
 struct Component;
 
-fn unknown(name: String) -> Failure {
+/// `plugins.error.unknown_contribution`, the name cut to 64 characters: it is the caller's text.
+fn unknown(name: &str) -> Failure {
     Failure {
         kind: FailureKind::NotFound,
         code: Some("plugins.error.unknown_contribution".to_owned()),
-        params: vec![("name".to_owned(), name)],
+        params: vec![("name".to_owned(), name.chars().take(64).collect())],
     }
 }
 
 fn run(name: String) -> Result<String, Failure> {
     if name != "count_views" {
-        return Err(unknown(name));
+        return Err(unknown(&name));
     }
     let list: Vec<crate::View> = views::list()
         .into_iter()

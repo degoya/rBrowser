@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use rb_config::{LayoutMode, ProjectConfig, UserSettings, Zoom};
 use rb_engine::{CellRect, ViewHost, ViewId};
@@ -12,6 +11,7 @@ use crate::control::CoreSetup;
 use crate::host::Host;
 use crate::host::nav::marker_url;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until;
 
 const PAGE: &str = "http://localhost:3000/products/42?x=1#top";
 
@@ -68,16 +68,6 @@ fn setup_at_start(config: ProjectConfig) -> Setup {
     let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
     on_start(&core);
     Setup { fake, ui, core }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// Attaches every view and lets it show `PAGE`.

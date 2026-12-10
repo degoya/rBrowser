@@ -162,7 +162,7 @@ fn error_key(name: &str) -> String {
 
 /// `reason` cut to [`MAX_REASON`] characters.
 fn cut(reason: &str) -> String {
-    reason.chars().take(MAX_REASON).collect()
+    rb_util::text::cut(&reason, MAX_REASON)
 }
 
 #[cfg(test)]

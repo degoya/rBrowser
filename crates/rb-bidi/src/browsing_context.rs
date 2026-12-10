@@ -31,6 +31,7 @@ pub enum Wait {
 }
 
 /// A new top-level window.
+#[cfg(test)]
 pub fn create_window() -> Command {
     create_window_in(None)
 }

@@ -71,10 +71,18 @@ pub(crate) fn finish(
             warnings.extend(strip_trust_gated(local, crate::LOCAL_CONFIG_FILE));
         }
     }
-    let origins = origins(&project, local.as_ref());
+    let mut origins = origins(&project, local.as_ref());
     let mut merged = project;
     if let Some(local) = local {
         merge(&mut merged, local);
+    }
+    // A list that joined another one moves into it, after the merge, so the local file's list
+    // counts as it did; it is named, and its origin is the old key's (RB-100-43).
+    for joined in crate::retired::join_lists(&mut merged) {
+        warnings.push(crate::retired::joined_warning(&joined));
+        if let Some(origin) = origins.remove(&joined.old) {
+            origins.entry(joined.new).or_insert(origin);
+        }
     }
     // A key rBrowser no longer reads is dropped with a warning (RB-090-52).
     warnings.extend(crate::retired::strip_retired(&mut merged));

@@ -97,7 +97,7 @@ pub fn parse(text: &str) -> Parsed {
             close(section.take(), &mut parsed);
             section = Some(Section {
                 line: number,
-                title: title.trim().chars().take(80).collect(),
+                title: rb_util::text::cut(title.trim(), 80),
                 links: 0,
             });
             continue;

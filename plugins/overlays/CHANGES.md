@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-110-19): the tab order comparison writes its lists of views and of places in the
   UI language (`ui.language`), and a view's line is one message (`panel.view_line`, "View {view}:
   {details}") instead of a label and a colon put together.

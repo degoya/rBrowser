@@ -3,13 +3,11 @@
 //! arguments) and `view.force_state.reset` (`Leader D Q`, every view without arguments). MCP
 //! `views_force_state` runs both.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
-use serde_json::Value;
 
 use crate::control::Core;
 
@@ -46,28 +44,11 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers both commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let reset = id == RESET;
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        if reset {
-            super::command::reset(&core, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        if id == RESET {
+            super::command::reset(core, &args)
         } else {
-            super::command::run(&core, &args)
+            super::command::run(core, &args)
         }
     })
 }

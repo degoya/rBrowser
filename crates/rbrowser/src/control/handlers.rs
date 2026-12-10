@@ -33,11 +33,12 @@ pub fn register_all(
     core: &Arc<Core>,
     diag: Option<DiagPaths>,
 ) -> Vec<CommandError> {
-    let mut refused = Vec::new();
-    for def in builtin::definitions() {
-        let handler = builtin_handler(def.id.as_str(), Arc::downgrade(core));
-        refused.extend(registry.register(def, handler).err());
-    }
+    let mut refused = commands::register_all(
+        registry,
+        core,
+        Ok(builtin::definitions()),
+        |core, id, args| run_builtin(core, id, &args),
+    );
     refused.extend(commands::register(registry, core.host()));
     refused.extend(crate::breakpoint_keys::register(registry, core));
     refused.extend(crate::engines::set_engine::register(registry, core));
@@ -114,64 +115,57 @@ pub fn register_all(
     refused
 }
 
-/// The handler of a core command of `rb_commands::builtin`.
-fn builtin_handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        // The feature jobs of wave 0.1-w1b answer their own commands (`crate::features`).
-        if let Some(result) = crate::features::run_command(&core, &id, &args) {
-            return result;
+/// Runs the core command `id` of `rb_commands::builtin`.
+fn run_builtin(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
+    // The feature jobs of wave 0.1-w1b answer their own commands (`crate::features`).
+    if let Some(result) = crate::features::run_command(core, id, args) {
+        return result;
+    }
+    let host = core.host();
+    let failed = |error: rb_engine::EngineError| CommandError::Failed(error.to_string());
+    match id {
+        "view.back" => host.go_back(target_of(args)?).map_err(failed)?,
+        "view.forward" => host.go_forward(target_of(args)?).map_err(failed)?,
+        "view.navigate" => match args.get("url").and_then(Value::as_str) {
+            Some(url) => host.navigate(target_of(args)?, url).map_err(failed)?,
+            // From a shortcut: the address bar takes the URL.
+            None => core.send(&ui_command("view.focus_address_bar")),
+        },
+        "reload.all" => {
+            let ignore_cache = args
+                .get("ignoreCache")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            host.reload(target_of(args)?, ignore_cache)
+                .map_err(failed)?;
         }
-        let host = core.host();
-        let failed = |error: rb_engine::EngineError| CommandError::Failed(error.to_string());
-        match id.as_str() {
-            "view.back" => host.go_back(target_of(&args)?).map_err(failed)?,
-            "view.forward" => host.go_forward(target_of(&args)?).map_err(failed)?,
-            "view.navigate" => match args.get("url").and_then(Value::as_str) {
-                Some(url) => host.navigate(target_of(&args)?, url).map_err(failed)?,
-                // From a shortcut: the address bar takes the URL.
-                None => core.send(&ui_command("view.focus_address_bar")),
-            },
-            "reload.all" => {
-                let ignore_cache = args
-                    .get("ignoreCache")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                host.reload(target_of(&args)?, ignore_cache)
-                    .map_err(failed)?;
-            }
-            shell if SHELL_COMMANDS.contains(&shell) => core.send(&ui_command(shell)),
-            // The palette in its popup below the toolbar (RB-060-11), which takes the typing;
-            // `uiCommand` starts it afresh when the popup is loaded already.
-            rb_commands::chord::PALETTE_COMMAND => {
-                let palette = PageWindow::Palette;
-                core.ui().open_page_window(palette, palette.url());
-                core.send(&ui_command(rb_commands::chord::PALETTE_COMMAND));
-            }
-            // The findings panel (RB-060-01) in the panels page, floating or docked (RB-080-69).
-            "panels.findings" => {
-                // A person's (RB-090-71), as a person's check is (RB-099-25): a folded dock opens.
-                crate::panel_dock::core_panels::open_unfolded(
-                    &core,
-                    crate::panel_dock::core_panels::FINDINGS,
-                );
-            }
-            // sync.toggle (RB-020-02); the feature commands whose job has not landed.
-            _ => return Err(CommandError::NotImplemented),
+        shell if SHELL_COMMANDS.contains(&shell) => core.send(&ui_command(shell)),
+        // The palette in its popup below the toolbar (RB-060-11), which takes the typing;
+        // `uiCommand` starts it afresh when the popup is loaded already.
+        rb_commands::chord::PALETTE_COMMAND => {
+            let palette = PageWindow::Palette;
+            core.ui().open_page_window(palette, palette.url());
+            core.send(&ui_command(rb_commands::chord::PALETTE_COMMAND));
         }
-        Ok(Value::Null)
-    })
+        // The findings panel (RB-060-01) in the panels page, floating or docked (RB-080-69).
+        "panels.findings" => {
+            // A person's (RB-090-71), as a person's check is (RB-099-25): a folded dock opens.
+            crate::panel_dock::core_panels::open_unfolded(
+                core,
+                crate::panel_dock::core_panels::FINDINGS,
+            );
+        }
+        // sync.toggle (RB-020-02); the feature commands whose job has not landed.
+        _ => return Err(CommandError::NotImplemented),
+    }
+    Ok(Value::Null)
 }
 
 /// The `target` of a navigation command (MCP): `"all"` or a view id; every view when absent.
 fn target_of(args: &Value) -> Result<Target, CommandError> {
     match args.get("target") {
         None | Some(Value::Null) => Ok(Target::All),
-        Some(target) => serde_json::from_value(target.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string())),
+        Some(target) => commands::parse_args(target),
     }
 }
 
@@ -343,9 +337,7 @@ fn plugins_handler(def: &CommandDef, core: Weak<Core>) -> Handler {
         "plugins.catalog" | "plugins.check_updates" => {
             let refresh = def.id.as_str() == "plugins.check_updates";
             Arc::new(move |args: Value| {
-                let core = core
-                    .upgrade()
-                    .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+                let core = core.upgrade().ok_or_else(commands::window_closed)?;
                 if !args.is_object() {
                     if refresh {
                         // A person's check names its start (RB-090-85).
@@ -390,9 +382,7 @@ fn plugins_handler(def: &CommandDef, core: Weak<Core>) -> Handler {
             Ok(answer)
         }),
         rb_plugin_host::PANELS_COMMAND => Arc::new(move |args: Value| {
-            let core = core
-                .upgrade()
-                .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+            let core = core.upgrade().ok_or_else(commands::window_closed)?;
             Ok(crate::plugins::commands::open_panels_unfolded(&core, &args))
         }),
         "plugins.install" | "plugins.enable" | "plugins.disable" | "plugins.remove"
@@ -419,9 +409,7 @@ fn shows(args: &Value) -> bool {
 
 /// Settings > Plugins, for a `plugins.*` command asked to show it.
 fn open_plugin_list(core: &Weak<Core>) -> Result<Value, CommandError> {
-    let core = core
-        .upgrade()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.upgrade().ok_or_else(commands::window_closed)?;
     crate::settings_window::open(&core, Some(crate::settings_window::PLUGINS_CATEGORY));
     Ok(Value::Null)
 }

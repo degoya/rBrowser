@@ -290,11 +290,6 @@ function pad(text: string): string {
   return `[${text}${'~'.repeat(tildes)}]`;
 }
 
-/** `text` as the pseudo-locale shows it: accented, bracketed, padded. */
-export function pseudoLocalize(text: string): string {
-  return pad(accent(text));
-}
-
 /** An argument value as text, or `undefined` when it is missing. */
 export type ArgLookup = (name: string) => string | undefined;
 

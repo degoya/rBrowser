@@ -5,8 +5,9 @@
 //! in; no link on the way is followed.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use rb_util::fs::path_below;
 use serde::{Deserialize, Serialize};
 
 /// The file below the project root.
@@ -36,22 +37,10 @@ pub struct Entry {
     pub error: Option<String>,
 }
 
-/// The file's path, when no folder on the way is a link.
-fn path_below(root: &Path) -> Option<PathBuf> {
-    let mut path = root.to_path_buf();
-    for step in HISTORY_FILE.split('/') {
-        path.push(step);
-        if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return None;
-        }
-    }
-    Some(path)
-}
-
 /// The entries, newest first; none when there is no file or it does not read.
 #[must_use]
 pub fn read(root: &Path) -> Vec<Entry> {
-    path_below(root)
+    path_below(root, HISTORY_FILE)
         .and_then(|path| fs::read(path).ok())
         .and_then(|bytes| serde_json::from_slice::<Vec<Entry>>(&bytes).ok())
         .map(|mut entries| {
@@ -67,7 +56,8 @@ pub fn read(root: &Path) -> Vec<Entry> {
 ///
 /// A link on the way, or the write failed.
 pub fn append(root: &Path, entry: Entry, keep: usize) -> std::io::Result<()> {
-    let path = path_below(root).ok_or_else(|| std::io::Error::other("a link on the way"))?;
+    let path =
+        path_below(root, HISTORY_FILE).ok_or_else(|| std::io::Error::other("a link on the way"))?;
     if keep == 0 {
         return match fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),

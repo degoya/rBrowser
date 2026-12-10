@@ -1,10 +1,9 @@
 // The PWA panel without its DOM (RB-080-08; its components on Nuxt UI since RB-080-85): the shapes of the `check` and `icon` answers
 // (src/tool.rs, src/audit/), the texts, and the rows and cards each section shows. Texts are
-// catalogue messages (plurals included) and a failure is a sentence, through the shared texts.js
-// (RB-080-90).
+// catalogue messages (plurals included) and a failure is a sentence (`panel.error`); a missing key is
+// logged (panel-ui's textOf, RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { errorText, textOf } from '../../../../web-common/panel-ui/src/format';
 import { formatList } from '../../../../web-common/panel-ui/src/intl';
 
 export type Strings = Record<string, string>;
@@ -90,26 +89,14 @@ export interface IconPreview {
   bytes: number;
 }
 
-/** The placeholders and plurals of `template` filled from `params`. */
-export function format(template: string, params: Record<string, unknown> = {}): string {
-  return PanelTexts.format(template, params);
-}
-
 /** The plugin's text `plugin.pwa-check.<key>`, its key when the catalogue lacks it. */
 export function text(strings: Strings, key: string, params: Record<string, unknown> = {}): string {
-  return format(strings[PREFIX + key] ?? key, params);
-}
-
-/** A failed call as one sentence: its code's text (the plugin's or the host's) and its reason's,
- * never the code (RB-080-90). */
-export function errorText(strings: Strings, code: string, params: Record<string, string> = {}): string {
-  return PanelTexts.errorText(strings, code, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** A finding's message in English, its rule id when the catalogue lacks it. */
 export function findingText(strings: Strings, finding: Finding): string {
-  const template = strings[finding.message];
-  return template === undefined ? finding.rule : format(template, finding.params);
+  return textOf(strings, finding.message, finding.params, finding.rule);
 }
 
 /** Where a finding's place is in the panel: the anchor its `data` names, else its section. */

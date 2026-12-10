@@ -7,7 +7,7 @@ import { createProviderRegistry } from './registry';
 import { stateProviders } from './stateProviders';
 import { STEP_SET_VIEW, type PaletteProvider, type ProviderContext } from './types';
 
-const t = (key: string, args?: Record<string, string | number>): string =>
+const t = (key: string, args?: Record<string, unknown>): string =>
   args === undefined ? key : `${key} ${JSON.stringify(args)}`;
 
 function command(id: string, extra: Partial<CommandInfo> = {}): CommandInfo {

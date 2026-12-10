@@ -14,7 +14,7 @@ use rb_wsl::supervisor::HelperStatus;
 use serde_json::Value;
 
 /// How long each `wsl.exe` call may take.
-const LIMIT: Duration = Duration::from_secs(5);
+const LIMIT: Duration = rb_wsl::query::QUERY_TIMEOUT;
 
 /// The detected networking modes, per distribution, for the app's life.
 pub(crate) static MODES: LazyLock<ModeCache> = LazyLock::new(ModeCache::default);

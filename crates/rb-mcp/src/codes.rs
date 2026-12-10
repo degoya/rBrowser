@@ -78,6 +78,7 @@ pub fn add_legacy(body: &mut Map<String, Value>) {
 /// Whether `code` has the dotted style: two or more lower-case words of letters, digits and `_`
 /// joined by dots.
 #[must_use]
+#[cfg(test)]
 pub fn is_dotted(code: &str) -> bool {
     let words: Vec<&str> = code.split('.').collect();
     words.len() > 1

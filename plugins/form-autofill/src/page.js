@@ -96,7 +96,7 @@
     }
   }
 
-  /** A selector that finds `form` alone: its id, its name, else its path from an element with an id. @param {HTMLFormElement} form */
+  /** A selector that finds `form` alone (its own: the script runs unbundled): its id, its name, else its path from an element with an id. @param {HTMLFormElement} form */
   function selectorOf(form) {
     const id = form.getAttribute('id');
     if (id && alone(`#${escape(id)}`, form)) return `#${escape(id)}`;

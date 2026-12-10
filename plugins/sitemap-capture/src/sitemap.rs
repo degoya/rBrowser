@@ -136,7 +136,7 @@ pub fn parse_xml(bytes: &[u8], base: Option<&Url>) -> Result<Parsed, ParseError>
             }
             Ok(Parsed::Index { sitemaps, skipped })
         }
-        other => Err(ParseError::NotASitemap(other.chars().take(64).collect())),
+        other => Err(ParseError::NotASitemap(rb_util::text::cut(&other, 64))),
     }
 }
 

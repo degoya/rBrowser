@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use plugin_util::url::without_fragment;
 use rb_plugin_api::ViewId;
 use serde_json::{Value, json};
 
@@ -60,10 +61,6 @@ pub struct Capture {
     pub views: BTreeSet<ViewId>,
     /// The host sent a capture at all.
     pub captured: bool,
-}
-
-fn without_fragment(url: &str) -> &str {
-    url.split_once('#').map_or(url, |(base, _)| base)
 }
 
 /// The rows of `args`' capture.

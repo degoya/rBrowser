@@ -1,6 +1,6 @@
 //! The MCP tools of sitemap capture (RB-050-05): `sitemap_capture` (finds the pages, starts the
 //! run in the background and answers its `runId`), `sitemap_status`, `sitemap_cancel` and
-//! `sitemap_gallery` (RB-090-83) - core tools, their names, descriptions, arguments and answers. `rb-mcp` (`tools/sitemap.rs`) hands
+//! `sitemap_gallery` (RB-090-83) - core tools, their names, arguments and answers. `rb-mcp` (`tools/sitemap.rs`) hands
 //! them to the host, which runs [`super::app`]; the commands `sitemap.capture`, `sitemap.cancel`
 //! and `panels.sitemap` take the same arguments. The plugin's own tools
 //! `sitemapcapture_discover` and `sitemapcapture_gallery` come from its manifest.
@@ -10,40 +10,13 @@ use serde::{Deserialize, Serialize};
 
 /// The capture tool's name.
 pub const CAPTURE_TOOL: &str = "sitemap_capture";
-/// The capture tool's description for the agent.
-pub const CAPTURE_DESCRIPTION: &str = "Capture every page of a sitemap in every breakpoint, in \
-hidden views, without blocking the grid. url: a site (its robots.txt and sitemap.xml are found), \
-a sitemap or sitemap index (gzip too), or a project-relative .xml, .xml.gz or .txt URL list; the \
-project's startUrl when absent; bookmarks: true takes the project bookmarks instead. Optional: \
-breakpoints (ids; all when absent), views (all or visible: only the breakpoints the grid \
-shows; not with breakpoints), env (an environment id: the sitemap's URLs move to its \
-origin, the path kept), max (pages), include/exclude (globs or re:regex), compare (against the \
-visual-regression baselines), resume (a runId to continue: what is done stays, failed pages are \
-tried again), session (a session id; each breakpoint's own when absent). Answers once the pages \
-are found - the capture goes on in the background - with runId, the run's folder \
-.rbrowser/out/sitemap-capture/<runId>/ (PNGs, run.json, index.html gallery) and the shots pending; \
-poll sitemap_status. One run at a time. urls (with discovery: a sitemap_discover discoveryId) \
-captures exactly those pages, each one the discovery found, at most 100000.";
 /// The status tool's name.
 pub const STATUS_TOOL: &str = "sitemap_status";
-/// The status tool's description for the agent.
-pub const STATUS_DESCRIPTION: &str = "The state of a sitemap capture (runId; the latest run when \
-absent): running, cancelled or finished, pages x breakpoints, done, failed, pending, the \
-estimated seconds left, the folder and the gallery once written, and the pages with an HTTP \
-error, a redirect or a failed shot.";
 /// The cancel tool's name.
 pub const CANCEL_TOOL: &str = "sitemap_cancel";
-/// The cancel tool's description for the agent.
-pub const CANCEL_DESCRIPTION: &str = "Cancel a running sitemap capture (runId; the latest \
-running one when absent). What was captured stays; sitemap_capture with resume: runId takes the \
-rest without capturing a page twice.";
 
 /// The gallery tool's name (RB-090-83).
 pub const GALLERY_TOOL: &str = "sitemap_gallery";
-/// The gallery tool's description for the agent.
-pub const GALLERY_DESCRIPTION: &str = "Open the gallery (index.html) of a sitemap capture \
-(runId; the latest run when absent) for the person in a window of rBrowser's own - never in the \
-system browser or the grid's views. Answers the runId, the gallery's path and where it opened.";
 
 /// The most pages a run takes.
 pub const MAX_PAGES: usize = 100_000;

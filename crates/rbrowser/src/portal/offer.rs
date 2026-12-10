@@ -7,7 +7,7 @@
 //! a click. The button runs `portal.add_asset_origin`, which adds the origin to that one
 //! environment's list in the file the list comes from ([`target_file`], [`with_file_origin`];
 //! `super::add_origin`). Only a person's click writes the config: no MCP tool runs the command
-//! ([`refuse_mcp`]). Pure but for the sink.
+//! (`crate::mcp::refusal`, by its coverage). Pure but for the sink.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -234,21 +234,6 @@ impl OfferBook {
     pub fn clear(&mut self) {
         *self = Self::new();
     }
-}
-
-/// Refuses the command `id` to an MCP client when it is [`ADD_ASSET_ORIGIN`]: it writes the
-/// project config, and that is a person's decision.
-///
-/// # Errors
-///
-/// [`CommandError::Failed`] for [`ADD_ASSET_ORIGIN`].
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == ADD_ASSET_ORIGIN {
-        return Err(CommandError::Failed(format!(
-            "{ADD_ASSET_ORIGIN} is {ADD_OMITTED}; MCP cannot run it"
-        )));
-    }
-    Ok(())
 }
 
 /// Where an offer goes: the page's origin and the unmapped loopback origin.

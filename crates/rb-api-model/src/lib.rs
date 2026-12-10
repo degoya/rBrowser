@@ -9,10 +9,12 @@
 //! | The environments: `.rbrowser/api/http-client.env.json` (JetBrains form), the private values beside it, the layers | [`env`] |
 //! | A request's id - its path below `.rbrowser/api/` - and a file name from a title | [`paths`] |
 //! | Secret values masked in any text that leaves the core | [`mask`] |
+//! | `Debug` without secret values for `Auth`, `Resolved` and a secret `Value` (RB-100-37) | `debug` |
 //! | A request's checks (`# @rb-check`), the JSONPath subset, an answer judged against them (RB-096-04) | [`checks`], [`jsonpath`], [`verdict`] |
 //! | Order statistics of timings: percentiles by nearest rank, min/median/p95/max (the benchmark, the load test of RB-096-07) | [`stats`] |
 
 pub mod checks;
+mod debug;
 pub mod env;
 pub mod http_file;
 pub mod http_parse;

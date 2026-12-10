@@ -2,7 +2,7 @@
 name = "api-client-plugin"
 description = "rBrowser's first-party API client: HTTP APIs tested in a panel, sent by the core, the collections kept as .http files (RB-096-01)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

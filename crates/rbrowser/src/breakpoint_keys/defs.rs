@@ -2,13 +2,12 @@
 //! default bindings (the chords reserved for this job in contract 0.1-w1b) and their MCP tool,
 //! `view_set_breakpoint`, which covers every one of them.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage, Modifiers, Shortcut,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
+    Modifiers, Shortcut,
 };
-use serde_json::Value;
 
 use crate::control::Core;
 
@@ -89,25 +88,8 @@ pub fn numbered(id: &str, prefix: &str) -> Option<usize> {
 /// Registers every command with `registry`, each running [`super::run`]; returns what the
 /// registry refused (a test holds it empty).
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        super::run(&core, &id, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        super::run(core, id, &args)
     })
 }
 

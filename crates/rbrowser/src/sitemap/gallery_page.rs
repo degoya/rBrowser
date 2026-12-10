@@ -14,7 +14,7 @@
 //!   no `run.json`, no gallery file, nothing of another run or outside the run's folder.
 //! - **The thumbnails** are as wide as the plugin's setting `sitemap-capture.thumbnailWidth`,
 //!   held to the plugin's own settings schema ([`thumbnail_width`]).
-//! - **The query** runs off the UI thread ([`dispatch_off_thread`]) and carries at most
+//! - **The query** runs off the UI thread ([`crate::ipc::off_thread`]) and carries at most
 //!   [`MAX_PAGES`] pages.
 
 use std::path::Path;
@@ -286,32 +286,12 @@ pub fn load(
     Ok(page_of(&run, thumbnail_width))
 }
 
-/// Whether `message` is the gallery page's request: [`dispatch_off_thread`] answers it.
+/// Whether `message` is the gallery page's request: [`ipc`] answers it on a blocking thread
+/// ([`crate::ipc::off_thread`]) - `run.json` may be large, and the CEF UI thread never waits for
+/// the disk (security review, wave 090-w22).
 #[must_use]
 pub fn is_gallery_request(message: &ShellToCore) -> bool {
     matches!(message, ShellToCore::GetSitemapGallery(_))
-}
-
-/// Answers `getSitemapGallery` on a blocking thread of the core's runtime: `run.json` may be
-/// large, and the CEF UI thread never waits for the disk (security review, wave 090-w22).
-pub fn dispatch_off_thread(
-    core: &Core,
-    message: ShellToCore,
-    reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
-) {
-    let Some(core) = core.arc() else {
-        reply(Err(crate::ipc::window_closed()));
-        return;
-    };
-    let runtime = core.runtime().clone();
-    runtime.spawn_blocking(move || {
-        reply(ipc(&core, &message).unwrap_or_else(|| {
-            Err((
-                IpcErrorCode::BadRequest,
-                "no sitemap gallery request".to_owned(),
-            ))
-        }));
-    });
 }
 
 /// Answers `getSitemapGallery`: the named run, else the latest; `None` for any other message.

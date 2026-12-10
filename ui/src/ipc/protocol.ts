@@ -77,7 +77,7 @@ export type * from './emulation';
 // RB-094-20.
 export type * from './devices';
 import type { DevicesMenu } from './devices';
-// The commands' and the workspace trust's payloads (rb-ipc `payloads.rs`).
+// The commands' and the workspace trust's payloads (rb-ipc `payloads/`).
 import type { BindingCheck, CommandInfo, TrustInfo, TrustPrompt, WhichKey } from './payloads';
 export type * from './payloads';
 

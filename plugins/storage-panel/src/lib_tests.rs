@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::browser::{Browser, view};
 use crate::columns::CONFIG_PATH;
+use rb_plugin_api::codes;
 
 const ORIGIN: &str = "http://127.0.0.1:18767";
 const PAGE: &str = "http://127.0.0.1:18767/storage/index.html";

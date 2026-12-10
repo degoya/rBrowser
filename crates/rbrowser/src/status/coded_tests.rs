@@ -30,7 +30,7 @@ struct WithPath {
 
 /// A feature's error with nothing the core codes inside.
 #[derive(Debug, thiserror::Error)]
-#[error("the window is closed")]
+#[error("{text}", text = crate::commands::WINDOW_CLOSED)]
 struct Plain;
 
 fn notice(args: &[(&str, &str)]) -> Notification {
@@ -106,9 +106,9 @@ fn an_error_with_nothing_coded_inside_is_read_as_its_text() {
 
 #[test]
 fn a_known_text_has_its_code() {
-    let coded = of_text("the window is closed");
+    let coded = of_text(crate::commands::WINDOW_CLOSED);
     assert_eq!(coded.code, IPC_WINDOW_CLOSED);
-    assert_eq!(coded.message, "the window is closed");
+    assert_eq!(coded.message, crate::commands::WINDOW_CLOSED);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_free_text_is_its_detail_without_a_code_in_front() {
         Some("the text")
     );
     assert!(!is_coded(&of_text("anything a browser said")));
-    assert!(is_coded(&of_text("the window is closed")));
+    assert!(is_coded(&of_text(crate::commands::WINDOW_CLOSED)));
 }
 
 #[test]
@@ -177,10 +177,10 @@ fn the_plain_text_of_a_key_stays_english_under_another_locale() {
 #[test]
 fn a_notice_gets_the_coded_form_of_each_error_argument_it_lacks() {
     let mut notification = notice(&[
-        ("error", "the window is closed"),
+        ("error", crate::commands::WINDOW_CLOSED),
         ("reason", "shortcuts.rejected.conflict"),
         ("message", "net::ERR_ABORTED"),
-        ("name", "the window is closed"),
+        ("name", crate::commands::WINDOW_CLOSED),
     ]);
     code_errors(&mut notification);
     let args = &notification.args;
@@ -209,7 +209,7 @@ fn a_notice_gets_the_coded_form_of_each_error_argument_it_lacks() {
 
 #[test]
 fn a_coded_form_the_site_gave_stays() {
-    let given = CoreError::new(IO_DENIED, "the window is closed");
+    let given = CoreError::new(IO_DENIED, crate::commands::WINDOW_CLOSED);
     let mut args = BTreeMap::new();
     given.put_arg(&mut args, "error");
     let mut notification = Notification {
@@ -226,7 +226,7 @@ fn a_coded_form_the_site_gave_stays() {
 #[test]
 fn the_local_text_is_the_sentence_and_the_english_text_without_one() {
     assert_eq!(
-        local_text(&of_text("the window is closed")),
+        local_text(&of_text(crate::commands::WINDOW_CLOSED)),
         rb_i18n::t("errors.ipc.window_closed")
     );
     assert_eq!(

@@ -11,7 +11,7 @@
 //! the same targets from the frontend.
 
 use std::collections::BTreeSet;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 use serde_json::Value;
 
@@ -76,7 +76,7 @@ impl HiddenTargets {
 
     fn ids(&self) -> MutexGuard<'_, BTreeSet<String>> {
         // A set of strings stays consistent whatever panicked while holding it.
-        self.ids.lock().unwrap_or_else(PoisonError::into_inner)
+        rb_util::lock(&self.ids)
     }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import formatCases from '@locales/tests/format-cases.json';
-import { formatMessage, pluralCategory, pseudoLocalize, validateMessage } from './format';
+import { formatMessage, pluralCategory, validateMessage } from './format';
 import { createShellI18n } from './index';
 
 type FormatCase = {
@@ -70,8 +70,8 @@ describe('the message format', () => {
   });
 
   it('pseudo-localizes, empty staying empty', () => {
-    expect(pseudoLocalize('Reload')).toBe('[Rélóád~]');
-    expect(pseudoLocalize('')).toBe('');
+    expect(formatMessage('Reload', {}, 'en-XA')).toBe('[Rélóád~]');
+    expect(formatMessage('', {}, 'en-XA')).toBe('');
   });
 });
 

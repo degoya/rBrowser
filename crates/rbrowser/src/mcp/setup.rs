@@ -53,13 +53,15 @@ pub struct Machine {
 
 impl Machine {
     /// The program the clients start - the bridge without CEF where there is one (RB-099-40),
-    /// else the running program - and the person's files.
+    /// else the running program - and the person's files; the program from WSL under the
+    /// automount root of the distribution for the project `root` ([`super::mount_root`],
+    /// RB-100-65).
     #[must_use]
-    pub fn here() -> Self {
+    pub fn here(core: &Core, root: Option<&Path>) -> Self {
         let exe = super::bridge::command_here().to_string_lossy().into_owned();
         // WSL exists only beside Windows.
         let wsl_exe = if cfg!(windows) {
-            super::wsl_path(&exe)
+            super::wsl_path(&exe, &super::mount_root(core, root))
         } else {
             None
         };
@@ -118,7 +120,7 @@ pub fn answer(core: &Core, request: &McpSetupRequest) -> McpSetupAnswer {
                 write(
                     *client,
                     root.as_deref(),
-                    &Machine::here(),
+                    &Machine::here(core, root.as_deref()),
                     *project,
                     *user,
                     now_secs(),
@@ -188,7 +190,7 @@ pub fn project_command<'a>(machine: &'a Machine, root: Option<&Path>) -> &'a str
 }
 
 fn plan(core: &Core, request_id: u32, root: Option<&Path>) -> McpSetupAnswer {
-    let machine = Machine::here();
+    let machine = Machine::here(core, root);
     let input = PlanInput {
         project_command: project_command(&machine, root),
         exe: &machine.exe,

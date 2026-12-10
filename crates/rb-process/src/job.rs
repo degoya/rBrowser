@@ -15,7 +15,7 @@
 
 use std::io;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::process::{Child, Command};
 
@@ -160,15 +160,12 @@ impl<T> Default for Registry<T> {
 
 impl<T> Registry<T> {
     pub(crate) fn add(&self, entry: &Arc<T>) {
-        self.entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(Arc::downgrade(entry));
+        rb_util::lock(&self.entries).push(Arc::downgrade(entry));
     }
 
     /// The entries still owned somewhere; the dropped ones are forgotten.
     pub(crate) fn live(&self) -> Vec<Arc<T>> {
-        let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut entries = rb_util::lock(&self.entries);
         entries.retain(|entry| entry.strong_count() > 0);
         entries.iter().filter_map(Weak::upgrade).collect()
     }

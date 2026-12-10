@@ -50,8 +50,6 @@ pub const EVENT: &str = "webkit.event";
 /// Notification: `{ view, top, payload }`, a report of a view's sync agent.
 pub const AGENT_REPORT: &str = "webkit.agent";
 
-/// JSON-RPC's invalid parameters.
-const INVALID_PARAMS: i64 = -32602;
 /// The pinned WebKit build is not installed.
 pub const NOT_INSTALLED: i64 = -32003;
 /// No WebKit view has this id (its window was closed).
@@ -188,7 +186,9 @@ pub fn engine_error(method: &str, error: SidecarError) -> EngineError {
     match error {
         SidecarError::Remote { code, .. } if code == NOT_INSTALLED => not_installed(),
         SidecarError::Remote { code, .. } if code == UNKNOWN_VIEW => EngineError::Closed,
-        SidecarError::Remote { code, message, .. } if code == INVALID_PARAMS => {
+        SidecarError::Remote { code, message, .. }
+            if code == rb_sidecar::rpc::code::INVALID_PARAMS =>
+        {
             EngineError::Invalid(rb_diag::redact(&message))
         }
         SidecarError::Exited | SidecarError::CrashLoop { .. } => EngineError::Closed,

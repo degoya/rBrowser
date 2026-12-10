@@ -1,36 +1,12 @@
-use std::sync::Arc;
-use std::time::Duration;
-
 use rb_engine::ViewId;
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
 use crate::context_menu::model::{Entry, FIRST_ID, MenuState, PluginCommand, PluginPanel};
-use crate::control::{Core, CoreSetup};
-use crate::host::Host;
 use crate::host::state::default_config;
-use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::host::ui::recording::UiCall;
 use crate::page_window::PageWindow;
-
-fn core() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
-}
+use crate::test_support::ui_and_core as core;
+use crate::test_support::until_2s as until;
 
 fn state(view: ViewId) -> MenuState {
     MenuState {

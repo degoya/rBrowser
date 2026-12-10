@@ -2,12 +2,11 @@
 // kind; a built-in preset is named by the i18n key `devices.<id>`, the user's by its `label`.
 
 import type { DevicePreset } from '../ipc/protocol';
+import type { Translate } from '../i18n/translate';
 
 export type DeviceKind = DevicePreset['kind'];
 
 export const DEVICE_KINDS: readonly DeviceKind[] = ['mobile', 'tablet', 'desktop'];
-
-type Translate = (key: string, args?: Record<string, string | number>) => string;
 
 /** The name of `device`: its own label, else the catalogue's `devices.<id>`. */
 export function deviceName(device: DevicePreset, t: Translate): string {

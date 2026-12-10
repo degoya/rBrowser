@@ -1,6 +1,7 @@
 //! `ShellExecuteW("open", <url>)` on a thread of its own with COM initialised, as the shell
 //! wants for its handlers.
 
+use rb_process::wide;
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
 };
@@ -9,10 +10,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// A `ShellExecuteW` answer above this is success.
 const SUCCESS_ABOVE: isize = 32;
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 #[allow(
     unsafe_code,

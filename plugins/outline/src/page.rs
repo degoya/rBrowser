@@ -64,10 +64,7 @@ fn boxed<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<[i64; 4], 
 }
 
 /// `text` cut to `max` characters.
-#[must_use]
-pub fn cut(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
-}
+pub use rb_util::text::cut;
 
 /// What every entry carries: where it is and whether it shows.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]

@@ -117,3 +117,50 @@ fn without_monitors_the_main_window_is_the_area() {
     let placed = place(Placement::Beside, &screen, (400, 300), 0, None);
     assert_eq!(placed, rect(500, 100, 400, 300));
 }
+
+/// Whether `rect` lies wholly inside `area`.
+fn inside(rect: &WindowRect, area: &WindowRect) -> bool {
+    rect.x >= area.x
+        && rect.y >= area.y
+        && rect.right() <= area.right()
+        && rect.bottom() <= area.bottom()
+}
+
+/// With two monitors known (RB-100-63), a new window lies on one of them, wherever the main
+/// window is and whichever placement and size: the placement never puts it off screen.
+#[test]
+fn with_two_monitors_every_new_window_lies_on_one() {
+    let monitors = two_monitors().monitors;
+    let mains = [
+        rect(0, 0, 960, 1040),
+        rect(1920, 0, 1920, 1040),
+        rect(1500, 200, 960, 700),
+        rect(-8, -8, 1936, 1056),
+    ];
+    let gone = rect(5000, 3000, 400, 800);
+    for main in mains {
+        let screen = Screen {
+            main,
+            monitors: monitors.clone(),
+        };
+        for placement in [
+            Placement::Beside,
+            Placement::Monitor(1),
+            Placement::Monitor(2),
+            Placement::Monitor(3),
+            Placement::Remember,
+        ] {
+            for size in [(400, 800), (1920, 1200), (4000, 3000)] {
+                for index in 0..4 {
+                    for remembered in [None, Some(gone)] {
+                        let placed = place(placement, &screen, size, index, remembered);
+                        assert!(
+                            monitors.iter().any(|area| inside(&placed, area)),
+                            "{placement} from {main:?}, {size:?} #{index}: {placed:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

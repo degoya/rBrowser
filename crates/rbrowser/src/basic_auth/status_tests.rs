@@ -72,10 +72,15 @@ async fn the_store_is_never_read_on_the_query_thread() {
     assert!(!is_off_thread(&ShellToCore::GetState));
     let (sent, answered) = tokio::sync::oneshot::channel();
     let caller = std::thread::current().id();
-    dispatch_off_thread(&core, ShellToCore::GetBasicAuthStatus, move |answer| {
+    crate::ipc::dispatch_to(&core, r#"{"type":"getBasicAuthStatus"}"#, move |answer| {
         let _ = sent.send((answer, std::thread::current().id()));
     });
     let (answer, thread) = answered.await.expect("answered");
-    assert!(matches!(answer, Ok(CoreToShell::BasicAuthStatus { .. })));
+    assert!(
+        answer
+            .expect("answered")
+            .contains("\"type\":\"basicAuthStatus\""),
+        "the status"
+    );
     assert_ne!(thread, caller);
 }

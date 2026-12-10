@@ -1,4 +1,4 @@
-use rb_commands::McpCoverage;
+use rb_commands::{Handler, McpCoverage};
 
 use super::*;
 

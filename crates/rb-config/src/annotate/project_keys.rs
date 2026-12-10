@@ -1,5 +1,5 @@
 //! The key table of the project config (`config.json`, `config.local.json`), moved out of
-//! `annotate` and re-exported there, as the user settings' table is `user_keys.rs`.
+//! `annotate` and re-exported there, as the user settings' table is `user_keys/`.
 
 use rb_settings::Category;
 
@@ -161,7 +161,6 @@ pub const PROJECT_KEYS: &[KeyDef] = &[
     key("sitemap.maxPages", Category::Capture, "sitemap"),
     key("sitemap.hostIntervalMs", Category::Capture, "sitemap"),
     key("sitemap.respectRobots", Category::Capture, "sitemap"),
-    key("sitemap.hideSelectors", Category::Capture, "sitemap"),
     key("sitemap.retries", Category::Capture, "sitemap"),
     key("sitemap.maxDepth", Category::Capture, "sitemap"),
     key("sitemap.maxSitemapMib", Category::Capture, "sitemap"),

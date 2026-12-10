@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UKbd from '@nuxt/ui/components/Kbd.vue';
 import UTextarea from '@nuxt/ui/components/Textarea.vue';
+import { useCopy } from '../../clipboard/useCopy';
 import { SETTINGS_ICONS } from '../icons';
 import { diffImport, parseShortcutFile, type ImportDiff } from './importDiff';
 import type { ShortcutsStore } from './store';
@@ -49,12 +50,10 @@ async function apply(): Promise<void> {
   }
 }
 
+// A refused copy says nothing: the text stays selectable in the field.
+const { copy: write } = useCopy();
 async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(transfer.value);
-  } catch {
-    // The text stays selectable in the field.
-  }
+  await write(transfer.value);
 }
 </script>
 

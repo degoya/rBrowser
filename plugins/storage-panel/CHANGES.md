@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Fixed (RB-090-08): the grid's cells are buttons in their table cells (they were `gridcell` and
   `rowheader` roles without a row to belong to); a cell that opens nothing says so as disabled.
 - Changed (RB-110-19): a pin's switch and remove button are named by one message each

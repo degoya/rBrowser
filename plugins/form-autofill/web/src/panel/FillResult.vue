@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
+import { copyText } from '../../../../web-common/panel-ui/src/clipboard';
 import FieldTable from './FieldTable.vue';
 import { type AutofillResult, formState, type Outcome } from './model';
 
@@ -18,14 +19,11 @@ const several = computed(() => props.seen.sections.length > 1);
 const copied = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 async function copySeed(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(String(props.result.seed));
-    copied.value = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => (copied.value = false), 2000);
-  } catch {
-    // The frame may write to the clipboard only; the seed stays on screen to select.
-  }
+  // When neither way copies, the seed stays on screen to select.
+  if (!(await copyText(String(props.result.seed)))) return;
+  copied.value = true;
+  clearTimeout(timer);
+  timer = setTimeout(() => (copied.value = false), 2000);
 }
 onBeforeUnmount(() => clearTimeout(timer));
 </script>

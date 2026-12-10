@@ -46,7 +46,7 @@ pub struct Answer {
 }
 
 fn bad_answer(view: ViewId, reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_answer"))
+    Failure::coded(FailureKind::BadData, &key("errors.bad_answer"))
         .with_param("view", view)
         .with_param("reason", reason)
 }
@@ -75,27 +75,22 @@ pub fn parse(view: ViewId, text: &str, engine: Engine, address: &str) -> Result<
     let answer: Answer =
         serde_json::from_value(value).map_err(|error| bad_answer(view, &error.to_string()))?;
     if let Some(error) = &answer.error {
-        let reason: String = error.chars().take(300).collect();
+        let reason: String = rb_util::text::cut(&error, 300);
         return Err(match engine {
             Engine::Nu => Failure::coded(
                 FailureKind::Io,
-                &key(
-                    "errors",
-                    if answer.blocked {
-                        "nu_blocked"
-                    } else {
-                        "nu_failed"
-                    },
-                ),
+                &key(if answer.blocked {
+                    "errors.nu_blocked"
+                } else {
+                    "errors.nu_failed"
+                }),
             )
             .with_param("address", address)
             .with_param("view", view)
             .with_param("reason", reason),
-            Engine::Builtin => {
-                Failure::coded(FailureKind::Other, &key("errors", "validate_failed"))
-                    .with_param("view", view)
-                    .with_param("reason", reason)
-            }
+            Engine::Builtin => Failure::coded(FailureKind::Other, &key("errors.validate_failed"))
+                .with_param("view", view)
+                .with_param("reason", reason),
         });
     }
     Ok(answer)
@@ -139,7 +134,7 @@ fn finding(
     Finding {
         rule: message.rule.clone(),
         severity: message.severity,
-        message: key("findings", key_name),
+        message: key(&format!("findings.{key_name}")),
         params,
         view: Some(view),
         url: (!url.is_empty()).then(|| url.to_owned()),

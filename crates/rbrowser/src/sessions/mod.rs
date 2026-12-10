@@ -91,7 +91,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
         // session chosen rather than the active view's.
         let start = match args.get("view") {
             Some(view) if id == CLEAR => {
-                let view: rb_engine::ViewId = serde_json::from_value(view.clone())
+                let view: rb_engine::ViewId = serde::Deserialize::deserialize(view)
                     .map_err(|error| CommandError::InvalidArgs(format!("view: {error}")))?;
                 let session = core.host().view_session(view).map_err(failed)?;
                 Some(serde_json::json!({ "session": session }))
@@ -158,8 +158,7 @@ pub fn on_config_changed(core: &Core) {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, CommandError> {
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 fn failed(error: EngineError) -> CommandError {

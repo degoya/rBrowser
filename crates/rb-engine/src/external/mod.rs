@@ -15,7 +15,10 @@ pub use embed::{
     Candidate, EmbedPlace, NativeWindow, WindowStyle, content_inset, embedded_style, pick_window,
     place_in_cell,
 };
-pub use manager::{ExternalWindows, OnChange, RestartError, StartReason, not_available_yet};
+pub use manager::{
+    ExternalWindows, OnChange, READ_TIMEOUT, RestartError, StartReason, not_available_yet,
+    remember_key,
+};
 pub use placement::{CASCADE_STEP, GAP, Placement, PlacementError, Screen, WindowRect, place};
 pub use registry::{
     Backoff, ExitAction, ExternalSpec, ExternalStatus, ExternalView, Registry, RegistryError,

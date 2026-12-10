@@ -355,7 +355,7 @@ async fn a_screenshot_runs_on_a_prepared_page_and_puts_it_back() {
         settle_ms: 0,
         ..rb_visual::CleanSettings::default()
     }
-    .plan(&[], rb_visual::CleanOverrides::default());
+    .plan(rb_visual::CleanOverrides::default());
     let backend = backend.with_clean(plan);
     let view = backend.open(&spec("default")).await.expect("opens");
     backend

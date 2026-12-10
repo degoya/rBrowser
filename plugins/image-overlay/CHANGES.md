@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-110-19): a design the host could not read names the host's failure in the panel's
   language (`reason@code` beside the code in `reason`), never its key.
 - Text size (RB-090-39): the panel follows the shell's text size - Windows' *Accessibility >

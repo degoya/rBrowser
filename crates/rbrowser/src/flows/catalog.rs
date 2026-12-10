@@ -8,6 +8,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+/// `path` relative to `root`, with `/`.
+pub use rb_util::fs::relative;
 use serde::Serialize;
 
 use super::FlowError;
@@ -171,14 +173,6 @@ pub fn read(root: &Path, dir: &str, name: &str) -> Result<(PathBuf, String), Flo
     }
     let source = read_limited(&path)?;
     Ok((path, source))
-}
-
-/// `path` relative to `root`, with `/`.
-pub fn relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
 }
 
 fn flow_name(path: &Path) -> Option<String> {

@@ -4,8 +4,7 @@
 
 import type { SettingValue } from '../ipc/protocol';
 import type { SettingDef } from './schema';
-
-export type Translate = (key: string) => string;
+import type { Translate } from '../i18n/translate';
 
 export interface SearchFilter {
   query: string;

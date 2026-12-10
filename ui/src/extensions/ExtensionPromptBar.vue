@@ -6,13 +6,17 @@
 // Escape and "Not now" decline. Prompts queue: the update check asks once per
 // extension, each is shown after the one before it is answered; a second prompt for the same
 // extension takes the earlier one's place, as the core forgets that one. Mounted in `App.vue`.
-// The answers are `UButton`s (RB-080-88).
-import { computed, onScopeDispose, ref } from 'vue';
+// The answers are `UButton`s (RB-080-88). Like the adb terms, the bar takes the focus itself, not
+// a button, so a stray Enter accepts nothing; when the last prompt is answered, the focus goes
+// back to its opener (`useCommandBar.ts`, RB-100-48).
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import type { ExtensionPrompt } from '../ipc/protocol';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 
 const props = withDefaults(defineProps<{ subscribe?: Subscribe }>(), { subscribe: undefined });
 const shell = useShell();
@@ -21,6 +25,7 @@ const { t } = useI18n();
 const queue = ref<ExtensionPrompt[]>([]);
 const prompt = computed<ExtensionPrompt | null>(() => queue.value[0] ?? null);
 const busy = ref(false);
+const bar = ref<InstanceType<typeof CommandBar> | null>(null);
 
 const text = computed(() => {
   const open = prompt.value;
@@ -42,7 +47,7 @@ const ACCEPT_KEYS = {
 } as const;
 const acceptLabel = computed(() => t(ACCEPT_KEYS[prompt.value?.kind ?? 'install']));
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type === 'extensionPrompt') {
     const { type: _type, ...next } = message;
     const earlier = queue.value.findIndex((open) => open.id === next.id);
@@ -56,7 +61,21 @@ const stop = (props.subscribe ?? windowEvents)((message) => {
     }
   }
 });
-onScopeDispose(stop);
+
+// The first prompt takes the focus, the next keeps it; the last answered gives it back.
+watch(
+  () => prompt.value?.promptId ?? null,
+  (current, before) => {
+    if (current === before) {
+      return;
+    }
+    if (current === null) {
+      strip.release();
+    } else {
+      strip.capture(() => bar.value?.el?.focus());
+    }
+  },
+);
 
 async function decide(accepted: boolean): Promise<void> {
   const open = prompt.value;
@@ -73,14 +92,14 @@ async function decide(accepted: boolean): Promise<void> {
 </script>
 
 <template>
-  <div
+  <CommandBar
     v-if="prompt !== null"
+    ref="bar"
     role="alertdialog"
     :aria-label="text"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="extension-prompt"
     tabindex="-1"
-    @keydown.escape.prevent="decide(false)"
+    @escape="decide(false)"
   >
     <span class="min-w-0 flex-1 truncate" data-testid="extension-prompt-text">{{ text }}</span>
     <UButton size="sm" class="shrink-0" :disabled="busy" data-testid="extension-prompt-accept" @click="decide(true)">
@@ -97,5 +116,5 @@ async function decide(accepted: boolean): Promise<void> {
     >
       {{ t('extensions.prompt.decline') }}
     </UButton>
-  </div>
+  </CommandBar>
 </template>

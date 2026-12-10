@@ -27,6 +27,7 @@ pub mod target {
     /// The CDP client and proxy.
     pub const CDP: &str = "cdp";
     /// The sync hub.
+    #[cfg(test)]
     pub const SYNC: &str = "sync";
     /// The MCP server.
     pub const MCP: &str = "mcp";

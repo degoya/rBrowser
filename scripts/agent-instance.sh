@@ -34,6 +34,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/e2e.sh
+source "$ROOT/scripts/lib/e2e.sh"
 # shellcheck source=lib/npm.sh
 source "$ROOT/scripts/lib/npm.sh"
 # shellcheck source=lib/package.sh
@@ -60,17 +62,6 @@ usage() {
 
 die() { echo "!! $*" >&2; exit "${2:-1}"; }
 
-needs_value() {
-    [[ -n "${2:-}" && "${2:0:2}" != "--" ]] || die "agent-instance.sh: $1 needs a value" 2
-}
-
-absolute() {
-    case "$1" in
-        /*) printf '%s\n' "$1" ;;
-        *) printf '%s\n' "$PWD/$1" ;;
-    esac
-}
-
 # A Windows program by name (WSL appends the Windows PATH) or at its place under /mnt/c.
 windows_tool() {
     command -v "$1" 2> /dev/null || printf '%s\n' "$2"
@@ -85,12 +76,9 @@ dev_dir() {
     if [[ -n "${RB_AGENT_DEV_DIR:-}" ]]; then
         dir="$RB_AGENT_DEV_DIR"
     else
-        command -v wslpath > /dev/null 2>&1 && [[ -e "$CMD" ]] || die "wslpath or cmd.exe not found: this needs WSL"
         local local_app
-        # From /mnt/c, so cmd.exe does not warn about a UNC working folder.
-        local_app="$(cd /mnt/c && "$CMD" /d /c 'echo %LOCALAPPDATA%' 2> /dev/null | tr -d '\r')"
-        [[ -n "$local_app" && "$local_app" != "%LOCALAPPDATA%" ]] || die "could not read %LOCALAPPDATA% through cmd.exe"
-        dir="$(wslpath -u "$local_app")/$DEV_NAME"
+        local_app="$(rb_windows_local_appdata 0 "$CMD")" || exit 1
+        dir="$local_app/$DEV_NAME"
     fi
     [[ "$(basename "$dir")" == "$DEV_NAME" ]] || die "the dev copy must be named $DEV_NAME: $dir" 2
     printf '%s\n' "${dir%/}"
@@ -265,11 +253,11 @@ start() {
     local kind=package path="" profile=dev project="$ROOT/tests/fixtures/agent-project"
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --package) needs_value "$1" "${2:-}"; kind=package; path="$(absolute "$2")"; shift 2 ;;
-            --app) needs_value "$1" "${2:-}"; kind=app; path="$(absolute "$2")"; shift 2 ;;
+            --package) rb_needs_value agent-instance.sh "$1" "${2:-}"; kind=package; path="$(rb_absolute "$2")"; shift 2 ;;
+            --app) rb_needs_value agent-instance.sh "$1" "${2:-}"; kind=app; path="$(rb_absolute "$2")"; shift 2 ;;
             --build) kind=build; shift ;;
             --release) profile=release; shift ;;
-            --project) needs_value "$1" "${2:-}"; project="$(absolute "$2")"; shift 2 ;;
+            --project) rb_needs_value agent-instance.sh "$1" "${2:-}"; project="$(rb_absolute "$2")"; shift 2 ;;
             *) echo "agent-instance.sh: unknown argument $1" >&2; usage ;;
         esac
     done
@@ -309,14 +297,7 @@ start() {
     return 1
 }
 
-runner() {
-    if [[ -n "${RB_AGENT_RUNNER:-}" ]]; then
-        # shellcheck disable=SC2086  # a command line of the test, split on purpose
-        ${RB_AGENT_RUNNER} "$@"
-    else
-        node "$ROOT/tests/e2e/acceptance/run.ts" "$@"
-    fi
-}
+runner() { rb_e2e_runner "${RB_AGENT_RUNNER:-}" node "$ROOT/tests/e2e/acceptance/run.ts" "$@"; }
 
 prepare_node() {
     [[ -z "${RB_AGENT_RUNNER:-}" ]] || return 0
@@ -331,9 +312,9 @@ run() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --keep) keep=1; shift ;;
-            --out) needs_value "$1" "${2:-}"; out="$(absolute "$2")"; shift 2 ;;
-            --project) needs_value "$1" "${2:-}"; project="$(absolute "$2")"; start_args+=("$1" "$project"); shift 2 ;;
-            --package|--app) needs_value "$1" "${2:-}"; start_args+=("$1" "$(absolute "$2")"); shift 2 ;;
+            --out) rb_needs_value agent-instance.sh "$1" "${2:-}"; out="$(rb_absolute "$2")"; shift 2 ;;
+            --project) rb_needs_value agent-instance.sh "$1" "${2:-}"; project="$(rb_absolute "$2")"; start_args+=("$1" "$project"); shift 2 ;;
+            --package|--app) rb_needs_value agent-instance.sh "$1" "${2:-}"; start_args+=("$1" "$(rb_absolute "$2")"); shift 2 ;;
             --build|--release) start_args+=("$1"); shift ;;
             *) echo "agent-instance.sh: unknown argument $1" >&2; usage ;;
         esac

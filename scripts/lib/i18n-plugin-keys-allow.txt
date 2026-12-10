@@ -1,0 +1,16 @@
+# Plugin keys built outside their plugin, which the i18n lint (scripts/lib/i18n_plugin_keys.py,
+# RB-100-56) reads where they are built: `plugin.<id>.<prefix>  <file or directory>  # reason`.
+# A key below the prefix counts only when that place writes it or builds it (a string, a pattern
+# with its fill); an entry whose place is gone or that covers no key fails, so the list only
+# shrinks. A key the plugin itself builds needs no entry - the lint reads the plugin's sources.
+
+# The API client's and the load test's host halves fail with `error(kind, "<name>")`, which
+# builds plugin.<id>.errors.<name> (crates/rbrowser/src/api_client/mod.rs, load_test/mod.rs).
+plugin.api-client.errors.  crates/rbrowser/src/api_client  # error(): plugin.api-client.errors.<name>
+plugin.load-test.errors.  crates/rbrowser/src/load_test  # error(): plugin.load-test.errors.<name>
+# The API client's check findings: findings.rs's key(name) is plugin.api-client.findings.<name>.
+plugin.api-client.findings.  crates/rbrowser/src/api_client/findings.rs  # key(): the check findings
+# The sitemap gallery's texts: gallery.rs's LABELS names them, and its `gallery` tool takes them
+# as `args.labels` by these names; the core (crates/rbrowser/src/sitemap/gallery.rs, labels())
+# reads them from the catalogue below the prefix, so no source writes the whole key.
+plugin.sitemap-capture.gallery.  plugins/sitemap-capture/src/gallery.rs  # LABELS: the gallery's texts by name

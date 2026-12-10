@@ -1,8 +1,8 @@
 use rb_ipc::PluginGrantDetails;
 
 use super::{
-    INVALID_CODE, grants_within, live_after, note_installed, progress_message, refuse_mcp,
-    valid_ids, with_session,
+    INVALID_CODE, grants_within, live_after, note_installed, progress_message, valid_ids,
+    with_session,
 };
 
 fn grants() -> PluginGrantDetails {
@@ -150,11 +150,4 @@ fn a_change_loads_live_once_and_never_on_top_of_a_held_load() {
         false
     }));
     assert_eq!(reloads, 2);
-}
-
-/// RB-094-13 review: MCP never installs a plugin, whatever tool would forward the command.
-#[test]
-fn mcp_never_runs_plugins_install() {
-    assert!(refuse_mcp("plugins.install").is_err());
-    assert!(refuse_mcp("plugins.list").is_ok());
 }

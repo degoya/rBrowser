@@ -331,22 +331,11 @@ async fn a_view_refused_too_often_is_not_asked_again() {
 /// user, the password or the request's path.
 #[tokio::test]
 async fn the_log_never_shows_what_the_person_typed() {
-    #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<Vec<u8>>>);
-    impl std::io::Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            rb_util::lock(&self.0).extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
     let (_ui, core) = core();
     let asking = Asking::default();
     let got = Got::default();
     let auth = BasicAuth::new(Box::new(MemoryStore::default()));
-    let log = Log::default();
+    let log = crate::test_support::Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -369,7 +358,7 @@ async fn the_log_never_shows_what_the_person_typed() {
             Ok(CoreToShell::Ack)
         );
     });
-    let text = String::from_utf8_lossy(&rb_util::lock(&log.0)).into_owned();
+    let text = log.text();
     assert!(text.contains("the person is asked"), "{text}");
     assert!(text.contains("the person signed in"), "{text}");
     assert!(

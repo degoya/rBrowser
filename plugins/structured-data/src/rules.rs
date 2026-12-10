@@ -95,7 +95,7 @@ pub fn severity_of(rule: &str) -> Severity {
 }
 
 fn cut(text: &str) -> String {
-    text.chars().take(MAX_PARAM_CHARS).collect()
+    rb_util::text::cut(&text, MAX_PARAM_CHARS)
 }
 
 /// What a run turns into findings.

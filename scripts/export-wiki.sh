@@ -21,9 +21,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ $# -le 1 ]] || { echo "usage: scripts/export-wiki.sh [--check|--dry-run]" >&2; exit 2; }
-if [[ -z "${RB_WIKI:-}" ]]; then
-    # The main checkout, also from a worktree: the parent of the common git directory.
-    common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2> /dev/null || echo "$ROOT/.git")"
-    RB_WIKI="$(dirname "$(dirname "$common")")/rbrowser.wiki"
-fi
-exec python3 -I -B "$ROOT/scripts/lib/export_wiki.py" "$ROOT" "$RB_WIKI" "$@"
+# shellcheck source=lib/wiki.sh
+source "$ROOT/scripts/lib/wiki.sh"
+exec python3 -I -B "$ROOT/scripts/lib/export_wiki.py" "$ROOT" "$(rb_wiki_dir "$ROOT")" "$@"

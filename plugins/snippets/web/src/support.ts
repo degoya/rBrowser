@@ -1,6 +1,8 @@
 // The snippet wrapper (src/wrapper.js) as the component builds it, for wrapper.test.ts; the
 // loader is plugins/web-common/src/load.ts.
-import { pluginFile } from '../../../web-common/src/load';
+import { pluginFiles } from '../../../web-common/src/load';
+
+const { pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 /** The script the component runs for `code` (src/script.rs `wrap`), with its limits. */
 export function wrap(code: string, timeoutMs: number, maxValue = 32 * 1024): string {

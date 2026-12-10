@@ -120,8 +120,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     let args: Args = if args.is_null() {
         Args::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     let previous = lock(&PREVIOUS).clone();
     let applied = match &previous {

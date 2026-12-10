@@ -12,14 +12,13 @@ use std::time::Duration;
 
 use rb_config::UserSettings;
 use rb_wsl::cdp_proxy::app::{Tunnel, start};
-use rb_wsl::path::Translator;
 use rb_wsl::settings::WslSettings;
 
 use super::endpoint::WslRoute;
 use crate::cdp::lock;
 
 /// How long each `wsl.exe` query may take.
-const QUERY_LIMIT: Duration = Duration::from_secs(5);
+const QUERY_LIMIT: Duration = rb_wsl::query::QUERY_TIMEOUT;
 /// How long the helper may take to answer (a stopped distribution boots within it).
 const START_LIMIT: Duration = Duration::from_secs(30);
 
@@ -120,7 +119,14 @@ pub async fn open(
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned()))
         .unwrap_or_default();
-    let translator = Translator::new(distro).map_err(|error| error.to_string())?;
+    // The first read of the distribution's `wsl.conf` may wait for its share (RB-100-64).
+    let translator = {
+        let distro = distro.to_owned();
+        tokio::task::spawn_blocking(move || rb_wsl::automount::translator(&distro))
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?
+    };
     let helper = rb_wsl::helper::helper_linux_path(&translator, &exe_dir, helper_path)
         .map_err(|error| error.to_string())?;
     let subcommand = [

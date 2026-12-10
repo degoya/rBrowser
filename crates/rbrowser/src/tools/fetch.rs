@@ -17,8 +17,6 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// How long the whole body may take: the pinned ffmpeg at 200 kbit/s.
 pub const BODY_TIMEOUT: Duration = Duration::from_secs(2 * 60 * 60);
-/// Most redirects one request follows (a release asset takes two).
-pub const MAX_REDIRECTS: u32 = 5;
 
 /// An opened download: its declared length, when the server named one, and its bytes.
 pub struct Download {
@@ -58,18 +56,12 @@ impl HttpFetcher {
     }
 }
 
-/// The client's rules: `idle` without a byte per read, `body` for the whole body. In ureq 3
-/// `timeout_recv_body` alone is the whole body's budget - a minute for the 168 MB ffmpeg needed
-/// 22 Mbit/s (Charge 9 review H1).
+/// The client's rules: `rb_sign::fetch`'s (https at every hop, at most its `MAX_REDIRECTS`, the
+/// status left to the caller, `rBrowser/<version>`; RB-100-42), `idle` without a byte per read,
+/// `body` for the whole body. In ureq 3 `timeout_recv_body` alone is the whole body's budget - a
+/// minute for the 168 MB ffmpeg needed 22 Mbit/s (Charge 9 review H1).
 fn config(idle: Duration, body: Duration) -> ConfigBuilder<AgentScope> {
-    ureq::Agent::config_builder()
-        .https_only(true)
-        .max_redirects(MAX_REDIRECTS)
-        .timeout_connect(Some(CONNECT_TIMEOUT))
-        .timeout_per_read(Some(idle))
-        .timeout_recv_body(Some(body))
-        .http_status_as_error(false)
-        .user_agent(format!("rBrowser/{}", env!("CARGO_PKG_VERSION")))
+    rb_sign::fetch::https_config(CONNECT_TIMEOUT, idle).timeout_recv_body(Some(body))
 }
 
 impl Fetcher for HttpFetcher {

@@ -1,14 +1,12 @@
 // RB-092-01: the editor's kinds - grouped, what each needs, the action built from an element and a
-// value, and a kind changed keeping what fits.
+// value, and the kind and value read back.
 import { describe, expect, it } from 'vitest';
 import type { Locator } from './recording';
 import {
   KIND_GROUPS,
   actionFor,
-  changeKind,
   editorValue,
   elementOf,
-  groupOf,
   kindOf,
   valueOf,
 } from './stepKinds';
@@ -21,8 +19,7 @@ describe('the kinds of step', () => {
     const kinds = KIND_GROUPS.flatMap((entry) => entry.kinds);
     expect(new Set(kinds).size).toBe(kinds.length);
     expect(kinds).toHaveLength(17);
-    expect(groupOf('wait')).toBe('wait');
-    expect(groupOf('assertText')).toBe('assert');
+    expect(KIND_GROUPS.find((entry) => entry.kinds.includes('wait'))?.group).toBe('wait');
   });
 
   it('say whether they need an element and which value', () => {
@@ -65,21 +62,7 @@ describe('an action from a kind, an element and a value', () => {
   });
 });
 
-describe('a step whose kind changes', () => {
-  it('keeps its element and a value of the same sort', () => {
-    const fill = actionFor('fill', button, 'shoes');
-    expect(fill).not.toBeNull();
-    if (fill === null) {
-      return;
-    }
-    expect(changeKind(fill, 'hover')).toEqual({ type: 'hover', target: button });
-    expect(changeKind(fill, 'assertText')).toEqual({
-      type: 'assert',
-      assertion: { kind: 'text', target: button, text: 'shoes' },
-    });
-    expect(changeKind(fill, 'navigate')).toBeNull();
-  });
-
+describe('a step', () => {
   it('reads back its kind and value', () => {
     expect(kindOf({ type: 'wait', ms: 800 })).toBe('wait');
     expect(editorValue({ type: 'wait', ms: 800 })).toBe('800');

@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use rb_config::ProjectConfig;
 use rb_engine::{CellRect, ViewHost};
 use tokio::runtime::Handle;
@@ -8,6 +6,7 @@ use super::super::nav::marker_url;
 use super::super::ui::recording::{RecordingUi, UiCall};
 use super::*;
 use crate::cdp::fake::FakeBrowser;
+use crate::test_support::until;
 
 const FIXTURE: &str = include_str!("../../../../tests/fixtures/grid-project/.rbrowser/config.json");
 
@@ -36,16 +35,6 @@ fn rect(width: u32, height: u32) -> CellRect {
         width,
         height,
     }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 fn hidden_calls(setup: &Setup, view: u32) -> Vec<bool> {

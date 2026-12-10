@@ -54,7 +54,7 @@ fn io(error: &std::io::Error) -> Failure {
 pub async fn write_run(root: &Path, file: &FindingsFile, keep_runs: usize) -> Result<(), Failure> {
     if !valid_run_id(&file.run_id) {
         return Err(Failure::coded(FailureKind::BadData, codes::INVALID)
-            .with_param("run", file.run_id.chars().take(40).collect::<String>()));
+            .with_param("run", rb_util::text::cut(&file.run_id, 40)));
     }
     let text = serde_json::to_vec_pretty(file)
         .map_err(|_| Failure::coded(FailureKind::Other, codes::HOST_FAILED))?;

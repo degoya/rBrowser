@@ -196,7 +196,7 @@ fn chosen(all: Vec<Environment>, args: &Map<String, Value>) -> Result<Vec<Enviro
                     .find(|environment| environment.id == id)
                     .ok_or_else(|| {
                         crate::fetch::error(FailureKind::NotFound, "unknown_environment")
-                            .with_param("environment", id.chars().take(64).collect::<String>())
+                            .with_param("environment", rb_util::text::cut(&id, 64))
                     })?;
                 if !chosen.contains(environment) {
                     chosen.push(environment.clone());

@@ -13,6 +13,7 @@
 //! with a clock sends (RFC 9110, 6.6.1) - is taken as filtered, and the check fails with
 //! `errors.headers_unavailable` instead of reporting every header missing.
 
+use plugin_util::auth::asks_sign_in;
 use rb_plugin_api::{Failure, FailureKind, HttpRequest, PluginHost, rules};
 
 use crate::cookies::{self, Cookie};
@@ -120,17 +121,6 @@ pub fn resolve(base: &str, location: &str) -> Option<String> {
     rules::check_http_url(&resolved).ok().map(|()| resolved)
 }
 
-/// Whether an answer asks for a sign-in (RB-099-30): `401` with `WWW-Authenticate`, `407` with
-/// `Proxy-Authenticate`. Its headers are the auth layer's, not the page's.
-#[must_use]
-pub fn asks_sign_in(status: u16, headers: &Headers) -> bool {
-    match status {
-        401 => headers.has("www-authenticate"),
-        407 => headers.has("proxy-authenticate"),
-        _ => false,
-    }
-}
-
 fn ask(
     host: &mut dyn PluginHost,
     method: &str,
@@ -187,7 +177,7 @@ pub fn document(host: &mut dyn PluginHost, url: &str) -> Result<Fetched, Failure
             current = next;
             continue;
         }
-        if asks_sign_in(status, &headers) {
+        if asks_sign_in(status, |name| headers.has(name)) {
             return Err(
                 error(FailureKind::AccessDenied, "sign_in_required").with_param("status", status)
             );

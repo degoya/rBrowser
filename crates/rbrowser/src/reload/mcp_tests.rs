@@ -63,7 +63,7 @@ fn the_answer_names_what_happened_per_view() {
             ],
         })
     );
-    assert!(TOOL_DESCRIPTION.contains("\"css\""));
+    assert!(crate::mcp::core_tool_description(TOOL_NAME).contains("mode css"));
     assert_eq!(TOOL_NAME, "reload");
 }
 

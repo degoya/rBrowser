@@ -110,10 +110,6 @@ pub use status::{StatusAction, StatusCopy, StatusMessage};
 pub use time_control::{ClockActivity, TimeControlActivity, ViewRate};
 pub use videos::{VideoConversion, VideoFile, VideoList, VideoRecording, VideoTarget};
 
-/// The message router's query function in the shell's `window`.
-pub const QUERY_FUNCTION: &str = "cefQuery";
-/// The message router's cancel function in the shell's `window`.
-pub const QUERY_CANCEL_FUNCTION: &str = "cefQueryCancel";
 /// The name of the `CustomEvent` that carries core -> shell messages.
 pub const EVENT_NAME: &str = "rb-ipc";
 

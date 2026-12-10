@@ -110,8 +110,7 @@ fn parse(args: &Value) -> Result<RestartArgs, CommandError> {
     if args.is_null() {
         return Ok(RestartArgs::default());
     }
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 #[cfg(test)]

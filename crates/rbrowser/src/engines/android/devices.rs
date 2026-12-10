@@ -123,7 +123,7 @@ pub fn breakpoint_id(serial: &str) -> String {
     let digest = Sha256::digest(serial.as_bytes());
     let suffix = hex(digest.get(..HASH_BYTES).unwrap_or_default());
     let kept = MAX_ID - suffix.len() - 1;
-    let mut cut: String = id.chars().take(kept).collect();
+    let mut cut = rb_util::text::cut(&id, kept);
     cut.push('-');
     cut.push_str(&suffix);
     cut

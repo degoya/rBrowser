@@ -4,16 +4,17 @@
 // this bar covers the toolbar strip (the shell view, never a page) and runs the command again
 // with the chosen session. Clearing always asks first. Escape closes. The coordinator mounts it
 // in `App.vue`. Closed by Escape, Cancel or done, the focus goes back to its opener
-// (`returnFocus.ts`, RB-090-23). Nuxt UI since RB-080-88: both modes choose a session with
+// (`useCommandBar.ts`, RB-090-23). Nuxt UI since RB-080-88: both modes choose a session with
 // `UButton`s (`aria-pressed`) - a select would open a popover the strip cuts off. The page menu's
 // "Clear a session's data…" names the clicked view's session (`args.session`, RB-090-63).
-import { computed, nextTick, onScopeDispose, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
-import { returnFocus } from '../focus/returnFocus';
 import { isObject } from '../../../plugins/web-common/src/is-object';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import {
   ASSIGN_COMMAND,
   CLEAR_COMMAND,
@@ -29,15 +30,14 @@ const { t } = useI18n();
 
 const mode = ref<'assign' | 'clear' | null>(null);
 const chosen = ref(DEFAULT_SESSION);
-const bar = ref<HTMLElement | null>(null);
-const focus = returnFocus();
+const bar = ref<InstanceType<typeof CommandBar> | null>(null);
 const sessions = computed(() => sessionsOf(shell.state.value));
 const view = computed(() => shell.state.value?.activeView ?? shell.state.value?.views[0]?.id ?? null);
 const current = computed(
   () => shell.state.value?.views.find((v) => v.id === view.value)?.session ?? DEFAULT_SESSION,
 );
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type !== 'uiCommand') {
     return;
   }
@@ -47,17 +47,15 @@ const stop = (props.subscribe ?? windowEvents)((message) => {
     const named = isObject(message.args) && typeof message.args.session === 'string' ? message.args.session : null;
     chosen.value =
       named !== null && sessions.value.some((session) => session.id === named) ? named : current.value;
-    focus.remember();
     // Assigning starts at the first session; clearing at the chosen one, which the core clears.
     const start = mode.value === 'clear' ? '[aria-pressed="true"]' : 'button';
-    void nextTick(() => bar.value?.querySelector<HTMLElement>(start)?.focus());
+    strip.capture(() => bar.value?.el?.querySelector<HTMLElement>(start)?.focus());
   }
 });
-onScopeDispose(stop);
 
 function close(): void {
   mode.value = null;
-  focus.restore();
+  strip.release();
 }
 
 function title(id: string): string {
@@ -81,14 +79,13 @@ async function clear(): Promise<void> {
 </script>
 
 <template>
-  <div
+  <CommandBar
     v-if="mode !== null"
     ref="bar"
     role="dialog"
     :aria-label="mode === 'assign' ? t('commands.session.assign') : t('commands.session.clear')"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="session-bar"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <template v-if="mode === 'assign'">
       <span class="shrink-0 text-muted">{{ t('sessions.assign.label', { view: view ?? '' }) }}</span>
@@ -135,5 +132,5 @@ async function clear(): Promise<void> {
     <UButton size="sm" color="neutral" variant="ghost" class="ml-auto shrink-0" data-testid="session-cancel" @click="close">
       {{ t('sessions.cancel') }}
     </UButton>
-  </div>
+  </CommandBar>
 </template>

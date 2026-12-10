@@ -8,7 +8,6 @@
         "run_visible": "Run Lighthouse in the visible views"
       },
       "errors": {
-        "bad_answer": "Lighthouse's answer for {breakpoint} could not be read: {reason}",
         "bad_args": "Lighthouse got arguments it cannot read: {reason}",
         "browser_missing": "The Lighthouse browser chosen in Settings › Engines › Node runtime › Lighthouse browser cannot be started: {reason}. Choose an installed Chrome or Edge there, or clear the setting to let rBrowser find one.",
         "no_browser": "Lighthouse found no Chromium-based browser to run in: no Google Chrome, Microsoft Edge or Playwright Chromium. Install Chrome or Edge, or choose the browser in Settings › Engines › Node runtime › Lighthouse browser.",
@@ -185,6 +184,7 @@
         "forced-reflow-insight": "Forced reflow",
         "form-field-multiple-labels": "No form fields have multiple labels",
         "frame-title": "`<frame>` or `<iframe>` elements have a title",
+        "frame-title-unique": "Frames with the same title have the same purpose.",
         "geolocation-on-start": "Avoids requesting the geolocation permission on page load",
         "has-hsts": "Use a strong HSTS policy",
         "heading-order": "Heading elements appear in a sequentially-descending order",

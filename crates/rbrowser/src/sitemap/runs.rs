@@ -132,6 +132,7 @@ impl Runs {
     }
 
     /// The run in progress, if any.
+    #[cfg(test)]
     pub fn active_id(&self) -> Option<String> {
         lock(&self.active)
             .as_ref()

@@ -57,15 +57,18 @@ pub(super) fn start(
         let bridge = Arc::downgrade(bridge);
         runtime.spawn(async move {
             loop {
-                let (view, url) = match navigations.recv().await {
-                    Ok(navigation) => navigation,
-                    Err(RecvError::Lagged(_)) => continue,
+                let navigation = match navigations.recv().await {
+                    Ok(navigation) => Some(navigation),
+                    Err(RecvError::Lagged(_)) => None,
                     Err(RecvError::Closed) => return,
                 };
                 let Some(bridge) = bridge.upgrade() else {
                     return;
                 };
-                bridge.firefox_navigated(view, &url);
+                match navigation {
+                    Some((view, url)) => bridge.firefox_navigated(view, &url),
+                    None => bridge.firefox_missed(),
+                }
             }
         })
     };
@@ -89,7 +92,8 @@ pub(super) fn watch_host(bridge: &Arc<FirefoxBridge>, host: &Host) {
                 Ok(ViewEvent::Opened(_) | ViewEvent::LayoutChanged) => bridge.notify_if_missing(),
                 Ok(ViewEvent::Updated(view)) => bridge.view_updated(view),
                 Ok(ViewEvent::StateChanged) => bridge.state_changed(),
-                Ok(_) | Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Lagged(_)) => bridge.host_missed().await,
+                Ok(_) => {}
                 Err(RecvError::Closed) => return,
             }
         }
@@ -196,6 +200,38 @@ impl FirefoxBridge {
             && let Err(error) = host.navigate(Target::View(view), url)
         {
             tracing::debug!(%view, %error, "the stand-in did not follow Firefox");
+        }
+    }
+
+    /// Firefox's own navigations were missed (a lagged receiver): with Firefox as a sync source,
+    /// each stand-in takes its Firefox view's URL now (RB-100-51).
+    pub(super) fn firefox_missed(&self) {
+        let (Some(host), Some(firefox)) = (self.host(), self.firefox()) else {
+            return;
+        };
+        for view in host.view_ids() {
+            if let Some(state) = firefox.view_state(view) {
+                self.firefox_navigated(view, &state.url());
+            }
+        }
+    }
+
+    /// The host's events were missed (a lagged receiver): the emulation and the missing-Firefox
+    /// notice are checked again, and every Firefox view goes to its stand-in's URL (RB-100-51) -
+    /// unless Firefox is a sync source: then its own navigation may still be on its way to the
+    /// stand-in, and sending Firefox back to the stand-in's older URL starts the two chasing
+    /// each other.
+    pub(super) async fn host_missed(self: &Arc<Self>) {
+        self.notify_if_missing();
+        self.state_changed();
+        if self.sync_source() {
+            return;
+        }
+        let Some(host) = self.host() else {
+            return;
+        };
+        for info in host.views() {
+            self.grid_navigated(info.id, &info.url).await;
         }
     }
 

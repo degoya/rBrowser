@@ -15,7 +15,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces",
-    "test": "npm test --workspaces"
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
   },
   "overrides": {
     "esbuild": "0.28.2",

@@ -107,7 +107,7 @@ fn shown_name(source: &Source) -> String {
     if source.name.trim().is_empty() {
         "pasted text".to_owned()
     } else {
-        source.name.chars().take(200).collect()
+        rb_util::text::cut(&source.name, 200)
     }
 }
 

@@ -81,6 +81,7 @@ impl CommandRegistry {
     }
 
     /// Whether the user changed the bindings of `id`.
+    #[cfg(test)]
     pub fn is_changed(&self, id: &CommandId) -> bool {
         self.user.contains_key(id)
     }

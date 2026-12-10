@@ -6,7 +6,7 @@
 //! library's hash, and the folder passes the check. Only the pages window may send either
 //! (`settings_window::guard`); MCP has no tool for it, and `settings_set` refuses the key
 //! (`x-protected`): a foreign DLL runs inside rBrowser, which is the person's decision. Both read
-//! a library of hundreds of megabytes, so they run off the UI thread ([`dispatch_off_thread`]).
+//! a library of hundreds of megabytes, so they run off the UI thread ([`answer`], [`crate::ipc::off_thread`]).
 
 use std::io;
 use std::path::Path;
@@ -147,22 +147,9 @@ pub fn is_request_text(request: &str) -> bool {
     rb_ipc::parse_request(request).is_ok_and(|message| is_request(&message))
 }
 
-/// Answers `message` (see [`is_request`]) on a blocking thread of the core's runtime.
-pub fn dispatch_off_thread(
-    core: &Core,
-    message: ShellToCore,
-    reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
-) {
-    let Some(core) = core.arc() else {
-        reply(Err(crate::ipc::window_closed()));
-        return;
-    };
-    let runtime = core.runtime().clone();
-    runtime.spawn_blocking(move || reply(answer(&core, &message)));
-}
-
-/// The answer to `message` for `core`'s user settings.
-fn answer(core: &Core, message: &ShellToCore) -> Result<CoreToShell, Failure> {
+/// The answer to `message` (see [`is_request`]) for `core`'s user settings; `crate::ipc` runs it
+/// on a blocking thread of the core's runtime ([`crate::ipc::off_thread`]).
+pub(crate) fn answer(core: &Core, message: &ShellToCore) -> Result<CoreToShell, Failure> {
     let setting = core.user_settings().engines.chromium.own_runtime;
     let running = status::current();
     let base = start::base_dir();

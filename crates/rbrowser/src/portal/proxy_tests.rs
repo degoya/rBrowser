@@ -401,7 +401,7 @@ async fn an_escaped_json_body_is_rewritten() {
 /// streamed (RB-090-72) - plain or escaped, the origin only.
 #[tokio::test]
 async fn an_unmapped_loopback_origin_in_json_is_logged_without_its_path() {
-    let log = super::super::log_tests::Log::default();
+    let log = crate::test_support::Log::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)

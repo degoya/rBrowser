@@ -42,7 +42,7 @@ fn answer(log: &StatusLog, args: &Value) -> Result<Value, ToolFailure> {
     let args: Args = if args.is_null() {
         Args::default()
     } else {
-        serde_json::from_value(args.clone())
+        serde::Deserialize::deserialize(args)
             .map_err(|error| ToolFailure::new("args.invalid", error.to_string()))?
     };
     let limit = args.limit.unwrap_or(DEFAULT_LIMIT);

@@ -3,6 +3,7 @@
 //! one, the target view read only otherwise - judged, answered with the notice that this is a
 //! technical pre-check and no legal advice and the caveats of the capture.
 
+use plugin_util::url::without_fragment;
 use rb_plugin_api::{Failure, FailureKind, Finding, PluginHost, Severity, ViewId, ViewInfo, codes};
 use serde_json::{Map, Value, json};
 
@@ -103,10 +104,6 @@ fn target(
             .ok_or_else(|| not_found(id)),
         None => views.into_iter().next().ok_or_else(|| not_found("none")),
     }
-}
-
-fn without_fragment(url: &str) -> &str {
-    url.split_once('#').map_or(url, |(base, _)| base)
 }
 
 /// `url` of the arguments: a string of at most [`MAX_URL_CHARS`].

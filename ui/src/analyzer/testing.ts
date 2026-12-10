@@ -1,26 +1,12 @@
 // Test helpers of the wizard's tests: a core that records requests and pushes events.
 
-import { IpcClient } from '../ipc/client';
 import type { BreakpointProposal, CoreToShell, ShellToCore } from '../ipc/protocol';
-import type { Transport } from '../ipc/transport';
+import { answersByType, fakeCore as baseCore } from '../test/fakeCore';
 
 /** A core that records requests and pushes events; `answers` answers a request by its type
  * (`ack` for any other). */
 export function fakeCore(answers: Partial<Record<ShellToCore['type'], CoreToShell>> = {}) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const sent: ShellToCore[] = [];
-  const transport: Transport = {
-    async send(message) {
-      sent.push(message);
-      return answers[message.type] ?? { type: 'ack' };
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  const emit = (message: CoreToShell) => listeners.forEach((listener) => listener(message));
-  return { client: new IpcClient(transport), sent, emit, listeners };
+  return baseCore(answersByType(answers));
 }
 
 export function proposal(existing: boolean): BreakpointProposal {

@@ -29,8 +29,6 @@
         "noSelection": "Select a component to see its props and state.",
         "empty": "No components yet.",
         "refresh": "Refresh",
-        "scrollTo": "Scroll to component",
-        "apps": "App",
         "router": "Router",
         "route": "Current route: {path}",
         "timeline": "Timeline",

@@ -12,6 +12,7 @@ use rb_api_model::env::ENV_FILE;
 use rb_api_model::paths::{self, API_DIR, EXTENSION, MAX_DEPTH};
 use rb_api_model::{ApiRequest, EnvFile, parse_http, to_http};
 use rb_plugin_types::{Failure, FailureKind};
+use rb_util::fs::is_link;
 use rb_util::win_name;
 use serde::Serialize;
 
@@ -38,10 +39,6 @@ pub struct Listed {
 /// The collections of the project at `root`.
 pub struct Store {
     root: PathBuf,
-}
-
-fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
 }
 
 pub(super) fn io_failure(name: &str, error: &io::Error) -> Failure {

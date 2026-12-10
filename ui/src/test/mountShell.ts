@@ -55,10 +55,4 @@ export async function mountWithShell<C extends Component>(
   return { wrapper, shell, mock };
 }
 
-/** Lets the mock's promises and Vue's re-render settle. */
-export async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
+export { settle } from './fakeCore';

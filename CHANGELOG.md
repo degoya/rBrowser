@@ -7,6 +7,136 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.23] - 2026-12-10
+
+### Fixed
+
+- Firefox views on Linux follow without delay again: a replayed event no longer waits on up to three round trips into the page, and the end-to-end criterion K11 gates on Linux again (Firefox replay p95 11 ms on the GitHub runner, before 2.5 s) (RB-100-32).
+- External windows are placed knowing the main window and every monitor, so a new one always lands on a monitor; a Firefox or Safari window moved by hand reopens where it was left, and with `engines.external.placement` "remember" also after a restart of rBrowser (kept in `pop-out.json`) (RB-100-63).
+- WSL: drive paths into a distribution (the helper for hot reload and the CDP tunnel) follow `[automount] root` of its `/etc/wsl.conf`, read once per distribution and validated; `/mnt` without it (RB-100-64).
+- WSL: the MCP line for Claude Code in WSL (`mcp.copy_config`, the MCP setup) names the program under the distribution's `[automount] root`, and `rbrowser` and `rbrowser-mcp` started from WSL take `--project <root>/<drive>/...` as the drive path (`/win/c/x` is `C:\x` under `root = /win/`); `/mnt` without it (RB-100-65).
+- The sitemap gallery's page takes its texts from the sitemap-capture plugin's catalogue (`plugin.sitemap-capture.gallery.*`), so a changed text reaches the page (RB-100-62).
+- The update manifest's signature check is bounded: at most 8 signatures under a trusted key are verified, and an untrusted-key error names at most 8 key ids (the rest counted), each cut to 64 characters; the manifest stays readable with any number of signatures (RB-100-61).
+- i18n lint: every key of a plugin's English catalogue must be used by that plugin's own sources
+  (or built where an allow entry names, the host's half of a plugin); 22 keys no source used are
+  removed from 11 plugins (RB-100-56).
+
+- External views and per-view state catch up after missed view events (RB-100-51): a WebKit,
+  Android, Safari, iOS or Firefox view that missed its cell's navigation goes to the cell's URL
+  (one follower for WebKit, Android and Safari), Firefox's stand-ins take Firefox's URL, and the
+  framework DevTools offer and the scroll catch-up forget a view that closed meanwhile.
+- Plugins: a finding two first-party plugins could both report is left to its source - the
+  console check no longer reports an uncaught exception while the error report is active, and
+  the SEO check no schema.org finding (an item without or with an unknown type, a property a rich
+  result needs, a JSON-LD block that is no JSON) while the structured data check is active; the
+  plugins ask through `settings.get("plugins.active.<id>")`, which the host answers `true` only for
+  a first-party plugin it runs and the person did not switch off (RB-100-46).
+- Release chain and checks: a failed download of a release's `.deb` and `.rpm` (network, token,
+  rate limit) fails the apt and dnf repository job instead of passing as a release without
+  packages; the preflight's `bash -n`, shellcheck and 500-line rule also read `tests/e2e/`
+  (RB-100-34).
+- Plugins: a page script's messages to its panels are rate-limited in the core per plugin and
+  view (RB-100-59): 1024 at once and 512 a second, for every plugin; what is over is dropped,
+  counted (`plugin.emitDropped` in the timing counters) and logged at most once a minute per
+  plugin.
+- Framework DevTools: the relay from the page to the panels is bounded (RB-100-35). The page
+  script listens to a backend only while its panel is connected, drops a message over 4 Mi
+  characters and a probe report over 1024; the panel refuses a chunked message of more than 263
+  pieces and holds at most about 16 MB of pieces, dropping the oldest message for room.
+- Boundary checks have one source each (RB-100-37): the log and the API import mask every secret
+  name of the one list (`jwt`, `sessionid`, `X-CSRF-Token`, signed-URL and SAML names now too;
+  the log keeps its own `code=` field); one rule for Windows device names (`COM0`, `LPT0` and a
+  name like `CON .txt` now refused too), export file names and WSL distribution names; the WSL
+  helper's nonce and the plugin page scripts' binding name come from the OS's random source and
+  the nonce is compared in constant time; the API client's auth and resolved texts show no
+  secret in debug output.
+### Changed
+
+- The first-party plugins carry new versions (each plugin's `CHANGES.md`), and the 27 whose panel loads the shared panel runtime (RB-100-47) declare `min_app_version = "0.9.23"`, so an older rBrowser's catalogue shows them as needing a newer app instead of installing a panel it cannot serve.
+- Dependencies: rmcp 3.13.0, serde 1.0.230, rand 0.10.5 and the compatible updates of the Rust lock (the plugins' locks with serde), Lighthouse 13.8.0 (its new audit `frame-title-unique` in the lighthouse plugin's rule table) and puppeteer-core 26.1.0 in the sidecar; ureq stays at 3.5.1, the wasm-tools crates move with Wasmtime.
+- The plugins' tests run as one Vitest run over the npm workspace (`plugins/vitest.config.ts`, each member a project through its own config, at most `RB_JOBS` workers, the panels' vite builds one at a time); every plugin test reads its files relative to itself, and color-picker's tile test and the panels' accessibility test no longer depend on the wall clock (RB-100-60).
+- The plugins' web packages share their build presets (RB-100-55): every `tsconfig.json` extends
+  `plugins/web-common/tsconfig.base.json`, the panel packages' Vitest configuration is
+  `panelTestConfig()`, the page-side bundles are built by `plugins/web-common/bundle.mjs` for
+  Chromium 158 (CEF 158), and overlays and width-sweep share one short CSS selector
+  (`plugins/web-common/src/selector.ts`); the SDK's feature template carries the presets as
+  copies.
+- The deprecated `sitemap.hideSelectors` is moved into `capture.hideSelectors` when the project
+  config loads (its selectors after the capture list's own, each once) and is no longer a
+  setting; captures hide the same elements as before. Dead code in the crates is gone: tool
+  descriptions the MCP server never used, unread constants, and the dependencies `rb-safari`
+  and `rb-plugin-api` did not use (RB-100-43).
+- Shared helpers instead of copies: time, percent coding (strict and tolerant; the portal keeps its own refusal of an encoded `/`, `\` and NUL), symlink guard, poison-tolerant locks, text cut and the Win32 wide string come from `rb-util` and `rb-process`; the last plain file writes in rbrowser are atomic; the tool and Web Store downloads use `rb-sign`'s fetch rules (RB-100-42).
+- Scripts and workflows share one frame: the package scripts' options, build time and texts (`scripts/lib/package-frame.sh`), the e2e and wiki helpers (`scripts/lib/e2e.sh`, `scripts/lib/wiki.sh`), Node and the cargo tools as inputs of `.github/actions/setup-rust`; the Linux tarball is reproducible and `artifacts/linux/SHA256SUMS` lists it (RB-100-54).
+- Sizes read alike everywhere (RB-100-45): the API client, Coverage and Network panels, the
+  JSON/XML viewer's notice and the shell's Videos page write bytes in decimal units as the
+  DevTools do (`1.5 MB`, 1 kB = 1000 B; was KiB/MiB, KB/MB and kB/MB on a 1024 base), and times
+  as `12 ms` or `1.25 s`. Behind it panel-ui holds the formatters, the theme core, the clipboard
+  with its fallback (form autofill's seed now copies in the sandbox too), the findings order and
+  the panels' test mount once; seven panels log a missing text key as the others do.
+- The shell tests fake the core through one transport (`ui/src/test/fakeCore.ts`) with one `settle()`, and the Recorder tests mount the panel through `ui/src/recorder/testing.ts` (RB-100-53).
+- The app crate's unit tests share `crate::test_support` instead of copied helpers: the bounded
+  poll `until` (with its 2, 5 and 10 second budgets), the core command list of the shortcut
+  lints, the log capture, a core on the fake browser, the shell's messages and the forwarding
+  plugin of the host protocols; no test changed (RB-100-52).
+- Files at the 500-line limit are cut by topic, every public path kept (RB-100-58): the IPC
+  payloads (`rb-ipc` `payloads/`), the feature commands (`rb-commands` `builtin_features/`), the
+  user settings keys by category (`rb-config` `annotate/user_keys/`) and the user settings
+  modules (`user/`), the plugin catalogue (`rb-plugin-host` `repository/`, `index/`) and the check
+  runner (`checks/runner/`), and in the app the process start (`cef_app/process.rs`), the sync
+  agents' CDP events, the engine choice's config documents, the context menu's submenus and the
+  view footer's host modules (`host/footer/`). No behaviour changes.
+- The shell's queries that read the disk, a credential store or a plugin run off the UI thread
+  through one helper (RB-100-40): the Videos panel's list, deletion, reveal and conversion now
+  too, its list reads the video registry once; a conversion's file work runs on a blocking
+  thread; the code that needs only the views' ids no longer builds a full view description each.
+- Signing is defined once (RB-100-38): the new crate `rb-sign` holds the digest, detached
+  Ed25519 signatures, the trust store, the signed-document format, the UTC instants and the https
+  client rules that `rb-update` and `rb-plugin-host` each carried a copy of; both re-export them
+  under their old paths. Domain strings, keys, manifest and index formats are unchanged.
+- Firefox views: a replayed event costs one round trip into the page fewer - the echo marker,
+  the submit guard and the agent's command go as one evaluation, as in Chromium - and the
+  replay is counted per event kind and step (`firefox.replay.*` in `app_perf`; K11's notes name
+  the slowest); the Firefox start logs its launch and session times (RB-100-32).
+- Firefox and Safari views replay an event through one flow (`rb_bidi::replay_flow`), each
+  engine giving only its agent step, its input and its release; the replay itself, the counters
+  and iOS without hover and wheel are unchanged (RB-100-50).
+- Plugins: the skeleton every plugin copied lives once in `rb_plugin_api::skeleton` (an unknown
+  command's or tool's name is always cut to 64 characters), and `plugin-util` takes the settings
+  readers, a finding as JSON, the WCAG colour, the sign-in answer and a URL without its fragment;
+  `network-panel`'s rule levels are the shared ones, the plugins cut text with `rb_util::text`,
+  and the copies of the shared code's tests are gone (RB-100-44).
+- Shell: the ten bars over the toolbar strip share one frame and one focus rule
+  (`CommandBar.vue`, `useCommandBar`); the extension prompt now takes the focus like the adb
+  terms and gives it back when answered. Every "Copy" of the shell goes through `useCopy` with
+  one feedback; `Translate` and `ViewId` are declared once; the status history and the findings
+  keep their lists shallow and the status history puts a message in place instead of sorting;
+  the WebKit views close side by side on shutdown; exports nobody used are gone (RB-100-48).
+- Restarts after a crash follow one rule (RB-100-57): the sidecar, the WSL helper and the
+  external views share `rb_process::RestartPolicy`, each with its values unchanged; an external
+  view's wait now stops at 30 s, which its three restarts (1, 2, 4 s) never reach.
+- Plugin panels: the app serves Vue, Nuxt UI, panel-ui and their styles once, as a shared panel
+  runtime at `rbrowser://plugin/_runtime/1/` under the panels' unchanged CSP; a first-party panel
+  carries only its own code. All `panel/dist/` together shrink from 22.4 MB to 2.2 MB (the
+  largest `panel.js` from 670 KB to 134 KB); a panel opened after another one starts as fast or
+  faster, the first panel of a session somewhat slower. Plugins of other authors and the SDK
+  template keep bundling everything (RB-100-47, `docs/adr/0004-shared-panel-runtime.md`).
+- MCP: one check refuses every command the command registry keeps from MCP - an `omitted`
+  reason other than `ui-only` or `display`, and `update.install`, `project.open` and
+  `project.new` - with the command and its reason; it replaces eight hand-written refusals, so a
+  new protected command is refused without further code (RB-100-36).
+- MCP and the CDP proxy do less per call: the tools' revision of every `/mcp` answer and the
+  tool router of its server are built again only when the plugin tools change, from one read of
+  them (counter `mcp.toolsRevision`), a CDP client's
+  parameters are no longer copied, and the findings policy reads its rule overrides once
+  (RB-100-39).
+- The app's commands register through one helper, read their arguments without copying them and
+  share one "the window is closed" answer; no command, shortcut or text changes (RB-100-41).
+- `scripts/check.sh --preflight` is faster: the 500-line rule counts every file in one `wc`
+  pass, and the script tests run `RB_JOBS` at a time, each one's output kept in file order and
+  the red ones named on the stage's last line; the preflight's stages moved to
+  `scripts/lib/preflight.sh`, so `check.sh` is well under the 500-line limit (RB-100-49).
+
 ## [0.9.22] - 2026-12-09
 
 ### Changed

@@ -3,15 +3,13 @@
 //! taken and once refused, with every log line at TRACE written into a buffer; the buffer and
 //! the report are searched for the value.
 
-use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use rb_bidi::FirefoxEngine;
 use rb_bidi::storage::Cookie as BidiCookie;
 use rb_bidi::testing::FakeFirefox;
 use rb_engine::ViewId;
-use tracing_subscriber::fmt::MakeWriter;
 
 use super::copy::{Jars, Options, Taken, run};
 use super::jars::tests::{firefox, sid, webkit};
@@ -19,38 +17,9 @@ use super::jars::{into_firefox, into_webkit};
 use super::mapping::PlaywrightCookie;
 use super::model::ChromeCookie;
 use super::plan::{Group, Plan};
-use crate::cdp::lock;
 use crate::engines::webkit::WebkitEngine;
 use crate::engines::webkit::fake::FakeSidecar;
-
-/// The log: every line any thread writes.
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Log {
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&lock(&self.0)).into_owned()
-    }
-}
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for Log {
-    type Writer = Log;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
+use crate::test_support::Log;
 
 struct EngineJars {
     firefox: Arc<FirefoxEngine>,

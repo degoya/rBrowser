@@ -2,6 +2,7 @@
 //! navigation that settles at once. Not used by the app.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rb_util::lock;
@@ -58,6 +59,10 @@ pub struct FakeBackend {
     flows: Mutex<Option<Value>>,
     flow_runs: Mutex<Vec<FlowRun>>,
     plugin_tools: Mutex<Vec<crate::tools::plugins::PluginToolInfo>>,
+    /// One more with every [`FakeBackend::set_plugin_tools`].
+    plugin_generation: AtomicU64,
+    /// How often [`Backend::plugin_tools`] was asked.
+    plugin_tool_reads: AtomicUsize,
     latest: Mutex<FakeLatest>,
     scripts: ScriptSlot,
 }
@@ -108,6 +113,8 @@ impl FakeBackend {
             flows: Mutex::new(None),
             flow_runs: Mutex::new(Vec::new()),
             plugin_tools: Mutex::new(Vec::new()),
+            plugin_generation: AtomicU64::new(0),
+            plugin_tool_reads: AtomicUsize::new(0),
             latest: Mutex::new(FakeLatest::default()),
             scripts: ScriptSlot::default(),
         }
@@ -126,6 +133,13 @@ impl FakeBackend {
     /// The plugin tools the fake lists from now on (RB-060-12).
     pub fn set_plugin_tools(&self, tools: Vec<crate::tools::plugins::PluginToolInfo>) {
         *lock(&self.plugin_tools) = tools;
+        self.plugin_generation.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// How often the plugin tools were asked for (RB-100-39).
+    #[must_use]
+    pub fn plugin_tool_reads(&self) -> usize {
+        self.plugin_tool_reads.load(Ordering::SeqCst)
     }
 
     /// The CDP commands sent so far: view, method, params.
@@ -264,7 +278,12 @@ impl Backend for FakeBackend {
     }
 
     fn plugin_tools(&self) -> Vec<crate::tools::plugins::PluginToolInfo> {
+        self.plugin_tool_reads.fetch_add(1, Ordering::SeqCst);
         lock(&self.plugin_tools).clone()
+    }
+
+    fn plugin_tools_generation(&self) -> Option<u64> {
+        Some(self.plugin_generation.load(Ordering::SeqCst))
     }
 
     async fn host_tool(&self, name: &str, args: Value) -> Result<Value, ToolFailure> {

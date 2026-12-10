@@ -3,6 +3,7 @@
 //! the schema's bounds - a missing, malformed or out-of-range value is the schema's default -
 //! and handed to the page script, which has no settings access of its own.
 
+use plugin_util::settings::{flag, number, value as setting};
 use rb_plugin_api::PluginHost;
 use serde_json::{Value, json};
 
@@ -42,24 +43,6 @@ impl Default for Config {
     }
 }
 
-fn setting(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
-}
-
-fn flag(host: &mut dyn PluginHost, key: &str, default: bool) -> bool {
-    setting(host, key)
-        .and_then(|value| value.as_bool())
-        .unwrap_or(default)
-}
-
-fn integer(host: &mut dyn PluginHost, key: &str, (low, high): (u64, u64), default: u64) -> u64 {
-    setting(host, key)
-        .and_then(|value| value.as_u64())
-        .filter(|value| (low..=high).contains(value))
-        .unwrap_or(default)
-}
-
 fn choice(
     host: &mut dyn PluginHost,
     key: &str,
@@ -78,14 +61,16 @@ impl Config {
     /// The settings as the host answers them.
     pub fn read(host: &mut dyn PluginHost) -> Self {
         let defaults = Self::default();
+        let (bytes_low, bytes_high) = MAX_BYTES_RANGE;
+        let (depth_low, depth_high) = EXPAND_DEPTH_RANGE;
         Self {
             enabled: flag(host, "enabled", defaults.enabled),
-            max_bytes: integer(host, "maxBytes", MAX_BYTES_RANGE, defaults.max_bytes),
+            max_bytes: number(host, "maxBytes", bytes_low..=bytes_high, defaults.max_bytes),
             default_view: choice(host, "defaultView", &VIEWS, defaults.default_view),
-            expand_depth: integer(
+            expand_depth: number(
                 host,
                 "expandDepth",
-                EXPAND_DEPTH_RANGE,
+                depth_low..=depth_high,
                 defaults.expand_depth,
             ),
             theme: choice(host, "theme", &THEMES, defaults.theme),

@@ -237,13 +237,6 @@ export function cleaned(scenario: Scenario): Scenario {
   return out;
 }
 
-/** Milliseconds as text in `locale` (RB-110-19): `12 ms`, `1.25 s`; a dash without a value. */
-export function millis(value: number | null | undefined, locale = 'en'): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '-';
-  if (value >= 1000) return `${formatDecimal(value / 1000, 2, locale)} s`;
-  return `${formatDecimal(value, value < 10 ? 1 : 0, locale)} ms`;
-}
-
 /** A share as a percentage in `locale`: `2.5 %`. */
 export function percent(value: number | null | undefined, locale = 'en'): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '-';

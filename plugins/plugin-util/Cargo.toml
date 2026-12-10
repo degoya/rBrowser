@@ -1,6 +1,6 @@
 [package]
 name = "plugin-util"
-description = "The helpers rBrowser's first-party plugins share instead of copying: an http(s) URL, robots.txt, base64, the rules' levels and the CDP mark of an element (RB-094-11)"
+description = "The helpers rBrowser's first-party plugins share instead of copying: an http(s) URL, robots.txt, base64, the sign-in answer, sRGB colours, the rules' levels, the CDP mark of an element, the settings readers and a finding as JSON (RB-094-11, RB-100-44)"
 # The library's own version, not the workspace's; no plugin of its own (no manifest.toml).
 version = "0.1.0"
 edition = "2024"
@@ -13,8 +13,8 @@ publish = false
 # natively (scripts/check.sh, plugin tests).
 [workspace]
 
-# `url`, `robots` and `base64` are `std` only; `levels` and `mark` are written against the plugin
-# contract, which builds for wasm32 too.
+# `url`, `robots`, `base64`, `auth` and `color` are `std` only; `levels`, `mark`, `settings` and
+# `finding` are written against the plugin contract, which builds for wasm32 too.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
 serde_json = "1.0.157"

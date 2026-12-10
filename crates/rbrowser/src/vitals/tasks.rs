@@ -28,6 +28,8 @@ pub fn start(vitals: &Arc<HostVitals>, host: &Arc<Host>, runtime: &Handle) {
         loop {
             let report = match reports.recv().await {
                 Ok(report) => report,
+                // A missed report is superseded by the view's next one, and the tick's
+                // `publish` forgets the views that closed: nothing to reconcile (RB-100-51).
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return,
             };

@@ -59,6 +59,10 @@ pub use runtime_plugins::{enabled_bridges, may_run, plugins_of, runnable};
 mod runtime_swap;
 pub use runtime_swap::keep_bridges;
 
+#[path = "runtime_emit.rs"]
+mod runtime_emit;
+use runtime_emit::EmitRate;
+
 /// What hands a panel event to the shell: the plugin and the event's JSON.
 pub type PanelSink = Arc<dyn Fn(&str, Value) + Send + Sync>;
 
@@ -76,6 +80,8 @@ pub struct PluginRuntime {
     /// The workspace trust in effect for the project plugins; none before the first
     /// [`PluginRuntime::set_enabled`].
     project_trusted: AtomicBool,
+    /// The bound on the page scripts' messages to their panels (RB-100-59).
+    emit_rate: EmitRate,
 }
 
 impl PluginRuntime {
@@ -98,8 +104,15 @@ impl PluginRuntime {
                 pending: Mutex::new(HashMap::new()),
                 network: Mutex::new(None),
                 project_trusted: AtomicBool::new(false),
+                emit_rate: EmitRate::default(),
             }
         })
+    }
+
+    /// The messages of `plugin`'s page scripts to its panels dropped over the rate limit so far
+    /// (RB-100-59).
+    pub fn emits_dropped(&self, plugin: &str) -> u64 {
+        self.emit_rate.dropped(plugin)
     }
 
     /// The page scripts of every view.
@@ -406,6 +419,9 @@ impl Inbox for PluginRuntime {
     }
 
     fn emit(&self, plugin: &str, view: ViewId, message: Value) {
+        if !self.emit_rate.admit(plugin, view) {
+            return;
+        }
         (self.sinks.panels)(plugin, json!({ "view": view.0, "message": message }));
     }
 

@@ -45,10 +45,7 @@ impl Problem {
     fn new(code: &'static str, path: &str) -> Self {
         Self {
             code,
-            params: vec![(
-                "path".to_owned(),
-                path.chars().take(MAX_PATH_CHARS).collect(),
-            )],
+            params: vec![("path".to_owned(), rb_util::text::cut(&path, MAX_PATH_CHARS))],
         }
     }
 

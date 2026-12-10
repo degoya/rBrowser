@@ -1,22 +1,9 @@
 {
+  "extends": "../../web-common/tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
     "allowJs": true,
-    "checkJs": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true
+    "checkJs": true
   },
   "include": ["src/**/*.ts", "e2e/**/*.ts", "types/**/*.d.ts", "*.config.ts", "../page/*.js", "../../web-common/panel-ui/src/env.d.ts"]
 }

@@ -66,8 +66,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     let args: CopyArgs = if args.is_null() {
         CopyArgs::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     if args
         .domains
@@ -80,7 +79,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     }
     if tokio::runtime::Handle::try_current().is_err() {
         let Some(core) = core.arc() else {
-            return Err(CommandError::Failed("the window is closed".to_owned()));
+            return Err(crate::commands::window_closed());
         };
         core.runtime().clone().spawn(async move {
             if let Err(error) = copy_now(&core, args, true).await {

@@ -16,10 +16,6 @@ pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The JSON-RPC error codes rBrowser looks at.
 pub mod code {
-    /// The request was cancelled (LSP's code).
-    pub const REQUEST_CANCELLED: i64 = -32800;
-    /// The method is unknown.
-    pub const METHOD_NOT_FOUND: i64 = -32601;
     /// The parameters are wrong.
     pub const INVALID_PARAMS: i64 = -32602;
 }

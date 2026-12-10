@@ -113,6 +113,7 @@ impl PortalServer {
 
     /// Each asset origin with a listener and that listener's origin (`http://ip:port`).
     #[must_use]
+    #[cfg(test)]
     pub fn asset_listeners(&self) -> Vec<(String, String)> {
         lock(&self.shared).asset_ports.clone()
     }

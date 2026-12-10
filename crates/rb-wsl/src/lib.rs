@@ -1,8 +1,10 @@
 //! WSL for rBrowser on Windows (RB-030-04): projects live in a WSL distribution, rBrowser runs
 //! on Windows.
 //!
-//! - [`path`]: UNC (`\\wsl.localhost\<distro>\...`, `\\wsl$\...`) and drive (`C:\` ->
-//!   `/mnt/c`) paths in both directions.
+//! - [`path`]: Windows paths into a distribution - its share (`\\wsl.localhost\<distro>\...`,
+//!   `\\wsl$\...`) and the drives (`C:\` -> `/mnt/c`) - and a Linux path's share form.
+//! - [`automount`]: the automount root of a distribution's `wsl.conf` (`[automount] root`), read
+//!   once per distribution; every translator the app builds comes from it (RB-100-64).
 //! - [`distro`], [`query`]: the installed distributions from `wsl.exe --list --verbose` (UTF-16
 //!   output, [`decode`]), the default, running or stopped.
 //! - [`netmode`]: the networking mode (`mirrored` or NAT) per distribution, from `wslinfo
@@ -20,6 +22,7 @@
 //! Everything but the process calls is pure and tested on every platform; the process calls
 //! take the program as a parameter and start it without a console window.
 
+pub mod automount;
 pub mod cdp_proxy;
 pub mod decode;
 pub mod distro;

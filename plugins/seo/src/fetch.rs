@@ -59,11 +59,7 @@ impl Response {
     /// with `Proxy-Authenticate`. Its headers and body are the auth layer's, not the page's.
     #[must_use]
     pub fn asks_sign_in(&self) -> bool {
-        match self.status {
-            401 => self.header("www-authenticate").next().is_some(),
-            407 => self.header("proxy-authenticate").next().is_some(),
-            _ => false,
-        }
+        plugin_util::auth::asks_sign_in(self.status, |name| self.header(name).next().is_some())
     }
 
     /// The body as text (UTF-8, invalid sequences replaced).
@@ -180,7 +176,7 @@ pub fn follow_method(
         fetched.hops.push((current.to_string(), response.status));
         let location = response.header("location").next().unwrap_or_default();
         let Some(next) = current.join(location) else {
-            fetched.stop = Some(Stop::BadLocation(location.chars().take(256).collect()));
+            fetched.stop = Some(Stop::BadLocation(rb_util::text::cut(&location, 256)));
             return fetched;
         };
         if next.is_local() && !start.is_local() {

@@ -84,13 +84,20 @@ pub fn write_config_file(root: &Path, file: ConfigFile, value: &Value) -> Result
         fs::write(&gitignore, GITIGNORE).map_err(|source| io_error(&gitignore, source))?;
     }
     let path = file.path(root);
+    // A list that joined another one is written in its new place in the project file, so the
+    // settings show it and a removed entry stays removed (RB-100-43). The local file keeps its
+    // old list: its list there replaces the project's at the merge, which loading joins after.
+    let mut value = value.clone();
+    if matches!(file, ConfigFile::Project) {
+        crate::retired::join_lists(&mut value);
+    }
     if let Ok(old) = read_json(&path)
         && let Ok(Some(from)) = version_of(&old)
         && from < CURRENT_VERSION
     {
         write_backup(&path, from)?;
     }
-    write_json(&path, value)
+    write_json(&path, &value)
 }
 
 pub(crate) fn io_error(path: &Path, source: std::io::Error) -> ConfigError {

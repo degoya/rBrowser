@@ -1,49 +1,8 @@
 use std::collections::HashMap;
-use std::io::Write;
-use std::sync::{Arc, Mutex};
-
-use tracing_subscriber::fmt::MakeWriter;
+use std::sync::Mutex;
 
 use super::*;
-
-/// A log written into memory, for the tests that read what adb's runs leave in it (RB-096-10).
-#[derive(Clone, Default)]
-pub(crate) struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Log {
-    /// What was written so far.
-    pub(crate) fn text(&self) -> String {
-        String::from_utf8_lossy(&crate::cdp::lock(&self.0)).into_owned()
-    }
-
-    /// A subscriber at DEBUG into this log, for `tracing::subscriber::set_default`.
-    pub(crate) fn subscriber(&self) -> impl tracing::Subscriber + Send + Sync + use<> {
-        tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::DEBUG)
-            .with_ansi(false)
-            .with_writer(self.clone())
-            .finish()
-    }
-}
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        crate::cdp::lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for Log {
-    type Writer = Log;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
+use crate::test_support::Log;
 
 /// adb as the tests see it: an answer per command line, every call recorded.
 #[derive(Default)]

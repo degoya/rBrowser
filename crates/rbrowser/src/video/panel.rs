@@ -112,17 +112,17 @@ fn recorded_of(registry: Option<&Registry>) -> Recorded {
 pub fn list_in(core: &Core, dir: Option<&Path>) -> VideoList {
     let autoplay = super::app::settings(core).autoplay;
     let root = core.host().project_root();
+    // The registry is read once per list (RB-100-40).
     let recorded = root
         .as_deref()
         .map(|root| {
             let registry = registry_of(dir, root);
+            let mut recorded = recorded_of(registry.as_ref());
             // Folders a deletion left behind go once they are empty.
-            if let Some(registry) = &registry
-                && !registry.load().pending.is_empty()
-            {
-                super::retention::settle_pending(root, registry);
+            if let Some(registry) = &registry {
+                super::retention::settle_loaded(root, registry, &mut recorded);
             }
-            recorded_of(registry.as_ref())
+            recorded
         })
         .unwrap_or_default();
     let mut list = video_list(root.as_deref(), &recorded, autoplay);
@@ -130,6 +130,21 @@ pub fn list_in(core: &Core, dir: Option<&Path>) -> VideoList {
         list.conversions = super::convert_queue::snapshot();
     }
     list
+}
+
+/// Whether `message` is one of the panel's: `getVideos`, `deleteVideo`, `revealVideo`,
+/// `convertVideo`. Each reads the registry and stats or deletes the recordings - a WSL project's
+/// on a network share - so `crate::ipc` answers them off the UI thread
+/// ([`crate::ipc::off_thread`], RB-100-40).
+#[must_use]
+pub fn is_off_thread(message: &ShellToCore) -> bool {
+    matches!(
+        message,
+        ShellToCore::GetVideos
+            | ShellToCore::DeleteVideo(_)
+            | ShellToCore::RevealVideo(_)
+            | ShellToCore::ConvertVideo(_)
+    )
 }
 
 /// Answers the panel's `getVideos`, `deleteVideo`, `revealVideo` and `convertVideo`; `None` for

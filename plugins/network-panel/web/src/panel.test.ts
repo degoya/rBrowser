@@ -96,7 +96,7 @@ describe('the network panel', () => {
     expect(rowOf(0).className).toContain('bg-warning/10');
     expect(rowOf(1).className).toContain('bg-info/10');
     const dots = [...rowOf(0).querySelectorAll('[data-dot]')].map((dot) => dot.getAttribute('aria-label'));
-    expect(dots).toEqual(['Mobile: 200, 3.9 kB', 'Desktop: not loaded']);
+    expect(dots).toEqual(['Mobile: 200, 4.0 kB', 'Desktop: not loaded']);
     expect(rowOf(0).querySelector('[data-dot][data-engine="firefox"]')?.hasAttribute('data-missing')).toBe(true);
     expect(rowOf(2).querySelector('[data-status]')?.textContent).toBe('blocked');
   });
@@ -108,7 +108,7 @@ describe('the network panel', () => {
     await settle();
     expect($('#notes').textContent ?? '').toContain('Not intercepted: Desktop et Tablet.');
     const dots = [...rowOf(0).querySelectorAll('[data-dot]')].map((dot) => dot.getAttribute('aria-label'));
-    expect(dots[0]).toBe('Mobile: 200, 3,9 kB');
+    expect(dots[0]).toBe('Mobile: 200, 4,0 kB');
   });
 
   it('names the views it cannot intercept and the missing trust, each once', async () => {

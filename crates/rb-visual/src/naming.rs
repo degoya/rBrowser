@@ -5,6 +5,11 @@
 
 use std::path::PathBuf;
 
+use rb_util::time::civil_from_days;
+/// Whether `name` is a name Windows reserves for a device (`CON`, `lpt1.png`): the one rule
+/// (RB-100-37), under the path it always had.
+pub use rb_util::win_name::is_device_name;
+
 use crate::VisualError;
 
 /// The pattern when `capture.pathPattern` is not set: one folder per run, one file per
@@ -24,11 +29,6 @@ pub const PLACEHOLDERS: [&str; 10] = [
     "width",
     "height",
     "dpr",
-];
-/// The names Windows reserves for devices, in any case and with any extension.
-const RESERVED_NAMES: [&str; 22] = [
-    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
 /// A point in time as the file names show it: the calendar date and time of day in the zone of
@@ -82,24 +82,6 @@ impl Stamp {
     pub fn date_time(&self) -> String {
         format!("{}_{}", self.day(), self.time())
     }
-}
-
-/// Howard Hinnant's `civil_from_days`: the proleptic Gregorian date of a day count.
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    (
-        year,
-        u32::try_from(month).unwrap_or(1),
-        u32::try_from(day).unwrap_or(1),
-    )
 }
 
 /// What the placeholders of one file stand for.
@@ -212,7 +194,7 @@ pub fn sanitize_segment(text: &str) -> String {
         }
     }
     let trimmed = out.trim_matches(|c| c == '.' || c == '-');
-    let mut segment: String = trimmed.chars().take(MAX_SEGMENT).collect();
+    let mut segment = rb_util::text::cut(trimmed, MAX_SEGMENT);
     if segment.is_empty() {
         return "_".to_owned();
     }
@@ -221,15 +203,6 @@ pub fn sanitize_segment(text: &str) -> String {
         segment.truncate(MAX_SEGMENT);
     }
     segment
-}
-
-/// Whether `name` is a name Windows reserves for a device (`CON`, `lpt1.png`): its part before
-/// the first dot, in any case.
-pub fn is_device_name(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or_default();
-    RESERVED_NAMES
-        .iter()
-        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
 }
 
 /// `3x`, `1.5x`, `2.625x`; empty for `0` (the display's own).

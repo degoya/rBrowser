@@ -7,17 +7,11 @@ use rb_sync::recorder::RecorderState;
 
 #[test]
 fn the_tools_are_named_as_the_commands_say() {
-    assert_eq!(RECORDER_START_TOOL, "recorder_start");
-    assert_eq!(RECORDER_STOP_TOOL, "recorder_stop");
     let defs = rb_commands::builtin::definitions();
     for (id, tool, chord) in [
-        (
-            "recorder.start",
-            RECORDER_START_TOOL,
-            "Ctrl+Shift+Space F S",
-        ),
-        ("recorder.stop", RECORDER_STOP_TOOL, "Ctrl+Shift+Space F T"),
-        ("recorder.pause", RECORDER_STOP_TOOL, "Ctrl+Shift+Space F P"),
+        ("recorder.start", "recorder_start", "Ctrl+Shift+Space F S"),
+        ("recorder.stop", "recorder_stop", "Ctrl+Shift+Space F T"),
+        ("recorder.pause", "recorder_stop", "Ctrl+Shift+Space F P"),
     ] {
         let def = defs
             .iter()
@@ -64,8 +58,10 @@ fn the_answer_carries_no_value_only_the_state() {
 
 #[test]
 fn the_descriptions_name_the_secrets_and_the_no_overwrite_rule() {
-    assert!(RECORDER_START_DESCRIPTION.contains("{{secret:<name>}}"));
-    assert!(RECORDER_STOP_DESCRIPTION.contains("never overwritten"));
+    let start = crate::mcp::core_tool_description("recorder_start");
+    assert!(start.contains("{{secret:<name>}}"), "{start}");
+    let stop = crate::mcp::core_tool_description("recorder_stop");
+    assert!(stop.contains("never overwritten"), "{stop}");
 }
 
 #[test]

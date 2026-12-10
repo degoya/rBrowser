@@ -155,12 +155,12 @@ impl ProjectRules {
 }
 
 fn refused(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "project_rules"))
-        .with_param("reason", reason.chars().take(300).collect::<String>())
+    Failure::coded(FailureKind::BadData, &key("errors.project_rules"))
+        .with_param("reason", rb_util::text::cut(&reason, 300))
 }
 
 fn short(text: &str) -> String {
-    text.chars().take(64).collect()
+    rb_util::text::cut(text, 64)
 }
 
 fn check_options(value: &Value, depth: usize, at: &str) -> Result<(), Failure> {

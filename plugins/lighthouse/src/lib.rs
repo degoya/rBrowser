@@ -40,27 +40,18 @@ pub mod tool;
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo};
 
 /// The plugin's id: the prefix of its keys and its folder below `.rbrowser/out/`.
 pub const PLUGIN_ID: &str = "lighthouse";
 
-/// `plugin.lighthouse.<group>.<name>`.
-#[must_use]
-pub fn key(group: &str, name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{group}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The failure `plugin.lighthouse.errors.<name>`.
 #[must_use]
 pub fn error(kind: FailureKind, name: &str) -> Failure {
-    Failure::coded(kind, &key("errors", name))
-}
-
-/// `plugin.lighthouse.errors.bad_args`.
-#[must_use]
-pub fn bad_args(reason: &str) -> Failure {
-    error(FailureKind::BadData, "bad_args").with_param("reason", reason)
+    Failure::coded(kind, &key(&format!("errors.{name}")))
 }
 
 /// The check and the feature.
@@ -78,10 +69,6 @@ impl Check for Lighthouse {
     ) -> Result<Vec<Finding>, Failure> {
         run::check(host, ctx)
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 impl Feature for Lighthouse {

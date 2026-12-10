@@ -13,10 +13,10 @@ use tokio::runtime::Handle;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::control::CoreSetup;
-use crate::engines::tests::until;
 use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until_10s as until;
 
 /// A window whose mobile view (3) runs on Firefox, its UI recorded.
 pub(crate) fn setup(runtime: Handle) -> (Arc<Core>, Arc<RecordingUi>) {

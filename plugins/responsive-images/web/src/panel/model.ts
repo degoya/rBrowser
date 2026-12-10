@@ -2,10 +2,9 @@
 // (one entry per view, each image measured at the view's density), the tabs - one per view, the
 // breakpoint and its density, the problems as a count -, the rows of a view's table, the marker
 // that highlights a hovered image in every view, and the one status line. App.vue and
-// ImageTable.vue draw it. Texts are catalogue messages through the shared texts.js.
+// ImageTable.vue draw it. Texts are catalogue messages through panel-ui's textOf (RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import type { ChosenSource, FileFrom, Size } from '../types';
 
@@ -77,12 +76,12 @@ export const SEVERITY_COLOR = { error: 'error', warning: 'warning', info: 'info'
 
 /** The text `key` below `plugin.responsive-images.` with `{name}` filled in; the key when missing. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return PanelTexts.format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** An issue's sentence: its message (a full key) with its params. */
 export function issueText(strings: Strings, issue: PanelIssue): string {
-  return PanelTexts.format(strings[issue.message] ?? issue.message, issue.params);
+  return textOf(strings, issue.message, issue.params);
 }
 
 /** A number with at most two decimals. */

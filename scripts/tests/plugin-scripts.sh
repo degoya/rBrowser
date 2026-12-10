@@ -33,6 +33,7 @@ cp -r "$ROOT/sdk" "$TREE/"
 mkdir -p "$TREE/plugins/web-common/panel"
 cp -r "$ROOT/plugins/web-common/panel-ui" "$TREE/plugins/web-common/"
 cp "$ROOT/plugins/web-common/panel/texts.js" "$TREE/plugins/web-common/panel/"
+cp "$ROOT/plugins/web-common/tsconfig.base.json" "$TREE/plugins/web-common/"
 run_status bash "$ROOT/scripts/check-sdk-templates.sh" "$TREE"
 expect_status "the copy passes as the repository does" 0
 

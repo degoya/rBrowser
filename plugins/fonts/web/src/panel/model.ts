@@ -3,7 +3,7 @@
 // detail, its findings, and the font sizes of each text role across the breakpoints. No DOM here,
 // so it is tested on its own. Texts are formatted as panel-ui formats them (ICU plurals, RB-080-83).
 
-import { format } from '../../../../web-common/panel-ui/src/format';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 
 export type Strings = Record<string, string>;
 const PREFIX = 'plugin.fonts.';
@@ -69,12 +69,12 @@ export interface Answer {
 
 /** The text of `plugin.fonts.<key>` with its placeholders and plurals filled; the key when missing. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** A finding's message: its own key (`plugin.fonts.findings.*`) with its parameters. */
 export function message(strings: Strings, finding: Finding): string {
-  return format(strings[finding.message] ?? finding.message, finding.params);
+  return textOf(strings, finding.message, finding.params);
 }
 
 /** The label of view `id`. */

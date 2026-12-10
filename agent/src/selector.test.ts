@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   cssPath,
-  describeSelector,
   isGeneratedClass,
   isGeneratedId,
   makeSelector,
@@ -20,7 +19,6 @@ describe('makeSelector', () => {
   it('takes data-testid first', () => {
     const selector = makeSelector(el('[data-testid="save"]'));
     expect(selector).toMatchObject({ kind: 'testid', testid: 'save' });
-    expect(describeSelector(selector)).toBe('[data-testid="save"]');
   });
 
   it('counts the duplicates of a testid', () => {
@@ -33,7 +31,6 @@ describe('makeSelector', () => {
     const cancel = el('button.kGfCyH');
     const selector = makeSelector(cancel);
     expect(selector).toMatchObject({ kind: 'role', role: 'button', name: 'Cancel' });
-    expect(describeSelector(selector)).toBe('role=button[name="Cancel"]');
   });
 
   it('names form fields by their label', () => {
@@ -137,7 +134,6 @@ describe('within (RB-090-84)', () => {
     expect(menu).not.toHaveProperty('visibleNth');
     // The only `main` of the page scopes the content link.
     expect(makeSelector(el('a.pill'))).toMatchObject({ kind: 'role', within: 'main' });
-    expect(describeSelector(menu)).toBe('#main-nav >> role=link[name="Brands & Produkte"]');
   });
 
   it('finds the element within its scope, and the whole page where the scope is missing', () => {

@@ -7,6 +7,7 @@ use serde_json::json;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::cdp::{CdpRouter, CdpTransport};
+use crate::test_support::until_2s as until;
 
 /// A transport that never answers: the browser lost the call.
 struct Silent;
@@ -221,15 +222,4 @@ async fn a_closed_connection_or_a_dropped_call_ends_the_mark() {
     key.abort();
     assert!(key.await.is_err(), "cancelled");
     assert!(router.key_marks().is_idle());
-}
-
-/// Lets the spawned tasks run until `done` holds (or fails the test after a bounded wait).
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }

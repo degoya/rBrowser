@@ -1,25 +1,23 @@
 use rb_commands::lint::lint_defaults;
-use rb_commands::{McpCoverage, Platform, builtin, builtin_reserved};
+use rb_commands::{McpCoverage, Platform, builtin_reserved};
 
 use super::*;
+use crate::test_support::{Defs, core_defs, diag};
 
-/// The core commands - the sync and overlay groups' among them - and the others the app
-/// registers under `S` and `O`.
-fn other_core_defs() -> Vec<CommandDef> {
-    let mut defs = builtin::definitions();
-    defs.extend(crate::commands::definitions().expect("the grid's definitions"));
-    defs.extend(crate::sync_agent::page_commands::definitions().expect("page API"));
-    defs.extend(crate::portal::definitions().expect("portal"));
-    defs.extend(crate::view_footer::defs::definitions().expect("view footer"));
-    defs.extend(crate::emulation::extras::definitions().expect("emulation extras"));
-    defs.extend(crate::force_state::definitions().expect("force state"));
-    defs.push(rb_diag::command_def().expect("diagnostics.create"));
-    defs
-}
+/// The modules whose commands, beside the built-in and the grid's, the defaults here are
+/// linted against.
+const OTHERS: &[Defs] = &[
+    crate::sync_agent::page_commands::definitions,
+    crate::portal::definitions,
+    crate::view_footer::defs::definitions,
+    crate::emulation::extras::definitions,
+    crate::force_state::definitions,
+    diag,
+];
 
 #[test]
 fn the_defaults_pass_the_lint_against_the_reserved_list_and_the_others() {
-    let mut defs = other_core_defs();
+    let mut defs = core_defs(OTHERS);
     defs.extend(definitions().expect("definitions"));
     let issues: Vec<String> = lint_defaults(&defs, builtin_reserved(), Platform::Windows)
         .iter()

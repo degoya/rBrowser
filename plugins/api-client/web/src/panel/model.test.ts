@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyView, byFolder, bytes, emptyRequest, millis, parsedBody, statusTone, withAuthType, withBodyKind } from './model';
+import { bodyView, byFolder, emptyRequest, parsedBody, statusTone, withAuthType, withBodyKind } from './model';
 
 describe('the API client model', () => {
   it('keeps the typed text when the body kind changes', () => {
@@ -42,17 +42,7 @@ describe('the API client model', () => {
     expect(parsedBody({ body: '{broken', bodyEncoding: 'text' })).toBeUndefined();
   });
 
-  it('formats sizes, times and the status tone', () => {
-    expect(bytes(512)).toBe('512 B');
-    expect(bytes(1536)).toBe('1.5 KiB');
-    expect(millis(3.14159)).toBe('3.1 ms');
-    expect(millis(123.6)).toBe('124 ms');
-    expect(millis(null)).toBe('-');
-    // RB-110-19: in the panel's language, never the system's.
-    expect(bytes(1536, 'de')).toBe('1,5 KiB');
-    expect(bytes(5 * 1024 * 1024, 'de')).toBe('5,0 MiB');
-    expect(millis(3.14159, 'de')).toBe('3,1 ms');
-    expect(millis(12345.4, 'en')).toBe('12,345 ms');
+  it('gives the status tone', () => {
     expect(statusTone(204)).toBe('success');
     expect(statusTone(302)).toBe('info');
     expect(statusTone(404)).toBe('warning');

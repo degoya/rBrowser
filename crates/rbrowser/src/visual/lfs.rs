@@ -56,7 +56,7 @@ pub fn first_line(text: &str) -> String {
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or("git lfs install failed");
-    line.chars().take(MAX_ERROR_CHARS).collect()
+    rb_util::text::cut(line, MAX_ERROR_CHARS)
 }
 
 #[cfg(test)]

@@ -4,7 +4,8 @@ description: >
   runner image's rustup, extra targets on request, and the Rust cache (RB-090-04, after
   rCommander's action of the same name, without a third-party toolchain action). The cache is
   keyed per job and saved only on main and development: a feature branch's cache would push
-  theirs out of the repository's 10 GB.
+  theirs out of the repository's 10 GB. On request also Node at .nvmrc's version and the cargo
+  tools at their pins, so a job's set-up is this one step (RB-100-54).
 inputs:
   targets:
     description: Space-separated targets beyond those of rust-toolchain.toml
@@ -12,6 +13,16 @@ inputs:
     default: ""
   cache-key:
     description: The cache's shared key; empty for no cache
+    required: false
+    default: ""
+  node:
+    description: "`true`: also Node at the version .nvmrc names"
+    required: false
+    default: "false"
+  tools:
+    description: >
+      Space-separated cargo tools to install at their pins: nextest, cargo-xwin and cargo-deny
+      at scripts/lib/tool-versions.sh's, wasm-tools at the pin below
     required: false
     default: ""
 runs:
@@ -34,3 +45,41 @@ runs:
       with:
         shared-key: ${{ inputs.cache-key }}
         save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development' }}
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+    # Each tool's version has one source: scripts/lib/tool-versions.sh (scripts/tool-versions.sh
+    # holds the copies to it), wasm-tools here - the plugins' component tool, at the version
+    # sdk/ci/plugin.yml names too.
+    - name: The cargo tools at their pins
+      id: tools
+      if: inputs.tools != ''
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        WASM_TOOLS_VERSION: 1.261.0
+      run: |
+        pin() { sed -n "s/^$1=\"\([0-9.]*\)\"$/\1/p" scripts/lib/tool-versions.sh; }
+        list=()
+        read -r -a names <<< "${TOOLS}"
+        for name in "${names[@]}"; do
+          case "${name}" in
+            nextest) version="$(pin RB_NEXTEST_VERSION)" ;;
+            cargo-xwin) version="$(pin RB_CARGO_XWIN_VERSION)" ;;
+            cargo-deny) version="$(pin RB_CARGO_DENY_VERSION)" ;;
+            wasm-tools) version="${WASM_TOOLS_VERSION}" ;;
+            *) echo "::error::setup-rust: no pin for the tool '${name}'"; exit 1 ;;
+          esac
+          if [[ -z "${version}" ]]; then
+            echo "::error::setup-rust: no version of ${name} in scripts/lib/tool-versions.sh"
+            exit 1
+          fi
+          list+=("${name}@${version}")
+        done
+        (IFS=,; echo "list=${list[*]}") >> "${GITHUB_OUTPUT}"
+        echo "tools: ${list[*]}"
+    - if: inputs.tools != ''
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      with:
+        tool: ${{ steps.tools.outputs.list }}

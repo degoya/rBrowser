@@ -144,14 +144,10 @@ pub fn set(core: &Core, key: &str, value: &Value, scope: SettingScope) -> Result
 /// MCP tool covers, or one omitted only as a display or UI affordance - its reason starts with
 /// `ui-only` or `display`. Every other omitted command (`protected:`, `secrets:`, `human-only:`,
 /// a person's decision or dialog, a reason of no known kind) is a person's, and so is its chord.
+/// The classes MCP may run are the same ([`super::refusal::runnable`], RB-100-36).
 #[must_use]
 pub fn rebindable(coverage: &McpCoverage) -> bool {
-    match coverage {
-        McpCoverage::Covered(_) => true,
-        McpCoverage::Omitted(reason) => {
-            reason.starts_with("ui-only") || reason.starts_with("display")
-        }
-    }
+    super::refusal::runnable(coverage)
 }
 
 /// The commands whose bindings are not MCP's ([`rebindable`]).

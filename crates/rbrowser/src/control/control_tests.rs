@@ -1,6 +1,5 @@
 use std::time::{Duration, Instant};
 
-use rb_commands::keymap::{EVENTFLAG_CONTROL_DOWN, EVENTFLAG_SHIFT_DOWN};
 use rb_commands::{CommandDef, Focus, Group, McpCoverage};
 use serde_json::json;
 
@@ -13,6 +12,7 @@ use crate::cdp::fake::FakeBrowser;
 use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::page_window::PageWindow;
+use crate::test_support::{leader, shell_messages as sent, until};
 
 fn core_with(setup: CoreSetup) -> (Arc<RecordingUi>, Arc<Core>) {
     let (_fake, router) = FakeBrowser::connect();
@@ -27,21 +27,6 @@ fn core() -> (Arc<RecordingUi>, Arc<Core>) {
     core_with(CoreSetup::default())
 }
 
-/// The messages sent to the shell, as JSON.
-fn sent(ui: &RecordingUi) -> Vec<Value> {
-    ui.calls()
-        .into_iter()
-        .filter_map(|call| match call {
-            UiCall::Shell(script) => {
-                let start = script.find("detail:")? + "detail:".len();
-                let end = script.rfind("}));")?;
-                serde_json::from_str(&script[start..end]).ok()
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 fn key(code: u32, character: char) -> KeyDown {
     KeyDown {
         flags: 0,
@@ -49,25 +34,6 @@ fn key(code: u32, character: char) -> KeyDown {
         character: Some(character),
         unmodified_character: Some(character.to_ascii_lowercase()),
     }
-}
-
-fn leader() -> KeyDown {
-    KeyDown {
-        flags: EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN,
-        windows_key_code: 0x20,
-        character: Some(' '),
-        unmodified_character: Some(' '),
-    }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 #[tokio::test]

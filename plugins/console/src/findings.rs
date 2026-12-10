@@ -1,7 +1,7 @@
 //! The check: JS errors as findings (`check-plugin`).
 //!
-//! `js-error` - an uncaught exception, an error - and `console-error` - a `console.error` of the
-//! page, a warning. A finding per group and view, all of one group with the same `path`
+//! `js-error` - an uncaught exception, an error, while `error-report` is not active
+//! ([`EXCEPTIONS_SOURCE`]) - and `console-error` - a `console.error` of the page, a warning. A finding per group and view, all of one group with the same `path`
 //! (`console/<group id>`): the host's check runner merges them into one finding with every view
 //! that reported it.
 
@@ -17,6 +17,9 @@ use crate::{PLUGIN_ID, key};
 
 /// An uncaught exception.
 pub const JS_ERROR: &str = "js-error";
+/// The plugin that is the source of [`JS_ERROR`]'s finding (its `js-exception`, RB-100-46): while
+/// it is active, the check leaves uncaught exceptions to it.
+pub const EXCEPTIONS_SOURCE: &str = "error-report";
 /// The page called `console.error`.
 pub const CONSOLE_ERROR: &str = "console-error";
 /// The longest message text a finding quotes.

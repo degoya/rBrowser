@@ -205,7 +205,7 @@ impl<L: Launcher> Sidecar<L> {
         Self {
             launcher,
             rpc_timeout_ms: AtomicU64::new(millis(rpc_timeout)),
-            policy: RestartPolicy::default(),
+            policy: RestartPolicy::SIDECAR,
             state: Mutex::new(State::default()),
             starting: Mutex::new(()),
         }
@@ -213,6 +213,7 @@ impl<L: Launcher> Sidecar<L> {
 
     /// Other restart rules.
     #[must_use]
+    #[cfg(test)]
     pub fn with_policy(mut self, policy: RestartPolicy) -> Self {
         self.policy = policy;
         self

@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::engines::firefox::tests::{attach, started_with};
-use crate::engines::tests::until;
 use crate::host::ui::recording::UiCall;
+use crate::test_support::until_10s as until;
 
 fn event(value: Value) -> SyncEvent {
     serde_json::from_value(value).expect("a sync event")

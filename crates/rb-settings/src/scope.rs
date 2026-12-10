@@ -9,7 +9,7 @@
 //! owns the files writes [`LayeredStore::layer`] back after a [`SettingsStore::set`] and hands a
 //! reloaded file in with [`LayeredStore::replace_layer`].
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 use serde_json::{Map, Value};
 
@@ -38,6 +38,7 @@ impl LayeredStore {
     }
 
     /// The store with `document` as the content of `scope`.
+    #[cfg(test)]
     pub fn with_layer(self, scope: Scope, document: Value) -> Self {
         self.replace_layer(scope, document);
         self
@@ -45,13 +46,13 @@ impl LayeredStore {
 
     /// Replaces the document of `scope`, after its file changed on disk.
     pub fn replace_layer(&self, scope: Scope, document: Value) {
-        let mut layers = self.layers.write().unwrap_or_else(PoisonError::into_inner);
+        let mut layers = rb_util::write_lock(&self.layers);
         layers[index(scope)] = document;
     }
 
     /// A copy of the document of `scope`, to write to its file.
     pub fn layer(&self, scope: Scope) -> Value {
-        let layers = self.layers.read().unwrap_or_else(PoisonError::into_inner);
+        let layers = rb_util::read_lock(&self.layers);
         layers[index(scope)].clone()
     }
 
@@ -70,7 +71,7 @@ impl LayeredStore {
 impl SettingsStore for LayeredStore {
     fn resolve(&self, key: &str) -> Result<ResolvedValue, SettingsError> {
         let def = self.def(key)?;
-        let layers = self.layers.read().unwrap_or_else(PoisonError::into_inner);
+        let layers = rb_util::read_lock(&self.layers);
         for scope in ORDER {
             if !def.scope_allowed.contains(&scope) {
                 continue;
@@ -99,7 +100,7 @@ impl SettingsStore for LayeredStore {
         if !value.is_null() {
             check_value(&def.schema, &value).map_err(|reason| invalid(key, reason))?;
         }
-        let mut layers = self.layers.write().unwrap_or_else(PoisonError::into_inner);
+        let mut layers = rb_util::write_lock(&self.layers);
         let document = &mut layers[index(scope)];
         if value.is_null() {
             remove(document, key);

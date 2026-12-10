@@ -2,7 +2,6 @@
 // plugin's answers. The panels window is played by spying on postMessage and dispatching
 // `message` events from window.parent (the test window itself). On Nuxt UI since RB-080-84.
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../web-common/panel-ui/src/mount';
@@ -16,7 +15,7 @@ let unmount: () => void = () => undefined;
 
 /** The plugin's English texts, flattened as the host sends them. */
 function strings(): Record<string, string> {
-  const nested = JSON.parse(readFileSync(join(process.cwd(), '..', 'locales', 'en.json'), 'utf8')) as Record<string, unknown>;
+  const nested = JSON.parse(readFileSync(`${import.meta.dirname}/../../locales/en.json`, 'utf8')) as Record<string, unknown>;
   const flat: Record<string, string> = {};
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'string') flat[path] = value;

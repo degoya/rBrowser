@@ -6,8 +6,6 @@ import { ref } from 'vue';
 import type { Panel } from '../../../../web-common/panel-ui/src/panel';
 import type { SessionAnswer } from './types';
 
-export type SessionsStore = ReturnType<typeof createSessions>;
-
 export function createSessions(panel: Panel, show: (session: SessionAnswer | null) => void) {
   const list = ref<{ name: string; path: string }[]>([]);
   const note = ref('');

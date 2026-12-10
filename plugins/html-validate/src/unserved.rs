@@ -117,7 +117,7 @@ fn kept_body(host: &mut dyn PluginHost, view: ViewId, loader: &str) -> Option<St
 }
 
 fn coded(name: &str, kind: FailureKind, view: ViewId) -> Failure {
-    Failure::coded(kind, &key("errors", name)).with_param("view", view)
+    Failure::coded(kind, &key(&format!("errors.{name}"))).with_param("view", view)
 }
 
 /// The served source of `view` after `Page.getResourceContent` failed with `failure`: the body

@@ -5,18 +5,19 @@
 // password, Save and Remove. The password field is cleared as soon as it was sent and whenever
 // the bar closes; nothing here keeps or shows a stored password. Settings opens the list of
 // environments whose challenge is answered (`basicAuth.environments`, a person's choice). Escape
-// closes; the focus goes back to its opener (`returnFocus.ts`, RB-090-23). Mounted in `App.vue`.
+// closes; the focus goes back to its opener (`useCommandBar.ts`, RB-090-23). Mounted in `App.vue`.
 // The bar says whether a credential is stored for the chosen environment and for which user -
 // asked each time it opens, and followed when the core pushes a change (RB-094-29); Remove is off
 // without one. Nuxt UI: `UButton`s for the environments (a select's popover would be cut off by
 // the strip), `UInput`s for user and password.
-import { computed, inject, nextTick, onScopeDispose, ref, useId } from 'vue';
+import { computed, inject, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import {
   AUTH_COMMAND,
   AUTH_STATUS_QUERY_KEY,
@@ -48,7 +49,6 @@ const password = ref('');
 const problem = ref<string | null>(null);
 const busy = ref(false);
 const userField = ref<{ inputRef?: HTMLInputElement | null } | null>(null);
-const focus = returnFocus();
 const environments = computed(() => shell.state.value?.environments ?? []);
 const query = props.query ?? inject(AUTH_STATUS_QUERY_KEY, null);
 /** The stored users by environment; `null` until the core said. */
@@ -80,7 +80,7 @@ async function refresh(): Promise<void> {
   }
 }
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   const pushed = usersOf(message);
   if (pushed !== null) {
     latest += 1;
@@ -97,16 +97,14 @@ const stop = (props.subscribe ?? windowEvents)((message) => {
   problem.value = null;
   users.value = null;
   void refresh();
-  focus.remember();
   open.value = true;
-  void nextTick(() => userField.value?.inputRef?.focus());
+  strip.capture(() => userField.value?.inputRef?.focus());
 });
-onScopeDispose(stop);
 
 function close(): void {
   password.value = '';
   open.value = false;
-  focus.restore();
+  strip.release();
 }
 
 async function save(): Promise<void> {
@@ -146,14 +144,14 @@ async function openSettings(): Promise<void> {
 </script>
 
 <template>
-  <form
+  <CommandBar
     v-if="open"
+    as="form"
     role="dialog"
     :aria-label="t('commands.environment.auth')"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="basic-auth-bar"
     @submit.prevent="save"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <span :id="`${id}-env`" class="shrink-0 text-muted">{{ t('auth.bar.environment') }}</span>
     <div role="group" :aria-labelledby="`${id}-env`" class="flex shrink-0 items-center gap-1">
@@ -227,5 +225,5 @@ async function openSettings(): Promise<void> {
     <UButton type="button" size="sm" color="neutral" variant="ghost" class="ml-auto shrink-0" data-testid="basic-auth-cancel" @click="close">
       {{ t('auth.bar.cancel') }}
     </UButton>
-  </form>
+  </CommandBar>
 </template>

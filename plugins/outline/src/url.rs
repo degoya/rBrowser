@@ -5,11 +5,7 @@
 /// The longest URL checked, in characters.
 pub const MAX_URL_CHARS: usize = 2048;
 
-/// `url` without its `#fragment`.
-#[must_use]
-pub fn without_fragment(url: &str) -> String {
-    url.split('#').next().unwrap_or_default().to_owned()
-}
+pub use plugin_util::url::without_fragment;
 
 /// Whether `url` is an `http` or `https` URL of a usable length without control characters or
 /// credentials.
@@ -98,7 +94,7 @@ pub fn join(base: &str, location: &str) -> Option<String> {
         let directory = path.rfind('/').map_or("/", |at| &path[..=at]);
         format!("{origin}{directory}{location}")
     };
-    is_checkable(&joined).then(|| without_fragment(&joined))
+    is_checkable(&joined).then(|| without_fragment(&joined).to_owned())
 }
 
 #[cfg(test)]

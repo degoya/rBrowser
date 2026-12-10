@@ -27,7 +27,7 @@ pub const MAX_PATH_CHARS: usize = 300;
 /// The widest width `resize` sets, in px (`web/src/resize.ts`, `MAX_WIDTH_PX`).
 pub const MAX_WIDTH_PX: f64 = 100_000.0;
 
-pub(crate) fn bad_args() -> Failure {
+pub(crate) fn invalid_args() -> Failure {
     Failure::coded(FailureKind::BadData, codes::INVALID).with_param("reason", "arguments")
 }
 
@@ -35,7 +35,7 @@ pub(crate) fn bad_args() -> Failure {
 fn object(args: &str) -> Result<Map<String, Value>, Failure> {
     match serde_json::from_str(args) {
         Ok(Value::Object(map)) => Ok(map),
-        _ => Err(bad_args()),
+        _ => Err(invalid_args()),
     }
 }
 
@@ -101,7 +101,7 @@ pub fn overlay(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure>
     let mut state = State::load(host);
     let on = match args.get("on") {
         None | Some(Value::Null) => !state.effective(target.view()),
-        Some(value) => value.as_bool().ok_or_else(bad_args)?,
+        Some(value) => value.as_bool().ok_or_else(invalid_args)?,
     };
     state.set(target, on);
     store(host, &state);
@@ -165,24 +165,24 @@ pub fn resize(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> 
     let target = target_of(host, &args);
     let reset = match args.get("reset") {
         None | Some(Value::Null) => false,
-        Some(value) => value.as_bool().ok_or_else(bad_args)?,
+        Some(value) => value.as_bool().ok_or_else(invalid_args)?,
     };
     let path = match args.get("path") {
         None | Some(Value::Null) => None,
         Some(Value::String(path)) if !path.is_empty() && path.chars().count() <= MAX_PATH_CHARS => {
             Some(path.clone())
         }
-        Some(_) => return Err(bad_args()),
+        Some(_) => return Err(invalid_args()),
     };
     let script = if reset {
         script::reset_script(path.as_deref())
     } else {
-        let path = path.ok_or_else(bad_args)?;
+        let path = path.ok_or_else(invalid_args)?;
         let width = args
             .get("width")
             .and_then(Value::as_f64)
             .filter(|width| width.is_finite() && (0.0..=MAX_WIDTH_PX).contains(width))
-            .ok_or_else(bad_args)?;
+            .ok_or_else(invalid_args)?;
         script::resize_script(&path, width)
     };
     let key = if reset { "reset" } else { "resized" };
@@ -220,15 +220,15 @@ pub fn page(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         .get("view")
         .and_then(Value::as_u64)
         .and_then(|view| ViewId::try_from(view).ok())
-        .ok_or_else(bad_args)?;
-    let message = args.get("message").ok_or_else(bad_args)?;
+        .ok_or_else(invalid_args)?;
+    let message = args.get("message").ok_or_else(invalid_args)?;
     match message.get("type").and_then(Value::as_str) {
         Some("hello") => {
             let on = State::load(host).effective(Some(view));
             let answer = json!({ "on": on, "settings": settings::page_settings(host) });
             Ok(answer.to_string())
         }
-        _ => Err(bad_args()),
+        _ => Err(invalid_args()),
     }
 }
 

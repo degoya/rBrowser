@@ -3,8 +3,8 @@
 //! anything). Rules on/off and their severity are the host's `checks.rules.structured-data.<rule>`,
 //! as for every check plugin.
 
+use plugin_util::settings::value as read;
 use rb_plugin_api::{PluginHost, Severity};
-use serde_json::Value;
 
 /// The effective settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,11 +22,6 @@ impl Default for Settings {
             min_severity: Severity::Info,
         }
     }
-}
-
-fn read(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 impl Settings {

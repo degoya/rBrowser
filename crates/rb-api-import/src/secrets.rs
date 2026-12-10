@@ -10,6 +10,7 @@
 use std::fmt;
 
 use rb_api_model::{ApiRequest, Auth, Body, Entry};
+use rb_util::mask::{sensitive_header, sensitive_param};
 use serde_json::Value;
 
 use crate::report::{SecretNote, cut};
@@ -19,9 +20,16 @@ pub const SECRET_PREFIX: &str = "RB_SECRET_";
 /// The deepest JSON body scrubbed.
 const MAX_JSON_DEPTH: usize = 64;
 
-/// Whether a header, parameter, field or variable called `name` holds a secret.
+/// Whether a header, parameter, field or variable called `name` holds a secret: every name of
+/// the one list (`rb_util::mask`, RB-100-37), then the importer's own rules - a name holding a
+/// secret's word (`DB_PASSWORD`, `myApiKey`) unless it ends as its neighbour does (`tokenUrl`,
+/// `client_id`).
 #[must_use]
 pub fn is_secret_name(name: &str) -> bool {
+    let trimmed = name.trim();
+    if sensitive_param(trimmed) || sensitive_header(trimmed) {
+        return true;
+    }
     let compact: String = name
         .chars()
         .filter(char::is_ascii_alphanumeric)
@@ -92,7 +100,7 @@ pub fn placeholder_name(wanted: &str) -> String {
             name.push('-');
         }
     }
-    let name: String = name.trim_matches('-').chars().take(40).collect();
+    let name = rb_util::text::cut(name.trim_matches('-'), 40);
     let name = name.trim_end_matches('-');
     if name.is_empty() {
         "secret".to_owned()

@@ -2,10 +2,12 @@
 // settings change and the stop.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakePlugin, settle } from '../../../web-common/src/harness';
-import { loadPage, pluginFile } from '../../../web-common/src/load';
+import { loadPage, pluginFiles } from '../../../web-common/src/load';
 import { fixtureEnv } from './fixture-env';
 import { HOST_TAG } from './overlay';
 import { start } from './start';
+
+const { pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 beforeEach(() => {
   loadPage(pluginFile('tests/fixtures/containers.html'));

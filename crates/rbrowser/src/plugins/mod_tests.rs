@@ -2,23 +2,11 @@ use std::time::Duration;
 
 use rb_commands::{CommandDef, CommandId, Group, McpCoverage};
 use serde_json::{Value, json};
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::CoreSetup;
-use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::page_window::PageWindow;
-
-fn core() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
+use crate::test_support::ui_and_core as core;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_runtime_of_a_window_starts_once() {
@@ -66,16 +54,8 @@ async fn plugins_panels_opens_the_panels_window_at_the_panel_asked_for() {
 
 /// The `pluginPanel` messages sent to the shell pages.
 fn panel_messages(ui: &RecordingUi) -> Vec<Value> {
-    ui.calls()
+    crate::test_support::shell_messages(ui)
         .into_iter()
-        .filter_map(|call| match call {
-            UiCall::Shell(script) => {
-                let start = script.find("detail:")? + "detail:".len();
-                let end = script.rfind("}));")?;
-                serde_json::from_str::<Value>(&script[start..end]).ok()
-            }
-            _ => None,
-        })
         .filter(|message| message["type"] == "pluginPanel")
         .map(|message| message["message"].clone())
         .collect()

@@ -1,4 +1,7 @@
-use super::{authority_of, host_of, is_web_url, origin_of};
+use super::{
+    authority_of, host_of, is_web_url, origin_of, percent_decode, percent_decode_tolerant,
+    percent_encode,
+};
 
 #[test]
 fn the_authority_keeps_the_port_and_drops_the_user_info() {
@@ -185,5 +188,53 @@ fn the_user_info_is_found_where_a_browser_finds_it() {
         ("https://a.test\\@evil/", "https://a.test\\@evil/"),
     ] {
         assert_eq!(without_user_info(url), clean, "{url}");
+    }
+}
+
+#[test]
+fn the_strict_decode_reads_every_escape() {
+    assert_eq!(percent_decode("/a%20b/c").as_deref(), Some("/a b/c"));
+    assert_eq!(percent_decode("%2F%2f%5C%00").as_deref(), Some("//\\\0"));
+    assert_eq!(
+        percent_decode("%C3%A9t%c3%a9").as_deref(),
+        Some("\u{e9}t\u{e9}")
+    );
+    assert_eq!(percent_decode("%2525").as_deref(), Some("%25"));
+    assert_eq!(percent_decode("plain+text").as_deref(), Some("plain+text"));
+    assert_eq!(percent_decode("").as_deref(), Some(""));
+}
+
+#[test]
+fn the_strict_decode_refuses_a_broken_escape_or_no_utf8() {
+    for text in [
+        "%", "%2", "a%", "%zz", "%2g", "%+1", "%-1", "% 1", "%%41", "%\u{e9}1", "%C3", "%FF",
+    ] {
+        assert_eq!(percent_decode(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn the_tolerant_decode_keeps_a_broken_escape_as_written() {
+    assert_eq!(percent_decode_tolerant("/a%20b"), b"/a b");
+    assert_eq!(percent_decode_tolerant("%2F%5c%00"), b"/\\\0");
+    assert_eq!(percent_decode_tolerant("%"), b"%");
+    assert_eq!(percent_decode_tolerant("a%2"), b"a%2");
+    assert_eq!(percent_decode_tolerant("%zz%41"), b"%zzA");
+    assert_eq!(percent_decode_tolerant("%+1"), b"%+1");
+    assert_eq!(percent_decode_tolerant("%%41"), b"%A");
+    assert_eq!(percent_decode_tolerant("%FF"), [0xFF]);
+    assert_eq!(percent_decode_tolerant("\u{e9}%41"), "\u{e9}A".as_bytes());
+}
+
+#[test]
+fn the_encode_keeps_only_the_unreserved_bytes() {
+    assert_eq!(percent_encode("aZ09-._~"), "aZ09-._~");
+    assert_eq!(
+        percent_encode("C:\\a b#?&+/"),
+        "C%3A%5Ca%20b%23%3F%26%2B%2F"
+    );
+    assert_eq!(percent_encode("\u{e9}"), "%C3%A9");
+    for text in ["/x y/%", "C:\\Users\\\u{e9}t\u{e9}\\a&b=c", ""] {
+        assert_eq!(percent_decode(&percent_encode(text)).as_deref(), Some(text));
     }
 }

@@ -65,10 +65,8 @@ impl Rendered {
     /// The answer is no collection (`plugin.seo.errors.bad_render`).
     pub fn parse(view: ViewId, answer: &str) -> Result<Self, Failure> {
         let collected: Collected = serde_json::from_str(answer).map_err(|error| {
-            Failure::coded(FailureKind::BadData, "plugin.seo.errors.bad_render").with_param(
-                "reason",
-                error.to_string().chars().take(200).collect::<String>(),
-            )
+            Failure::coded(FailureKind::BadData, "plugin.seo.errors.bad_render")
+                .with_param("reason", rb_util::text::cut(&error.to_string(), 200))
         })?;
         Ok(Self {
             view,

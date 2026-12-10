@@ -160,7 +160,7 @@ fn listing_note(devices: &[Device]) -> String {
 
 /// A serial as the debug log names it: its first [`SHOWN_SERIAL`] characters and an ellipsis.
 pub(crate) fn shown_serial(serial: &str) -> String {
-    let start: String = serial.chars().take(SHOWN_SERIAL).collect();
+    let start = rb_util::text::cut(serial, SHOWN_SERIAL);
     format!("{start}\u{2026}")
 }
 

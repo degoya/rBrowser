@@ -32,7 +32,8 @@ pub mod text;
 mod fake_host;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId};
 use serde_json::{Value, json};
 
 use catalog::{MAX_CODE_CHARS, Source};
@@ -44,8 +45,7 @@ use run::{Job, RunTarget, Target};
 pub const PLUGIN_ID: &str = "snippets";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "snippets";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 
 /// The tools.
 pub const LIST: &str = "list";
@@ -55,11 +55,7 @@ pub const SAVE: &str = "save";
 pub const PANEL: &str = "panel";
 pub const RUN_LAST: &str = "run_last";
 
-/// The i18n key `plugin.snippets.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
@@ -68,15 +64,6 @@ pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
 /// A view's outcome that is the plugin's own failure `name`.
 pub(crate) fn coded_outcome(name: &str) -> Value {
     json!({ "ok": false, "type": "failure", "text": key(name), "timedOut": false })
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    coded(FailureKind::BadData, "errors.bad_args").with_param("reason", text::cut(reason, 200))
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", text::cut(name, 64))
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -250,10 +237,6 @@ pub fn run_last(host: &mut dyn PluginHost) -> Result<Value, Failure> {
 
 /// The plugin.
 pub struct Snippets;
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
 
 impl Feature for Snippets {
     fn run_command(

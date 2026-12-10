@@ -7,6 +7,7 @@
 use std::ffi::c_void;
 use std::mem::MaybeUninit;
 
+use rb_process::wide;
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_READ, REG_NOTIFY_CHANGE_LAST_SET, RRF_RT_REG_DWORD, RegCloseKey,
@@ -17,11 +18,6 @@ use windows_sys::Win32::System::Registry::{
 const ACCESSIBILITY: &str = r"Software\Microsoft\Accessibility";
 /// The text size in percent; absent: 100 %.
 const TEXT_SCALE_FACTOR: &str = "TextScaleFactor";
-
-/// `text` as a NUL-terminated UTF-16 string.
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 /// Windows' `TextScaleFactor`; `None` when it is absent or cannot be read.
 #[allow(unsafe_code, reason = "RegGetValueW has no safe wrapper")]

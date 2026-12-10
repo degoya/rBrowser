@@ -50,7 +50,6 @@
         "pending": "{count} waiting for the app",
         "queued": "Sent to the app.",
         "regex": "Regular expression",
-        "remove": "Remove",
         "removeBreakpoint": "Remove breakpoint {id}",
         "stage": "Stage",
         "stageRequest": "Request",
@@ -78,7 +77,6 @@
       "compose": {
         "badUrl": "Enter an http or https URL.",
         "body": "Body",
-        "composed": "composed",
         "cut": "(cut)",
         "failed": "{method} {url}: {error}",
         "headers": "Headers (one per line, name: value)",
@@ -245,7 +243,6 @@
         "imported": "Imported {rules, plural, one {# rule} other {# rules}} ({skipped, plural, one {# entry} other {# entries}} skipped).",
         "none": "No mock files and no blocked URLs.",
         "rejected": "rejected by the app: {reason}",
-        "remove": "Remove",
         "removeRule": "Remove rule {id}",
         "title": "Mocks and blocking",
         "untrusted": "This workspace is not trusted: the mock files are not loaded."
@@ -377,7 +374,6 @@
       "status": {
         "noCapture": "The panel receives no requests: the app does not hand this plugin the views' capture.",
         "noRules": "The app runs no network rules for this plugin.",
-        "skipped": "Bodies over the rewrite limit left as they were: {count}.",
         "truncated": "Showing the newest {shown} of {total} requests.",
         "unsupported": "Not intercepted (mocks and blocking apply to Chromium views only): {views}.",
         "untrusted": "Mocks are off until the workspace is trusted."

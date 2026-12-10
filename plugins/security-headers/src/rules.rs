@@ -246,22 +246,13 @@ pub fn findings(issues: &[Issue], scope: &Scope<'_>) -> Vec<Finding> {
 /// A finding as an answer lists it: rule, severity, message key, parameters, path, details.
 #[must_use]
 pub fn finding_json(finding: &Finding) -> Value {
-    let params: serde_json::Map<String, Value> = finding
-        .params
-        .iter()
-        .map(|(key, value)| (key.clone(), Value::String(value.clone())))
-        .collect();
-    json!({
-        "rule": finding.rule,
-        "severity": finding.severity.as_str(),
-        "message": finding.message,
-        "params": params,
-        "path": finding.path,
-        "data": finding
-            .data
-            .as_deref()
-            .and_then(|data| serde_json::from_str::<Value>(data).ok()),
-    })
+    let mut value = plugin_util::finding::to_json(finding);
+    value.remove("view");
+    value.insert(
+        "data".to_owned(),
+        json!(plugin_util::finding::data(finding)),
+    );
+    Value::Object(value)
 }
 
 #[cfg(test)]

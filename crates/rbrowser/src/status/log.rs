@@ -4,7 +4,6 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rb_config::StatusBarSettings;
 use rb_ipc::{Notification, NotificationLevel, StatusAction, StatusCopy, StatusMessage};
@@ -133,14 +132,7 @@ impl Inner {
 }
 
 /// Now, in milliseconds since the Unix epoch (0 before it).
-#[must_use]
-pub fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
-}
+pub use rb_util::time::now_ms;
 
 /// A message the shell reports (`reportStatus`) as the log takes it: its keys and placeholder
 /// names are dotted ASCII names, it carries at most [`MAX_ARGS`] values, and a value longer than

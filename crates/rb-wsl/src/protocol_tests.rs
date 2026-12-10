@@ -135,6 +135,18 @@ fn the_app_checks_the_nonce_and_the_message_type() {
         check_welcome(&other, &nonce),
         Err(HandshakeError::NonceMismatch)
     );
+    // RB-100-37: compared in constant time, so a cut or an empty echo is no match either.
+    for echoed in [&nonce[..NONCE_LEN - 1], ""] {
+        let cut = Message::Welcome {
+            protocol: PROTOCOL_VERSION,
+            helper_version: "0.3.0".into(),
+            nonce: echoed.to_owned(),
+        };
+        assert_eq!(
+            check_welcome(&cut, &nonce),
+            Err(HandshakeError::NonceMismatch)
+        );
+    }
     assert_eq!(
         check_welcome(&Message::Pong, &nonce),
         Err(HandshakeError::Unexpected("pong".into()))

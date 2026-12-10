@@ -11,9 +11,9 @@
 // every command a plugin brings has a menu row without this file knowing it.
 
 import type { CommandInfo, Group, JsonValue, NativeMenuRow, ShellToCore, StateSnapshot } from '../ipc/protocol';
+import type { Translate } from '../i18n/translate';
 
 /** `t` of vue-i18n, as far as the menus need it. */
-export type Translate = (key: string, args?: Record<string, unknown>) => string;
 
 /** What a tree is built from: the window's state, the settings in effect, the registry. */
 export interface MenuContext {
@@ -77,22 +77,6 @@ export function namedCommands(nodes: readonly MenuNode[]): Set<string> {
         walk(node.children);
       } else if (node.kind === 'list') {
         node.covers.forEach((id) => out.add(id));
-      }
-    }
-  };
-  walk(nodes);
-  return out;
-}
-
-/** The leader groups whose plugin commands a tree takes in. */
-export function pluginGroups(nodes: readonly MenuNode[]): Set<Group> {
-  const out = new Set<Group>();
-  const walk = (list: readonly MenuNode[]) => {
-    for (const node of list) {
-      if (node.kind === 'plugins') {
-        out.add(node.group);
-      } else if (node.kind === 'submenu') {
-        walk(node.children);
       }
     }
   };

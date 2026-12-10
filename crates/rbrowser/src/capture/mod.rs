@@ -170,10 +170,9 @@ pub fn set_session_clean(overrides: CleanOverrides) {
 }
 
 /// What a capture does to the page (RB-080-12): `call` over the session's toggles over the
-/// settings; the deprecated `sitemap.hideSelectors` still adds its selectors.
+/// settings.
 pub fn clean_plan(core: &Core, call: CleanOverrides) -> CleanPlan {
-    let extra = core.host().config().sitemap.hide_selectors.clone();
-    settings(core).clean.plan(&extra, call.or(session_clean()))
+    settings(core).clean.plan(call.or(session_clean()))
 }
 
 fn current_delay(settings: &CaptureSettings) -> Delay {
@@ -200,8 +199,7 @@ fn cycle_delay(core: &Core) -> Value {
 fn start(core: &Core, args: &Value, preset: &ScreenshotArgs) -> Result<Value, CommandError> {
     let args: ScreenshotArgs = match args {
         Value::Null => ScreenshotArgs::default(),
-        args => serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?,
+        args => crate::commands::parse_args(args)?,
     };
     let settings = settings(core);
     let request = args
@@ -212,9 +210,7 @@ fn start(core: &Core, args: &Value, preset: &ScreenshotArgs) -> Result<Value, Co
             true,
         )
         .map_err(CommandError::InvalidArgs)?;
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     let delay_ms = u64::try_from(request.delay.as_millis()).unwrap_or(u64::MAX);
     if let Some(started) = capturing_notice(&request) {
         core.notify(started);

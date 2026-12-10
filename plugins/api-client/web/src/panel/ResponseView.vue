@@ -11,7 +11,8 @@ import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.
 import JsonTree from './JsonTree.vue';
 import VerdictList from './VerdictList.vue';
 import { cookiesOf } from './cookies';
-import { type Answer, bodyView, bytes, millis, parsedBody, statusTone } from './model';
+import { type Answer, bodyView, parsedBody, statusTone } from './model';
+import { formatBytes, formatMillis } from '../../../../web-common/panel-ui/src/intl';
 
 const props = defineProps<{ answer: Answer }>();
 const t = usePanel().t;
@@ -61,8 +62,8 @@ watch(
   <section id="response" class="flex flex-col gap-2" :aria-label="t('panel.response.title')">
     <div id="summary" class="flex flex-wrap items-center gap-2 text-sm">
       <UBadge id="status-code" :color="statusTone(answer.status)" variant="subtle" size="md" :label="`${answer.status} ${answer.statusText}`.trim()" />
-      <span id="total">{{ millis(answer.timings.total, fmt.locale.value) }}</span>
-      <span id="size" class="text-muted">{{ bytes(answer.size, fmt.locale.value) }}</span>
+      <span id="total">{{ formatMillis(answer.timings.total, fmt.locale.value) }}</span>
+      <span id="size" class="text-muted">{{ formatBytes(answer.size, fmt.locale.value) }}</span>
       <UBadge v-if="answer.truncated" id="truncated" color="warning" variant="subtle" size="sm" :label="t('panel.response.truncated')" />
       <UBadge v-if="answer.environment" id="answer-environment" color="neutral" variant="outline" size="sm" :label="answer.environment" />
     </div>
@@ -74,7 +75,7 @@ watch(
           <USwitch v-if="json !== undefined" id="as-tree" v-model="asTree" size="sm" :label="t('panel.response.asTree')" />
           <JsonTree v-if="json !== undefined && asTree" :value="json" />
           <img v-else-if="image" id="image" :src="image" :alt="t('panel.response.image')" class="max-h-96 max-w-full self-start rounded border border-default" />
-          <p v-else-if="view === 'binary'" id="binary" class="text-sm text-muted">{{ t('panel.response.binary', { size: bytes(answer.size, fmt.locale.value) }) }}</p>
+          <p v-else-if="view === 'binary'" id="binary" class="text-sm text-muted">{{ t('panel.response.binary', { size: formatBytes(answer.size, fmt.locale.value) }) }}</p>
           <p v-else-if="answer.body === ''" id="no-body" class="text-sm text-muted">{{ t('panel.response.empty') }}</p>
           <CodeBlock v-else :text="source" :lang="lang" />
         </div>
@@ -101,7 +102,7 @@ watch(
         <dl id="timings" class="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-3 gap-y-0.5 pt-2 text-sm tabular-nums">
           <template v-for="[name, ms] in phases" :key="name">
             <dt class="text-muted">{{ t(`panel.response.phases.${name}`) }}</dt>
-            <dd :data-phase="name">{{ millis(ms, fmt.locale.value) }}</dd>
+            <dd :data-phase="name">{{ formatMillis(ms, fmt.locale.value) }}</dd>
           </template>
         </dl>
       </template>

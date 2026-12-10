@@ -35,9 +35,7 @@ pub use progress::{
 pub use reported::reported_run;
 pub use runner::{CheckRunner, RunRequest, RunView};
 pub use store::{CHECKS_DIR, findings_path, run_id, valid_run_id, write_run};
-pub use tool::{
-    CHECKS_RUN_DESCRIPTION, CHECKS_RUN_TOOL, ChecksRunAnswer, ChecksRunArgs, MAX_ANSWER_FINDINGS,
-};
+pub use tool::{ChecksRunAnswer, ChecksRunArgs, MAX_ANSWER_FINDINGS};
 
 /// One check plugin as the runner sees it.
 #[async_trait]

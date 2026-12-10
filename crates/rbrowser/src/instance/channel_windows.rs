@@ -127,7 +127,7 @@ impl UserOnly {
     )]
     fn new() -> io::Result<Self> {
         let sddl = format!("D:P(A;;GA;;;{})", rb_process::current_user_sid()?);
-        let wide: Vec<u16> = sddl.encode_utf16().chain(std::iter::once(0)).collect();
+        let wide = rb_process::wide(&sddl);
         let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
         // SAFETY: a NUL-terminated wide string and a valid out pointer; the size is not wanted.
         let converted = unsafe {

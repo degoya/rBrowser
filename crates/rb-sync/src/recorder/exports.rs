@@ -12,6 +12,7 @@ use std::fs;
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 
+use rb_util::win_name::valid_file_name;
 use serde::Serialize;
 
 use super::model::Recording;
@@ -21,8 +22,6 @@ use super::store::{MAX_NAME, RecordingStore, StoreError, check_name};
 pub const DEFAULT_EXPORTS_DIR: &str = ".rbrowser/out/exports";
 /// How many suffixes [`ExportsDir::write_new`] tries.
 const MAX_SUFFIX: u32 = 999;
-/// The longest file name an export may have.
-const MAX_FILE_NAME: usize = 96;
 
 /// What the host sends the exporter (`plugins/recorder-export/src/model.rs` reads it).
 #[derive(Clone, Debug, Serialize)]
@@ -202,18 +201,6 @@ impl ExportsDir {
         }
         Err(ExportsError::Exists(stem.to_owned()))
     }
-}
-
-/// A file name of one segment: `[A-Za-z0-9._-]`, not starting with a dot, at most
-/// [`MAX_FILE_NAME`] characters, its stem no Windows device name.
-fn valid_file_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= MAX_FILE_NAME
-        && !name.starts_with('.')
-        && !super::store::is_device_name(name.split('.').next().unwrap_or(name))
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 #[cfg(test)]

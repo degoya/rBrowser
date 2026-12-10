@@ -28,41 +28,6 @@ pub const MAX_PATH_CHARS: usize = 1024;
 /// The most segments a plugin's path may have.
 pub const MAX_SEGMENTS: usize = 32;
 
-// With the console names and the superscript ports Windows also reserves (security review
-// RB-110-13).
-const DEVICE_NAMES: [&str; 30] = [
-    "con",
-    "prn",
-    "aux",
-    "nul",
-    "com1",
-    "com2",
-    "com3",
-    "com4",
-    "com5",
-    "com6",
-    "com7",
-    "com8",
-    "com9",
-    "lpt1",
-    "lpt2",
-    "lpt3",
-    "lpt4",
-    "lpt5",
-    "lpt6",
-    "lpt7",
-    "lpt8",
-    "lpt9",
-    "conin$",
-    "conout$",
-    "com\u{b9}",
-    "com\u{b2}",
-    "com\u{b3}",
-    "lpt\u{b9}",
-    "lpt\u{b2}",
-    "lpt\u{b3}",
-];
-
 /// Why a path was refused.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum PathRefusal {
@@ -84,7 +49,7 @@ impl PathRefusal {
     /// The failure a plugin gets: `plugins.error.path_outside` naming the path it sent.
     #[must_use]
     pub fn failure(self, path: &str) -> Failure {
-        let shown: String = path.chars().take(200).collect();
+        let shown = rb_util::text::cut(path, 200);
         Failure::coded(FailureKind::AccessDenied, codes::PATH_OUTSIDE).with_param("path", shown)
     }
 }
@@ -135,12 +100,9 @@ fn segment_allowed(segment: &str) -> bool {
     {
         return false;
     }
-    let stem = segment
-        .split('.')
-        .next()
-        .unwrap_or(segment)
-        .to_ascii_lowercase();
-    !DEVICE_NAMES.contains(&stem.as_str())
+    // The console names and the superscript ports too (security review RB-110-13): the one list
+    // (RB-100-37).
+    !rb_util::win_name::is_device_name(segment)
 }
 
 /// Whether two names are one file on Windows: compared the way NTFS compares names, by their

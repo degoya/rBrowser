@@ -50,7 +50,7 @@ pub(crate) fn require(trusted: bool, path: &str) -> Result<(), Failure> {
 
 fn untrusted(path: &str) -> Failure {
     Failure::coded(FailureKind::AccessDenied, codes::UNTRUSTED_WORKSPACE)
-        .with_param("path", path.chars().take(200).collect::<String>())
+        .with_param("path", rb_util::text::cut(path, 200))
 }
 
 #[cfg(test)]

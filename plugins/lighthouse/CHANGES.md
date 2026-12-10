@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Fixed (RB-090-08): the report button's name holds its visible label: "Open report for
   <breakpoint>" (it was "Open the report of", which a speech user saying "Open report" missed).
 - Changed (RB-100-27): the rules table is Lighthouse 13.7.0's (the sidecar measures with 13.7.0 and

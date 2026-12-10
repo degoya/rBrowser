@@ -2,7 +2,7 @@
 //! token's check counts, so the MCP setup's "Check connection" can say whether a client is
 //! connected - the time and a count, never who or what it asked, never a token.
 
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 /// The requests a server took since it started.
@@ -37,7 +37,7 @@ impl Activity {
     }
 
     fn locked(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        rb_util::lock(&self.state)
     }
 
     /// The server started again: nothing reached it yet.

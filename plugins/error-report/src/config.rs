@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use plugin_util::settings::value;
 use rb_plugin_api::{PluginHost, Severity};
 use serde_json::{Value, json};
 
@@ -53,11 +54,6 @@ impl Default for Settings {
             since_navigation: true,
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 impl Settings {

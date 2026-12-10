@@ -7,6 +7,10 @@
 
 #[path = "lifecycle.rs"]
 mod lifecycle;
+#[path = "tracking.rs"]
+mod tracking;
+
+pub use self::tracking::{READ_TIMEOUT, remember_key};
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, Weak};
@@ -86,7 +90,7 @@ pub fn not_available_yet(engine: EngineKind) -> String {
 struct Placing {
     placement: Placement,
     screen: Screen,
-    /// The last rectangle per breakpoint (`remember`).
+    /// The last rectangle per engine and breakpoint (`remember`), by [`tracking::remember_key`].
     remembered: BTreeMap<String, WindowRect>,
 }
 
@@ -100,6 +104,8 @@ pub struct ExternalWindows {
     /// The views whose start is under way, each with the start asked for meanwhile.
     starting: Mutex<HashMap<ViewId, Option<StartReason>>>,
     placing: Mutex<Placing>,
+    /// What the looks at each window saw since the app last placed it (RB-100-63).
+    seen: Mutex<HashMap<ViewId, tracking::Sighting>>,
     runtime: Handle,
     on_change: OnChange,
 }
@@ -121,6 +127,7 @@ impl ExternalWindows {
             handles: Mutex::new(HashMap::new()),
             starting: Mutex::new(HashMap::new()),
             placing: Mutex::new(Placing::default()),
+            seen: Mutex::new(HashMap::new()),
             runtime,
             on_change,
         })
@@ -155,7 +162,8 @@ impl ExternalWindows {
         lock(&self.placing).screen = screen;
     }
 
-    /// The last window rectangles by breakpoint (`remember`).
+    /// The last window rectangles by engine and breakpoint (`remember`), keyed by
+    /// [`tracking::remember_key`].
     pub fn set_remembered(&self, remembered: BTreeMap<String, WindowRect>) {
         lock(&self.placing).remembered = remembered;
     }
@@ -179,6 +187,8 @@ impl ExternalWindows {
     /// answers whether that changed. The caller publishes the change: nothing is notified here,
     /// because the app decides this inside the change handler itself.
     pub fn set_embedded(&self, view: ViewId, embedded: bool) -> bool {
+        // Into or out of its cell, the window goes where the app puts it (RB-100-63).
+        self.placed_by_app(view);
         lock(&self.registry).set_embedded(view, embedded)
     }
 
@@ -193,6 +203,7 @@ impl ExternalWindows {
     /// The engine built `view`'s window anew (RB-080-40): it left its cell; the app hears it
     /// through the change and [`ExternalWindows::take_replaced`].
     pub(super) fn window_replaced(&self, view: ViewId) {
+        self.placed_by_app(view);
         lock(&self.registry).window_replaced(view);
         (self.on_change)();
     }
@@ -260,6 +271,7 @@ impl ExternalWindows {
             }
         }
         for view in &gone {
+            lock(&self.seen).remove(view);
             let handle = lock(&self.handles).remove(view);
             if added.contains(view) {
                 self.spawn_close_then_start(*view, handle, StartReason::EngineChanged);
@@ -376,6 +388,7 @@ impl ExternalWindows {
             let Some(rect) = self.rect_for(&placing, view, index, false) else {
                 continue;
             };
+            self.placed_by_app(view);
             lock(&self.registry).moved(view, rect);
             moved.push(view);
             self.runtime.spawn(async move {
@@ -416,7 +429,8 @@ impl ExternalWindows {
         }
         let spec = lock(&self.specs).get(&view).cloned()?;
         let remembered = if new {
-            placing.remembered.get(&spec.breakpoint.id).copied()
+            let key = tracking::remember_key(spec.breakpoint.engine, &spec.breakpoint.id);
+            placing.remembered.get(&key).copied()
         } else {
             None
         };

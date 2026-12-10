@@ -3,7 +3,7 @@
 //! the prompts in [`crate::prompts`], the read-only resources in [`crate::resources`]
 //! (RB-095-01).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
@@ -20,6 +20,7 @@ use serde_json::Value;
 
 use crate::answer::rpc_error;
 use crate::backend::{Backend, ToolFailure};
+use crate::tools::plugins::PluginToolInfo;
 
 /// What the server tells an agent at the start, kept beside the code; `server_tests` holds the
 /// tools it names against [`RbMcpServer::tool_names`].
@@ -36,15 +37,19 @@ impl RbMcpServer {
     /// A server over `backend` with every tool.
     #[must_use]
     pub fn new(backend: Arc<dyn Backend>) -> Self {
-        // The loaded plugins' tools beside the core ones (RB-060-12).
-        let plugins = crate::tools::plugins::router(backend.plugin_tools());
-        let mut tool_router = Self::router() + plugins;
-        // `script_run` lists the `rb.*` signatures of every tool this session serves (RB-098-01).
-        crate::scripts::signatures::describe(&mut tool_router);
+        let tool_router = Self::router_with(backend.plugin_tools());
         Self {
             backend,
             tool_router,
         }
+    }
+
+    /// The core tools and the loaded plugins' `tools` (RB-060-12); `script_run` lists the
+    /// `rb.*` signatures of every tool this session serves (RB-098-01).
+    fn router_with(tools: Vec<PluginToolInfo>) -> ToolRouter<Self> {
+        let mut tool_router = Self::router() + crate::tools::plugins::router(tools);
+        crate::scripts::signatures::describe(&mut tool_router);
+        tool_router
     }
 
     /// Every core tool this server offers, annotated ([`crate::annotations`]).
@@ -127,6 +132,69 @@ impl RbMcpServer {
         tokio::task::spawn_blocking(move || read(backend.as_ref()))
             .await
             .map_err(|_| ToolFailure::new("mcp.internal", "the read did not finish"))
+    }
+}
+
+/// What the servers over one backend share (RB-100-39): the stateless HTTP transport makes a
+/// server for every `/mcp` request, and every answer names the tools' revision
+/// (`http::TOOLS_REVISION`). Both come from one read of the plugin tools, kept while
+/// [`Backend::plugin_tools_generation`] stays; a backend without a generation is read for each.
+pub(crate) struct ToolCache {
+    backend: Arc<dyn Backend>,
+    kept: Mutex<Option<Built>>,
+}
+
+/// The router and the revision of one generation of the plugin tools.
+struct Built {
+    generation: u64,
+    router: ToolRouter<RbMcpServer>,
+    revision: String,
+}
+
+impl ToolCache {
+    pub(crate) fn new(backend: Arc<dyn Backend>) -> Self {
+        Self {
+            backend,
+            kept: Mutex::new(None),
+        }
+    }
+
+    /// A server for one request, with the router of the plugin tools now.
+    pub(crate) fn server(&self) -> RbMcpServer {
+        let tool_router = self
+            .with_built(|built| built.router.clone())
+            .unwrap_or_else(|| RbMcpServer::router_with(self.backend.plugin_tools()));
+        RbMcpServer {
+            backend: Arc::clone(&self.backend),
+            tool_router,
+        }
+    }
+
+    /// The revision of the plugin tools now.
+    pub(crate) fn revision(&self) -> String {
+        self.with_built(|built| built.revision.clone())
+            .unwrap_or_else(|| crate::http::revision_of(&self.backend.plugin_tools()))
+    }
+
+    /// `read` of the build of the current generation, built when there is none yet; `None` for
+    /// a backend without a generation. The generation is read before the tools, so a change
+    /// while they are read leaves the next call to build again.
+    fn with_built<T>(&self, read: impl FnOnce(&Built) -> T) -> Option<T> {
+        let generation = self.backend.plugin_tools_generation()?;
+        let mut kept = rb_util::lock(&self.kept);
+        if let Some(built) = kept.as_ref()
+            && built.generation == generation
+        {
+            return Some(read(built));
+        }
+        let tools = self.backend.plugin_tools();
+        let revision = crate::http::revision_of(&tools);
+        let built = kept.insert(Built {
+            generation,
+            router: RbMcpServer::router_with(tools),
+            revision,
+        });
+        Some(read(&*built))
     }
 }
 

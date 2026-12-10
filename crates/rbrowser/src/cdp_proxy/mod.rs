@@ -30,12 +30,11 @@ pub mod endpoint;
 pub mod server;
 pub mod tunnel;
 
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 use rb_cdp::ProxyToken;
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_engine::{ViewHost as _, ViewId};
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
@@ -129,58 +128,43 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
+    crate::commands::register_all(registry, core, definitions(), |core, id, _| run(core, id))
 }
 
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        let Some(server) = current() else {
-            core.notify(notification(NotificationLevel::Warning, notice::OFF, &[]));
-            return Err(CommandError::Failed(
-                "the CDP proxy is off: switch it on in Settings > Automation > CDP proxy"
-                    .to_owned(),
+/// Runs the command `id`: copies the endpoint or the snippet, or rotates the token.
+fn run(core: &Core, id: &str) -> Result<Value, CommandError> {
+    let Some(server) = current() else {
+        core.notify(notification(NotificationLevel::Warning, notice::OFF, &[]));
+        return Err(CommandError::Failed(
+            "the CDP proxy is off: switch it on in Settings > Automation > CDP proxy".to_owned(),
+        ));
+    };
+    match id {
+        COPY_ENDPOINT => {
+            let url = endpoint::url_with_token(server.port(), &server.token());
+            core.notify(notification(
+                NotificationLevel::Info,
+                notice::ENDPOINT,
+                &[("url", url)],
             ));
-        };
-        match id.as_str() {
-            COPY_ENDPOINT => {
-                let url = endpoint::url_with_token(server.port(), &server.token());
-                core.notify(notification(
-                    NotificationLevel::Info,
-                    notice::ENDPOINT,
-                    &[("url", url)],
-                ));
-                Ok(json!({ "port": server.port() }))
-            }
-            COPY_SNIPPET => {
-                let snippet = endpoint::snippet(server.port(), &server.token());
-                core.notify(notification(
-                    NotificationLevel::Info,
-                    notice::SNIPPET,
-                    &[("snippet", snippet)],
-                ));
-                Ok(json!({ "port": server.port() }))
-            }
-            ROTATE_TOKEN => {
-                rotate(&server).map_err(|error| CommandError::Failed(error.to_string()))?;
-                core.notify(notification(NotificationLevel::Info, notice::ROTATED, &[]));
-                Ok(json!({ "rotated": true }))
-            }
-            other => Err(CommandError::UnknownCommand(other.to_owned())),
+            Ok(json!({ "port": server.port() }))
         }
-    })
+        COPY_SNIPPET => {
+            let snippet = endpoint::snippet(server.port(), &server.token());
+            core.notify(notification(
+                NotificationLevel::Info,
+                notice::SNIPPET,
+                &[("snippet", snippet)],
+            ));
+            Ok(json!({ "port": server.port() }))
+        }
+        ROTATE_TOKEN => {
+            rotate(&server).map_err(|error| CommandError::Failed(error.to_string()))?;
+            core.notify(notification(NotificationLevel::Info, notice::ROTATED, &[]));
+            Ok(json!({ "rotated": true }))
+        }
+        other => Err(CommandError::UnknownCommand(other.to_owned())),
+    }
 }
 
 /// A fresh token for `server`: registered with the log's mask first, then swapped in, which

@@ -109,7 +109,7 @@ fn describe(value: &Val) -> String {
         Val::Node { node } => node.types.join(", "),
         Val::Ref { at_id, .. } => at_id.clone(),
     };
-    text.chars().take(MAX_VALUE).collect()
+    rb_util::text::cut(&text, MAX_VALUE)
 }
 
 struct Checker<'a> {

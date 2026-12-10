@@ -210,6 +210,7 @@ pub struct CookieAudit {
 impl CookieAudit {
     /// Whether the cookie is fine.
     #[must_use]
+    #[cfg(test)]
     pub fn is_clean(&self) -> bool {
         self.missing.is_empty() && self.prefix.is_none()
     }

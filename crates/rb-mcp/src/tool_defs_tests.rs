@@ -69,3 +69,19 @@ fn the_core_tool_list_stays_within_its_budget() {
         "tools/list is {bytes} bytes, over its budget of {TOOLS_LIST_BUDGET}"
     );
 }
+
+/// RB-100-43: the tool's description is rb-mcp's alone; it still tells an agent that a url with
+/// a user name or password is refused (moved here from rb-plugin-host's copy).
+#[test]
+fn checks_run_names_the_refusal_of_credentials_in_its_url() {
+    let tools = definitions(ToolFormat::Mcp, None);
+    let description = tools
+        .as_array()
+        .and_then(|tools| tools.iter().find(|tool| tool["name"] == "checks_run"))
+        .and_then(|tool| tool["description"].as_str())
+        .expect("checks_run is a core tool");
+    assert!(
+        description.contains("user name or password"),
+        "{description}"
+    );
+}

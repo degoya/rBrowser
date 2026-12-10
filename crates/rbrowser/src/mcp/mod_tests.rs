@@ -2,14 +2,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rb_commands::{CommandError, CommandRegistry, McpCoverage};
-use rb_engine::ViewHost as _;
 use rb_ipc::CoreToShell;
 use serde_json::json;
 use tokio::runtime::Handle;
 
 use super::{
     COPY_CONFIG, SETUP, TOGGLE, config_snippet, definitions, setup_route, wsl_config_snippet,
-    wsl_path,
+    wsl_distro, wsl_path,
 };
 use crate::cdp::fake::FakeBrowser;
 use crate::control::{Core, CoreSetup};
@@ -116,6 +115,7 @@ fn the_wsl_line_uses_the_mount_and_the_linux_path() {
         wsl_config_snippet(
             Path::new(r"C:\Users\me\AppData\Local\rbrowser\rbrowser.exe"),
             Some(Path::new(r"\\wsl.localhost\Ubuntu\home\me\app")),
+            "/mnt",
         )
         .as_deref(),
         Some(
@@ -123,13 +123,70 @@ fn the_wsl_line_uses_the_mount_and_the_linux_path() {
         )
     );
     assert_eq!(
-        wsl_path(r"D:\sites\shop").as_deref(),
+        wsl_path(r"D:\sites\shop", "/mnt").as_deref(),
         Some("/mnt/d/sites/shop")
     );
-    assert_eq!(wsl_path("C:").as_deref(), Some("/mnt/c"));
-    assert_eq!(wsl_path("rbrowser.exe"), None);
-    assert_eq!(wsl_path(r"\\server\share\x"), None);
-    assert_eq!(wsl_config_snippet(Path::new("rbrowser.exe"), None), None);
+    assert_eq!(wsl_path("C:", "/mnt").as_deref(), Some("/mnt/c"));
+    assert_eq!(wsl_path("rbrowser.exe", "/mnt"), None);
+    assert_eq!(wsl_path(r"\\server\share\x", "/mnt"), None);
+    assert_eq!(
+        wsl_config_snippet(Path::new("rbrowser.exe"), None, "/mnt"),
+        None
+    );
+}
+
+/// RB-100-65: under `[automount] root = /win/` the program is at `/win/c/...`, under `root = /`
+/// at `/c/...`; a path inside the distribution keeps its Linux path.
+#[test]
+fn the_wsl_line_uses_the_distributions_automount_root() {
+    let exe = Path::new(r"C:\Tools\rBrowser\rbrowser-mcp.exe");
+    let project = Path::new(r"\\wsl.localhost\Ubuntu\home\me\app");
+    for (root, program) in [
+        ("/win/", "/win/c/Tools/rBrowser/rbrowser-mcp.exe"),
+        ("/win", "/win/c/Tools/rBrowser/rbrowser-mcp.exe"),
+        ("/", "/c/Tools/rBrowser/rbrowser-mcp.exe"),
+        ("/my drives", "/my drives/c/Tools/rBrowser/rbrowser-mcp.exe"),
+    ] {
+        assert_eq!(
+            wsl_config_snippet(exe, Some(project), root),
+            Some(format!(
+                r#"claude mcp add rbrowser -- "{program}" mcp --project "/home/me/app""#
+            )),
+            "{root}"
+        );
+    }
+    assert_eq!(wsl_path("D:", "/").as_deref(), Some("/d"));
+    assert_eq!(
+        wsl_path(r"D:\sites\shop", "/win").as_deref(),
+        Some("/win/d/sites/shop")
+    );
+    assert_eq!(
+        wsl_path(r"C:\sites\shop", "/win").as_deref(),
+        Some("/win/c/sites/shop")
+    );
+}
+
+/// The distribution whose root counts: `wsl.distro` when set, else the one the project is in;
+/// none for a project on a drive without the setting (`/mnt` then).
+#[test]
+fn the_wsl_line_takes_the_root_of_the_set_or_the_projects_distribution() {
+    let in_wsl = Path::new(r"\\wsl.localhost\Ubuntu\home\me\app");
+    let on_drive = Path::new(r"C:\sites\shop");
+    assert_eq!(wsl_distro(None, Some(in_wsl)).as_deref(), Some("Ubuntu"));
+    assert_eq!(
+        wsl_distro(Some("Debian"), Some(in_wsl)).as_deref(),
+        Some("Debian")
+    );
+    assert_eq!(
+        wsl_distro(Some("Debian"), Some(on_drive)).as_deref(),
+        Some("Debian")
+    );
+    assert_eq!(wsl_distro(None, Some(on_drive)), None);
+    assert_eq!(wsl_distro(None, None), None);
+    assert_eq!(
+        wsl_distro(None, Some(Path::new("//wsl$/Arch/srv/site"))).as_deref(),
+        Some("Arch")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -159,7 +216,7 @@ async fn every_registered_command_resolves_to_a_registered_or_pending_tool() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_navigation_commands_take_a_target() {
     let (core, ui) = core_and_ui();
-    let views: Vec<_> = core.host().views().iter().map(|view| view.id).collect();
+    let views: Vec<_> = core.host().view_ids();
     assert!(views.len() > 1, "{views:?}");
     let first = views[0];
     core.run_command("view.back", json!({ "target": first.0 }))

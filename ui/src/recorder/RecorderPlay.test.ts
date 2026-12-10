@@ -3,13 +3,11 @@
 // a run goes on, which shows "Cancel" (`flows.cancel`); "Save" in the export dialog closes it,
 // asks before it replaces a flow, and the panel says where the files went.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, FlowRunState, RecordingExport, RecordingList, ShellToCore } from '../ipc/protocol';
+import type { FlowRunState, RecordingExport, RecordingList } from '../ipc/protocol';
 import { IpcError } from '../ipc/transport';
-import { mountWithShell, settle } from '../test/mountShell';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, pick, recordingsAnswer, settingsAnswer, unmountRecorder } from './testing';
 
 function login(): Recording {
   return {
@@ -49,35 +47,21 @@ interface Options {
   pace?: string;
 }
 
-let current: VueWrapper | null = null;
-afterEach(() => {
-  current?.unmount();
-  current = null;
-});
+afterEach(unmountRecorder);
 
 async function mounted(options: Options = {}) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
   let run = options.run ?? IDLE;
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
+  const { wrapper, core, asked } = await mountRecorder(
+    (message) => {
       switch (message.type) {
         case 'getRecordings':
-          return { type: 'recordings', ...(options.list ?? LIST) };
+          return recordingsAnswer(options.list ?? LIST);
         case 'getRecording':
           return { type: 'recording', name: message.name, recording: login() };
         case 'getFlowRun':
           return { type: 'flowRun', ...run };
         case 'getSettings':
-          return {
-            type: 'settings',
-            values: [{ key: 'automation.recorder.playbackPace', value: options.pace ?? 'fast', origin: 'default' }],
-          };
+          return settingsAnswer({ 'automation.recorder.playbackPace': options.pace ?? 'fast' }, 'default');
         case 'exportRecording':
           if (!message.write) {
             return { type: 'recordingExport', ...(options.preview ?? PREVIEW) };
@@ -92,35 +76,25 @@ async function mounted(options: Options = {}) {
             files: [{ path: '.rbrowser/flows/login.ts', content: "await page.goto('/');\n" }],
           };
         default:
-          return { type: 'ack' };
+          return undefined;
       }
     },
-    subscribe: () => () => undefined,
-  });
-  const result = await mountWithShell(RecorderPage, {
-    mount: { props: { client, subscribe, inlineDialog: true } },
-  });
-  current = result.wrapper;
-  await settle();
+    { inlineDialog: true },
+  );
   return {
-    wrapper: result.wrapper,
+    wrapper,
     asked,
-    push: (message: CoreToShell) => listeners.forEach((listener) => listener(message)),
+    push: core.emit,
     runNext: (next: FlowRunState) => {
       run = next;
     },
   };
 }
 
-async function pick(wrapper: VueWrapper): Promise<void> {
-  await wrapper.get('[data-testid="recording-login"]').trigger('click');
-  await settle();
-}
-
 describe('playing a recording (RB-090-66)', () => {
   it('plays the chosen recording through recorder.play', async () => {
     const { wrapper, asked } = await mounted();
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     const play = wrapper.get('[data-testid="recorder-play"]');
     expect(play.attributes('disabled')).toBeUndefined();
     expect(play.text()).toBe('Play');
@@ -135,7 +109,7 @@ describe('playing a recording (RB-090-66)', () => {
 
   it('plays at the pace of the setting unless the person picks another', async () => {
     const { wrapper, asked } = await mounted({ pace: 'recorded' });
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     await wrapper.get('[data-testid="recorder-play"]').trigger('click');
     await settle();
     expect(asked).toContainEqual({
@@ -147,15 +121,14 @@ describe('playing a recording (RB-090-66)', () => {
 
   it('cannot play while recording or with unsaved edits, and says why', async () => {
     const recording = await mounted({ list: { ...LIST, recordingNow: 'checkout' } });
-    await pick(recording.wrapper);
+    await pick(recording.wrapper, 'login');
     const busy = recording.wrapper.get('[data-testid="recorder-play"]');
     expect(busy.attributes('disabled')).toBeDefined();
     expect(busy.attributes('title')).toBe('Stop the recording before playing one.');
-    recording.wrapper.unmount();
-    current = null;
+    unmountRecorder();
 
     const { wrapper } = await mounted();
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     await wrapper.get('[data-testid="step-1"] [data-testid="step-name"]').setValue('Open the shop');
     await settle();
     const unsaved = wrapper.get('[data-testid="recorder-play"]');
@@ -165,7 +138,7 @@ describe('playing a recording (RB-090-66)', () => {
 
   it('shows the run going on with Cancel, and Play again once it ended', async () => {
     const { wrapper, asked, push, runNext } = await mounted({ run: RUNNING });
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     expect(wrapper.get('[data-testid="recorder-running"]').text()).toBe('login is running');
     expect(wrapper.get('[data-testid="recorder-play"]').attributes('disabled')).toBeDefined();
     await wrapper.get('[data-testid="recorder-cancel"]').trigger('click');
@@ -182,7 +155,7 @@ describe('playing a recording (RB-090-66)', () => {
 describe('saving an export (RB-090-66)', () => {
   it('names where the flow goes, closes on save and says where it went', async () => {
     const { wrapper, asked } = await mounted();
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     await wrapper.get('[data-testid="recorder-export"]').trigger('click');
     await settle();
     expect(wrapper.get('[data-testid="export-flow-file"]').text()).toContain('.rbrowser/flows/login.ts');
@@ -196,7 +169,7 @@ describe('saving an export (RB-090-66)', () => {
 
   it('replaces an existing flow only when the person ticks it', async () => {
     const { wrapper, asked } = await mounted({ preview: { ...PREVIEW, flowExists: true } });
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     await wrapper.get('[data-testid="recorder-export"]').trigger('click');
     await settle();
     const save = wrapper.get('[data-testid="export-save"]');
@@ -218,7 +191,7 @@ describe('saving an export (RB-090-66)', () => {
 
   it('stays open and says why when the core refuses the save', async () => {
     const { wrapper } = await mounted({ refuseSave: true });
-    await pick(wrapper);
+    await pick(wrapper, 'login');
     await wrapper.get('[data-testid="recorder-export"]').trigger('click');
     await settle();
     await wrapper.get('[data-testid="export-save"]').trigger('click');

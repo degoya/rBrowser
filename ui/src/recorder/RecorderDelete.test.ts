@@ -3,12 +3,10 @@
 // recording is being recorded or plays, and the core's `recordingsChanged` lists again - the
 // recording open in the panel closes when it is gone.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, FlowRunState, RecordingList, ShellToCore } from '../ipc/protocol';
-import { mountWithShell, settle } from '../test/mountShell';
+import type { FlowRunState, RecordingList, ShellToCore } from '../ipc/protocol';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, recordingsAnswer, settingsAnswer, unmountRecorder } from './testing';
 
 function recording(name: string): Recording {
   return {
@@ -37,53 +35,33 @@ interface Options {
   confirmDelete?: boolean;
 }
 
-let current: VueWrapper | null = null;
-afterEach(() => {
-  current?.unmount();
-  current = null;
-});
+afterEach(unmountRecorder);
 
 async function mounted(options: Options = {}) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
   let list = options.list ?? LIST;
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
+  const { wrapper, core, asked } = await mountRecorder(
+    (message) => {
       switch (message.type) {
         case 'getRecordings':
-          return { type: 'recordings', ...list };
+          return recordingsAnswer(list);
         case 'getRecording':
           return { type: 'recording', name: message.name, recording: recording(message.name) };
         case 'getFlowRun':
           return { type: 'flowRun', ...(options.run ?? { project: true }) };
         case 'getSettings':
-          return {
-            type: 'settings',
-            values:
-              options.confirmDelete === undefined
-                ? []
-                : [{ key: 'automation.recorder.confirmDelete', value: options.confirmDelete, origin: 'project' }],
-          };
+          return settingsAnswer(
+            options.confirmDelete === undefined ? {} : { 'automation.recorder.confirmDelete': options.confirmDelete },
+          );
         default:
-          return { type: 'ack' };
+          return undefined;
       }
     },
-    subscribe: () => () => undefined,
-  });
-  const result = await mountWithShell(RecorderPage, {
-    mount: { props: { client, subscribe, inlineDialog: true } },
-  });
-  current = result.wrapper;
-  await settle();
+    { inlineDialog: true },
+  );
   return {
-    wrapper: result.wrapper,
+    wrapper,
     asked,
-    push: (message: CoreToShell) => listeners.forEach((listener) => listener(message)),
+    push: core.emit,
     listNext: (next: RecordingList) => {
       list = next;
     },
@@ -159,8 +137,7 @@ describe('deleting a recording (RB-090-91)', () => {
     const old = recordingNow.wrapper.get('[data-testid="recording-entry-old"] [data-testid="delete"]');
     expect(old.attributes('disabled')).toBeUndefined();
     expect(old.attributes('aria-label')).toBe('Delete old');
-    recordingNow.wrapper.unmount();
-    current = null;
+    unmountRecorder();
     const playing = await mounted({
       run: { project: true, running: { runId: 'r1', flow: 'old', views: [], startedAtMs: 0 } },
     });

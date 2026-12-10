@@ -7,6 +7,7 @@
 use std::ffi::c_void;
 
 use cef::*;
+use rb_process::wide;
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
@@ -15,11 +16,6 @@ use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, 
 const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 /// 1: light, 0: dark; missing (an older Windows): light.
 const APPS_USE_LIGHT_THEME: &str = "AppsUseLightTheme";
-
-/// `text` as a NUL-terminated UTF-16 string.
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 /// Draws the title bar of `window` dark or light. A window without a native handle yet, or a
 /// Windows without the attribute, keeps its bar; neither is an error worth more than a line.

@@ -6,6 +6,7 @@
 import type { InjectionKey } from 'vue';
 import type { JsonValue } from '../ipc/protocol';
 import { isObject } from '../../../plugins/web-common/src/is-object';
+import type { Translate } from '../i18n/translate';
 
 /** The references to one breakpoint, by kind, as the core counts them. */
 export interface References {
@@ -62,8 +63,6 @@ export function countReferences(read: (key: string) => JsonValue | undefined, id
   found.other += ids(read('envCompare.breakpoints'), id);
   return found;
 }
-
-type Translate = (key: string, args: Record<string, unknown>) => string;
 
 /** "Also removed from 2 layout cells." - or `null` when nothing goes along. */
 export function removalNote(found: References, t: Translate, locale: string): string | null {

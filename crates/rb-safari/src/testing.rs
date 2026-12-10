@@ -386,6 +386,13 @@ fn in_session(
                 json!({ "x": x, "y": y, "width": width, "height": height }),
             )
         }
+        ("GET", ["window", "rect"]) => {
+            let (x, y, width, height) = window.rect;
+            (
+                200,
+                json!({ "x": x, "y": y, "width": width, "height": height }),
+            )
+        }
         ("GET", ["window"]) => (200, json!("fake-window")),
         ("POST", ["window"]) => (200, Value::Null),
         ("GET", ["screenshot"]) | ("GET", ["element", _, "screenshot"]) => (200, json!(FAKE_PNG)),

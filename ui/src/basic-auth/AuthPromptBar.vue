@@ -12,15 +12,16 @@
 // in the DOM before its first word) and marks the field it is about. A password manager may
 // fill the fields (`username`, `current-password`; owner, RB-099-21). Mounted in `App.vue`.
 // Nuxt UI: `UInput`, `UCheckbox`, `UButton`.
-import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import type { AuthPrompt } from '../ipc/protocol';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import { nextQueue, problemField, replyMessage, signInProblem, viewNames } from './authPrompt';
 
 const props = withDefaults(defineProps<{ subscribe?: Subscribe }>(), { subscribe: undefined });
@@ -36,7 +37,6 @@ const save = ref(false);
 const problem = ref<string | null>(null);
 const busy = ref(false);
 const userField = ref<{ inputRef?: HTMLInputElement | null } | null>(null);
-const focus = returnFocus();
 
 const title = computed(() => {
   const open = prompt.value;
@@ -54,13 +54,12 @@ const waiting = computed(() =>
   prompt.value === null ? '' : viewNames(prompt.value.views, shell.state.value?.views ?? [], locale.value),
 );
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   const next = nextQueue(queue.value, message);
   if (next !== null) {
     queue.value = next;
   }
 });
-onScopeDispose(stop);
 
 // A new question in front: empty fields, the focus in the user field.
 watch(
@@ -75,13 +74,11 @@ watch(
     problem.value = null;
     busy.value = false;
     if (current === null) {
-      focus.restore();
+      strip.release();
       return;
     }
-    if (before === null) {
-      focus.remember();
-    }
-    void nextTick(() => userField.value?.inputRef?.focus());
+    // The opener noted with the first question stays while more follow.
+    strip.capture(() => userField.value?.inputRef?.focus());
   },
 );
 
@@ -110,14 +107,14 @@ async function answer(signIn: boolean): Promise<void> {
 </script>
 
 <template>
-  <form
+  <CommandBar
     v-if="prompt !== null"
+    as="form"
     role="form"
     :aria-label="title"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="auth-prompt"
     @submit.prevent="answer(true)"
-    @keydown.escape.prevent="answer(false)"
+    @escape="answer(false)"
   >
     <span class="shrink-0 font-medium" data-testid="auth-prompt-title">{{ title }}</span>
     <span v-if="prompt.realm" class="shrink-0 text-xs text-muted" data-testid="auth-prompt-realm">{{
@@ -187,5 +184,5 @@ async function answer(signIn: boolean): Promise<void> {
     <span v-if="queue.length > 1" class="ml-auto shrink-0 text-xs text-muted" data-testid="auth-prompt-queued">{{
       t('auth.prompt.queued', { count: queue.length - 1 })
     }}</span>
-  </form>
+  </CommandBar>
 </template>

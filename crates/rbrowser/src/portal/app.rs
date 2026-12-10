@@ -5,7 +5,7 @@
 //! starts it; no MCP tool does.
 
 use std::sync::{Arc, Mutex, Weak};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 use rb_config::PortalSettings;
 use rb_engine::{ViewEvent, ViewHost as _};
@@ -14,6 +14,7 @@ use rb_ipc::{
     ShellToCore,
 };
 use rb_sync::{AgentMessage, SyncSwitches};
+use rb_util::time::epoch_ms;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
 
@@ -402,12 +403,4 @@ fn notification(level: NotificationLevel, key: &str, args: &[(&str, String)]) ->
             .collect(),
         settings_key: Some(ENABLED_KEY.to_owned()),
     })
-}
-
-fn epoch_ms(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH)
-        .unwrap_or(Duration::ZERO)
-        .as_millis()
-        .try_into()
-        .unwrap_or(u64::MAX)
 }

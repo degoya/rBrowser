@@ -6,7 +6,8 @@
 #
 # Usage:
 #   scripts/check.sh --preflight   # compiles nothing: cargo fmt --check, bash -n, shellcheck
-#                                  # (at the pinned version), the script tests, gitleaks,
+#                                  # (at the pinned version), the script tests (RB_JOBS at
+#                                  # a time; scripts/lib/preflight.sh), gitleaks,
 #                                  # git diff --check, the job layout (archive-jobs.sh --check),
 #                                  # the file length, the i18n lint (check-i18n.sh),
 #                                  # cargo deny --offline check,
@@ -92,6 +93,8 @@ source "$ROOT/scripts/lib/npm.sh"
 source "$ROOT/scripts/lib/lock.sh"
 # shellcheck source=lib/linux-app.sh
 source "$ROOT/scripts/lib/linux-app.sh"
+# shellcheck source=lib/lint-files.sh
+source "$ROOT/scripts/lib/lint-files.sh"
 [[ "$mode" == --preflight ]] || rb_take_lock "$@"
 cd "$ROOT"
 
@@ -151,207 +154,10 @@ missing() {
     fi
 }
 
-# Every shell script of the repository, NUL-separated.
-shell_scripts() {
-    find scripts .claude/hooks -type f -name '*.sh' -print0 2> /dev/null
-}
-
-syntax() {
-    local file status=0
-    while IFS= read -r -d '' file; do
-        bash -n "$file" || status=1
-    done < <(shell_scripts)
-    while IFS= read -r -d '' file; do
-        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' \
-            "$file" || status=1
-    done < <(find scripts .claude/hooks -type f -name '*.py' -print0 2> /dev/null)
-    return "$status"
-}
-
-run_shellcheck() {
-    local files=()
-    while IFS= read -r -d '' file; do files+=("$file"); done < <(shell_scripts)
-    shellcheck -x -P SCRIPTDIR "${files[@]}"
-}
-
-script_tests() {
-    local test status=0
-    for test in scripts/tests/*.sh; do
-        [[ -e "$test" ]] || continue
-        echo "==> $test"
-        bash "$test" || status=1
-    done
-    return "$status"
-}
-
-# gitleaks over the tracked and the new (not ignored) files of the working tree, copied out and
-# scanned from inside so that .gitleaks.toml applies and target/ is never read.
-secret_scan() {
-    local scanner="$1" copy status=0
-    copy="$(mktemp -d)"
-    git ls-files -z --cached --others --exclude-standard \
-        | tar --null --ignore-failed-read -T - -cf - 2> /dev/null | tar -xf - -C "$copy" || status=$?
-    if [[ "$status" -ne 0 || -z "$(find "$copy" -type f -print -quit)" ]]; then
-        echo "!! copying the working tree for the scan failed (exit $status); nothing was scanned"
-        rm -rf "$copy"
-        return 1
-    fi
-    (cd "$copy" && "$scanner" dir . --no-banner --redact --exit-code 1) || status=$?
-    rm -rf "$copy"
-    [[ "$status" -eq 0 ]] || echo "!! a real secret is removed at the source; a fixture gets an entry in .gitleaks.toml"
-    return "$status"
-}
-
-# Whitespace errors in the working tree against HEAD, or against the empty tree before the first
-# commit, new files included. The new files are marked intent-to-add in a copy of the index, so
-# the real one is never touched.
-diff_check() {
-    local base index status=0
-    base="$(git rev-parse -q --verify HEAD || git hash-object -t tree /dev/null)"
-    index="$(mktemp -u)"
-    cp "$(git rev-parse --git-path index)" "$index" 2> /dev/null || true
-    GIT_INDEX_FILE="$index" git add -A -N . || status=$?
-    [[ "$status" -ne 0 ]] || GIT_INDEX_FILE="$index" git diff --check "$base" || status=$?
-    rm -f "$index"
-    return "$status"
-}
-
-# The 500-line rule without compiling: the same rule as
-# crates/rbrowser/tests/repo_lints/file_length.rs, whose lists are empty - Rust sources and
-# scripts, and the TypeScript and Vue sources of the front ends. It reads the plugins and the SDK
-# too, so a wave agent who compiles nothing still sees a long plugin file. The spikes are
-# throw-away and not read.
-file_length() {
-    local file lines status=0
-    while IFS= read -r -d '' file; do
-        lines="$(wc -l < "$file")"
-        if [[ "$lines" -gt "$LIMIT" ]]; then
-            echo "$file: $lines lines (limit $LIMIT; split it)"
-            status=1
-        fi
-    done < <(find crates plugins sdk scripts .claude/hooks ui agent sidecar \
-        \( -name target -o -name node_modules -o -name dist \) -prune -o -type f \
-        \( -name '*.rs' -o -name '*.sh' -o -name '*.py' -o -name '*.ts' -o -name '*.mts' \
-        -o -name '*.js' -o -name '*.mjs' -o -name '*.vue' \) -print0 2> /dev/null)
-    return "$status"
-}
-
-# The front ends that exist (ui/, agent/, sidecar/, and the plugins' npm workspace plugins/ -
-# the page-script, panel and runner projects under plugins/<id>/, one lock file and one install;
-# RB-080-25), and the end-to-end harness tests/e2e/ (its helpers' type check and Vitest tests;
-# RB-099-02), one per line: those with a package.json.
-npm_packages() {
-    local dir
-    for dir in ui agent sidecar plugins tests/e2e; do
-        [[ -f "$dir/package.json" ]] && echo "$dir"
-    done
-    return 0
-}
-
-# `npm ci` when node_modules/ is missing or older than package-lock.json (scripts/lib/npm.sh),
-# then `npm run build && npm test` in front end $1, with the node .nvmrc pins
-# (rb_use_pinned_node: fnm or nvm activate it for the rest of the run; without it this stage
-# fails with the install command, and the run goes on). In plugins/ the scripts run every
-# workspace. The preflight takes no lock, so each npm stage first waits for RB_MIN_FREE_MB of free
-# memory (rb_wait_for_memory): several agents' preflights at once, each with its own Vite builds
-# and Vitest workers, took WSL down on 2026-11-15.
-npm_check() {
-    local dir="$1"
-    rb_wait_for_memory
-    rb_use_pinned_node "$ROOT" || return 1
-    rb_npm_install_if_stale "$dir" || return 1
-    (cd "$dir" && npm run build && npm test)
-}
-
-# The installed ShellCheck's version; scripts/lib/tool-versions.sh pins one, since another
-# version reads the scripts differently.
-shellcheck_version() {
-    shellcheck --version | sed -n 's/^version: //p'
-}
-
-# The workflows actionlint reads: the repository's own and the SDK's (RB-090-04). shellcheck, when
-# installed, lints their `run:` blocks too.
-run_actionlint() {
-    local files=()
-    while IFS= read -r -d '' file; do files+=("$file"); done < <(find .github/workflows sdk/ci \
-        -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 2> /dev/null | sort -z)
-    if [[ ${#files[@]} -eq 0 ]]; then
-        echo "no workflows"
-        return 0
-    fi
-    actionlint "${files[@]}"
-}
-
-preflight() {
-    echo "==> preflight"
-    stage fmt cargo fmt --all --check
-    stage syntax syntax
-    if command -v shellcheck > /dev/null 2>&1; then
-        stage shellcheck run_shellcheck
-        local found
-        found="$(shellcheck_version)"
-        [[ "$found" == "$RB_SHELLCHECK_VERSION" ]] || missing shellcheck-version \
-            "$found installed, $RB_SHELLCHECK_VERSION pinned (AGENTS.md, Toolchain)"
-    else
-        missing shellcheck "not installed (AGENTS.md, Toolchain)"
-    fi
-    stage script-tests script_tests
-    local scanner
-    scanner="${GITLEAKS:-$(command -v gitleaks || true)}"
-    if [[ -n "$scanner" ]]; then
-        stage gitleaks secret_scan "$scanner"
-    else
-        missing gitleaks "not installed (AGENTS.md, Toolchain)"
-    fi
-    stage diff-check diff_check
-    if [[ -x scripts/archive-jobs.sh ]]; then
-        stage archive-jobs scripts/archive-jobs.sh --check
-    else
-        skip archive-jobs "scripts/archive-jobs.sh is missing"
-    fi
-    stage file-length file_length
-    stage links python3 -I scripts/lib/check_links.py .
-    # The settings lint and the wiki's settings reference (RB-010-02, docs/settings.md).
-    stage settings scripts/check-settings.sh
-    # Every core settings key is read by some code (RB-094-30).
-    stage settings-read scripts/check-settings-read.sh
-    stage settings-ref scripts/settings-reference.sh --check
-    # The wiki's keyboard reference from schema/commands.v1.json (RB-010-17).
-    stage keyboard-ref scripts/keyboard-reference.sh --check
-    # The wiki's MCP tool reference from schema/mcp-tools.v1.json (RB-030-08).
-    stage mcp-ref scripts/mcp-reference.sh --check
-    # The GitHub workflows (RB-090-04): every action pinned to a commit, and actionlint.
-    stage actions-pinned scripts/check-actions-pinned.sh
-    if command -v actionlint > /dev/null 2>&1; then
-        stage actionlint run_actionlint
-        local linted
-        linted="$(actionlint --version | head -n 1)"
-        [[ "$linted" == "$RB_ACTIONLINT_VERSION" ]] || missing actionlint-version \
-            "$linted installed, $RB_ACTIONLINT_VERSION pinned (AGENTS.md, Toolchain)"
-    else
-        missing actionlint "not installed (AGENTS.md, Toolchain; scripts/ci-tools.sh linters)"
-    fi
-    stage i18n scripts/check-i18n.sh
-    if cargo deny --version > /dev/null 2>&1; then
-        stage deny cargo deny --offline check
-    else
-        missing deny "cargo-deny is not installed (AGENTS.md, Toolchain)"
-    fi
-    stage version scripts/set-version.sh --check
-    stage tool-versions scripts/tool-versions.sh --check
-    local dir
-    while IFS= read -r dir; do
-        if command -v npm > /dev/null 2>&1; then
-            stage "npm-${dir//\//-}" npm_check "$dir"
-            # The bytes each shell page loads at once, read from the build just made (RB-099-20).
-            if [[ "$dir" == ui ]]; then
-                stage bundle-budget scripts/bundle-budget.sh
-            fi
-        else
-            missing "npm-${dir//\//-}" "npm is not installed (.nvmrc pins Node)"
-        fi
-    done < <(npm_packages)
-}
+# The preflight's stages (RB-100-49): syntax, shellcheck, the script tests, gitleaks, the
+# diff check, npm and the rest, and preflight() itself.
+# shellcheck source=lib/preflight.sh
+source "$ROOT/scripts/lib/preflight.sh"
 
 # The native tests of every first-party plugin (each its own workspace under plugins/), all in
 # the one target directory scripts/build-plugins.sh builds them in (RB-080-25), so what the

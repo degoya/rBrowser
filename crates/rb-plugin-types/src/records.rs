@@ -128,6 +128,12 @@ pub struct Proposal {
 /// findings run applies them. Read only; another plugin's rules never show.
 pub const RULE_LEVELS_SETTING: &str = "checks.rules";
 
+/// The key a plugin passes to `settings.get`, followed by another plugin's id
+/// (`plugins.active.error-report`, RB-100-46): `true` while that first-party plugin is active,
+/// `false` for anything else, so a plugin learns nothing about the plugins a person installed.
+/// Read only.
+pub const PLUGIN_ACTIVE_SETTING: &str = "plugins.active.";
+
 /// One rule a check plugin offers (`check.rule-info`).
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RuleInfo {

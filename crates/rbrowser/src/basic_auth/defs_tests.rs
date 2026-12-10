@@ -22,9 +22,3 @@ fn environment_auth_is_leader_e_a_and_never_mcps() {
         def.mcp
     );
 }
-
-#[test]
-fn mcp_is_refused_the_command_even_by_name() {
-    assert!(refuse_mcp(AUTH).is_err());
-    assert!(refuse_mcp("session.assign").is_ok());
-}

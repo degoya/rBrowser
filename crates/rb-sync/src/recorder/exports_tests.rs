@@ -89,6 +89,9 @@ fn a_file_name_with_a_folder_or_a_bad_stem_is_refused() {
         "nul.spec.ts",
         "CON",
         "com1.ts",
+        // RB-100-37: Windows would drop the trailing dot.
+        "x.ts.",
+        "conin$.ts",
     ] {
         assert!(
             matches!(

@@ -150,7 +150,7 @@ fn compile(patterns: &[String]) -> Result<Vec<Matcher>, PatternError> {
             if pattern.is_empty() || pattern.chars().count() > MAX_PATTERN_CHARS {
                 return Err(PatternError {
                     code: "bad_pattern",
-                    pattern: pattern.chars().take(64).collect(),
+                    pattern: rb_util::text::cut(&pattern, 64),
                 });
             }
             if let Some(source) = pattern.strip_prefix("re:") {
@@ -234,20 +234,20 @@ pub fn select(
     {
         return Err(PatternError {
             code: "bad_date",
-            pattern: since.chars().take(32).collect(),
+            pattern: rb_util::text::cut(&since, 32),
         });
     }
     let target = match rewrite {
         Some(rewrite) => Some(Url::parse(&rewrite.to).ok_or_else(|| PatternError {
             code: "bad_rewrite",
-            pattern: rewrite.to.chars().take(64).collect(),
+            pattern: rb_util::text::cut(&rewrite.to, 64),
         })?),
         None => None,
     };
     let from = match rewrite.and_then(|rewrite| rewrite.from.as_deref()) {
         Some(from) => Some(Url::parse(from).ok_or_else(|| PatternError {
             code: "bad_rewrite",
-            pattern: from.chars().take(64).collect(),
+            pattern: rb_util::text::cut(&from, 64),
         })?),
         None => found.site.clone(),
     }

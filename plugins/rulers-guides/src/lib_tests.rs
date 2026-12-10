@@ -1,6 +1,7 @@
 use super::*;
 use crate::store::{STATE_FILE, STATE_PATH};
 use rb_plugin_api::Capability;
+use rb_plugin_api::FailureKind;
 use rb_plugin_api::test_support::MemoryHost;
 use serde_json::json;
 

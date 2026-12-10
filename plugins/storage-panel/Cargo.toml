@@ -2,7 +2,7 @@
 name = "storage-panel"
 description = "rBrowser's first-party storage panel: cookies, localStorage and sessionStorage of every view side by side, differences marked, editable, pinned values re-applied (RB-070-01)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -14,6 +14,7 @@ publish = false
 
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+plugin-util = { path = "../plugin-util" }
 # The origin and host of a URL, as the app reads them (RB-080-28).
 rb-util = { path = "../../crates/rb-util" }
 serde = { version = "1.0.229", features = ["derive"] }

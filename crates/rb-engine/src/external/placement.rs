@@ -1,7 +1,8 @@
 //! Where an external window goes (`engines.external.placement`): `beside` the main window,
 //! on `monitor:<n>`, or where it was last (`remember`), each further window cascaded. Pure
-//! geometry in physical screen pixels; the engine moves the window (BiDi
-//! `browser.setClientWindowState`, Win32 as the fallback; ADR 0001, Decision 7).
+//! geometry in the desktop's logical pixels, the unit the engines place a window in (BiDi
+//! `browser.setClientWindowState`, WebDriver's window rect; ADR 0001, Decision 7) and the app
+//! measures the main window and the monitors in (CEF's DIP, RB-100-63).
 
 use std::fmt;
 use std::str::FromStr;
@@ -52,6 +53,15 @@ impl WindowRect {
         right - left >= i64::from(width) && bottom - top >= i64::from(height)
     }
 
+    /// Whether this rectangle covers the whole of `other` (a full-screen or maximised window
+    /// over a monitor's work area).
+    pub(crate) fn covers(&self, other: &WindowRect) -> bool {
+        self.x <= other.x
+            && self.y <= other.y
+            && self.right() >= other.right()
+            && self.bottom() >= other.bottom()
+    }
+
     /// This rectangle moved and, if needed, shrunk so it lies inside `area`.
     fn clamped_to(&self, area: &WindowRect) -> WindowRect {
         let width = self.width.min(area.width);
@@ -77,7 +87,7 @@ pub enum Placement {
     Beside,
     /// On monitor `n` (1-based, the order the OS lists them).
     Monitor(u32),
-    /// Where the window was last, per project and view; `beside` the first time.
+    /// Where the breakpoint's window was last; `beside` the first time.
     Remember,
 }
 

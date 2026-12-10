@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0
+
 - Changed (RB-100-02): the flow is written as a module,
   `export default async ({ page, view, expect, step }) => { ... }` with the steps one level in,
   so a project's linter sees no top-level `await` and no undeclared global; only the globals the

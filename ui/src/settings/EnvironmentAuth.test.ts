@@ -3,8 +3,8 @@
 // the shell's bar stores them; the password field never shows a value.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, EnvironmentAuthStatus, ShellToCore } from '../ipc/protocol';
+import type { EnvironmentAuthStatus } from '../ipc/protocol';
+import { fakeCore } from '../test/fakeCore';
 import EnvironmentAuth from './EnvironmentAuth.vue';
 import { authAddressOf, environmentIdsOf, sharingOf, withListed } from './environmentAuth';
 import { createFakeCore } from './test/fakeCore';
@@ -101,34 +101,23 @@ describe('environment auth section', () => {
  * changes them as the Credential Manager would (RB-094-29). */
 function authCore(initial: EnvironmentAuthStatus[]) {
   let statuses = structuredClone(initial);
-  const sent: ShellToCore[] = [];
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const client = new IpcClient({
-    send(message) {
-      sent.push(message);
-      if (message.type === 'getBasicAuthStatus') {
-        return Promise.resolve({ type: 'basicAuthStatus', environments: structuredClone(statuses) });
-      }
-      if (message.type === 'runCommand' && message.id === 'environment.auth') {
-        const args = message.args as { environment: string; user?: string; remove?: boolean };
-        statuses = statuses.map((status) =>
-          status.environment !== args.environment
-            ? status
-            : args.remove === true
-              ? { environment: status.environment, stored: false }
-              : { environment: status.environment, stored: true, user: args.user ?? '' },
-        );
-        return Promise.resolve({ type: 'ack' });
-      }
-      return Promise.resolve({ type: 'ack' });
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+  const core = fakeCore((message) => {
+    if (message.type === 'getBasicAuthStatus') {
+      return { type: 'basicAuthStatus', environments: structuredClone(statuses) };
+    }
+    if (message.type === 'runCommand' && message.id === 'environment.auth') {
+      const args = message.args as { environment: string; user?: string; remove?: boolean };
+      statuses = statuses.map((status) =>
+        status.environment !== args.environment
+          ? status
+          : args.remove === true
+            ? { environment: status.environment, stored: false }
+            : { environment: status.environment, stored: true, user: args.user ?? '' },
+      );
+    }
+    return undefined;
   });
-  const push = (message: CoreToShell): void => listeners.forEach((listener) => listener(message));
-  return { client, sent, push };
+  return { client: core.client, sent: core.sent, push: core.emit };
 }
 
 // RB-094-29: each row says whether a credential is stored and for whom - never a password.

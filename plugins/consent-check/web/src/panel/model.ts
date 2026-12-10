@@ -1,10 +1,9 @@
 // The consent check panel's model (RB-094-05), without DOM: the answer of `check`, the texts of
 // its findings, banner, caveats, lifetimes and differences, and the one status line. App.vue and
-// PhaseView.vue draw it. Texts are catalogue messages (plurals included) through the shared
-// texts.js.
+// PhaseView.vue draw it. Texts are catalogue messages (plurals included) through panel-ui's
+// textOf, which logs a missing key (RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 
 export const PREFIX = 'plugin.consent-check.';
@@ -74,20 +73,13 @@ export interface Answer {
 
 /** The text of `key` under the plugin's prefix, its parameters filled; the key when missing. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return PanelTexts.format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** A finding's sentence: its message key with its parameters. */
 export function findingText(strings: Strings, finding: Finding): string {
   const params = Object.fromEntries(finding.params ?? []);
-  return PanelTexts.format(strings[finding.message] ?? finding.message, params);
-}
-
-const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
-
-/** The findings, errors first, otherwise in the answer's order. */
-export function sortedFindings(answer: Answer): Finding[] {
-  return [...answer.findings].sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+  return textOf(strings, finding.message, params);
 }
 
 /** The banner line: rejected, shown, found but hidden, or none. */

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Security (RB-090-06): `project-read` names the images below `.rbrowser/out/` it opens
   (`.rbrowser/out/**/*.png`); the host no longer lets a plugin read another plugin's output
   without such a glob, and never the login states in `out/state/`.

@@ -13,29 +13,6 @@ use super::glue::{Outcome, RecorderFailure};
 use super::recorder_of;
 use crate::control::Core;
 
-/// `recorder_start`'s name.
-pub const RECORDER_START_TOOL: &str = "recorder_start";
-/// `recorder_start`'s description for the MCP tool list.
-pub const RECORDER_START_DESCRIPTION: &str = "Start recording the active view's interactions \
-     (clicks, typing, keys, form changes, navigations) as a cleaned flow, or resume a paused \
-     recording. `name` ([A-Za-z0-9_-], at most 64 characters) names the file; a timestamped \
-     name when absent. `target: <viewId>` makes that view the active one first. The recorder \
-     hears what the active view's sync agent captures: refused while sync is off or the view \
-     is excluded, and while a flow runs (recorder.flow_running); `notCaptured` names the step \
-     kinds whose sync switch is off. Password \
-     fields and the configured secret fields are recorded as `{{secret:<name>}}`, never in \
-     clear, and tokens in URLs masked. Answers the recorder's state, the name and the step \
-     count.";
-/// `recorder_stop`'s name.
-pub const RECORDER_STOP_TOOL: &str = "recorder_stop";
-/// `recorder_stop`'s description for the MCP tool list.
-pub const RECORDER_STOP_DESCRIPTION: &str = "Stop the recording and write it to the project's \
-     recordings folder (`automation.recorder.dir`, default `.rbrowser/out/recordings/<name>.json`); \
-     an existing file is never overwritten - the next free `<name>-<n>` is taken. With \
-     `pause: true` the recording only pauses (no steps until `recorder_start` resumes it). \
-     Answers the state, the name, the step count and, after a stop, the file relative to the \
-     project root.";
-
 /// The arguments of `recorder_start`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -136,8 +113,7 @@ fn parse<T: Default + serde::de::DeserializeOwned>(args: &Value) -> Result<T, Co
     if args.is_null() {
         return Ok(T::default());
     }
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 fn failed(failure: RecorderFailure) -> CommandError {

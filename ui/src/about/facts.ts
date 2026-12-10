@@ -3,6 +3,7 @@
 // block "Copy version info" puts on the clipboard (format after rCommander's RC-010-19).
 
 import type { AboutInfo } from '../ipc/protocol';
+import type { Translate } from '../i18n/translate';
 
 export const APP_NAME = 'rBrowser';
 /** `[workspace.package] authors`. */
@@ -40,8 +41,6 @@ export function isWebLink(url: string): boolean {
     return false;
   }
 }
-
-export type Translate = (key: string, args?: Record<string, unknown>) => string;
 
 export type EngineId = 'cef' | 'chromium' | 'firefox' | 'webkit' | 'safari' | 'node';
 

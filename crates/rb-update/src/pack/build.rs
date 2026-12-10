@@ -120,7 +120,7 @@ pub(crate) fn notes(text: &str) -> String {
         return text.to_owned();
     }
     eprintln!("warning: the notes are cut at {MAX_NOTES_CHARS} characters");
-    let mut cut: String = text.chars().take(MAX_NOTES_CHARS - 4).collect();
+    let mut cut = rb_util::text::cut(text, MAX_NOTES_CHARS - 4);
     cut.push_str("\n...");
     cut
 }

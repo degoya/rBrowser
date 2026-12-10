@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rb_plugin_types::{Failure, FailureKind};
+use rb_util::fs::is_link;
 use serde::Serialize;
 
 use super::error;
@@ -36,11 +37,7 @@ pub struct Scenarios {
     root: PathBuf,
 }
 
-fn is_link(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
-}
-
-fn io_failure(name: &str, failure: &io::Error) -> Failure {
+pub(super) fn io_failure(name: &str, failure: &io::Error) -> Failure {
     error(FailureKind::Io, name).with_param("reason", failure.kind().to_string())
 }
 

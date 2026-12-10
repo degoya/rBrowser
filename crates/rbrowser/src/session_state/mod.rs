@@ -29,7 +29,7 @@ use rb_ipc::{CoreToShell, Notification, NotificationLevel};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub use defs::{EXPORT, IMPORT, definitions, refuse_mcp, register};
+pub use defs::{EXPORT, IMPORT, definitions, register};
 
 use crate::control::Core;
 use crate::host::Host;
@@ -92,7 +92,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
     };
     if tokio::runtime::Handle::try_current().is_err() {
         let Some(core) = core.arc() else {
-            return Err(CommandError::Failed("the window is closed".to_owned()));
+            return Err(crate::commands::window_closed());
         };
         core.runtime().clone().spawn(async move {
             if let Err(error) = job.run(&core, export).await {

@@ -14,6 +14,7 @@ use super::fake::FakePort;
 use super::metrics::summarize;
 use super::*;
 use crate::sync_hub::switches_from;
+use crate::test_support::until_5s as until;
 
 const LEADER: ViewId = ViewId(1);
 
@@ -50,16 +51,6 @@ fn released(port: &FakePort, view: ViewId) -> Vec<Instant> {
         .filter(|sent| sent.params["type"] == "mouseReleased")
         .map(|sent| sent.at)
         .collect()
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..1000 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

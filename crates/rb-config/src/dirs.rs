@@ -11,7 +11,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::user_file::{UNIX_APP_DIR, WINDOWS_APP_DIR};
+use crate::user::file::{UNIX_APP_DIR, WINDOWS_APP_DIR};
 
 /// The file beside `rbrowser.exe` that switches the portable mode on.
 pub const PORTABLE_MARKER: &str = "portable";

@@ -10,13 +10,11 @@ fn the_names_are_the_tool_names_rb_030_01_registers() {
         [CLICK_TOOL, TYPE_TOOL, HOVER_TOOL, PRESS_KEY_TOOL],
         ["click", "type", "hover", "press_key"]
     );
-    for description in [
-        CLICK_DESCRIPTION,
-        TYPE_DESCRIPTION,
-        HOVER_DESCRIPTION,
-        PRESS_KEY_DESCRIPTION,
-    ] {
-        assert!(description.contains("target"));
+    for tool in [CLICK_TOOL, TYPE_TOOL, HOVER_TOOL, PRESS_KEY_TOOL] {
+        assert!(
+            crate::mcp::core_tool_description(tool).contains("target"),
+            "{tool}"
+        );
     }
 }
 

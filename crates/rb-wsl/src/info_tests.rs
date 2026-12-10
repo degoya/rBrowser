@@ -5,15 +5,6 @@ use crate::WslError;
 use crate::netmode::{NetworkingMode, resolve};
 
 #[test]
-fn the_arguments_default_to_info_and_refuse_strangers() {
-    let args: WslInfoArgs = serde_json::from_value(json!({})).expect("reads");
-    assert_eq!(args.action, WslInfoAction::Info);
-    let args: WslInfoArgs = serde_json::from_value(json!({"action": "restart"})).expect("reads");
-    assert_eq!(args.action, WslInfoAction::Restart);
-    assert!(serde_json::from_value::<WslInfoArgs>(json!({"grant": true})).is_err());
-}
-
-#[test]
 fn the_answer_as_json() {
     let info = WslInfo::new(
         Vec::new(),

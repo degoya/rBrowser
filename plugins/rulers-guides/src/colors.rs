@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::model::Invalid;
 
 /// The schema's `pattern` of a colour (`settings.schema.json`).
+#[cfg(test)]
 pub const COLOR_PATTERN: &str = "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$";
 
 /// Whether `text` is a colour: `#` and six or eight hex digits.

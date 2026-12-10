@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use plugin_util::settings::value as setting;
 use rb_plugin_api::{PluginHost, Severity};
 use serde::Deserialize;
 use serde_json::Value;
@@ -125,11 +126,6 @@ impl Default for Config {
             llms_max_links: 20,
         }
     }
-}
-
-fn setting(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 fn number(host: &mut dyn PluginHost, key: &str, min: u64, max: u64, default: usize) -> usize {

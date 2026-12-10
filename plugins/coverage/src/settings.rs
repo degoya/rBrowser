@@ -2,6 +2,7 @@
 //! and held to the schema's bounds again: a hand-edited config may hold anything. Rules on/off and
 //! their severity are the host's `checks.rules`.
 
+use plugin_util::settings::value as read;
 use rb_plugin_api::PluginHost;
 /// `scheme://host[:port]` of an `http(s)` URL as the page gives it, the default port dropped:
 /// the app's own (RB-094-10).
@@ -46,11 +47,6 @@ impl Default for Settings {
             load_timeout_seconds: 30,
         }
     }
-}
-
-fn read(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 fn integer(value: Option<Value>, min: u64, max: u64, default: u64) -> u64 {

@@ -438,14 +438,16 @@ describe('the panels that load it', () => {
       .map((line) => (line.split('#')[0] ?? '').trim())
       .filter(Boolean);
 
-  // Review of RB-080-65: one source, no checked-in copies. Since RB-080-84 the panels bundle it
-  // (plugins/web-common/panel-ui/src/code) into their built panel/dist/panel.js.
+  // Review of RB-080-65: one source, no checked-in copies. Since RB-100-47 the shared panel
+  // runtime carries it (plugins/web-common/panel-ui/src/code), and each panel's built
+  // panel/dist/panel.js takes it from there by its module name.
   it.each(HIGHLIGHT_PANELS)('plugins/%s bundles it from here and ships no copy', (plugin) => {
     for (const file of FILES) {
       expect(existsSync(join(PLUGINS, plugin, 'panel', file)), `plugins/${plugin}/panel/${file}: delete the copy`).toBe(false);
     }
     expect(existsSync(join(PLUGINS, plugin, 'web-common.txt')), `plugins/${plugin}/web-common.txt: no staging`).toBe(false);
-    expect(readFileSync(join(PLUGINS, plugin, 'panel', 'dist', 'panel.js'), 'utf8')).toContain('ui.syntaxHighlight');
+    expect(readFileSync(join(PLUGINS, plugin, 'panel', 'dist', 'panel.js'), 'utf8')).toContain('rbrowser$2dpanel$2dui$2fsrc$2fcode$2f');
+    expect(readFileSync(join(PLUGINS, 'web-common', 'panel-ui', 'runtime', 'dist', 'panel-runtime.js'), 'utf8')).toContain('ui.syntaxHighlight');
   });
 
   it('every file a web-common.txt lists exists, and every file a panel page loads is its own or listed', () => {

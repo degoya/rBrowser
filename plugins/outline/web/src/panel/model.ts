@@ -1,10 +1,9 @@
 // The panel's model, without DOM: the texts, the answer of `get` turned into tree items - one per
 // row, with what each view shows and the findings at it -, nested for Nuxt UI's tree (`nest`,
 // RB-080-85), and the link check's batches. App.vue draws it. Texts are catalogue messages
-// (plurals included) and a failure is a sentence, through the shared texts.js (RB-080-90).
+// (plurals included) through panel-ui's textOf, which logs a missing key (RB-100-45).
 
-// The shared texts.js is the panel's prelude (panel-ui); imported here too for the tests.
-import '../../../../web-common/panel/texts.js';
+import { textOf } from '../../../../web-common/panel-ui/src/format';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
 import { formatList } from '../../../../web-common/panel-ui/src/intl';
 
@@ -15,18 +14,12 @@ export type Strings = Record<string, string>;
 
 /** The text `key` below `plugin.outline.` with `{name}` filled in; the key when it is missing. */
 export function text(strings: Strings, key: string, params: Record<string, string | number> = {}): string {
-  return PanelTexts.format(strings[PREFIX + key] ?? key, params);
+  return textOf(strings, PREFIX + key, params, key);
 }
 
 /** The text of the full key `key` (a finding's message) with `params`; the key when unknown. */
 export function fill(strings: Strings, key: string, params: Record<string, string>): string {
-  return PanelTexts.format(strings[key] ?? key, params);
-}
-
-/** A failed call as one sentence: its code's text (the plugin's or the host's) and its reason's,
- * never the code (RB-080-90). */
-export function errorText(strings: Strings, code: string, params: Record<string, string> = {}): string {
-  return PanelTexts.errorText(strings, code, params);
+  return textOf(strings, key, params);
 }
 
 export interface View {

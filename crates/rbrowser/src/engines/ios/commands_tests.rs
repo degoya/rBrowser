@@ -13,7 +13,7 @@ use tokio::runtime::Handle;
 use super::*;
 use crate::breakpoint_keys::engine_pick;
 use crate::engines::ios::tests::{setup_on, start};
-use crate::engines::tests::until;
+use crate::test_support::until_10s as until;
 
 fn inventory() -> Inventory {
     let sim = |udid: &str, name: &str, version: Vec<u32>| Simulator {

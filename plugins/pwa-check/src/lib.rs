@@ -13,8 +13,9 @@
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
-use serde_json::{Value, json};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo};
+use serde_json::json;
 
 pub mod audit;
 pub mod base64;
@@ -38,16 +39,9 @@ mod guest;
 pub const PLUGIN_ID: &str = "pwa-check";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "pwa";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
-/// The answer key carrying posts to the plugin's panels.
-pub const POST_KEY: &str = "$post";
+pub use rb_plugin_api::skeleton::{OPEN_KEY, POST_KEY};
 
-/// The i18n key `plugin.pwa-check.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls (a store lives for one call).
 #[derive(Clone, Copy, Debug, Default)]
@@ -67,10 +61,6 @@ impl Check for PwaCheck {
         ctx.views_page_only()?;
         run::check(host, ctx)
     }
-}
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
 }
 
 impl Feature for PwaCheck {
@@ -101,10 +91,6 @@ impl Feature for PwaCheck {
             _ => Err(unknown(tool)),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

@@ -3,11 +3,10 @@
 //! running ones are dropped; what the finished ones found stays and is shown and written as the
 //! run. Without a run in progress it changes nothing.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use serde_json::{Value, json};
 
@@ -45,21 +44,7 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |_args: Value| {
-        core.upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        Ok(run())
-    })
+    crate::commands::register_all(registry, core, definitions(), |_, _, _| Ok(run()))
 }
 
 #[cfg(test)]

@@ -10,13 +10,12 @@
 //! and written in the canonical form. The watcher reads the config again. "Save layout as
 //! preset" ([`save_preset`]) names its file itself.
 
-use std::path::Path;
-
 use rb_commands::CommandError;
 use rb_config::{ConfigFile, LayoutMode, ModeFields, ProjectConfig};
 use serde_json::{Map, Value, json};
 
 use crate::control::Core;
+use crate::project::read_or_empty;
 use crate::settings_window::{user_file, write};
 
 /// The config key the preset lives under.
@@ -141,8 +140,10 @@ pub(crate) fn write_into(
         .ok_or_else(|| CommandError::Failed("no project is open".to_owned()))?;
     let project_path = ConfigFile::Project.path(&root);
     let local_path = ConfigFile::Local.path(&root);
-    let mut project = read_or_empty(&project_path)?;
-    let mut local = read_or_empty(&local_path)?;
+    let mut project =
+        read_or_empty(&project_path).map_err(|error| CommandError::Failed(error.to_string()))?;
+    let mut local =
+        read_or_empty(&local_path).map_err(|error| CommandError::Failed(error.to_string()))?;
     let file = file.unwrap_or(if at(&project, path).is_some() {
         ConfigFile::Project
     } else {
@@ -228,14 +229,6 @@ pub fn patch(
 /// The value at `path` of `document`, when there is one.
 fn at<'a>(document: &'a Value, path: &[String]) -> Option<&'a Value> {
     path.iter().try_fold(document, |node, key| node.get(key))
-}
-
-/// The JSON of `path`; an empty object when there is no such file.
-fn read_or_empty(path: &Path) -> Result<Value, CommandError> {
-    if !path.is_file() {
-        return Ok(json!({}));
-    }
-    rb_config::read_json(path).map_err(|error| CommandError::Failed(error.to_string()))
 }
 
 #[cfg(test)]

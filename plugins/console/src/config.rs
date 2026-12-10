@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use plugin_util::settings::value;
 use rb_plugin_api::PluginHost;
 use serde_json::{Value, json};
 
@@ -51,11 +52,6 @@ impl Default for Settings {
             show_rbrowser: false,
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 impl Settings {

@@ -8,18 +8,22 @@ import tile from '../../page/tile.js?raw';
 import { vi } from 'vitest';
 
 import { type FakePlugin, type Message, fakePlugin as fake, runPageScriptRoots, settle } from '../../../web-common/src/harness';
+import { pluginFiles } from '../../../web-common/src/load';
 
 export { settle } from '../../../web-common/src/harness';
-export { collect, fixturePage, loadPage, pluginFile } from '../../../web-common/src/load';
+export { loadPage } from '../../../web-common/src/load';
+export const { collect, fixturePage, pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 export type { FakePlugin, Message };
 
 /**
  * Puts the page script's clocks on Vitest's virtual time (RB-099-18): the pointer's rest
  * (`setTimeout`) and its chained frame waits (`requestAnimationFrame`). `Date` stays real - a
- * test that ages a tile mocks `Date.now` itself.
+ * test that ages a tile mocks `Date.now` itself - unless `date`: then the tile's age
+ * (`TILE_MAX_AGE_MS`, page/picker.js) runs on the virtual clock too, for a test whose sweep of the
+ * loupe must stay on one tile however long it takes on the wall clock (RB-100-60).
  */
-export function useVirtualTimers(): void {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+export function useVirtualTimers(options: { date?: boolean } = {}): void {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', ...(options.date ? (['Date'] as const) : [])] });
 }
 
 /** Advances the virtual clock by `ms`, the fake bridge's promises settled before and after. */

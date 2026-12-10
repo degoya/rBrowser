@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-099-44): the manifest declares `follows_url = true` - the plugin checks the page
   `checks_run`'s `url` names, so the host, which now skips a check plugin without it for a page
   other than its view's, still runs it.

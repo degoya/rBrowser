@@ -3,8 +3,9 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::host::ui::recording::UiCall;
-use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup, until};
+use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup};
 use crate::sync_hub::{for_host, on_start};
+use crate::test_support::until;
 
 fn started() -> (Setup, Arc<HostSync>) {
     let setup = setup();

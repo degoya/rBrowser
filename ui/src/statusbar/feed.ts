@@ -5,7 +5,7 @@
 // a newer message replaces it at once). `unread` counts what arrived since the history was last
 // seen (`status.history`).
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { IpcClient } from '../ipc/client';
 import type { CoreToShell, SettingValue, StatusMessage } from '../ipc/protocol';
 import { changedValues, touches } from '../state/settingsChanged';
@@ -36,8 +36,24 @@ export function clampSize(size: number): number {
   return Math.min(MAX_HISTORY_SIZE, Math.max(MIN_HISTORY_SIZE, Math.round(size)));
 }
 
+/** The index of the first message in `list` (sorted by id) whose id is not below `id`. */
+function placeOf(list: readonly StatusMessage[], id: number): number {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((list[middle]?.id ?? Infinity) < id) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
 export function createStatusFeed(client: IpcClient, now: () => number = () => Date.now()) {
-  const items = ref<StatusMessage[]>([]);
+  // Up to 1000 messages, replaced on each change, never watched deeply (RB-100-48).
+  const items = shallowRef<readonly StatusMessage[]>([]);
   const dismissed = ref(new Set<number>());
   const lastSeen = ref(0);
   const infoTimeoutSec = ref(DEFAULT_INFO_TIMEOUT_SEC);
@@ -73,7 +89,7 @@ export function createStatusFeed(client: IpcClient, now: () => number = () => Da
   const trim = (): void => {
     const extra = items.value.length - historySize.value;
     if (extra > 0) {
-      items.value.splice(0, extra);
+      items.value = items.value.slice(extra);
       const kept = new Set(items.value.map((message) => message.id));
       for (const id of dismissed.value) {
         if (!kept.has(id)) {
@@ -84,11 +100,12 @@ export function createStatusFeed(client: IpcClient, now: () => number = () => Da
   };
 
   function take(message: StatusMessage): void {
-    if (items.value.some((known) => known.id === message.id)) {
+    const list = items.value;
+    const at = placeOf(list, message.id);
+    if (list[at]?.id === message.id) {
       return;
     }
-    items.value.push(message);
-    items.value.sort((a, b) => a.id - b.id);
+    items.value = [...list.slice(0, at), message, ...list.slice(at)];
     trim();
     clock.value = now();
   }

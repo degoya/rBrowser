@@ -17,13 +17,11 @@ async-trait.workspace = true
 # The W3C input sources of a replayed event (`rb_bidi::input`): BiDi's `input.performActions`
 # and classic WebDriver's `POST /actions` take the same sources.
 rb-bidi = { path = "../rb-bidi" }
-rb-config = { path = "../rb-config" }
 rb-engine = { path = "../rb-engine" }
 rb-i18n = { path = "../rb-i18n" }
 rb-process = { path = "../rb-process" }
 rb-sync = { path = "../rb-sync" }
 rb-util = { path = "../rb-util" }
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

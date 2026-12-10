@@ -30,8 +30,10 @@ writes `panel/dist/` - `panel.js` (one classic script: the frame has an opaque o
 `THIRD-PARTY-LICENSES.txt` (name, version and licence text of every bundled package) - which
 `panel/index.html` loads and the package carries; build it before `rb-plugin-pack package`.
 
-- `web/web-common/` is the copy of rBrowser's `plugins/web-common/panel-ui/` and
-  `plugins/web-common/panel/texts.js`, under the MIT licence like the rest of the SDK
+- `web/web-common/` is the copy of rBrowser's `plugins/web-common/panel-ui/`,
+  `plugins/web-common/panel/texts.js` and `plugins/web-common/tsconfig.base.json` (the compiler
+  options `web/tsconfig.json` extends; `web/vitest.config.ts` is panel-ui's `panelTestConfig`),
+  under the MIT licence like the rest of the SDK
   (`web/web-common/panel-ui/LICENSE`). Replace it with a newer SDK's copy, do not edit it; its
   `web/package.json` pins (Vue 3.5.45, Nuxt UI 4.12.0, Tailwind CSS 4.3.5, Vite 8.3.8) are the
   ones the copy is tested with.
@@ -51,6 +53,10 @@ writes `panel/dist/` - `panel.js` (one classic script: the frame has an opaque o
   gzip); each Nuxt UI component you use adds to the script. Licences of the bundled code: MIT
   (Vue, Nuxt UI and the packages it uses, Tailwind CSS), ISC (Lucide's icons; MIT for those from
   Feather) - all in `THIRD-PARTY-LICENSES.txt`; ship that file with the panel.
+- Your panel bundles everything it uses and so runs on any rBrowser. rBrowser's own panels take
+  Vue, Nuxt UI and panel-ui from the app's shared panel runtime instead (`runtime: true` in their
+  `vite.config.ts`, `web-common/panel-ui/vite.runtime.ts`); its module list changes with every
+  rBrowser release and is no contract for other plugins, so leave the option off.
 
 **Page scripts and panels** (rBrowser 0.6, RB-060-12): add `[[page_scripts]]` (files under
 `page/`) and `[[panels]]` (files under `panel/`) to the manifest. A page script runs in an

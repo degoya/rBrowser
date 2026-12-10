@@ -120,7 +120,10 @@ fn a_report_may_carry_the_coded_form_of_a_placeholder() {
         NotificationLevel::Error,
     );
     coded.args = [
-        ("message".to_owned(), "the window is closed".to_owned()),
+        (
+            "message".to_owned(),
+            crate::commands::WINDOW_CLOSED.to_owned(),
+        ),
         (
             "message@code".to_owned(),
             r#"{"code":"errors.ipc.window_closed"}"#.to_owned(),

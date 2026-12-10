@@ -35,9 +35,8 @@ mod fake_host;
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{
-    CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId, ViewInfo, codes,
-};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo, ViewId, ViewInfo};
 use serde_json::{Value, json};
 
 use config::{Settings, State};
@@ -47,8 +46,7 @@ use report::Report;
 pub const PLUGIN_ID: &str = "error-report";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "report";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 /// The tool `get`.
 pub const GET: &str = "get";
 /// The tool and command `clear`.
@@ -66,21 +64,7 @@ pub const DEFAULT_LIMIT: usize = 500;
 /// The most entries `get` answers.
 pub const MAX_LIMIT: usize = 1000;
 
-/// The i18n key `plugin.error-report.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
-
-fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors.bad_args"))
-        .with_param("reason", normalize::cut(reason, 200))
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", normalize::cut(name, 64))
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// `args` as a JSON object (`{}` for an empty text).
 ///
@@ -250,10 +234,6 @@ pub fn clear(host: &mut dyn PluginHost, args: &Value) -> Value {
 
 /// The plugin.
 pub struct ErrorReport;
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
 
 impl Feature for ErrorReport {
     fn run_command(

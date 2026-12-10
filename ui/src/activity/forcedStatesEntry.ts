@@ -7,7 +7,8 @@
 
 import type { ViewForcedStates } from '../ipc/activity';
 import { ICONS } from '../icons';
-import type { EntryView, Translate } from './entries';
+import type { Translate } from '../i18n/translate';
+import type { EntryView } from './entries';
 import { formatList } from '../i18n/intl';
 
 /** The views of each set of states, the sets in the order their first view has. */

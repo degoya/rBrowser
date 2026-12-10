@@ -109,6 +109,6 @@ describe('the consent check panel', () => {
     ($('#run') as HTMLButtonElement).click();
     await settle();
     await reply('check', 'plugins.error.busy', false);
-    expect($('#status')?.textContent).toBe('The plugin could not do that.');
+    expect($('#status')?.textContent).toBe('The plugin is still answering earlier requests.');
   });
 });

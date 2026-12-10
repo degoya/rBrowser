@@ -8,7 +8,7 @@ use rb_engine::external::{CellPixels, CellScale, ExternalStatus};
 use super::cells::SETTLE;
 use super::tests::{embeds, running_on, wait};
 use crate::cdp::lock;
-use crate::engines::tests::until;
+use crate::test_support::until_10s as until;
 
 /// The window measures the cell in pixels (RB-080-40): a WebKit view gets its own scale - the
 /// breakpoint's width at the cell's factor, the cell's height - once, and again only for a

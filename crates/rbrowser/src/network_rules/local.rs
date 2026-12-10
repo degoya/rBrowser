@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use rb_util::url::percent_decode_tolerant;
+
 /// Why no file was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalError {
@@ -48,27 +50,6 @@ pub fn resolve(
     }
 }
 
-/// The percent-decoded bytes of `text`.
-fn percent_decode(text: &str) -> Vec<u8> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Some(hex) = text.get(i + 1..i + 3)
-            && let Ok(byte) = u8::from_str_radix(hex, 16)
-        {
-            out.push(byte);
-            i += 3;
-            continue;
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    out
-}
-
 /// The file `url`'s path names below `folder` (canonical): each segment plain, `index.html`
 /// for a folder; the result canonical and still below `folder`.
 ///
@@ -84,7 +65,7 @@ pub fn file_for(folder: &Path, url: &str) -> Result<PathBuf, LocalError> {
         .next()
         .unwrap_or_default();
     let path = path.find('/').map_or("", |at| &path[at..]);
-    let decoded = percent_decode(path);
+    let decoded = percent_decode_tolerant(path);
     let decoded = std::str::from_utf8(&decoded).map_err(|_| LocalError::Outside)?;
     let mut file = folder.to_path_buf();
     for segment in decoded.split('/') {

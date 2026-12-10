@@ -4,48 +4,16 @@
 //! diagnostics' mask (`rb_diag::redact`, which the log file and the ZIP go through) hides both
 //! while they are in use.
 
-use std::io::Write;
 use std::net::Ipv4Addr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 use tokio::runtime::Handle;
-use tracing_subscriber::fmt::MakeWriter;
 
 use super::server::{Options, PortalServer};
-use crate::cdp::lock;
-
-/// A log written into memory; the proxy's tests read it too.
-#[derive(Clone, Default)]
-pub(super) struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Log {
-    /// What was written so far.
-    pub(super) fn text(&self) -> String {
-        String::from_utf8_lossy(&lock(&self.0)).into_owned()
-    }
-}
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for Log {
-    type Writer = Log;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
+use crate::test_support::Log;
 
 async fn get(server: &PortalServer, path: &str, extra: &str) -> String {
     let mut stream = TcpStream::connect(server.address())

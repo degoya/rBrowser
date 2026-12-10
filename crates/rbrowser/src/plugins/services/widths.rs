@@ -20,7 +20,7 @@
 //! from the view and sync work ([`send`], [`restore`]) so it is tested alone.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use rb_engine::ViewId;
@@ -86,7 +86,7 @@ fn busy(view: u32) -> Failure {
 
 impl WidthLeases {
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+        rb_util::lock(&self.inner)
     }
 
     /// Plugin `plugin` sets a width on `view`: its first takes the lease (`pause` takes the

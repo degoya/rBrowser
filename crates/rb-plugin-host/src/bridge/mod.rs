@@ -18,7 +18,7 @@
 //!   the plugin's own text of `{"key", "params", "level"}`. A `host` post asks for an action the
 //!   application offers that plugin (`{"action": ...}`, RB-080-74).
 
-use rand::Rng as _;
+use rb_cdp::secret::random_hex;
 use serde_json::{Value, json};
 
 use crate::manifest::PluginManifest;
@@ -54,6 +54,8 @@ pub const STOPPED: &str = "plugins.error.stopped";
 pub const NO_ANSWER: &str = "plugins.error.no_answer";
 /// How long a page script waits for an answer before its promise is rejected ([`NO_ANSWER`]).
 pub const PAGE_TIMEOUT_MILLISECONDS: u32 = 30_000;
+/// The random bytes of the binding's and the receiver's name (24 hex digits).
+const TOKEN_BYTES: usize = 12;
 
 /// The isolated world of plugin `plugin_id`'s page scripts.
 #[must_use]
@@ -111,7 +113,19 @@ impl PageBridge {
         if scripts.is_empty() {
             return None;
         }
-        let token = random_token();
+        // The binding's name keeps a page from calling it unasked: from the OS's random source,
+        // through the one helper of the endpoint secrets (RB-100-37).
+        let token = match random_hex(TOKEN_BYTES) {
+            Ok(token) => token,
+            Err(error) => {
+                tracing::warn!(
+                    plugin_id = manifest.id.as_str(),
+                    %error,
+                    "no randomness for the page scripts' binding; left out"
+                );
+                return None;
+            }
+        };
         Some(Self {
             plugin_id: manifest.id.clone(),
             world: world_name(&manifest.id),
@@ -127,12 +141,6 @@ impl PageBridge {
     pub fn source(&self, view: u32) -> String {
         source::page_source(self, view)
     }
-}
-
-fn random_token() -> String {
-    let mut bytes = [0u8; 12];
-    rand::rng().fill_bytes(&mut bytes);
-    rb_util::hex(&bytes)
 }
 
 /// What a page script sent through its binding.

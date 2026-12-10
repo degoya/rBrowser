@@ -152,7 +152,7 @@ pub fn compose(gathered: &Gathered, masker: &Masker) -> Report {
             .as_deref()
             .map(str::trim)
             .filter(|note| !note.is_empty())
-            .map(|note| masker.text(&note.chars().take(MAX_NOTE_CHARS).collect::<String>())),
+            .map(|note| masker.text(&rb_util::text::cut(note, MAX_NOTE_CHARS))),
         views,
         show_pages: has(ReportPart::Environment),
         show_emulation: has(ReportPart::Emulation),

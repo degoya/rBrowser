@@ -1,16 +1,7 @@
 use rb_config::{Environment, ProjectConfig};
 
 use super::*;
-
-fn environment(id: &str, url: &str) -> Environment {
-    Environment {
-        id: id.to_owned(),
-        url: url.to_owned(),
-        color: None,
-        reload_interval_sec: None,
-        asset_origins: Vec::new(),
-    }
-}
+use crate::test_support::environment;
 
 fn three() -> Vec<Environment> {
     vec![

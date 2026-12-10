@@ -81,7 +81,7 @@ impl NavSyncHost {
         let views: Vec<ViewId> = self
             .host
             .upgrade()
-            .map(|host| host.views().iter().map(|info| info.id).collect())
+            .map(|host| host.view_ids())
             .unwrap_or_default();
         NavStatus {
             decoupled: lock(&self.nav).decoupled(&views),
@@ -112,7 +112,7 @@ impl NavSyncHost {
     fn host(&self) -> Result<Arc<Host>, EngineError> {
         self.host
             .upgrade()
-            .ok_or_else(|| EngineError::Invalid("the window is closed".to_owned()))
+            .ok_or_else(|| EngineError::Invalid(crate::commands::WINDOW_CLOSED.to_owned()))
     }
 
     /// The decoupled views reach the hub (they follow no submit) and the shell.
@@ -129,7 +129,7 @@ impl NavSyncHost {
         let Ok(host) = self.host() else {
             return;
         };
-        let views: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
+        let views: Vec<ViewId> = host.view_ids();
         let decoupled = configured_decoupled(&host, &host.config());
         {
             let mut nav = lock(&self.nav);
@@ -350,6 +350,8 @@ impl NavSyncHost {
             loop {
                 let report = match reports.recv().await {
                     Ok(report) => report,
+                    // A missed `Detected` comes again with the view's next document; nothing in
+                    // the host to read it back from (RB-100-51).
                     Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => return,
                 };

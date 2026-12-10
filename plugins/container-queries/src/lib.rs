@@ -34,7 +34,8 @@ pub mod state;
 pub mod tools;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost};
 
 /// The plugin's id: the prefix of its keys and its out folder.
 pub const PLUGIN_ID: &str = "container-queries";
@@ -44,11 +45,6 @@ pub const PAGE_TOOL: &str = "@page";
 /// The plugin.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ContainerQueries;
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
 
 impl Feature for ContainerQueries {
     fn activate(&mut self, host: &mut dyn PluginHost) -> Result<(), Failure> {

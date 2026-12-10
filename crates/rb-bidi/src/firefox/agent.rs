@@ -1,8 +1,9 @@
 //! The sync agent in a Firefox view: the preload function that boots the bundle in the sandbox
 //! with the view's channel as its binding, the channel names, and the core's commands - the
 //! agent's own (`__rbAgent.command`: resolve, scroll, apply, focus, as in Chromium) and the one
-//! page operation the replay does itself in the sandbox (blocking a submit). Every value goes in
-//! as a JSON literal, so nothing in it can break out of the expression.
+//! page operation the replay does itself in the sandbox (blocking a submit, run in the replay's
+//! [`prologue`](super::prologue)). Every value goes in as a JSON literal, so nothing in it can
+//! break out of the expression.
 
 use rb_engine::ViewId;
 use rb_sync::{AGENT_GLOBAL, AgentCommand, AgentConfig, BINDING_NAME, BOOT_GLOBAL, CommandResult};
@@ -57,37 +58,8 @@ pub async fn command(
     })
 }
 
-/// What a page operation answered.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PageAnswer {
-    /// Done.
-    Ok,
-    /// The element is not there.
-    NotFound,
-}
-
 /// No form submits for `d.ms` (the leader submits; the view follows by URL).
 pub const BLOCK_SUBMIT: &str = "const stop=(e)=>{e.preventDefault();e.stopImmediatePropagation();};window.addEventListener('submit',stop,true);setTimeout(()=>window.removeEventListener('submit',stop,true),d.ms);return 'ok';";
-
-/// Runs the page operation `body` with `data` as `d` in the sandbox of `context`'s top frame.
-pub async fn page(
-    client: &BidiClient,
-    context: &str,
-    body: &str,
-    data: &impl Serialize,
-) -> Result<PageAnswer, BidiError> {
-    let json = json_of(data)?;
-    let expression = format!("((d)=>{{{body}}})({json})");
-    let answer = client.send(evaluate(context, true, &expression)).await?;
-    match string_result(&answer)?.as_str() {
-        "ok" => Ok(PageAnswer::Ok),
-        "not_found" => Ok(PageAnswer::NotFound),
-        _ => Err(BidiError::Protocol {
-            method: "script.evaluate".to_owned(),
-            reason: "unexpected answer of a page operation".to_owned(),
-        }),
-    }
-}
 
 fn json_of(value: &impl Serialize) -> Result<String, BidiError> {
     serde_json::to_string(value).map_err(|_| BidiError::Protocol {

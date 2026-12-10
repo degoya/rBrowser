@@ -46,7 +46,7 @@ fn shown(url: &str) -> String {
         }
         None => url,
     };
-    clean.chars().take(SHOWN_CHARS).collect()
+    rb_util::text::cut(&clean, SHOWN_CHARS)
 }
 
 impl CheckContext {

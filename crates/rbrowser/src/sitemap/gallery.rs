@@ -8,13 +8,15 @@
 //!
 //! The window shows the gallery page of the shell's pages (RB-090-86, [`GalleryOpen::url`],
 //! [`super::gallery_page`]): Nuxt UI over the run's `run.json`, its images on the window's own
-//! route. The system browser gets the plugin's `index.html`, the portable export, as before.
+//! route. The system browser gets the plugin's `index.html`, the portable export, as before; its
+//! texts come from the plugin's catalogue ([`labels`], RB-100-62).
 //!
 //! The window opens a running run too (RB-090-88): its page reads `run.json`, which the run keeps
 //! writing, and reads it again every few seconds. The `index.html` is written when the run ends;
 //! the person's system browser without it gets a notice that it comes at the end
 //! ([`at_end_notice`]) instead of an error.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -130,6 +132,21 @@ pub fn at_end_notice(run_id: &str) -> CoreToShell {
         args: [("runId".to_owned(), run_id.to_owned())].into(),
         settings_key: Some(OPENS_IN_KEY.to_owned()),
     })
+}
+
+/// The texts of plugin `plugin_id`'s gallery page from its catalogue, by name - the keys
+/// `plugin.<plugin_id>.gallery.<name>`, unformatted - as its tool `gallery` takes them in
+/// `labels` (RB-100-62). A plugin without a catalogue gets none and keeps its defaults.
+#[must_use]
+pub fn labels(plugin_id: &str) -> BTreeMap<String, String> {
+    let prefix = format!("plugin.{plugin_id}.gallery.");
+    rb_i18n::plugin_texts(plugin_id)
+        .into_iter()
+        .filter_map(|(key, text)| {
+            key.strip_prefix(&prefix)
+                .map(|name| (name.to_owned(), text))
+        })
+        .collect()
 }
 
 /// Opens the gallery of `args.run_id` (the latest run's without) for `caller` as [`opens_in`]

@@ -73,7 +73,7 @@ fn apply_with(core: &Core, selection: &Selection, fit: bool, rebuild: bool) -> D
     let user = core.user_settings();
     let (layout, selection) = resolve(&config, selection, default_zoom(&user))?;
     let layout = if fit { fitted(&layout) } else { layout };
-    let before: Vec<ViewId> = host.views().iter().map(|view| view.id).collect();
+    let before: Vec<ViewId> = host.view_ids();
     let url = shown_url(host);
     if crate::layout::actions::is_mode(selection.mode) {
         // Horizontal, split and canvas place the views of the preset's grid (RB-080-04).

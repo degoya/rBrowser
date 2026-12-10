@@ -6,7 +6,7 @@
 manifest_version = 1
 id = "coverage"
 name = "Coverage"
-version = "0.1.0"
+version = "0.2.0"
 api_version = "0.1.0"
 kinds = ["check-plugin", "feature-plugin"]
 mcp_prefix = "coverage"
@@ -22,6 +22,8 @@ context_menu = ["run_load"]
 [metadata]
 author = "Alexander Herling / DEGOYA.digital"
 license = "GPL-3.0-or-later"
+# The first rBrowser that serves the shared panel runtime /_runtime/1/ (RB-100-47).
+min_app_version = "0.9.23"
 
 [locales]
 en = "locales/en.json"

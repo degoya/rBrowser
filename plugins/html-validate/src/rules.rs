@@ -77,7 +77,7 @@ pub fn describe() -> Vec<RuleInfo> {
         .iter()
         .map(|rule| RuleInfo {
             id: rule.id.clone(),
-            title: key("rules", &rule.id),
+            title: key(&format!("rules.{}", rule.id)),
             severity: rule.severity,
             shared_id: None,
             help_url: (!rule.url.is_empty()).then(|| rule.url.clone()),

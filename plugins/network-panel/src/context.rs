@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use plugin_util::settings::value;
 use rb_plugin_api::{PluginHost, ViewId};
 use serde_json::{Map, Value};
 
@@ -162,11 +163,6 @@ impl Default for Settings {
             rewrite_max_body_bytes: DEFAULT_MAX_BODY_BYTES,
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 impl Settings {

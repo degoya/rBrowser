@@ -2,6 +2,7 @@
 // `errorText`): the page's own sentence, the catalogue text of the core's code and the text of
 // its `reason` - never the code or the core's raw text.
 import { failureOf } from './bridge';
+import type { Translate } from '../i18n/translate';
 
 /** The core's refusal while it still loads its plugins (`plugins/ipc.rs`, `runtime_of`). */
 export const NOT_AVAILABLE = 'plugins.error.not_available';
@@ -9,7 +10,6 @@ export const NOT_AVAILABLE = 'plugins.error.not_available';
 /** Why the newest list failed: the plugins still load, or the sentence to show. */
 export type ListFailure = { loading: true } | { loading: false; text: string };
 
-type Translate = (key: string, params?: Record<string, unknown>) => string;
 type Has = (key: string) => boolean;
 
 /** `error`, the refusal of a `list`, for the page. */

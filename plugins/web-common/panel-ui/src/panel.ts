@@ -8,7 +8,7 @@
 // texts arrive or change.
 
 import { ref, type Ref } from 'vue';
-import { errorText, format, type Params, type Strings } from './format';
+import { errorText, onMissingText, type Params, type Strings, textOf } from './format';
 
 export type CallTarget = { tool: string; command?: never } | { command: string; tool?: never };
 
@@ -94,11 +94,11 @@ export function createPanel(options: PanelOptions): Panel & { start(): () => voi
   const listeners: ((first: boolean) => void)[] = [];
   let next = 1;
 
+  // The frame's one panel: a model's textOf reports a missing key to its log too.
+  onMissingText((key) => texts.missing(key));
+
   function t(key: string, params: Params = {}): string {
-    const template = strings.value[options.prefix + key];
-    if (template !== undefined) return format(template, params);
-    texts.missing(options.prefix + key);
-    return format(key, params);
+    return textOf(strings.value, options.prefix + key, params, key);
   }
 
   function error(failure: unknown): string {

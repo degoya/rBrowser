@@ -1,10 +1,10 @@
 //! The core beside the view manager: the one command registry with every command's handler,
 //! the leader state machine fed from CEF's key events, the user settings in effect and the
-//! settings registry built from the schemas (the wiring of wave 0.1: RB-010-17, RB-010-02,
-//! RB-010-10, RB-010-03). Portable; the CEF side only forwards key events and IPC requests.
+//! settings registry built from the schemas (RB-010-17, RB-010-02, RB-010-10, RB-010-03). Portable; the CEF side only forwards key events and IPC requests.
 
 mod bindings;
 pub mod cef_age;
+#[cfg(test)]
 pub mod commands_file;
 pub mod diag_save;
 mod handlers;
@@ -342,6 +342,30 @@ impl Core {
     pub fn run_command(&self, id: &str, args: Value) -> Result<Value, CommandError> {
         let id = CommandId::new(id).map_err(|_| CommandError::UnknownCommand(id.to_owned()))?;
         run_handler(&self.registry, &id, args)
+    }
+
+    /// [`Self::run_command`] once `check` passed the command's definition - a retired id's
+    /// successor's, whose handler runs: the definition checked and the handler run are taken in
+    /// one look at the registry (MCP's check, RB-100-36).
+    ///
+    /// # Errors
+    ///
+    /// The command is unknown, `check` refused it, or its handler failed.
+    pub fn run_command_checked(
+        &self,
+        id: &str,
+        args: Value,
+        check: impl FnOnce(&rb_commands::CommandDef) -> Result<(), CommandError>,
+    ) -> Result<Value, CommandError> {
+        let unknown = || CommandError::UnknownCommand(id.to_owned());
+        let named = rb_commands::retired::successor(id).unwrap_or(id);
+        let named = CommandId::new(named).map_err(|_| unknown())?;
+        let handler = {
+            let registry = lock(&self.registry);
+            check(registry.get(&named).ok_or_else(unknown)?)?;
+            registry.handler(&named).ok_or_else(unknown)?
+        };
+        handler(args)
     }
 
     /// Runs the command `id` off the calling thread (the shell's `runCommand` arrives on the

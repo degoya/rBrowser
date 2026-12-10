@@ -3,48 +3,18 @@
 //! here and are desynced - with every log line at TRACE written into a buffer; the buffer is
 //! searched. The views get the value (the evaluations carry it); the log never does.
 
-use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use rb_engine::{ViewHost, ViewId};
 use serde_json::{Value, json};
-use tracing_subscriber::fmt::MakeWriter;
 
-use crate::cdp::lock;
 use crate::replay::CdpReplay;
-use crate::sync_hub::tests::{attach_all, emit_from, setup, until};
+use crate::sync_hub::tests::{attach_all, emit_from, setup};
 use crate::sync_hub::{for_host, on_start};
+use crate::test_support::Log;
+use crate::test_support::until;
 
 const PASSWORD: &str = "Tr0ub4dor&3-hunter2";
-
-/// The log: every line any thread writes.
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Log {
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&lock(&self.0)).into_owned()
-    }
-}
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for Log {
-    type Writer = Log;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
 
 fn target(path: &str) -> Value {
     json!({ "element": { "kind": "css", "path": path }, "offset": { "x": 0.5, "y": 0.5 } })

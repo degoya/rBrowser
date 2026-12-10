@@ -8,7 +8,7 @@
 //! read, mark or act once.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 use rb_engine::ViewId;
 use serde_json::{Value, json};
@@ -44,7 +44,7 @@ impl CdpResets {
         else {
             return;
         };
-        let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut set = rb_util::lock(&self.set);
         let views = set.entry(plugin.to_owned()).or_default();
         if *params == undo {
             views.remove(&(view, method));
@@ -55,7 +55,7 @@ impl CdpResets {
 
     /// What undoes plugin `plugin`'s lasting calls, `(view, method, params)`; forgotten here.
     pub fn take(&self, plugin: &str) -> Vec<(ViewId, &'static str, Value)> {
-        let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut set = rb_util::lock(&self.set);
         set.remove(plugin)
             .unwrap_or_default()
             .into_iter()

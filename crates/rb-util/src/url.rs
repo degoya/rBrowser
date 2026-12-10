@@ -1,6 +1,6 @@
 //! The origin, host and authority of a URL and whether it is a web page, without a URL crate:
 //! the views show web pages, so `http(s)` (and `ws(s)` for a host) is all the app and its plugins
-//! compare.
+//! compare. The percent coding once, strict and tolerant (RB-100-42).
 
 /// The authority of `url` (`host[:port]`, an IPv6 literal in its brackets) as written, the user
 /// info in front of the last `@` dropped; `None` without `://` or for an empty authority.
@@ -74,6 +74,87 @@ pub(crate) fn user_info_span(url: &str) -> Option<(usize, usize)> {
     let start = url.len() - rest.len();
     let authority = &rest[..rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len())];
     authority.rfind('@').map(|at| (start, start + at + 1))
+}
+
+/// `text` with every `%XX` escape decoded, strictly: `None` for a `%` without two hex digits
+/// after it or bytes that are no UTF-8. An encoded `/`, `\` or NUL is decoded like any other
+/// byte; a caller that resolves a path refuses them on top (the portal's `paths.rs`).
+#[must_use]
+pub fn percent_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        if byte == b'%' {
+            out.push(escaped_byte(bytes, index)?);
+            index += 3;
+        } else {
+            out.push(byte);
+            index += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The bytes of `text` with every `%XX` escape decoded, tolerantly as a browser reads a URL: a
+/// `%` without two hex digits after it stays as written, and the bytes need not be UTF-8.
+#[must_use]
+pub fn percent_decode_tolerant(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        let escaped = if byte == b'%' {
+            escaped_byte(bytes, index)
+        } else {
+            None
+        };
+        match escaped {
+            Some(decoded) => {
+                out.push(decoded);
+                index += 3;
+            }
+            None => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    out
+}
+
+/// `text` with every byte but the unreserved ones (`A-Z a-z 0-9 - . _ ~`, RFC 3986) as `%XX`,
+/// so no `/`, `#`, `?`, `&` or `+` in it changes what a reader of the URL takes from it.
+#[must_use]
+pub fn percent_encode(text: &str) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(text.len() * 3);
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push('%');
+            out.push(char::from(DIGITS[usize::from(byte >> 4)]));
+            out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+        }
+    }
+    out
+}
+
+/// The byte the escape at `index` (its `%`) stands for: two hex digits after it, no sign.
+fn escaped_byte(bytes: &[u8], index: usize) -> Option<u8> {
+    let high = hex_digit(*bytes.get(index + 1)?)?;
+    let low = hex_digit(*bytes.get(index + 2)?)?;
+    Some(high * 16 + low)
+}
+
+fn hex_digit(digit: u8) -> Option<u8> {
+    match digit {
+        b'0'..=b'9' => Some(digit - b'0'),
+        b'a'..=b'f' => Some(digit - b'a' + 10),
+        b'A'..=b'F' => Some(digit - b'A' + 10),
+        _ => None,
+    }
 }
 
 /// The scheme in front of `://`, lower case.

@@ -50,7 +50,7 @@ pub struct Answer {
 }
 
 fn bad_answer(view: ViewId, reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_answer"))
+    Failure::coded(FailureKind::BadData, &key("errors.bad_answer"))
         .with_param("view", view)
         .with_param("reason", reason)
 }
@@ -77,7 +77,7 @@ pub fn parse(view: ViewId, text: &str) -> Result<Answer, Failure> {
         serde_json::from_value(value).map_err(|error| bad_answer(view, &error.to_string()))?;
     if let Some(error) = &answer.error {
         return Err(
-            Failure::coded(FailureKind::Other, &key("errors", "axe_failed"))
+            Failure::coded(FailureKind::Other, &key("errors.axe_failed"))
                 .with_param("view", view)
                 .with_param("reason", error),
         );
@@ -110,7 +110,7 @@ fn finding(view: ViewId, url: &str, rule: &RuleResult, node: &Node, review: bool
     Finding {
         rule: rule.id.clone(),
         severity,
-        message: key("findings", message),
+        message: key(&format!("findings.{message}")),
         params: vec![
             ("help".to_owned(), rule.help.clone()),
             ("impact".to_owned(), impact.unwrap_or("minor").to_owned()),

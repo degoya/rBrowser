@@ -5,7 +5,7 @@
 // newest request there (RB-096-08). A section without content is absent.
 import { computed } from 'vue';
 import { encodingMix, messageKey, statusMix } from './endpointModel';
-import { duration, size } from './model';
+import { formatBytes, formatMillis } from '../../../../web-common/panel-ui/src/intl';
 import { useNetwork } from './store';
 
 const net = useNetwork();
@@ -62,9 +62,9 @@ const SEVERITY = { info: 'info', warning: 'warning', error: 'error' } as const;
       >
         <template #view-cell="{ row }">{{ ep.label(row.original.view) }}</template>
         <template #calls-cell="{ row }">{{ row.original.calls }}</template>
-        <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median, locale) }}</template>
-        <template #p95-cell="{ row }">{{ duration(row.original.durationMs?.p95, locale) }}</template>
-        <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95, locale) }}</template>
+        <template #median-cell="{ row }">{{ formatMillis(row.original.durationMs?.median, locale) }}</template>
+        <template #p95-cell="{ row }">{{ formatMillis(row.original.durationMs?.p95, locale) }}</template>
+        <template #ttfb-cell="{ row }">{{ formatMillis(row.original.ttfbMs?.p95, locale) }}</template>
       </UTable>
     </section>
 
@@ -73,11 +73,11 @@ const SEVERITY = { info: 'info', warning: 'warning', error: 'error' } as const;
       <dd id="endpoint-statuses" class="tabular-nums">{{ statusMix(endpoint.statuses, t('endpoints.failed')) }}</dd>
       <template v-if="endpoint.transferred">
         <dt class="text-muted">{{ t('endpoints.transferred') }}</dt>
-        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.transferred.total, locale), median: size(endpoint.transferred.median, locale) }) }}</dd>
+        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: formatBytes(endpoint.transferred.total, locale), median: formatBytes(endpoint.transferred.median, locale) }) }}</dd>
       </template>
       <template v-if="endpoint.decoded">
         <dt class="text-muted">{{ t('endpoints.decoded') }}</dt>
-        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: size(endpoint.decoded.total, locale), median: size(endpoint.decoded.median, locale) }) }}</dd>
+        <dd class="tabular-nums">{{ t('endpoints.sizeOf', { total: formatBytes(endpoint.decoded.total, locale), median: formatBytes(endpoint.decoded.median, locale) }) }}</dd>
       </template>
       <dt class="text-muted">{{ t('endpoints.caching') }}</dt>
       <dd id="endpoint-caching" class="flex flex-col">

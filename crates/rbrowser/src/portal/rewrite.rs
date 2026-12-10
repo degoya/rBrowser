@@ -135,6 +135,7 @@ impl ResponseHead {
     /// Whether the body has a `Content-Length` of at most `max` bytes and is not chunked: one
     /// the portal can read whole without holding back a stream (JSON, RB-090-69).
     #[must_use]
+    #[cfg(test)]
     pub fn length_within(&self, max: usize) -> bool {
         !self.is_chunked() && self.content_length().is_some_and(|length| length <= max)
     }

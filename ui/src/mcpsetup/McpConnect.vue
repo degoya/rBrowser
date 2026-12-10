@@ -12,6 +12,7 @@ import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UCard from '@nuxt/ui/components/Card.vue';
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { McpClientPlan, McpFilePlan, McpFileStatus } from '../ipc/protocol';
 import { SETTINGS_ICONS } from '../settings/icons';
 import type { McpSetupApi } from './api';
@@ -37,16 +38,8 @@ function statusText(file: McpFilePlan): string {
 }
 
 const commands = computed(() => props.plan.commands ?? []);
-const copied = ref<string | null>(null);
-
-async function copy(line: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(line);
-    copied.value = line;
-  } catch {
-    copied.value = null;
-  }
-}
+/** The command line on the clipboard; its button shows a check. */
+const { copy, copied } = useCopy();
 
 const checking = ref(false);
 const check = ref<Line | null>(null);

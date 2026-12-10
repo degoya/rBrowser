@@ -7,14 +7,15 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use rb_config::EngineKind;
+use rb_process::RestartPolicy;
 use serde::{Deserialize, Serialize};
 
 use super::WindowRect;
 use crate::ViewId;
 
 /// How long a view must have run for its next end to count as a new streak (its restart
-/// attempts start again from one).
-pub const STABLE_RUN: Duration = Duration::from_secs(60);
+/// attempts start again from one): [`RestartPolicy::EXTERNAL_VIEW`]'s window.
+pub const STABLE_RUN: Duration = RestartPolicy::EXTERNAL_VIEW.window;
 
 /// The status of an external view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,34 +93,40 @@ pub struct ExternalSpec {
     pub url: String,
 }
 
-/// The waits between automatic restarts.
+/// The waits between automatic restarts: the attempts and the first wait an app or a test sets,
+/// over the rest of [`RestartPolicy::EXTERNAL_VIEW`] (RB-100-57), whose rule does the counting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Backoff {
     /// Restarts in a row before the view stays ended.
     pub max_attempts: u8,
-    /// The first wait; each further one doubles.
+    /// The first wait; each further one doubles, up to the policy's longest wait.
     pub base: Duration,
 }
 
 impl Default for Backoff {
     fn default() -> Self {
+        let policy = RestartPolicy::EXTERNAL_VIEW;
         Self {
-            max_attempts: 3,
-            base: Duration::from_secs(1),
+            max_attempts: u8::try_from(policy.max_crashes).unwrap_or(u8::MAX),
+            base: policy.first_delay,
         }
     }
 }
 
 impl Backoff {
+    /// The shared policy with these attempts and this first wait.
+    #[must_use]
+    pub fn policy(&self) -> RestartPolicy {
+        RestartPolicy {
+            max_crashes: u32::from(self.max_attempts),
+            first_delay: self.base,
+            ..RestartPolicy::EXTERNAL_VIEW
+        }
+    }
+
     /// The wait before restart number `attempt` (1-based); `None` past the last.
     pub fn delay(&self, attempt: u8) -> Option<Duration> {
-        if attempt == 0 || attempt > self.max_attempts {
-            return None;
-        }
-        Some(
-            self.base
-                .saturating_mul(1 << u32::from(attempt - 1).min(16)),
-        )
+        self.policy().delay(u32::from(attempt))
     }
 }
 

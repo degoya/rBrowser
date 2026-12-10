@@ -7,17 +7,18 @@
 // "Follows the environment" (on as `bookmarks.followEnvironment` says, RB-080-48): the core
 // stores the path when the target has one under the environments, else the URL - the shell
 // computes neither. Escape closes. Mounted in `App.vue`.
-// Closed by Escape, Cancel or done, the focus goes back to its opener (`returnFocus.ts`, RB-090-23).
+// Closed by Escape, Cancel or done, the focus goes back to its opener (`useCommandBar.ts`, RB-090-23).
 // Nuxt UI since RB-080-88: `UInput`s, `UButton`s, and where it is saved is the `USwitch` "Share
 // with the team" (on: the project file) - a select would open a popover the strip cuts off.
-import { computed, nextTick, onScopeDispose, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import {
   ADD_COMMAND,
   OPEN_COMMAND,
@@ -50,8 +51,7 @@ const share = computed({
 });
 const follow = ref(true);
 const invalid = ref(false);
-const bar = ref<HTMLElement | null>(null);
-const focus = returnFocus();
+const bar = ref<InstanceType<typeof CommandBar> | null>(null);
 
 const matches = computed(() => filterBookmarks(bookmarksOf(shell.state.value), query.value).slice(0, SHOWN));
 const activeTitle = computed(() => {
@@ -59,7 +59,7 @@ const activeTitle = computed(() => {
   return state?.views.find((v) => v.id === state.activeView)?.title ?? '';
 });
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type !== 'uiCommand') {
     return;
   }
@@ -78,14 +78,12 @@ const stop = (props.subscribe ?? windowEvents)((message) => {
   } else {
     return;
   }
-  focus.remember();
-  void nextTick(() => bar.value?.querySelector<HTMLElement>('input')?.focus());
+  strip.capture(() => bar.value?.el?.querySelector<HTMLElement>('input')?.focus());
 });
-onScopeDispose(stop);
 
 function close(): void {
   mode.value = null;
-  focus.restore();
+  strip.release();
 }
 
 function move(by: 1 | -1): void {
@@ -115,14 +113,13 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <div
+  <CommandBar
     v-if="mode !== null"
     ref="bar"
     role="dialog"
     :aria-label="mode === 'open' ? t('commands.bookmarks.open') : t('commands.bookmarks.add')"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="bookmark-bar"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <template v-if="mode === 'open'">
       <label for="rb-bookmark-search" class="shrink-0 text-muted">{{ t('bookmarks.open.label') }}</label>
@@ -230,5 +227,5 @@ async function save(): Promise<void> {
     <UButton size="sm" color="neutral" variant="ghost" class="ml-auto shrink-0" data-testid="bookmark-cancel" @click="close">
       {{ t('bookmarks.cancel') }}
     </UButton>
-  </div>
+  </CommandBar>
 </template>

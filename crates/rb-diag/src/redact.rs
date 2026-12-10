@@ -11,8 +11,9 @@
 //! Two invariants hold: a string with nothing to hide comes back byte for byte, and redacting
 //! twice equals redacting once. Names stay, only values are replaced.
 
-use std::sync::{LazyLock, PoisonError, RwLock};
+use std::sync::{LazyLock, RwLock};
 
+use rb_util::mask::{sensitive_header, sensitive_param};
 use serde_json::Value;
 
 /// What every masked value becomes.
@@ -22,35 +23,11 @@ pub const PLACEHOLDER: &str = "***";
 /// the log and protect nothing.
 pub const MIN_SECRET_LEN: usize = 4;
 
-/// Names whose value is a credential, matched case-insensitively on the whole name.
-const SECRET_NAMES: &[&str] = &[
-    "access_key",
-    "access_token",
-    "api-key",
-    "api_key",
-    "apikey",
-    "auth",
-    "auth_token",
-    "authorization",
-    "client_secret",
-    "cookie",
-    // `breakpoints[].iosDevice`: a device's UDID identifies the device (RB-095-04).
-    "iosdevice",
-    "key",
-    "passphrase",
-    "passwd",
-    "password",
-    "private_key",
-    "proxy-authorization",
-    "pwd",
-    "refresh_token",
-    "secret",
-    "session",
-    "set-cookie",
-    "sid",
-    "token",
-    "x-api-key",
-];
+/// Names of the one list (`rb_util::mask`) whose value the log leaves alone: `code=` is the
+/// error code of the log's own lines (`code=plugins.error.busy`, `exit code=1`), not OAuth's
+/// code. Deliberate since RB-094-10; the page texts mask it as a URL parameter
+/// ([`crate::page_text`]).
+const LOG_FIELD_NAMES: &[&str] = &["code"];
 
 /// Parts of a name that make it a secret's wherever they stand in it (`DB_PASSWORD`).
 const SECRET_PARTS: &[&str] = &["passphrase", "passwd", "password", "private_key", "secret"];
@@ -59,7 +36,7 @@ const SECRET_PARTS: &[&str] = &["passphrase", "passwd", "password", "private_key
 /// `cdp.token`); as words only, so `max_tokens` stays.
 const SECRET_WORDS: &[&str] = &["apikey", "authtoken", "pwd", "token"];
 
-/// Names of [`SECRET_NAMES`] too common in prose for the colon form: `key: F5`, `session: 3`.
+/// Secret names too common in prose for the colon form: `key: F5`, `session: 3`.
 const COLON_AMBIGUOUS: &[&str] = &["auth", "key", "session", "sid"];
 
 /// Header names whose value is always a credential.
@@ -100,7 +77,7 @@ impl Secrets {
         if value.chars().count() < MIN_SECRET_LEN || value == PLACEHOLDER {
             return;
         }
-        let mut values = self.values.write().unwrap_or_else(PoisonError::into_inner);
+        let mut values = rb_util::write_lock(&self.values);
         if !values.iter().any(|known| known == value) {
             values.push(value.to_owned());
             // The longest first, so a secret that contains another is masked whole.
@@ -111,16 +88,13 @@ impl Secrets {
     /// Forgets `value`: a secret that was given up (a stopped endpoint's token), so the set
     /// does not grow with every run.
     pub fn remove(&self, value: &str) {
-        let mut values = self.values.write().unwrap_or_else(PoisonError::into_inner);
+        let mut values = rb_util::write_lock(&self.values);
         values.retain(|known| known != value);
     }
 
     /// How many secrets are known.
     pub fn len(&self) -> usize {
-        self.values
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .len()
+        rb_util::read_lock(&self.values).len()
     }
 
     /// Whether no secret is known.
@@ -130,7 +104,7 @@ impl Secrets {
 
     /// `text` with every known secret masked, then [`redact_text`] applied.
     pub fn redact(&self, text: &str) -> String {
-        let values = self.values.read().unwrap_or_else(PoisonError::into_inner);
+        let values = rb_util::read_lock(&self.values);
         let mut scrubbed = text.to_owned();
         for value in values.iter() {
             if scrubbed.contains(value.as_str()) {
@@ -258,10 +232,16 @@ fn user_infos(text: &str) -> Vec<String> {
     out
 }
 
-/// Whether `name` is the name of a credential.
+/// Whether `name` is the name of a credential: a parameter or header name of the one list
+/// (`rb_util::mask`, any case) but the log's own fields ([`LOG_FIELD_NAMES`]) - `jwt`,
+/// `sessionid`, `X-CSRF-Token` and the signed-URL credentials included (RB-100-37).
 pub fn is_secret_name(name: &str) -> bool {
-    let name = name.trim().to_ascii_lowercase();
-    SECRET_NAMES.contains(&name.as_str())
+    let name = name.trim();
+    (sensitive_param(name)
+        && !LOG_FIELD_NAMES
+            .iter()
+            .any(|field| field.eq_ignore_ascii_case(name)))
+        || sensitive_header(name)
 }
 
 fn has_secret_part(name: &str) -> bool {

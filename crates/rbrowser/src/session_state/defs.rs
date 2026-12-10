@@ -2,13 +2,11 @@
 //! `session.state_export` (`Leader E W`, write) and `session.state_import` (`Leader E I`), in
 //! the Environments group beside `session.assign` and `session.clear`; a person's, never MCP's.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
-use serde_json::Value;
 
 use crate::basic_auth::SECRETS_OMITTED;
 use crate::control::Core;
@@ -38,35 +36,10 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
         .collect()
 }
 
-/// Refuses both commands to an MCP client.
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if ROWS.iter().any(|(own, _)| *own == id) {
-        return Err(CommandError::Failed(format!("{id}: {SECRETS_OMITTED}")));
-    }
-    Ok(())
-}
-
 /// Registers both commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        super::run(&core, &id, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        super::run(core, id, &args)
     })
 }
 

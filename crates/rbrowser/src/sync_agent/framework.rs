@@ -191,6 +191,14 @@ impl FrameworkHooks {
         lock(&self.inner).views.remove(&view);
     }
 
+    /// Forgets every view but `views`, the open ones - after missed events, which may have held
+    /// a `Closed` (RB-100-51).
+    pub fn retain(&self, views: &[ViewId]) {
+        lock(&self.inner)
+            .views
+            .retain(|view, _| views.contains(view));
+    }
+
     /// What the shell offers: per view with a report, the frameworks found whose mode is not
     /// off, in view order.
     pub fn frameworks(&self) -> Vec<ViewFrameworks> {

@@ -230,7 +230,7 @@ impl RecordingStore {
     fn inside(&self) -> Result<(), StoreError> {
         let bad = || StoreError::BadDir(self.dir.display().to_string());
         // `.rbrowser/` itself a link would carry the whole check out of the project.
-        if fs::symlink_metadata(&self.config).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        if rb_util::fs::is_link(&self.config) {
             return Err(bad());
         }
         let config = fs::canonicalize(&self.config)?;
@@ -268,22 +268,11 @@ pub fn check_name(name: &str) -> Result<(), StoreError> {
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-        && !is_device_name(name);
+        && !rb_util::win_name::is_device_name(name);
     if ok {
         Ok(())
     } else {
         Err(StoreError::BadName(name.to_owned()))
-    }
-}
-
-/// Whether `stem` (a file name up to its first dot) is a Windows device - `CON`, `PRN`, `AUX`,
-/// `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, any case: Windows opens the device, not a file.
-pub(crate) fn is_device_name(stem: &str) -> bool {
-    let upper = stem.to_ascii_uppercase();
-    match upper.as_bytes() {
-        [b'C', b'O', b'N'] | [b'P', b'R', b'N'] | [b'A', b'U', b'X'] | [b'N', b'U', b'L'] => true,
-        [b'C', b'O', b'M', digit] | [b'L', b'P', b'T', digit] => (b'1'..=b'9').contains(digit),
-        _ => false,
     }
 }
 

@@ -37,6 +37,12 @@ type FileKey = (u64, Option<SystemTime>);
 /// at ([`Registry::load_cached`]); a write through [`Registry`] drops its entry.
 static CACHE: Mutex<Option<HashMap<PathBuf, (FileKey, Recorded)>>> = Mutex::new(None);
 
+#[cfg(test)]
+thread_local! {
+    /// How often [`Registry::load`] ran on this thread, for the tests (RB-100-40).
+    pub(crate) static LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The registry folder in the user's local data folder; `None` when the environment names none
 /// (then nothing is listed or served).
 #[must_use]
@@ -149,6 +155,8 @@ impl Registry {
     /// project's.
     #[must_use]
     pub fn load(&self) -> Recorded {
+        #[cfg(test)]
+        LOADS.with(|loads| loads.set(loads.get() + 1));
         let empty = || Recorded {
             root: self.root.clone(),
             ..Recorded::default()

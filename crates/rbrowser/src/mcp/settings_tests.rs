@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use rb_ipc::SettingValue;
 use rb_mcp::{Backend as _, LogStore, SettingScope};
@@ -9,38 +9,7 @@ use super::{CHANGED_KEY, audit_text, document, masked_setting, read, record};
 use crate::control::settings::settings_registry;
 use crate::mcp::backend::CoreBackend;
 use crate::mcp::tests::{core, core_and_ui, core_with_project};
-
-/// The messages the shell got, as JSON.
-fn sent(ui: &crate::host::ui::recording::RecordingUi) -> Vec<Value> {
-    ui.calls()
-        .into_iter()
-        .filter_map(|call| match call {
-            crate::host::ui::recording::UiCall::Shell(script) => {
-                let start = script.find("detail:")? + "detail:".len();
-                let end = script.rfind("}));")?;
-                serde_json::from_str(&script[start..end]).ok()
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-#[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Captured {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
+use crate::test_support::shell_messages as sent;
 
 /// `settings_get` without arguments: every category of the window in its order, each with its
 /// sections, and every key in the window's order.
@@ -169,7 +138,7 @@ async fn a_project_setting_lands_in_config_json() {
 async fn a_change_is_logged_and_shown_unless_the_notice_is_off() {
     let (core, ui) = core_and_ui();
     core.shell_ready();
-    let log = Captured::default();
+    let log = crate::test_support::Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -185,8 +154,7 @@ async fn a_change_is_logged_and_shown_unless_the_notice_is_off() {
             &json!("https://me:pw12345secret@a.test/"),
         );
     });
-    let text =
-        String::from_utf8_lossy(&log.0.lock().unwrap_or_else(PoisonError::into_inner)).into_owned();
+    let text = log.text();
     assert!(text.contains("MCP changed a setting"), "{text}");
     assert!(text.contains("grid.fitToWindow"), "{text}");
     assert!(text.contains("User"), "{text}");

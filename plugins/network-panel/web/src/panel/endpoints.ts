@@ -6,8 +6,6 @@ import type { Panel } from '../../../../web-common/panel-ui/src/panel';
 import { latestRefresh } from '../../../../web-common/panel-ui/src/refresh';
 import { type EndpointFilters, type EndpointsAnswer, SORTS, endpointArgs } from './endpointModel';
 
-export type EndpointsStore = ReturnType<typeof createEndpoints>;
-
 export function createEndpoints(panel: Panel, showRequests: (key: string) => void) {
   const answer = ref<EndpointsAnswer | null>(null);
   const filters = reactive<EndpointFilters>({ search: '', sort: SORTS[0] ?? 'p95', currentPage: false });

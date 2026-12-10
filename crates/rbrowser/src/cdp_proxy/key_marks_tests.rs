@@ -7,7 +7,8 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::cdp_proxy::server::tests::{TOKEN, connect, setup, until};
+use crate::cdp_proxy::server::tests::{TOKEN, connect, setup};
+use crate::test_support::until_2s as until;
 
 fn views() -> Vec<String> {
     vec!["V1".to_owned(), "V2".to_owned()]

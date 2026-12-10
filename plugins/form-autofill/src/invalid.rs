@@ -78,6 +78,7 @@ impl Violation {
 
     /// Whether the browser's constraint validation flags it for a value a script set.
     #[must_use]
+    #[cfg(test)]
     pub fn checked_by_browser(self) -> bool {
         !matches!(self, Violation::Length | Violation::Chars)
     }

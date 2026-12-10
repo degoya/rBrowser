@@ -23,13 +23,7 @@ fn filter(args: &Value) -> Result<Filter, Failure> {
     let search = match &args["search"] {
         Value::Null => None,
         Value::String(text) if text.trim().is_empty() => None,
-        Value::String(text) => Some(
-            text.trim()
-                .chars()
-                .take(200)
-                .collect::<String>()
-                .to_lowercase(),
-        ),
+        Value::String(text) => Some(rb_util::text::cut(text.trim(), 200).to_lowercase()),
         _ => return Err(bad_args("search")),
     };
     let types = match &args["types"] {
@@ -134,7 +128,7 @@ pub fn body(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
     let text = answer["body"]
         .as_str()
         .ok_or_else(|| coded(FailureKind::NotFound, "errors.no_body"))?;
-    let shown: String = text.chars().take(BODY_PREVIEW).collect();
+    let shown: String = rb_util::text::cut(&text, BODY_PREVIEW);
     Ok(json!({
         "text": shown,
         "base64": answer["base64Encoded"] == true,

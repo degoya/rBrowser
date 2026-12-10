@@ -41,11 +41,6 @@ export function flatten(discovery: Pick<SitemapDiscovery, 'pages' | 'tree'>): Pa
   return { pages: discovery.pages, nodes, roots };
 }
 
-/** Whether `node` is one page. */
-export function isPage(node: FlatNode): boolean {
-  return node.children.length === 0 && node.count === 1;
-}
-
 /** The pages a search keeps: `null` for none (every page), else a flag per page. */
 export type Scope = Uint8Array | null;
 

@@ -55,8 +55,6 @@
         "absent": "Not sent",
         "cookie": "Cookie {name}",
         "differs": "Differs",
-        "empty": "The project has fewer than two environments to compare.",
-        "environment": "Environment",
         "failed": "Not read",
         "findings": "{count, plural, =0 {No findings} one {# finding} other {# findings}}",
         "header": "Header",

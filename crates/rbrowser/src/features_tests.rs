@@ -1,24 +1,10 @@
-use std::sync::Arc;
-
 use rb_commands::builtin;
 use rb_ipc::IpcErrorCode;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::CoreSetup;
-use crate::host::Host;
-use crate::host::state::default_config;
-use crate::host::ui::recording::RecordingUi;
-
-fn core() -> Arc<Core> {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    Core::new(host, ui, Handle::current(), CoreSetup::default())
-}
+use crate::test_support::core;
 
 /// CEF calls `on_context_initialized` on its UI thread, which is outside the Tokio runtime: every
 /// feature's start must take the core's runtime handle, never `Handle::current()` (the 0.0.0 test

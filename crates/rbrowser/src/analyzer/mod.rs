@@ -97,11 +97,11 @@ pub fn run_command(core: &Core, id: &str, args: &Value) -> Option<Result<Value, 
     match id {
         "breakpoints.analyze" if args.is_null() => {
             core.ui()
-                .open_settings_window(crate::shell::page_url("analyzer"));
+                .open_settings_window(crate::shell::page_url(crate::shell::ROUTE_ANALYZER));
             Some(Ok(Value::Null))
         }
         "breakpoints.analyze" => Some((|| {
-            let request: DetectRequest = serde_json::from_value(args.clone()).map_err(invalid)?;
+            let request: DetectRequest = serde::Deserialize::deserialize(args).map_err(invalid)?;
             let proposal = analyze(core, &request.urls, request.mode).map_err(failed)?;
             serde_json::to_value(proposal).map_err(|error| CommandError::Failed(error.to_string()))
         })()),
@@ -109,7 +109,7 @@ pub fn run_command(core: &Core, id: &str, args: &Value) -> Option<Result<Value, 
             let request: ApplyRequest = if args.is_null() {
                 ApplyRequest::default()
             } else {
-                serde_json::from_value(args.clone()).map_err(invalid)?
+                serde::Deserialize::deserialize(args).map_err(invalid)?
             };
             let added = append(core, &request).map_err(failed)?;
             Ok(json!({ "added": added }))

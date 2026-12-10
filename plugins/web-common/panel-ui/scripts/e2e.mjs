@@ -1,8 +1,9 @@
 // The Nuxt UI panels in a real headless Chromium, the way rBrowser runs them (RB-080-83): each
 // built panel in an `<iframe sandbox="allow-scripts">` of a stand-in panels window, its files
 // served with the panel CSP as a header (with `sandbox allow-scripts`) and as the document's first
-// element, exactly as crates/rbrowser/src/plugins/panels.rs serves them. Every request outside the
-// panel's files is aborted and counted. The stand-in answers `settings` with the plugin's English
+// element, exactly as crates/rbrowser/src/plugins/panels.rs serves them, with the shared panel
+// runtime at `/_runtime/<ABI>/` (RB-100-47). Every request outside the panel's files is aborted
+// and counted. The stand-in answers `settings` with the plugin's English
 // texts and the theme, and every `call` with a canned answer. A panel passes when it draws its
 // title, no request left the frame, no console message and no page error came, a tooltip opens,
 // and dark switches the colours. With a layout it also runs what happy-dom cannot (RB-090-08):
@@ -23,6 +24,7 @@ import { dirname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire, registerHooks } from 'node:module';
 import { cutOffControls } from './e2e-zoom.mjs';
+import { RUNTIME_ABI, RUNTIME_DIR } from '../vite.runtime.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGINS = resolve(here, '..', '..', '..');
@@ -110,8 +112,10 @@ for (const [plugin, spec] of Object.entries(PANELS)) {
     const url = new URL(route.request().url());
     if (url.host === 'shell.test') return route.fulfill({ contentType: 'text/html', body: parent(plugin) });
     const path = normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, '');
-    if (url.host === 'plugin.test' && path.startsWith(`${plugin}/panel/`)) {
-      let body = readFileSync(join(PLUGINS, path));
+    // The shared runtime (RB-100-47) at the path panels.rs serves it, every plugin's origin.
+    const runtime = `_runtime/${RUNTIME_ABI}/`;
+    if (url.host === 'plugin.test' && (path.startsWith(`${plugin}/panel/`) || path.startsWith(runtime))) {
+      let body = readFileSync(path.startsWith(runtime) ? join(RUNTIME_DIR, 'dist', path.slice(runtime.length)) : join(PLUGINS, path));
       const type = TYPES[path.split('.').pop()] ?? 'application/octet-stream';
       if (type === 'text/html') body = `<meta http-equiv="Content-Security-Policy" content="${CSP}">\n${body}`;
       return route.fulfill({ contentType: type, body, headers: { 'Content-Security-Policy': `${CSP}; sandbox allow-scripts` } });

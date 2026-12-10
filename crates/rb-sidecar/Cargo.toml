@@ -11,6 +11,8 @@ publish = false
 rb-commands = { path = "../rb-commands" }
 rb-diag = { path = "../rb-diag" }
 rb-process = { path = "../rb-process" }
+# The poison-tolerant locks (RB-100-42).
+rb-util = { path = "../rb-util" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

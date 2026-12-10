@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { errorText, format, splitError } from './format';
+import { errorText, format, onMissingText, splitError, textOf } from './format';
 
 afterEach(() => {
   delete (globalThis as { PanelTexts?: unknown }).PanelTexts;
+  onMissingText(undefined);
 });
 
 describe('panel texts', () => {
@@ -35,5 +36,18 @@ describe('panel texts', () => {
     };
     expect(format('x')).toBe('shared format');
     expect(errorText({}, 'c', {})).toBe('shared c');
+  });
+
+  it('gives the text of a full key and reports a key the texts lack (RB-100-45)', () => {
+    const missing: string[] = [];
+    onMissingText((key) => missing.push(key));
+    const strings = { 'plugin.demo.panel.count': '{n, plural, one {# view} other {# views}}' };
+    expect(textOf(strings, 'plugin.demo.panel.count', { n: 2 })).toBe('2 views');
+    expect(textOf(strings, 'plugin.demo.findings.gone')).toBe('plugin.demo.findings.gone');
+    expect(textOf(strings, 'plugin.demo.panel.none', {}, 'panel.none')).toBe('panel.none');
+    expect(missing).toEqual(['plugin.demo.findings.gone', 'plugin.demo.panel.none']);
+    onMissingText(undefined);
+    expect(textOf({}, 'plugin.demo.x')).toBe('plugin.demo.x');
+    expect(missing).toHaveLength(2);
   });
 });

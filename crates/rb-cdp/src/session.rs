@@ -176,7 +176,7 @@ impl ClientSession {
 
     /// Reads one text message of the client; `scale` gives a target's scale (CSS px to DIP).
     pub fn read_message(&self, text: &str, scale: &dyn Fn(&str) -> Option<f64>) -> FromClient {
-        let Ok(Value::Object(message)) = serde_json::from_str::<Value>(text) else {
+        let Ok(Value::Object(mut message)) = serde_json::from_str::<Value>(text) else {
             return FromClient::Drop;
         };
         let Some(id) = message.get("id").filter(|id| id.is_u64()).cloned() else {
@@ -188,12 +188,14 @@ impl ClientSession {
             .map(str::to_owned);
         let refuse =
             |code: i64, text: &str| FromClient::Answer(error(&id, child.as_deref(), code, text));
+        // Taken out, not copied: a Playwright `Runtime.evaluate` carries whole scripts (RB-100-39).
+        let params = message.remove("params");
         let Some(method) = message.get("method").and_then(Value::as_str) else {
             return refuse(INVALID_REQUEST, "Invalid request");
         };
-        let mut params = match message.get("params") {
+        let mut params = match params {
             None | Some(Value::Null) => Value::Object(Map::new()),
-            Some(params @ Value::Object(_)) => params.clone(),
+            Some(params @ Value::Object(_)) => params,
             Some(_) => return refuse(INVALID_REQUEST, "Invalid parameters"),
         };
         let (session, target) = match &child {

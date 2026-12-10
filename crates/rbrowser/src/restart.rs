@@ -7,12 +7,11 @@
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Weak};
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_process::{Detached, NoConsoleWindow};
 use serde_json::Value;
@@ -52,35 +51,10 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        request(&core);
+    crate::commands::register_all(registry, core, definitions(), |core, _, _| {
+        request(core);
         Ok(Value::Null)
     })
-}
-
-/// Refuses the command to an MCP client.
-///
-/// # Errors
-///
-/// [`CommandError::Failed`] for [`COMMAND`].
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == COMMAND {
-        return Err(CommandError::Failed(format!("{COMMAND}: {MCP_OMITTED}")));
-    }
-    Ok(())
 }
 
 /// Asks for the restart and closes the window; the app quits as it always does.

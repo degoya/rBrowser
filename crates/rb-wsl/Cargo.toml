@@ -21,9 +21,10 @@ clap.workspace = true
 globset.workspace = true
 # inotify inside WSL; the app's own watcher shares the tree code (RB-030-05).
 notify.workspace = true
-rand.workspace = true
+# The handshake's nonce from the one helper of the endpoint secrets, compared in constant time
+# (RB-100-37).
+rb-cdp = { path = "../rb-cdp" }
 rb-process = { path = "../rb-process" }
-# Lower-case hex of the nonce (RB-094-10).
 rb-util = { path = "../rb-util" }
 serde.workspace = true
 serde_json.workspace = true

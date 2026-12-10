@@ -7,7 +7,7 @@
 manifest_version = 1
 id = "width-sweep"
 name = "Width sweep"
-version = "0.1.0"
+version = "0.2.0"
 api_version = "0.1.0"
 kinds = ["check-plugin", "feature-plugin"]
 mcp_prefix = "sweep"

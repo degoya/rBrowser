@@ -116,6 +116,7 @@ impl CoreError {
 
     /// The error a [`failure_message`](Self::failure_message) holds; `None` for a plain message.
     #[must_use]
+    #[cfg(test)]
     pub fn from_failure_message(text: &str) -> Option<Self> {
         if !text.trim_start().starts_with('{') {
             return None;

@@ -21,6 +21,7 @@ import {
 } from '../portal/portal';
 import { isPresenting, startMessage as presentMessage, stopMessage as endPresentMessage } from '../portal/presentation';
 import type { Subscribe } from '../whichkey/whichkey';
+import type { Translate } from '../i18n/translate';
 
 /** The button's icon: a phone and a tablet. */
 export const PORTAL_ICON = ICONS.portal;
@@ -44,7 +45,6 @@ export function portalSource(client: IpcClient): PortalSource {
 }
 
 /** `t` of vue-i18n, as far as the button needs it. */
-export type Translate = (key: string, args?: Record<string, unknown>) => string;
 
 /** Off; on without a device; on with paired devices. */
 export type PortalLook = 'off' | 'idle' | 'paired';

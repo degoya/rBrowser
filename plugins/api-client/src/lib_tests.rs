@@ -1,6 +1,7 @@
 use rb_plugin_api::test_support::MemoryHost;
 
 use super::*;
+use rb_plugin_api::codes;
 
 #[test]
 fn a_tool_asks_the_core_for_its_op_while_offered() {

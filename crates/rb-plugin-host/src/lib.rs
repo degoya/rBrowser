@@ -51,8 +51,9 @@ mod services;
 mod sign;
 mod sinks;
 
-/// The index's UTC instants as text (RB-090-77), for `rb-plugin-pack` too.
-pub mod utc;
+/// The index's UTC instants as text (RB-090-77), for `rb-plugin-pack` too: `rb_sign::utc`
+/// (RB-100-38), under the path the index's serde attributes always used.
+pub use rb_sign::utc;
 
 /// Test components, signed packages and a scripted service backend for the tests of this crate
 /// and the crates above; never in a shipped build.
@@ -76,12 +77,11 @@ pub use bundle::{
 pub use call_gate::CallSlot;
 pub use cdp_policy::PLUGIN_CDP_METHODS;
 pub use checks::{
-    CHECKS_DIR, CHECKS_RUN_DESCRIPTION, CHECKS_RUN_TOOL, Cancel, CheckRunner, CheckSource,
-    ChecksPolicy, ChecksRunAnswer, ChecksRunArgs, ChecksSettings, DEFAULT_KEEP_RUNS,
-    DEFAULT_PARALLEL, IgnorePattern, JobProgress, JobState, MAX_ANSWER_FINDINGS, MAX_KEEP_RUNS,
-    MAX_PARALLEL, PluginTiming, ProgressSink, Report, RuleLevel, RunControl, RunOutcome,
-    RunRequest, RunView, SkipReason, estimate_ms, findings_path, merge, reported_run, run_id,
-    timings_of, valid_run_id, write_run,
+    CHECKS_DIR, Cancel, CheckRunner, CheckSource, ChecksPolicy, ChecksRunAnswer, ChecksRunArgs,
+    ChecksSettings, DEFAULT_KEEP_RUNS, DEFAULT_PARALLEL, IgnorePattern, JobProgress, JobState,
+    MAX_ANSWER_FINDINGS, MAX_KEEP_RUNS, MAX_PARALLEL, PluginTiming, ProgressSink, Report,
+    RuleLevel, RunControl, RunOutcome, RunRequest, RunView, SkipReason, estimate_ms, findings_path,
+    merge, reported_run, run_id, timings_of, valid_run_id, write_run,
 };
 pub use commands::{
     CORE_COMMANDS, PANELS_COMMAND, PANELS_REASON, PLUGINS_CATALOG_TOOL, PLUGINS_LIST_TOOL,
@@ -151,8 +151,8 @@ pub use repository::{
 pub use services::{Caller, HostServices, NoServices, not_available};
 pub use sign::{
     DigestBuilder, EMBEDDED_KEYS, EmbeddedKey, RELEASE_KEY_ID, TrustStore, decode_public_key,
-    hex_sha256, key_fingerprint, root_keys, root_keys_at, sign_detached, verify_detached,
-    verify_detached_bytes,
+    hex_sha256, key_fingerprint, root_keys, root_keys_at, root_store, sign_detached,
+    verify_detached, verify_detached_bytes,
 };
 pub use sinks::{DenyAllTrust, LocaleSink, NoLocales, NoSettings, SettingsSink, WorkspaceTrust};
 pub use verifier::{APP_VERSION, PluginVerifier, VerifyError};

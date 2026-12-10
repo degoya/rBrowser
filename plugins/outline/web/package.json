@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-outline",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The collector and the panel of rBrowser's Outline plugin (RB-070-03): the collector built by esbuild into ../src/collect.js, the panel on Nuxt UI (RB-080-85) built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

@@ -8,6 +8,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
+# The poison-tolerant locks (RB-100-42).
+rb-util = { path = "../rb-util" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

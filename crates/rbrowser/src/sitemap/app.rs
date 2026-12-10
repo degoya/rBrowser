@@ -58,7 +58,11 @@ impl PluginTools for BundledTools {
 
     fn gallery(&self, run: &Value) -> Result<String, String> {
         let answer = crate::analyzer::plugins::bundled()
-            .call_tool(PLUGIN_ID, "gallery", &json!({ "run": run }))
+            .call_tool(
+                PLUGIN_ID,
+                "gallery",
+                &json!({ "run": run, "labels": gallery::labels(PLUGIN_ID) }),
+            )
             .map_err(|error| error.to_string())?;
         answer
             .get("html")
@@ -323,9 +327,7 @@ pub fn run(core: &Core, id: &str, args: &Value) -> Result<Value, CommandError> {
                 return Ok(json!({ "opened": super::discover::START_ROUTE }));
             }
             let from_page = args.discovery.is_some();
-            let core = core
-                .arc()
-                .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+            let core = core.arc().ok_or_else(crate::commands::window_closed)?;
             if from_page {
                 // The start page waits for the start, not the run, and shows a refusal itself;
                 // it closes once the run has started (RB-099-09). A command runs off the UI thread.

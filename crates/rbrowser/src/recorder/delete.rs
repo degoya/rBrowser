@@ -78,9 +78,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     if core.host().project_root().is_none() {
         return Err(CommandError::Failed("no project is open".to_owned()));
     }
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     let answer = json!({ "recordingId": id });
     let runtime = core.runtime().clone();
     runtime.spawn_blocking(move || {

@@ -77,7 +77,12 @@ fn the_answer_counts_regressions_and_unreliable_views() {
 fn the_tools_are_core_tools_without_a_prefix() {
     assert_eq!(COMPARE_TOOL, "visual_compare");
     assert_eq!(UPDATE_TOOL, "visual_baseline_update");
-    assert!(!COMPARE_DESCRIPTION.is_empty() && !UPDATE_DESCRIPTION.is_empty());
+    for tool in [COMPARE_TOOL, UPDATE_TOOL] {
+        assert!(
+            !crate::mcp::core_tool_description(tool).is_empty(),
+            "{tool}"
+        );
+    }
 }
 
 /// RB-099-10: both runs take a scope; the answers name the breakpoints no view shows.

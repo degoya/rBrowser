@@ -34,25 +34,23 @@ pub struct Served {
 }
 
 pub(crate) fn no_source(view: ViewId, reason: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, &key("errors", "no_source"))
+    Failure::coded(FailureKind::NotFound, &key("errors.no_source"))
         .with_param("view", view)
         .with_param("reason", reason)
 }
 
 /// Why the host failed: its own reason when it gives one (the browser's words), else its code.
 pub(crate) fn reason(failure: &Failure) -> String {
-    failure
+    let reason = failure
         .param("reason")
         .filter(|reason| !reason.is_empty())
         .or(failure.code())
-        .unwrap_or(failure.kind.as_str())
-        .chars()
-        .take(200)
-        .collect()
+        .unwrap_or(failure.kind.as_str());
+    rb_util::text::cut(reason, 200)
 }
 
 fn too_large(view: ViewId, size: usize) -> Failure {
-    Failure::coded(FailureKind::Limit, &key("errors", "too_large"))
+    Failure::coded(FailureKind::Limit, &key("errors.too_large"))
         .with_param("view", view)
         .with_param("size", size.div_ceil(1024))
         .with_param("limit", MAX_SOURCE_BYTES / 1024)
@@ -109,9 +107,9 @@ fn main_frame(host: &mut dyn PluginHost, view: ViewId) -> Result<MainFrame, Fail
     let url = url.split_once('#').map_or(url, |(page, _)| page).to_owned();
     if !is_web(&url) {
         return Err(
-            Failure::coded(FailureKind::NotSupported, &key("errors", "not_web"))
+            Failure::coded(FailureKind::NotSupported, &key("errors.not_web"))
                 .with_param("view", view)
-                .with_param("url", url.chars().take(200).collect::<String>()),
+                .with_param("url", rb_util::text::cut(&url, 200)),
         );
     }
     Ok(MainFrame {

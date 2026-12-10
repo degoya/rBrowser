@@ -4,7 +4,6 @@
 import ui from '@nuxt/ui/vue-plugin';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { nextTick } from 'vue';
 import { createShellI18n } from '../i18n';
 import type { CoreToShell } from '../ipc/protocol';
 import { createShell, SHELL_KEY } from '../state/shell';
@@ -15,6 +14,7 @@ import { RECENT_STORAGE_KEY } from './recent';
 import { registerPaletteProvider } from './registry';
 import { createPaletteCore } from './testCore';
 import type { PaletteEntry } from './types';
+import { settle } from '../test/fakeCore';
 
 const MANY = 30;
 
@@ -28,14 +28,6 @@ afterEach(() => {
   unregister = null;
   window.localStorage.removeItem(RECENT_STORAGE_KEY);
 });
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
 
 /** Thirty plain rows in the group "Rows" and a step "Pick a row ..." with three of its own. */
 function rowsProvider(): () => void {

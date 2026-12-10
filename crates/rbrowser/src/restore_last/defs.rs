@@ -1,13 +1,11 @@
 //! The command of the last pages for the one registry (RB-092-04): `views.restore_last`
 //! (`Leader R L`, the Reload group: it loads the views again), MCP `views_restore_last`.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
-use serde_json::Value;
 
 use crate::control::Core;
 
@@ -33,21 +31,8 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 /// Registers the command with `registry`, running [`super::run`]; returns what the registry
 /// refused (a test holds it empty).
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| registry.register(def, handler(Arc::downgrade(core))).err())
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        super::run(&core, &args)
+    crate::commands::register_all(registry, core, definitions(), |core, _, args| {
+        super::run(core, &args)
     })
 }
 

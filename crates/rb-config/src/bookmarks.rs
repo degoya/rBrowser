@@ -179,6 +179,7 @@ pub fn resolved(config: &ProjectConfig, environment: Option<&str>) -> Vec<Resolv
 /// `current` as a target under `environment_url`: the part after it as a path when the page
 /// lies under it (the same origin, the base's path on a segment boundary) and that part is a
 /// path the check takes, else `current` as it is.
+#[cfg(test)]
 pub fn suggest_target(current: &str, environment_url: Option<&str>) -> BookmarkTarget {
     let rest = environment_url
         .and_then(|base| crate::bookmark_paths::rest_under(current, base))

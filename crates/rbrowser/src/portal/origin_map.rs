@@ -69,6 +69,7 @@ impl OriginMap {
 
     /// Whether it maps asset origins beside the page's.
     #[must_use]
+    #[cfg(test)]
     pub fn has_assets(&self) -> bool {
         self.pairs.len() > 1
     }

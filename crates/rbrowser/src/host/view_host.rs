@@ -209,6 +209,27 @@ impl ViewHost for Host {
     }
 }
 
+/// The views' ids alone, without a [`ViewInfo`] and its strings per view (RB-100-40).
+impl Host {
+    /// The ids of the views in grid order: [`ViewHost::views`]' ids.
+    #[must_use]
+    pub fn view_ids(&self) -> Vec<ViewId> {
+        let state = self.state();
+        state
+            .order
+            .iter()
+            .copied()
+            .filter(|id| state.views.contains_key(id))
+            .collect()
+    }
+
+    /// Whether view `view` is open.
+    #[must_use]
+    pub fn has_view(&self, view: ViewId) -> bool {
+        self.state().views.contains_key(&view)
+    }
+}
+
 /// Emulation per view (RB-010-05): the live overrides of `emulation.set` and resolving again.
 impl Host {
     /// The views of `target`; `None` is the active view (the first one when none is active).

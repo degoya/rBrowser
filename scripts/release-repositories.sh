@@ -8,7 +8,8 @@
 # brings the deb and rpm packages, `download` finds none and the job ends there with a notice.
 #
 #   scripts/release-repositories.sh gate       # output publish: true|false
-#   scripts/release-repositories.sh download   # incoming/*.deb, *.rpm; output found: true|false
+#   scripts/release-repositories.sh download   # incoming/*.deb, *.rpm; output found: true|false;
+#                                              # a failure of gh is red
 #   scripts/release-repositories.sh clone      # site/, and GIT_SSH_COMMAND for the later steps
 #   scripts/release-repositories.sh sign       # file, prune and sign into site/
 #   scripts/release-repositories.sh push       # site/ as one commit on `main`
@@ -45,13 +46,25 @@ gate() {
     echo "publish=true" >> "${GITHUB_OUTPUT}"
 }
 
+# gh ends with 1 both for "no assets match the file pattern" and for a network, token or rate-limit
+# failure, so the release's asset list decides first: only a release without a .deb or .rpm is the
+# notice, every failure of gh is red (RB-100-34; scripts/tests/release-repositories.sh).
 download() {
-    gh release download "${REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
-        --pattern '*.deb' --pattern '*.rpm' --dir incoming || true
-    if ! compgen -G 'incoming/*.deb' > /dev/null && ! compgen -G 'incoming/*.rpm' > /dev/null; then
+    local assets
+    if ! assets="$(gh release view "${REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
+        --json assets --jq '.assets[].name')"; then
+        echo "::error::the assets of ${REF_NAME} could not be listed (gh release view); the apt and dnf repository is not updated"
+        exit 1
+    fi
+    if ! grep -qE '\.(deb|rpm)$' <<< "${assets}"; then
         echo "::notice::${REF_NAME} carries no .deb or .rpm (none before RB-097-05); the apt and dnf repository stays on its last release"
         echo "found=false" >> "${GITHUB_OUTPUT}"
         exit 0
+    fi
+    if ! gh release download "${REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
+        --pattern '*.deb' --pattern '*.rpm' --dir incoming; then
+        echo "::error::the .deb and .rpm of ${REF_NAME} could not be downloaded (gh release download); the apt and dnf repository is not updated"
+        exit 1
     fi
     ls -l incoming
     echo "found=true" >> "${GITHUB_OUTPUT}"

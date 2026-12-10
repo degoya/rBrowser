@@ -12,6 +12,8 @@ use std::io::Read as _;
 use std::path::Path;
 use std::time::Duration;
 
+use rb_util::url::percent_decode;
+
 use super::html::{SheetRef, imports, stylesheets};
 use super::source::{Collected, MAX_SHEET_BYTES, MAX_SHEETS, Sheet};
 
@@ -138,28 +140,6 @@ pub(crate) fn normalize_file_url(url: &str) -> String {
     let drive = matches!(host.as_bytes(), [letter, b':'] if letter.is_ascii_alphabetic());
     let slash = if drive { "/" } else { "" };
     format!("file://{slash}{after}{suffix}")
-}
-
-/// `text` with every `%XX` decoded; `None` for a broken escape or bytes that are no UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        if byte == b'%' {
-            let digits = bytes.get(index + 1..index + 3)?;
-            if !digits.iter().all(u8::is_ascii_hexdigit) {
-                return None;
-            }
-            let digits = std::str::from_utf8(digits).ok()?;
-            decoded.push(u8::from_str_radix(digits, 16).ok()?);
-            index += 3;
-        } else {
-            decoded.push(byte);
-            index += 1;
-        }
-    }
-    String::from_utf8(decoded).ok()
 }
 
 fn is_file(url: &str) -> bool {

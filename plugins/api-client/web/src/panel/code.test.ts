@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { foldersOf, highlightOf, writeClipboard } from './code';
+import { foldersOf, highlightOf } from './code';
 
 describe('code and export choices', () => {
   afterEach(() => {
@@ -20,16 +20,5 @@ describe('code and export choices', () => {
     expect(highlightOf('fetch')).toBe('js');
     expect(highlightOf('playwright')).toBe('js');
     expect(highlightOf('curl')).toBeNull();
-  });
-
-  it('copies with the async clipboard, else says it could not', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    expect(await writeClipboard('curl https://x/')).toBe(true);
-    expect(writeText).toHaveBeenCalledWith('curl https://x/');
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }, configurable: true });
-    Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true });
-    expect(await writeClipboard('x')).toBe(false);
-    expect(document.querySelector('textarea')).toBeNull();
   });
 });

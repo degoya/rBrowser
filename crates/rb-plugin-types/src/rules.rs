@@ -29,7 +29,7 @@ pub fn check_cdp_method(method: &str, domains: &[String]) -> Result<(), Failure>
     if cdp_domain(method).is_some() && domains.iter().any(|listed| listed == domain) {
         return Ok(());
     }
-    let shown: String = domain.chars().take(64).collect();
+    let shown = rb_util::text::cut(domain, 64);
     Err(
         Failure::coded(FailureKind::AccessDenied, codes::CDP_DOMAIN_DENIED)
             .with_param("domain", shown),
@@ -45,7 +45,7 @@ pub fn check_cdp_method(method: &str, domains: &[String]) -> Result<(), Failure>
 /// The URL is refused.
 pub fn check_http_url(url: &str) -> Result<(), Failure> {
     let refused = || {
-        let shown: String = url.chars().take(200).collect();
+        let shown = rb_util::text::cut(url, 200);
         Failure::coded(FailureKind::AccessDenied, codes::HTTP_URL_DENIED).with_param("url", shown)
     };
     if url.len() > MAX_URL_BYTES || url.chars().any(|c| c.is_control() || c.is_whitespace()) {

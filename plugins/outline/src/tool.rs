@@ -92,7 +92,7 @@ pub(crate) fn finding_json(finding: &Finding) -> Value {
         "rule": finding.rule,
         "severity": finding.severity.as_str(),
         "message": finding.message,
-        "params": params_json(finding),
+        "params": plugin_util::finding::params(finding),
         "view": finding.view,
         "selector": finding.selector,
         "path": finding.path,
@@ -105,16 +105,6 @@ pub(crate) fn finding_json(finding: &Finding) -> Value {
         value["data"] = data;
     }
     value
-}
-
-fn params_json(finding: &Finding) -> Value {
-    Value::Object(
-        finding
-            .params
-            .iter()
-            .map(|(key, value)| (key.clone(), Value::String(value.clone())))
-            .collect(),
-    )
 }
 
 /// `get`: the outline of the target's views. `sections` (default all, `axtree` included),
@@ -249,7 +239,7 @@ pub fn check_links(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Fai
                     .map(|url| {
                         url.as_str()
                             .filter(|url| url.chars().count() <= MAX_URL_CHARS)
-                            .map(without_fragment)
+                            .map(|url| without_fragment(url).to_owned())
                             .ok_or_else(|| invalid("urls"))
                     })
                     .collect::<Result<_, _>>()?,

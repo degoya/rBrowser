@@ -4,9 +4,9 @@
 //!
 //! [`crate::redact::redact`] first - registered secrets, a secret's value after its name
 //! (`access_token=`, `password=`), `Bearer` values, the user info of an address - then every URL
-//! parameter of the one list `rb_util::mask` (RB-094-10), also those the log rules do not know:
-//! the OAuth code and verifier, signed-URL signatures and credentials, SAML messages. A
-//! parameter counts only after `?`, `&`, `;` or `#`, so `exit code=1` in prose stays. As with
+//! parameter of the one list `rb_util::mask` (RB-094-10), also the one the log rules leave
+//! alone: the OAuth `code`. A parameter counts only after `?`, `&`, `;` or `#`, so
+//! `exit code=1` in prose stays. As with
 //! the log rules, text with nothing to hide comes back byte for byte and masking twice equals
 //! masking once.
 

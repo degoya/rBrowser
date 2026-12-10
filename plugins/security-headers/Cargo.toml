@@ -2,7 +2,7 @@
 name = "security-headers"
 description = "rBrowser's first-party security header check: the response headers and cookies of a page's document, held to the common security rules, and compared across the project's environments (RB-093-03)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

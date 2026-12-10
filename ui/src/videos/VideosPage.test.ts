@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, ShellToCore, VideoList, VideoRecording } from '../ipc/protocol';
+import type { VideoList, VideoRecording } from '../ipc/protocol';
 import { IpcError } from '../ipc/transport';
+import { fakeCore } from '../test/fakeCore';
 import { mountWithShell, settle } from '../test/mountShell';
 import VideosPage from './VideosPage.vue';
 
@@ -17,7 +17,7 @@ function recording(id: string, names: string[]): VideoRecording {
     files: names.map((name) => ({
       name,
       breakpoint: name.replace(/\.[^.]+$/, ''),
-      bytes: 2 * 1024 * 1024,
+      bytes: 2_000_000,
       path: `C:/shop/.rbrowser/out/video/${id}/${name}`,
       url: `rbrowser://video/${id}/${name}`,
     })),
@@ -51,27 +51,18 @@ afterEach(() => {
 
 /** The page over a client whose `getVideos` answers `list` (or fails with `failure`). */
 async function mounted(list: VideoList = LIST, failure?: IpcError) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
   let answer: VideoList = list;
   let fail = failure;
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
-      if (message.type === 'getVideos' || message.type === 'deleteVideo' || message.type === 'convertVideo') {
-        if (fail !== undefined) {
-          throw fail;
-        }
-        return { type: 'videos', ...answer };
+  const core = fakeCore((message) => {
+    if (message.type === 'getVideos' || message.type === 'deleteVideo' || message.type === 'convertVideo') {
+      if (fail !== undefined) {
+        throw fail;
       }
-      return { type: 'ack' };
-    },
-    subscribe: () => () => undefined,
+      return { type: 'videos', ...answer };
+    }
+    return undefined;
   });
+  const { client, subscribe } = core;
   const copied: string[] = [];
   const clipboard = {
     writeText: async (text: string) => {
@@ -81,12 +72,11 @@ async function mounted(list: VideoList = LIST, failure?: IpcError) {
   const result = await mountWithShell(VideosPage, { mount: { props: { client, subscribe, clipboard } } });
   current = result.wrapper;
   await settle();
-  const push = (message: CoreToShell) => listeners.forEach((listener) => listener(message));
   return {
     wrapper: result.wrapper,
-    asked,
+    asked: core.sent,
     copied,
-    push,
+    push: core.emit,
     answerNext: (next: VideoList) => {
       answer = next;
     },
@@ -405,8 +395,8 @@ describe('the Videos panel', () => {
       await breakVideo(wrapper, 'mobile.webm', 'PIPELINE_ERROR_NETWORK');
       expect(fetched).toEqual([]);
       const line = wrapper.get('[data-testid="video-error-mobile.webm"]').text();
-      expect(line).toContain('600 MB');
-      expect(line).toContain('512 MB');
+      expect(line).toContain('629.1 MB');
+      expect(line).toContain('536.9 MB');
     });
   });
 

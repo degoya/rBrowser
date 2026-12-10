@@ -2,31 +2,11 @@
 //! command `wsl.restart_helper`): distributions, the one in use, its networking mode and the
 //! helper's state. The tool itself is registered by rb-mcp (RB-030-01).
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::distro::Distro;
 use crate::netmode::Detection;
 use crate::supervisor::HelperStatus;
-
-/// What `wsl_info` is asked to do.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WslInfoAction {
-    /// Report.
-    #[default]
-    Info,
-    /// Restart the helper, then report.
-    Restart,
-}
-
-/// The arguments of `wsl_info`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct WslInfoArgs {
-    /// What to do; `info` by default.
-    #[serde(default)]
-    pub action: WslInfoAction,
-}
 
 /// A failure as `wsl_info` reports it: the key a client can translate and the English text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

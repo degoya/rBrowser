@@ -21,6 +21,8 @@ It fails (exit 1, one line per problem) when
   count without its plural form (`{n} views`) - i18n_texts.py (RB-080-90).
 * a plugin command has no title text in its plugin's catalogue (i18n_plugin_commands.py,
   RB-080-82);
+* a key of a plugin's catalogue is used nowhere in that plugin's sources, nor built by a host
+  half its allow list names (i18n_plugin_keys.py, RB-100-56);
 * a text breaks the typography (three dots, a `>` path, a pseudo-plural `(s)`) or a command
   title the pattern of command titles (i18n_style.py, RB-099-22).
 
@@ -37,13 +39,14 @@ from i18n_catalogue import dump, flatten, nest  # noqa: E402
 from i18n_sources import raw_texts, scan  # noqa: E402
 from i18n_texts import problems as text_problems  # noqa: E402
 import i18n_plugin_commands  # noqa: E402
+import i18n_plugin_keys  # noqa: E402
 import i18n_raw  # noqa: E402
 import i18n_style  # noqa: E402
 
 # Families looked up by a key computed from an id at run time and held complete by their own
 # lints: settings labels (RB-010-02, from the schema), command titles and groups (RB-010-17,
-# from the registry), plugin keys (each plugin's own catalogue), the plugin capabilities
-# (RB-010-03, `rb_plugin_types::Capability::title_key`, one per capability id).
+# from the registry), plugin keys (each plugin's own catalogue, held by i18n_plugin_keys.py), the
+# plugin capabilities (RB-010-03, `rb_plugin_types::Capability::title_key`, one per capability id).
 DYNAMIC_PREFIXES = ("settings.", "commands.", "plugin.", "plugins.capability.")
 SKIPPED_DIRS = {"node_modules", "target", "dist"}
 RUST_ROOTS = ("crates",)
@@ -144,6 +147,7 @@ def main(argv):
     problems += [f"locales/en.json: `{key}` is used nowhere" for key in unused]
     i18n_raw.check(root, problems)
     i18n_plugin_commands.check(root, problems)
+    i18n_plugin_keys.check(root, problems)
     i18n_style.check_titles(root, catalogue, problems)
     for problem in problems:
         print(f"!! {problem}")

@@ -8,7 +8,7 @@
 //! it; an answer of the plugin step or the wizard's window closing releases it. Without the
 //! wizard nothing ever holds and the start is as before.
 
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Condvar, Mutex};
 
 /// What the gate knows, under one lock - so a load and a hold never both win.
 #[derive(Debug, Default)]
@@ -89,10 +89,7 @@ impl Hold {
     pub(super) fn wait(&self) {
         let mut state = rb_util::lock(&self.state);
         while state.held {
-            state = self
-                .opened
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+            state = rb_util::condvar_wait(&self.opened, state);
         }
     }
 }

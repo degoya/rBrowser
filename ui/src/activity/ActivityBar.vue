@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n';
 import { useLocaleFormat } from '../i18n/intl';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UIcon from '@nuxt/ui/components/Icon.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { ActivityBarPosition } from '../ipc/activity';
 import { ICONS } from '../icons';
 import { useShell } from '../state/shell';
@@ -22,6 +23,8 @@ import { useActivities } from './store';
 
 const props = defineProps<{ place: ActivityBarPosition }>();
 const shell = useShell();
+// The presentation's link (RB-096-05): a refused copy says nothing, the entry stays.
+const { copy } = useCopy();
 const store = useActivities();
 const { t, locale } = useI18n();
 const { list: localeList } = useLocaleFormat();
@@ -70,7 +73,7 @@ function title(action: EntryAction): string {
 function run(view: EntryView, action: EntryAction): void {
   if (action.copy !== undefined) {
     // The presentation's link (RB-096-05): the clipboard, never a message to the core.
-    void navigator.clipboard.writeText(action.copy).catch(() => undefined);
+    void copy(action.copy);
     return;
   }
   void shell.send(action.message);

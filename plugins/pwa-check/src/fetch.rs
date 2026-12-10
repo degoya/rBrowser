@@ -65,11 +65,7 @@ impl Response {
     /// with `Proxy-Authenticate`. It is the auth layer's, not the resource's.
     #[must_use]
     pub fn asks_sign_in(&self) -> bool {
-        match self.status {
-            401 => self.header("www-authenticate").is_some(),
-            407 => self.header("proxy-authenticate").is_some(),
-            _ => false,
-        }
+        plugin_util::auth::asks_sign_in(self.status, |name| self.header(name).is_some())
     }
 }
 

@@ -14,12 +14,13 @@
 //!   way followed). Nothing is resolved in an export.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rb_api_export::{Format, Item, Language, Options, Shell, Variables};
 use rb_api_model::ApiRequest;
 use rb_api_model::paths::{self, EXTENSION};
 use rb_plugin_types::{Failure, FailureKind};
+use rb_util::fs::path_below;
 use serde_json::{Map, Value, json};
 
 use super::error;
@@ -196,18 +197,6 @@ pub fn export(
         "env": exported.env,
         "notes": exported.notes,
     }))
-}
-
-/// `relative` below `root`, when no step on the way is a link.
-fn path_below(root: &Path, relative: &str) -> Option<PathBuf> {
-    let mut path = root.to_path_buf();
-    for step in relative.split('/') {
-        path.push(step);
-        if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return None;
-        }
-    }
-    Some(path)
 }
 
 fn write(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), Failure> {

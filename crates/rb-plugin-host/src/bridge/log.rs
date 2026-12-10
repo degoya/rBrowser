@@ -73,12 +73,12 @@ impl PageLog {
             .iter()
             .map(|item| {
                 item.as_str()
-                    .map(|text| text.chars().take(MAX_LOG_CHARS).collect())
+                    .map(|text| rb_util::text::cut(text, MAX_LOG_CHARS))
             })
             .collect::<Option<Vec<String>>>()?;
         let stack = match value.get("stack") {
             None | Some(Value::Null) => None,
-            Some(stack) => Some(stack.as_str()?.chars().take(MAX_STACK_CHARS).collect()),
+            Some(stack) => Some(rb_util::text::cut(stack.as_str()?, MAX_STACK_CHARS)),
         };
         Some(Self {
             level,

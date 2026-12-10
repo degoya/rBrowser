@@ -88,7 +88,7 @@ pub struct ViewReport {
 
 fn cut(text: &mut String) {
     if text.chars().count() > MAX_TEXT {
-        *text = text.chars().take(MAX_TEXT).collect();
+        *text = rb_util::text::cut(&text, MAX_TEXT);
     }
 }
 

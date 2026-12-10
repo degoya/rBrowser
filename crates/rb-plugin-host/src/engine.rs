@@ -18,7 +18,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     thread::JoinHandle,
@@ -76,10 +76,7 @@ impl EngineSlot {
 
     /// Chooses the cache of the engines handed out from now on.
     pub(crate) fn set_cache(&self, directory: Option<&Path>) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .wanted = directory.map(Path::to_path_buf);
+        rb_util::lock(&self.state).wanted = directory.map(Path::to_path_buf);
     }
 
     /// The engine for the cache chosen now: the one handed out before while the choice is the

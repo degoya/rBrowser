@@ -8,15 +8,23 @@
 //! scope `hreflang`: the three sources, the codes, the targets, reciprocity) and the parity of
 //! the views (`parity`, the argument `parity`). RB-080-11 adds the social previews (`social`:
 //! the MCP tool `seo_social_preview` and the panel), the share image and Twitter card rules, and
-//! the groups `wellknown`, `microdata` and `head`.
+//! the groups `wellknown`, `microdata` and `head`. The check leaves the schema.org findings to
+//! `structured-data` while that plugin is active (RB-100-46, [`rules::SCHEMA_RULES`]).
 //!
 //! The logic is native Rust over [`PluginHost`], tested against `MemoryHost`; `src/guest.rs`
 //! translates it into the WIT contract for the component.
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
+use rb_plugin_api::peers;
+use rb_plugin_api::skeleton::unknown;
 use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
 use serde::Deserialize;
+
+/// The plugin's id: the prefix of its keys.
+pub const PLUGIN_ID: &str = "seo";
+
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub mod audit;
 pub mod config;
@@ -82,7 +90,12 @@ impl Check for Seo {
             rules: ctx.rules.clone(),
             parity: args.parity,
         };
-        Ok(run::run(host, &config, &request)?.findings)
+        let mut findings = run::run(host, &config, &request)?.findings;
+        // The schema.org findings are structured-data's while it is active (RB-100-46).
+        if peers::is_active(host, rules::SCHEMA_SOURCE) {
+            findings.retain(|finding| !rules::SCHEMA_RULES.contains(&finding.rule.as_str()));
+        }
+        Ok(findings)
     }
 }
 
@@ -136,10 +149,6 @@ fn social_preview_command(host: &mut dyn PluginHost, args: &str) -> Result<Strin
 
 /// The id of the SEO panel (`[[panels]]`).
 pub const PANEL: &str = "seo";
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
-}
 
 #[cfg(test)]
 #[path = "lib_tests.rs"]

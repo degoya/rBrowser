@@ -127,10 +127,10 @@ async fn fake_sidecar(mode: Mode, input: DuplexStream, mut output: DuplexStream)
 
 fn policy() -> RestartPolicy {
     RestartPolicy {
-        base: Duration::from_millis(100),
+        first_delay: Duration::from_millis(100),
         max_delay: Duration::from_secs(1),
         max_crashes: 2,
-        stable_after: Duration::from_secs(60),
+        window: Duration::from_secs(60),
     }
 }
 
@@ -246,7 +246,7 @@ async fn shutdown_stops_and_nothing_starts_afterwards() {
 async fn shutdown_does_not_wait_for_the_backoff_of_a_restart() {
     let launcher = FakeLauncher::default();
     let sidecar = Sidecar::new(&launcher, Duration::from_secs(5)).with_policy(RestartPolicy {
-        base: Duration::from_secs(10),
+        first_delay: Duration::from_secs(10),
         max_delay: Duration::from_secs(30),
         ..policy()
     });

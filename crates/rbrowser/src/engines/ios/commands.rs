@@ -9,10 +9,10 @@
 //! gets the notice naming both ways and the setting. `ios_devices` answers the inventory, the
 //! mode and the target a view without `iosDevice` gets, or why there is none; it boots nothing.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, McpCoverage,
+    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, McpCoverage,
 };
 use rb_config::{EngineKind, PresetFile};
 use rb_engine::{ViewHost as _, ViewId};
@@ -68,18 +68,10 @@ pub fn definition() -> Result<CommandDef, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let def = match definition() {
-        Ok(def) => def,
-        Err(error) => return vec![error],
-    };
-    let weak: Weak<Core> = Arc::downgrade(core);
-    let handler: Handler = Arc::new(move |args: Value| {
-        let core = weak
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run(&core, &args)
-    });
-    registry.register(def, handler).err().into_iter().collect()
+    let definitions = definition().map(|def| vec![def]);
+    crate::commands::register_all(registry, core, definitions, |core, _, args| {
+        run(core, &args)
+    })
 }
 
 /// The arguments of `args`.
@@ -87,8 +79,7 @@ pub(crate) fn parse(args: &Value) -> Result<Args, CommandError> {
     if args.is_null() {
         return Ok(Args::default());
     }
-    let args: Args = serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
+    let args: Args = crate::commands::parse_args(args)?;
     if let Some(device) = &args.device
         && !valid_device(device)
     {

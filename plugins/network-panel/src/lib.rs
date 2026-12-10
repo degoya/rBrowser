@@ -55,36 +55,22 @@ mod fake_host;
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo};
 use serde_json::{Value, json};
 
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "network-panel";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "network";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 /// The tool the host asks for the rules with (never a manifest tool).
 pub const RULES_TOOL: &str = "@rules";
 
-/// The i18n key `plugin.network-panel.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    coded(FailureKind::BadData, "errors.bad_args")
-        .with_param("reason", reason.chars().take(200).collect::<String>())
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -104,10 +90,6 @@ pub fn parse(args: &str) -> Result<Value, Failure> {
 
 /// The plugin.
 pub struct NetworkPanel;
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
 
 /// The check run (`checks_run`, the findings panel): the endpoint rules over the current page of
 /// the capture the host hands in the context's arguments.

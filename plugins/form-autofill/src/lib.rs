@@ -14,7 +14,8 @@
 //! (`.rbrowser/out/form-autofill/` only).
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost};
 
 pub mod args;
 pub mod bounds;
@@ -49,19 +50,11 @@ use store::SaveArgs;
 /// The plugin's id.
 pub const PLUGIN_ID: &str = "form-autofill";
 
-/// The i18n key `plugin.form-autofill.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls (a store lives for one call).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FormAutofill;
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
-}
 
 fn run(host: &mut dyn PluginHost, args: &str, mode: Option<Mode>) -> Result<String, Failure> {
     let args = Args::parse(args)?;

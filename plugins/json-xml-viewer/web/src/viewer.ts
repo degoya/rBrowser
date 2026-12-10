@@ -8,6 +8,7 @@
 //
 // The component posts `{"type": "toggleRaw"}` for the command `toggle_raw`: tree <-> raw.
 
+import { formatBytes } from '../../../web-common/panel-ui/src/intlCore';
 import { copyText } from './copy';
 import { detect } from './detect';
 import { el, HOST_TAG, XHTML } from './dom';
@@ -57,10 +58,6 @@ export function utf8Length(text: string): number {
     } else bytes += 3;
   }
   return bytes;
-}
-
-function megabytes(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
 export class Viewer {
@@ -163,7 +160,7 @@ export class Viewer {
     banner.dataset.theme = this.config.theme;
     banner.setAttribute('role', 'status');
     const text = el(this.doc, 'span');
-    text.textContent = t('viewer.tooLarge', { size: megabytes(size), limit: megabytes(this.config.maxBytes) });
+    text.textContent = t('viewer.tooLarge', { size: formatBytes(size, 'en'), limit: formatBytes(this.config.maxBytes, 'en') });
     const close = el(this.doc, 'button');
     close.type = 'button';
     close.textContent = t('viewer.dismiss');

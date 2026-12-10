@@ -24,7 +24,7 @@
 mod guest;
 
 use rb_plugin_api::check::Check;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, Severity};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo, Severity};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -110,13 +110,7 @@ pub struct Args {
 /// The check.
 pub struct VisualRegression;
 
-fn key(group: &str, name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{group}.{name}")
-}
-
-fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_args")).with_param("reason", reason)
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// `size` as `<w>x<h>`.
 fn size_text(size: Option<Size>) -> String {
@@ -152,7 +146,7 @@ impl Comparison {
         Finding {
             rule: rule.to_owned(),
             severity,
-            message: key("findings", &rule.replace('-', "_")),
+            message: key(&format!("findings.{}", rule.replace('-', "_"))),
             params: all
                 .into_iter()
                 .map(|(name, value)| (name.to_owned(), value))
@@ -231,7 +225,7 @@ impl Check for VisualRegression {
             .iter()
             .map(|(id, title, severity)| RuleInfo {
                 id: (*id).to_owned(),
-                title: key("rules", title),
+                title: key(&format!("rules.{title}")),
                 severity: *severity,
                 shared_id: None,
                 help_url: None,

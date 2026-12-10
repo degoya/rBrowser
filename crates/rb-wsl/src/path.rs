@@ -3,7 +3,8 @@
 //! A folder inside a distribution is a UNC share on Windows: `/home/u/app` in `Ubuntu` is
 //! `\\wsl.localhost\Ubuntu\home\u\app` (`\\wsl$\...` on older Windows 10 builds, still accepted
 //! everywhere). A Windows drive is mounted inside the distribution: `C:\x` is `/mnt/c/x`, under
-//! the automount root of the distribution's `wsl.conf` (`/mnt` unless it says otherwise).
+//! the automount root of the distribution's `wsl.conf` (`/mnt` unless it says otherwise; read by
+//! [`crate::automount`]).
 //!
 //! Pure string work, so every rule is tested on every platform. Names pass through as they are
 //! (spaces, non-ASCII letters, `#`); `.` names are dropped, and a `..` name is refused in both
@@ -94,16 +95,9 @@ pub struct WslPath {
     pub linux_path: String,
 }
 
-/// Whether `name` can be a distribution's share name.
-#[must_use]
-pub fn valid_distro(name: &str) -> bool {
-    !name.is_empty()
-        && name != "."
-        && name != ".."
-        && !name.chars().any(|c| {
-            c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
-        })
-}
+/// Whether `name` can be a distribution's share name: what WSL accepts, the one rule
+/// (RB-100-37) `rb-mcp-bridge` holds as well.
+pub use rb_util::win_name::valid_distro;
 
 /// Whether `text` is a path in a distribution's share (any host spelling, `/` or `\`).
 #[must_use]
@@ -165,16 +159,16 @@ pub fn normalize_linux(linux: &str) -> Result<String, PathError> {
     Ok(format!("/{}", linux_names(linux)?.join("/")))
 }
 
-/// Translates between Windows and Linux paths for one distribution.
+/// Translates Windows paths into the Linux paths of one distribution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translator {
     distro: String,
     mount_root: Vec<String>,
-    host: UncHost,
 }
 
 impl Translator {
-    /// A translator for `distro` with the default mount root and `wsl.localhost`.
+    /// A translator for `distro` with the default mount root; the app builds its translators
+    /// with the distribution's own root through [`crate::automount::translator`].
     ///
     /// # Errors
     ///
@@ -186,7 +180,6 @@ impl Translator {
         Ok(Self {
             distro: distro.to_owned(),
             mount_root: root_names(DEFAULT_MOUNT_ROOT),
-            host: UncHost::Localhost,
         })
     }
 
@@ -194,13 +187,6 @@ impl Translator {
     #[must_use]
     pub fn with_mount_root(mut self, root: &str) -> Self {
         self.mount_root = root_names(root);
-        self
-    }
-
-    /// The same, writing UNC paths with `host`.
-    #[must_use]
-    pub fn with_host(mut self, host: UncHost) -> Self {
-        self.host = host;
         self
     }
 
@@ -245,35 +231,6 @@ impl Translator {
         parts.push(letter.to_ascii_lowercase().to_string());
         parts.extend(names(rest, '\\')?.into_iter().map(str::to_owned));
         Ok(format!("/{}", parts.join("/")))
-    }
-
-    /// The Windows path of the Linux path `linux`: a path under a drive mount is that drive's
-    /// path, every other path is in this distribution's share. Only a lowercase single letter
-    /// below the mount root is a drive (`/mnt/c`), as WSL mounts them.
-    ///
-    /// # Errors
-    ///
-    /// [`PathError::NotAbsolute`], [`PathError::Backslash`] or [`PathError::ParentComponent`].
-    pub fn to_windows(&self, linux: &str) -> Result<String, PathError> {
-        let names = linux_names(linux)?;
-        let root = self.mount_root.len();
-        let under_root = names.len() > root
-            && names
-                .iter()
-                .zip(&self.mount_root)
-                .all(|(name, root_name)| *name == root_name.as_str());
-        if under_root
-            && let [drive, rest @ ..] = &names[root..]
-            && let [letter] = drive.as_bytes()
-            && letter.is_ascii_lowercase()
-        {
-            return Ok(format!(
-                r"{}:\{}",
-                char::from(*letter).to_ascii_uppercase(),
-                rest.join("\\")
-            ));
-        }
-        unc_path(&self.distro, linux, self.host)
     }
 }
 

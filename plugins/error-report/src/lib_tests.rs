@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::config::{STATE_FILE, STATE_PATH};
 use crate::feed::FEED_KEY;
+use rb_plugin_api::codes;
 
 fn host() -> MemoryHost {
     let mut host = MemoryHost::new()

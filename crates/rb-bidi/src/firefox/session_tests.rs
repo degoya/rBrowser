@@ -80,3 +80,22 @@ async fn a_discarded_try_leaves_the_windows_of_other_views_open() {
     expected.sort();
     assert_eq!(fake.open_contexts(), expected);
 }
+
+/// RB-100-32: the start's steps are measured apart - the launch until Firefox printed its
+/// endpoint, then the session - and together they are the whole start.
+#[tokio::test]
+async fn a_start_measures_its_launch_and_its_session_apart() {
+    let fake = FakeFirefox::start().await;
+    let started = std::time::Instant::now();
+    let (browser, _events) = super::Browser::start(fake.launcher().as_ref())
+        .await
+        .expect("started");
+    let whole = started.elapsed();
+    let times = browser.start_times;
+    assert!(
+        times.launch + times.session <= whole,
+        "{times:?} in {whole:?}"
+    );
+    assert!(times.session > std::time::Duration::ZERO, "{times:?}");
+    browser.stop().await;
+}

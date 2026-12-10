@@ -61,7 +61,7 @@ fn an_error_answer_parses() {
         Incoming::Response {
             id: 5,
             outcome: Err(ErrorObject {
-                code: code::METHOD_NOT_FOUND,
+                code: -32601,
                 message: "unknown method x".to_owned(),
                 data: None
             })

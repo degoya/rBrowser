@@ -6,7 +6,8 @@
 // Home and End move, Enter or Space opens; a click opens too.
 import { computed, h, nextTick, ref } from 'vue';
 import type { TableColumn } from '@nuxt/ui';
-import { duration, keyOf, moveFocus, shortUrl, size, statusOf } from './model';
+import { keyOf, moveFocus, shortUrl, statusOf } from './model';
+import { formatBytes, formatMillis } from '../../../../web-common/panel-ui/src/intl';
 import type { ListRow } from './types';
 import { useNetwork } from './store';
 import ViewDots from './ViewDots.vue';
@@ -136,8 +137,8 @@ function onClick(event: MouseEvent): void {
         <span data-status :class="statusOf(row.original) === 'blocked' || statusOf(row.original) === 'failed' ? 'text-error' : ''">{{ statusText(row.original) }}</span>
       </template>
       <template #type-cell="{ row }">{{ row.original.type }}</template>
-      <template #size-cell="{ row }">{{ size(first(row.original)?.size, locale) }}</template>
-      <template #time-cell="{ row }">{{ duration(first(row.original)?.durationMs, locale) }}</template>
+      <template #size-cell="{ row }">{{ formatBytes(first(row.original)?.size, locale) }}</template>
+      <template #time-cell="{ row }">{{ formatMillis(first(row.original)?.durationMs, locale) }}</template>
       <template #views-cell="{ row }">
         <ViewDots :row="row.original" :views="views" />
       </template>

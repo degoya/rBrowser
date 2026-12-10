@@ -7,8 +7,9 @@
 /// How deep a variable's value is resolved again.
 pub const MAX_DEPTH: usize = 4;
 
-/// A variable's value, and whether it is a secret (masked wherever it could leave the core).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A variable's value, and whether it is a secret (masked wherever it could leave the core;
+/// `Debug` without a secret's text, the `debug` module).
+#[derive(Clone, PartialEq, Eq)]
 pub struct Value {
     pub text: String,
     pub secret: bool,
@@ -42,8 +43,8 @@ pub trait Lookup {
     fn dynamic(&self, name: &str, args: &str) -> Option<Value>;
 }
 
-/// A text with every variable put in.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// A text with every variable put in (`Debug` with its secrets masked, the `debug` module).
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Resolved {
     pub text: String,
     /// The secret values put in, for the mask.

@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use rb_commands::CommandError;
+use rb_util::url::percent_encode;
 use serde_json::{Map, Value};
 
 use super::{PROJECT_STEP, ROUTE};
@@ -82,23 +83,6 @@ pub fn route(step: Option<&str>, folder: Option<&str>) -> String {
         (Some(PROJECT_STEP), None) => format!("{ROUTE}/{PROJECT_STEP}"),
         _ => ROUTE.to_owned(),
     }
-}
-
-/// `text` with every byte but the unreserved ones (`A-Z a-z 0-9 - . _ ~`) as `%XX`, so neither
-/// `#`, `?`, `&` nor `+` changes what the page reads (`URLSearchParams` decodes it).
-fn percent_encode(text: &str) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
-    let mut out = String::with_capacity(text.len() * 3);
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            out.push(char::from(byte));
-        } else {
-            out.push('%');
-            out.push(char::from(DIGITS[usize::from(byte >> 4)]));
-            out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-        }
-    }
-    out
 }
 
 #[cfg(test)]

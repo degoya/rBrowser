@@ -4,11 +4,10 @@
 // is off, and each step shows its recorded pause.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
 import type { CoreToShell, FlowRunState, FlowStep, JsonValue } from '../ipc/protocol';
-import { mountWithShell, settle } from '../test/mountShell';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, pick, settingsAnswer, unmountRecorder } from './testing';
 
 const RUN = '20261118-185842-a1b2c3';
 
@@ -33,66 +32,49 @@ function login(): Recording {
   };
 }
 
-let current: VueWrapper | null = null;
 afterEach(() => {
-  current?.unmount();
-  current = null;
+  unmountRecorder();
   vi.restoreAllMocks();
 });
 
 async function mounted(settings: Record<string, JsonValue> = {}) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
   let run: FlowRunState = { project: true };
-  const client = new IpcClient({
-    send: async (message) => {
-      switch (message.type) {
-        case 'getRecordings':
-          return {
-            type: 'recordings',
-            project: true,
-            folder: '.rbrowser/out/recordings',
-            recordings: [{ name: 'login', steps: 3, modifiedMs: 1 }],
-          };
-        case 'getRecording':
-          // The exporter's pauses (the hover dwell and least pause are its business).
-          return {
-            type: 'recording',
-            name: message.name,
-            recording: login(),
-            pauses: [
-              { step: 1, ms: 0 },
-              { step: 2, ms: 2_500 },
-              { step: 3, ms: 1_000 },
-            ],
-          };
-        case 'getFlowRun':
-          return { type: 'flowRun', ...run };
-        case 'getSettings':
-          return {
-            type: 'settings',
-            values: Object.entries(settings).map(([key, value]) => ({ key, value, origin: 'project' as const })),
-          };
-        default:
-          return { type: 'ack' };
-      }
-    },
-    subscribe: () => () => undefined,
+  const { wrapper, core } = await mountRecorder((message) => {
+    switch (message.type) {
+      case 'getRecordings':
+        return {
+          type: 'recordings',
+          project: true,
+          folder: '.rbrowser/out/recordings',
+          recordings: [{ name: 'login', steps: 3, modifiedMs: 1 }],
+        };
+      case 'getRecording':
+        // The exporter's pauses (the hover dwell and least pause are its business).
+        return {
+          type: 'recording',
+          name: message.name,
+          recording: login(),
+          pauses: [
+            { step: 1, ms: 0 },
+            { step: 2, ms: 2_500 },
+            { step: 3, ms: 1_000 },
+          ],
+        };
+      case 'getFlowRun':
+        return { type: 'flowRun', ...run };
+      case 'getSettings':
+        return settingsAnswer(settings);
+      default:
+        return undefined;
+    }
   });
-  const result = await mountWithShell(RecorderPage, { mount: { props: { client, subscribe } } });
-  current = result.wrapper;
-  await settle();
-  await result.wrapper.get('[data-testid="recording-login"]').trigger('click');
-  await settle();
+  await pick(wrapper, 'login');
   const push = async (message: CoreToShell) => {
-    listeners.forEach((listener) => listener(message));
+    core.emit(message);
     await settle();
   };
   return {
-    wrapper: result.wrapper,
+    wrapper,
     push,
     step: (stepId: number, state: FlowStep['state'], message?: string) =>
       push({ type: 'flowStep', runId: RUN, flow: 'login', view: 1, name: `Step ${stepId}: click`, stepId, state, ...(message ? { message } : {}) }),

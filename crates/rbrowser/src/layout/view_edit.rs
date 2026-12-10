@@ -15,10 +15,10 @@
 //! config's) decides which hidden breakpoints have a cell to open ([`addable`]) and what the
 //! last view is. MCP: `view_add`, `view_remove`, `view_add_size`.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, McpCoverage,
+    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, McpCoverage,
 };
 use rb_config::{ConfigFile, LayoutMode, ProjectConfig};
 use rb_engine::{ViewHost as _, ViewId};
@@ -93,23 +93,9 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let id = def.id.as_str().to_owned();
-            let weak: Weak<Core> = Arc::downgrade(core);
-            let handler: Handler = Arc::new(move |args: Value| {
-                let core = weak
-                    .upgrade()
-                    .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-                run(&core, &id, &args)
-            });
-            registry.register(def, handler).err()
-        })
-        .collect()
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        run(core, id, &args)
+    })
 }
 
 /// Runs the command `id` of this module.
@@ -126,8 +112,7 @@ fn parse<T: for<'de> Deserialize<'de> + Default>(args: &Value) -> Result<T, Comm
     if args.is_null() {
         return Ok(T::default());
     }
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 /// `view.add`: answers `{ added: [...], hidden: [...], changed }`, or `null` when the shell's

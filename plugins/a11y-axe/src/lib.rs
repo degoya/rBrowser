@@ -29,9 +29,8 @@ pub mod tool;
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{
-    CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId, codes,
-};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo, ViewId};
 use serde::Deserialize;
 
 use crate::answer::Answer;
@@ -41,16 +40,7 @@ use crate::settings::Settings;
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "a11y-axe";
 
-/// `plugin.a11y-axe.<group>.<name>`.
-#[must_use]
-pub fn key(group: &str, name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{group}.{name}")
-}
-
-/// `plugin.a11y-axe.errors.bad_args`.
-pub fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_args")).with_param("reason", reason)
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// What a run asks axe for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,10 +169,6 @@ impl Check for A11yAxe {
             _ => Ok(findings),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 impl Feature for A11yAxe {

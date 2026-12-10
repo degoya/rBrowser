@@ -2,7 +2,8 @@
 // lifetimes and the differences, the status line.
 import { describe, expect, it } from 'vitest';
 import { ANSWER, STRINGS, VIEW_ANSWER } from './fixtures';
-import { bannerText, caveatTexts, diffGroups, findingText, hostLabel, lifetime, sortedFindings, statusOf, text } from './model';
+import { bannerText, caveatTexts, diffGroups, findingText, hostLabel, lifetime, statusOf, text } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 describe('the consent panel model', () => {
   it('writes a finding with its parameters and plurals', () => {
@@ -12,7 +13,7 @@ describe('the consent panel model', () => {
   });
 
   it('lists errors before warnings', () => {
-    expect(sortedFindings(ANSWER).map((finding) => finding.severity)).toEqual(['error', 'error', 'warning', 'warning']);
+    expect(sortedFindings(ANSWER.findings).map((finding) => finding.severity)).toEqual(['error', 'error', 'warning', 'warning']);
   });
 
   it('names the banner and whether it was rejected', () => {

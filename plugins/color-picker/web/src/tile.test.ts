@@ -36,7 +36,10 @@ async function idle(ms = 50): Promise<void> {
 }
 
 beforeEach(() => {
-  useVirtualTimers();
+  // The tile's age on the virtual clock as well: a sweep of the loupe below draws dozens of grids
+  // and took seconds under parallel load, and with the wall clock past TILE_MAX_AGE_MS (2 s) the
+  // next rest took a second tile (RB-100-60).
+  useVirtualTimers({ date: true });
   document.body.innerHTML = '<main></main>';
   plugin = fakePlugin(answer);
   shadow = runPageScript(plugin);

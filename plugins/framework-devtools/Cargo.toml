@@ -2,7 +2,7 @@
 name = "rbrowser-plugin-framework-devtools"
 description = "The Vue and React DevTools panels of rBrowser (RB-080-24): the frontend as a plugin panel, the backends in the page over a DOM channel."
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

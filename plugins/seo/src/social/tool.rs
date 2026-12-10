@@ -9,13 +9,14 @@ use scraper::Html;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::bad_args;
 use crate::config::Config;
 use crate::fetch::{self, MAX_HOPS};
 use crate::page;
 use crate::rules::short;
 use crate::serp::{self, favicon};
 use crate::social::{self, Shape, base64, share};
-use crate::tool::{bad_args, view_of};
+use crate::tool::view_of;
 use crate::url::{MAX_URL_CHARS, Url};
 
 /// The most bytes an answer may have with its `data:` URIs when the caller names no `budget`:

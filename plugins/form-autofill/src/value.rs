@@ -122,7 +122,7 @@ fn fit(text: &str, min: Option<u32>, max: Option<u32>) -> String {
         }
     }
     if let Some(max) = max {
-        out = out.chars().take(max as usize).collect();
+        out = rb_util::text::cut(&out, max as usize);
     }
     out
 }

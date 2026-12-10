@@ -3,7 +3,7 @@ import { sampleState } from '../ipc/mockState';
 import { STEP_SET_VIEW, type ProviderContext } from '../palette/types';
 import { setViewProvider, sizeProvider } from './paletteProvider';
 
-const t = (key: string, args?: Record<string, string | number>): string =>
+const t = (key: string, args?: Record<string, unknown>): string =>
   args === undefined ? key : `${key} ${JSON.stringify(args)}`;
 
 function context(state: ProviderContext['state'] = sampleState()): ProviderContext {

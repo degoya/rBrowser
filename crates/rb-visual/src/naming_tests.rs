@@ -123,6 +123,8 @@ fn sanitize_keeps_safe_characters_only() {
     assert_eq!(sanitize_segment("name. "), "name");
     assert_eq!(sanitize_segment("CON"), "_CON");
     assert_eq!(sanitize_segment("lpt1"), "_lpt1");
+    // RB-100-37: the one list of `rb_util::win_name`.
+    assert_eq!(sanitize_segment("com0"), "_com0");
     assert_eq!(sanitize_segment("Gr\u{f6}\u{df}e"), "Gr-e");
     assert_eq!(sanitize_segment(&"a".repeat(200)).len(), MAX_SEGMENT);
 }

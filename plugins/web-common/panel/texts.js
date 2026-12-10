@@ -11,10 +11,11 @@
 // `PanelTexts.errorText`: the text of its code (the plugin's own, or a host code's, which the
 // panels window sends along) and the text of its `reason` - never the code itself.
 //
-// One source, this file. A panel's files lie in its own package and a classic script cannot
-// import: rulers-guides and screenshot-editor ship a verbatim copy as `panel/texts.js` (loaded
-// before their panel.js), simulators bundles this file; plugins/web-common/src/panel-texts.test.ts
-// holds the copies to it. A classic script: `PanelTexts` is a global.
+// One source, this file: panel-ui's prelude runs it before every Nuxt UI panel (in the shared
+// panel runtime, RB-100-47), and panel-ui's format.ts takes its `format` and `errorText`. A
+// panel's own code writes through panel-ui (`panel.t`, `panel.error`, `textOf`) and never names
+// the global (RB-100-45); plugins/web-common/src/panel-texts.test.ts holds that no panel ships a
+// copy. A classic script: `PanelTexts` is a global.
 globalThis.PanelTexts = (() => {
   'use strict';
   const ASK_EVERY_MS = 1000;

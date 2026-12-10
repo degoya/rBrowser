@@ -8,7 +8,7 @@
 //! removal or a plugin switched on or off (RB-092-06, RB-094-23) - and the registry is built
 //! again the next time it is asked for; between loads every caller shares one.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 use rb_settings::SettingsRegistry;
 use serde_json::Value;
@@ -41,13 +41,13 @@ impl LiveRegistry {
     /// list, else built now and held.
     pub fn current(&self, schemas: PluginSchemas) -> Arc<SettingsRegistry> {
         {
-            let held = self.held.read().unwrap_or_else(PoisonError::into_inner);
+            let held = rb_util::read_lock(&self.held);
             if same(&held.schemas, &schemas) {
                 return Arc::clone(&held.registry);
             }
         }
         let registry = Arc::new(with_plugins(&schemas));
-        let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+        let mut held = rb_util::write_lock(&self.held);
         *held = Held {
             schemas,
             registry: Arc::clone(&registry),

@@ -246,7 +246,7 @@ fn check_one(
 pub fn distinct(hrefs: &[String]) -> Vec<String> {
     let mut urls: Vec<String> = Vec::new();
     for href in hrefs {
-        let url = without_fragment(href);
+        let url = without_fragment(href).to_owned();
         if !urls.contains(&url) {
             urls.push(url);
         }

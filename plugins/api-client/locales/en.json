@@ -309,7 +309,6 @@
             "transport": "{at}: the headers the connection sets were left out: {detail}.",
             "variable": "{at}: the variable {detail} has no counterpart in rBrowser; it stays as written."
           },
-          "open": "Import a collection",
           "paste": "Or paste a text",
           "pastePlaceholder": "A curl command, an .http request or a collection's JSON",
           "pickFolder": "Pick a Bruno folder",

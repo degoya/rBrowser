@@ -45,9 +45,8 @@ pub mod unserved;
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{
-    CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId, codes,
-};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId};
 use serde_json::{Map, Value};
 
 use crate::answer::Answer;
@@ -57,16 +56,7 @@ use crate::settings::{Engine, Settings, Source};
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "html-validate";
 
-/// `plugin.html-validate.<group>.<name>`.
-#[must_use]
-pub fn key(group: &str, name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{group}.{name}")
-}
-
-/// `plugin.html-validate.errors.bad_args`.
-pub fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_args")).with_param("reason", reason)
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The validations of one run, by source: views serving the same source share one.
 pub type Cache = Vec<(String, Result<Answer, Failure>)>;
@@ -109,21 +99,20 @@ impl Plan {
         enabled: Vec<String>,
     ) -> Result<Self, Failure> {
         let engine = engine.unwrap_or(settings.engine);
-        let nu = match engine {
-            Engine::Builtin => None,
-            Engine::Nu => {
-                let address =
-                    settings::check_address(settings.nu_address.as_deref().unwrap_or_default())?
-                        .ok_or_else(|| {
-                            Failure::coded(
-                                FailureKind::NotSupported,
-                                &key("errors", "nu_address_missing"),
-                            )
-                        })?;
-                let endpoint = settings::nu_endpoint(&address);
-                Some((address, endpoint))
-            }
-        };
+        let nu =
+            match engine {
+                Engine::Builtin => None,
+                Engine::Nu => {
+                    let address = settings::check_address(
+                        settings.nu_address.as_deref().unwrap_or_default(),
+                    )?
+                    .ok_or_else(|| {
+                        Failure::coded(FailureKind::NotSupported, &key("errors.nu_address_missing"))
+                    })?;
+                    let endpoint = settings::nu_endpoint(&address);
+                    Some((address, endpoint))
+                }
+            };
         let config = rules::builtin_config(&settings, &enabled);
         Ok(Self {
             settings,
@@ -298,10 +287,6 @@ impl Check for HtmlValidate {
             _ => Ok(findings),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 impl Feature for HtmlValidate {

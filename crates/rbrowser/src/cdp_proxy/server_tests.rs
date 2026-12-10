@@ -11,6 +11,7 @@ use tokio_tungstenite::tungstenite::http::HeaderValue;
 
 use super::*;
 use crate::cdp::fake::FakeBrowser;
+use crate::test_support::until_2s as until;
 
 pub(in crate::cdp_proxy) type Ws = WebSocketStream<TcpStream>;
 
@@ -133,16 +134,6 @@ pub(in crate::cdp_proxy) async fn ask(ws: &mut Ws, message: Value) -> Value {
             return answer;
         }
     }
-}
-
-pub(in crate::cdp_proxy) async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 #[tokio::test]
@@ -425,24 +416,9 @@ async fn a_foreign_origin_or_host_is_forbidden_even_with_the_token() {
     assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
 }
 
-/// Every log line, at every level, into a buffer.
-#[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Captured {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[tokio::test]
 async fn the_token_is_in_no_log_line() {
-    let captured = Captured::default();
+    let captured = crate::test_support::Log::default();
     let writer = captured.clone();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::TRACE)
@@ -473,7 +449,7 @@ async fn the_token_is_in_no_log_line() {
     drop(ws);
     let fresh = "9".repeat(64);
     setup.server.rotate(ProxyToken::from_text(fresh.clone()));
-    let logged = || String::from_utf8_lossy(&lock(&captured.0)).into_owned();
+    let logged = || captured.text();
     until(|| logged().contains("refused")).await;
     let log = logged();
     assert!(!log.contains(TOKEN), "{log}");

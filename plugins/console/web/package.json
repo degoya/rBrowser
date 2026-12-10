@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-console-panel",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The console plugin's panel (RB-060-02), on Nuxt UI since RB-080-84: web/src/panel built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

@@ -6,11 +6,12 @@
 //! never a resolved secret. A request without checks passes when it got an answer.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rb_api_model::paths;
 use rb_api_model::verdict::{self, Verdict};
 use rb_plugin_types::{Failure, FailureKind};
+use rb_util::fs::path_below;
 use serde::{Deserialize, Serialize};
 
 use super::deliver::{Courier, deliver};
@@ -207,25 +208,14 @@ pub fn run(
     })
 }
 
-/// The report file's path, when no folder on the way is a link.
-fn path_below(root: &Path) -> Option<PathBuf> {
-    let mut path = root.to_path_buf();
-    for step in REPORT_FILE.split('/') {
-        path.push(step);
-        if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return None;
-        }
-    }
-    Some(path)
-}
-
 /// Keeps `report` as the last run's.
 ///
 /// # Errors
 ///
 /// A link on the way, or the write failed.
 pub fn keep(root: &Path, report: &Report) -> std::io::Result<()> {
-    let path = path_below(root).ok_or_else(|| std::io::Error::other("a link on the way"))?;
+    let path =
+        path_below(root, REPORT_FILE).ok_or_else(|| std::io::Error::other("a link on the way"))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -236,7 +226,7 @@ pub fn keep(root: &Path, report: &Report) -> std::io::Result<()> {
 /// The last run's report; none when there is no file or it does not read.
 #[must_use]
 pub fn last(root: &Path) -> Option<Report> {
-    let bytes = fs::read(path_below(root)?).ok()?;
+    let bytes = fs::read(path_below(root, REPORT_FILE)?).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
 

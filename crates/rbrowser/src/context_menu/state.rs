@@ -59,7 +59,7 @@ pub fn state_for(core: &Core, view: ViewId, point: Option<(i32, i32)>) -> MenuSt
             let agents = host.sync_agents();
             let pseudo = |view| agents.page_locale(view).pseudo.is_some();
             state.pseudo = pseudo(view);
-            let ids: Vec<ViewId> = host.views().iter().map(|info| info.id).collect();
+            let ids: Vec<ViewId> = host.view_ids();
             state.all.pseudo = !ids.is_empty() && ids.iter().all(|id| pseudo(*id));
             // The clock and the animations (RB-094-07).
             state.time = super::time_control::TimeMenu::of(view, &user.emulation);
@@ -77,10 +77,7 @@ pub fn state_for(core: &Core, view: ViewId, point: Option<(i32, i32)>) -> MenuSt
         footer_visible: user.ui.view_footer.visible,
         vitals_bar_visible: user.ui.view_footer.vitals,
         lighthouse_bar_visible: user.ui.view_footer.lighthouse,
-        forced: crate::force_state::marks(
-            view,
-            &host.views().iter().map(|info| info.id).collect::<Vec<_>>(),
-        ),
+        forced: crate::force_state::marks(view, &host.view_ids()),
         recorder: super::recorder::RecorderMenu {
             recording: crate::recorder::for_host(host).and_then(|recorder| {
                 match recorder.outcome().state {

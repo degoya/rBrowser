@@ -6,7 +6,6 @@ import {
   checkState,
   countsOf,
   flatten,
-  isPage,
   nodeCounts,
   search,
   toggle,
@@ -54,8 +53,6 @@ describe('the start page tree', () => {
     const produkte = byName(tree, 'produkte');
     expect(produkte.level).toBe(3);
     expect(tree.nodes[produkte.parent]?.name).toBe('de');
-    expect(isPage(byName(tree, 'a'))).toBe(true);
-    expect(isPage(produkte)).toBe(false);
   });
 
   it('chooses a whole subtree and shows a partial parent', () => {

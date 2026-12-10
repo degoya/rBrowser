@@ -28,7 +28,7 @@ use crate::{
     },
     plugin::{LoadedPlugin, PluginOptions},
     refusal::{refusal_code, refuse},
-    sign::{TrustStore, decode_public_key, key_fingerprint, verify_detached_bytes},
+    sign::{TrustStore, decode_public_key, key_fingerprint, root_store, verify_detached_bytes},
 };
 
 /// The rBrowser version a plugin's `metadata.min_app_version` is compared with.
@@ -90,7 +90,7 @@ impl PluginVerifier {
     /// A root does not decode.
     pub fn with_roots(development_mode: bool) -> Result<Self> {
         Ok(Self {
-            trusted_keys: TrustStore::with_roots()?,
+            trusted_keys: root_store()?,
             development_mode,
         })
     }

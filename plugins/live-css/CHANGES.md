@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
+
 ## 0.1.0
 
 The first version (RB-094-04): a CSS draft that applies at once in every view, as one constructed

@@ -1,8 +1,8 @@
 // The form autofill plugin's files in the test's window: the fixture form as a view's document
 // and the page script as `evaluate` runs it; the loader is plugins/web-common/src/load.ts.
-import { pluginFile } from '../../../web-common/src/load';
+import { pluginFiles } from '../../../web-common/src/load';
 
-export { pluginFile, writePluginFile } from '../../../web-common/src/load';
+export const { pluginFile, writePluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 /**
  * The page script with `request`, the agent's `targetOf` and the settle runner, exactly as the

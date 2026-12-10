@@ -1,5 +1,6 @@
 use super::*;
 use crate::fake::FakeHost;
+use rb_plugin_api::codes;
 use serde_json::{Value, json};
 
 fn host() -> FakeHost {

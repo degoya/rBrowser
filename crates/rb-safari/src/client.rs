@@ -219,6 +219,18 @@ impl Session {
         .map(drop)
     }
 
+    /// Where the window is (`GET /window/rect`): `x`, `y`, `width` and `height` (RB-100-63).
+    pub async fn window_rect(&self) -> Result<Value, SafariError> {
+        self.call(
+            Method::Get,
+            "/window/rect",
+            None,
+            "get window rect",
+            DEFAULT_TIMEOUT,
+        )
+        .await
+    }
+
     /// Brings the session's window to the front: `GET /window`, then `POST /window` with it.
     pub async fn focus_window(&self) -> Result<(), SafariError> {
         let handle = self

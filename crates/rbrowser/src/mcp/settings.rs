@@ -123,7 +123,7 @@ pub fn audit_text(key: &str, value: &Value) -> String {
     if text.chars().count() <= AUDIT_CHARS {
         return text;
     }
-    let cut: String = text.chars().take(AUDIT_CHARS).collect();
+    let cut = rb_util::text::cut(&text, AUDIT_CHARS);
     format!("{cut}...")
 }
 

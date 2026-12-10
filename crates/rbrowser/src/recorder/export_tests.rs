@@ -197,8 +197,12 @@ fn an_export_name_goes_beside_the_recording_not_over_its_name() {
 
 #[test]
 fn the_description_promises_no_clear_secrets_and_no_overwrite() {
-    assert!(RECORDER_EXPORT_DESCRIPTION.contains("RB_SECRET_"));
-    assert!(RECORDER_EXPORT_DESCRIPTION.contains("nothing is overwritten"));
+    let description = crate::mcp::core_tool_description(RECORDER_EXPORT_TOOL);
+    assert!(description.contains("RB_SECRET_"), "{description}");
+    assert!(
+        description.contains("nothing is overwritten"),
+        "{description}"
+    );
     assert_eq!(RECORDER_EXPORT_TOOL, "recorder_export");
 }
 

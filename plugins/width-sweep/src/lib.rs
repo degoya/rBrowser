@@ -25,7 +25,8 @@
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo};
 
 pub mod findings;
 pub mod plan;
@@ -44,11 +45,7 @@ mod guest;
 /// The plugin's id.
 pub const PLUGIN_ID: &str = "width-sweep";
 
-/// The i18n key `plugin.width-sweep.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls (a store lives for one call).
 #[derive(Clone, Copy, Debug, Default)]
@@ -95,10 +92,6 @@ impl Feature for WidthSweep {
         };
         Ok(answer.to_string())
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

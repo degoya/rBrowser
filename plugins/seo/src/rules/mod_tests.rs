@@ -102,3 +102,10 @@ fn every_rule_belongs_to_a_group_a_run_may_ask_for() {
     assert!(wellknown.iter().all(|id| id.starts_with("wellknown.")));
     assert!(of_groups(&[]).is_empty());
 }
+
+#[test]
+fn the_rules_left_to_structured_data_are_rules_of_the_check() {
+    for id in SCHEMA_RULES {
+        assert!(RULES.iter().any(|rule| rule.id == id), "{id}");
+    }
+}

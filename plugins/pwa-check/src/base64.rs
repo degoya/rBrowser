@@ -3,7 +3,3 @@
 //! (RB-094-11).
 
 pub use plugin_util::base64::*;
-
-#[cfg(test)]
-#[path = "base64_tests.rs"]
-mod tests;

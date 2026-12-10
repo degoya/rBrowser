@@ -3,6 +3,7 @@ use serde_json::Value;
 use super::*;
 use crate::fake::SweepHost;
 use crate::settings::{KINDS, MAX_STEP, MAX_WIDTH, MIN_WIDTH};
+use rb_plugin_api::codes;
 
 fn locales() -> Value {
     serde_json::from_str(include_str!("../locales/en.json")).expect("the locales are JSON")

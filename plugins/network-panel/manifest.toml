@@ -8,7 +8,7 @@
 manifest_version = 1
 id = "network-panel"
 name = "Network"
-version = "0.3.0"
+version = "0.4.0"
 api_version = "0.1.0"
 kinds = ["check-plugin", "feature-plugin"]
 # `network` is an area of the core's own tools (`network_requests`), so the plugin's tools take a
@@ -23,6 +23,8 @@ description = "The requests of every view in one list with their differences, mo
 [metadata]
 author = "Alexander Herling / DEGOYA.digital"
 license = "GPL-3.0-or-later"
+# The first rBrowser that serves the shared panel runtime /_runtime/1/ (RB-100-47).
+min_app_version = "0.9.23"
 
 [locales]
 en = "locales/en.json"

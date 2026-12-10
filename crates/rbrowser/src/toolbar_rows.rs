@@ -10,12 +10,11 @@
 //!   `uiCommand`, where the overflow menu takes the focus and opens. No tool: the menu is a
 //!   display, and every entry in it is a command with a tool of its own.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Weak};
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_config::ToolbarOverflow;
 use rb_ipc::{CoreToShell, IpcErrorCode, ShellToCore};
@@ -100,23 +99,7 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(core: Weak<Core>) -> Handler {
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    crate::commands::register_all(registry, core, definitions(), |core, _, _| {
         // The menu lives in the shell page; it needs the keyboard to be used.
         core.ui().focus_shell();
         core.send(&CoreToShell::UiCommand {

@@ -5,7 +5,7 @@
 //! when it sets the list, else `config.json` - touching nothing else of the file, through the
 //! settings' checks (`settings_window::edit_project_file`: validation, the trust gate, the
 //! one-change lock), and then reads the config again, so the portal's listeners follow at once.
-//! A person's click runs it: no MCP tool does ([`super::offer::refuse_mcp`]).
+//! A person's click runs it: no MCP tool does (`crate::mcp::refusal`).
 
 use std::sync::{Arc, Mutex, Weak};
 

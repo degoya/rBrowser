@@ -1,6 +1,7 @@
 use rb_plugin_api::test_support::MemoryHost;
 
 use super::*;
+use rb_plugin_api::codes;
 
 fn offered(origin: &str, extra: Value) -> Value {
     let mut args = extra;

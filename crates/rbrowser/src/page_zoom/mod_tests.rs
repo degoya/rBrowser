@@ -48,7 +48,7 @@ fn core_from(config: ProjectConfig, settings: PageZoomSettings) -> (Arc<Core>, A
 }
 
 fn views(core: &Core) -> Vec<ViewId> {
-    core.host().views().iter().map(|view| view.id).collect()
+    core.host().view_ids()
 }
 
 /// The view that runs on `engine`.

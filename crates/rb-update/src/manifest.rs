@@ -294,7 +294,9 @@ pub fn verify_with(
     if bytes.len() > MAX_MANIFEST_BYTES {
         return Err(UpdateError::TooLarge);
     }
-    let document = SignedDocument::parse(bytes)
+    // Lenient on purpose (`rb_sign::document`): an installed build keeps reading the manifests of
+    // every later release, whatever envelope field a later `rb-pack` adds.
+    let document = SignedDocument::parse_lenient(bytes)
         .map_err(|error| UpdateError::Malformed(format!("{error:#}")))?;
     let payload: serde_json::Value =
         document

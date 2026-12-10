@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0
+
 - Changed (RB-094-10): a finding's path is the element path every check plugin shares
   (`web-common/src/element-path.ts`): a step is numbered only when its parent holds more than one
   child of that tag (`html > body > main > div > img`, formerly `main:nth-of-type(1) > ...`), so

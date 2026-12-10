@@ -6,6 +6,7 @@ import { mount } from '@vue/test-utils';
 import type { Component } from 'vue';
 import { createPagesI18n } from '../../i18n/pages';
 import { createTrust, TRUST_KEY } from '../../trust/trust';
+import { settle } from '../../test/fakeCore';
 import { createFakeCore, type FakeCore } from './fakeCore';
 
 export async function mountPage(
@@ -25,13 +26,4 @@ export async function mountPage(
   return { wrapper, core };
 }
 
-/** Lets the fake core's promises and Vue's re-render settle. */
-export async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-}
+export { settle };

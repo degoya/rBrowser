@@ -177,6 +177,7 @@ impl RenderPool {
 
     /// How many views are open now.
     #[must_use]
+    #[cfg(test)]
     pub fn open_views(&self) -> usize {
         lock(&self.views).open
     }

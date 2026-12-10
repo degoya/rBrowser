@@ -19,6 +19,7 @@
 //! | `view.set_engine` behind the engine badge of every label strip (RB-080-33) | [`set_engine`] |
 //! | An external view in its grid cell: what is asked of the window, released, failed (RB-080-39) | [`embed`] |
 //! | Chrome on an Android device over ADB (RB-095-02), `view.add_android`, `tools.adb.install` | [`android`] |
+//! | The screen the windows are placed on, where each was left (`remember`, RB-100-63) | [`window_memory`] |
 
 pub mod android;
 pub mod commands;
@@ -30,6 +31,7 @@ pub mod mcp;
 pub mod safari;
 pub mod set_engine;
 pub mod webkit;
+pub mod window_memory;
 
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -120,10 +122,13 @@ pub(crate) fn start_engines_with(
     let android = android::prepare(core);
     let safari = safari::prepare(core, safari_launch);
     let ios = ios::prepare(core, ios_setup);
+    // Where each breakpoint's window was left (RB-100-63), beside the pop-outs' bounds.
+    let state = crate::pop_out::store::default_path();
     let engines = HostEngines::start_with(
         core.host(),
         core.runtime(),
         &core.user_settings().engines.external,
+        state.as_deref(),
         vec![
             firefox.engine(),
             webkit.engine(),
@@ -133,6 +138,7 @@ pub(crate) fn start_engines_with(
         ],
     );
     lock(registry()).push((Arc::downgrade(core.host()), engines.clone()));
+    window_memory::track(&engines, core.runtime());
     firefox.attach(&engines);
     webkit.attach(core);
     android::attach(core, android);

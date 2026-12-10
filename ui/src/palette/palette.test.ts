@@ -6,7 +6,7 @@ import { createProviderRegistry, BUILTIN_PROVIDERS } from './registry';
 import { createPaletteCore, type PaletteCore } from './testCore';
 import { STEP_SET_VIEW } from './types';
 
-const t = (key: string, args?: Record<string, string | number>): string =>
+const t = (key: string, args?: Record<string, unknown>): string =>
   args === undefined ? key : `${key} ${JSON.stringify(args)}`;
 
 function setup(core: PaletteCore = createPaletteCore()) {

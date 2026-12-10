@@ -1,5 +1,5 @@
 // The payloads of the commands and of workspace trust in the shell <-> core protocol - the
-// TypeScript mirror of rb-ipc `payloads.rs` (the command list, the which-key overlay, a
+// TypeScript mirror of rb-ipc `payloads/` (the command list, the which-key overlay, a
 // binding's check; the trust prompt and status). Re-exported by `protocol.ts`; types only.
 
 import type { BlockedItem, Group } from './protocol';

@@ -138,7 +138,7 @@ impl Runner for HostRunner {
         let host = self.host.clone();
         let agent = self.agent.clone();
         Box::pin(async move {
-            let host = host.upgrade().ok_or("the window is closed")?;
+            let host = host.upgrade().ok_or(crate::commands::WINDOW_CLOSED)?;
             let mut original =
                 captured(view, &request_id).ok_or("the view no longer lists this request")?;
             original.body = host

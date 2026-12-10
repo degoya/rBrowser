@@ -8,7 +8,10 @@
 //! no query, no installation id. Blocking: the updater and a check run it off the UI thread.
 //!
 //! Copied and adapted from rCommander's `crates/rc-update/src/fetch.rs` (RB-090-02): blocking
-//! `ureq` instead of `reqwest`, no proxy setting (the environment's proxy applies).
+//! `ureq` instead of `reqwest`, no proxy setting (the environment's proxy applies). The client
+//! rules, the user agent and the bounded body read are `rb_sign::fetch`'s, shared with the plugin
+//! catalogue (RB-100-38); the fetcher's contract (a `404` as `None`, the streamed download, the
+//! timeouts) is the update's own.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -16,6 +19,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
+use rb_sign::fetch::{BodyError, https_config, read_bounded};
+/// The client rules shared with the plugin catalogue (`rb_sign::fetch`), under their old paths.
+pub use rb_sign::fetch::{MAX_REDIRECTS, user_agent};
 use ureq::config::ConfigBuilder;
 use ureq::typestate::AgentScope;
 /// The address type of [`Fetcher`], for an implementation outside this crate.
@@ -29,20 +35,12 @@ pub const CONNECT_TIMEOUT_SECONDS: u64 = 30;
 pub const READ_TIMEOUT_SECONDS: u64 = 60;
 /// How long a whole body may take (a release ZIP on a slow line).
 pub const BODY_TIMEOUT_SECONDS: u64 = 2 * 60 * 60;
-/// Most redirects one request follows; a GitHub release asset takes two.
-pub const MAX_REDIRECTS: u32 = 5;
 
 /// A body larger than the caller's limit: reported as `update.too_large`.
 #[derive(Debug, thiserror::Error)]
 #[error("the answer is larger than {limit} bytes")]
 pub struct BodyTooLarge {
     pub limit: u64,
-}
-
-/// `rBrowser/<version>`, all a request says about this installation.
-#[must_use]
-pub fn user_agent() -> String {
-    format!("rBrowser/{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// An opened download: its declared length, when the server named one, and its bytes.
@@ -72,14 +70,7 @@ pub trait Fetcher: Send + Sync {
 /// alone is the whole body's budget in ureq 3, which a large download on a slow line exceeds),
 /// `body` for the whole body.
 fn config(idle: Duration, body: Duration) -> ConfigBuilder<AgentScope> {
-    ureq::Agent::config_builder()
-        .https_only(true)
-        .max_redirects(MAX_REDIRECTS)
-        .timeout_connect(Some(Duration::from_secs(CONNECT_TIMEOUT_SECONDS)))
-        .timeout_per_read(Some(idle))
-        .timeout_recv_body(Some(body))
-        .http_status_as_error(false)
-        .user_agent(user_agent())
+    https_config(Duration::from_secs(CONNECT_TIMEOUT_SECONDS), idle).timeout_recv_body(Some(body))
 }
 
 /// The production fetcher: `ureq` over rustls, https at every hop.
@@ -140,24 +131,14 @@ impl Fetcher for HttpFetcher {
         };
         // The declared length first, so an oversized body is refused before it is read; the
         // reader's limit catches a server that declares less than it sends.
-        if response
-            .body()
-            .content_length()
-            .is_some_and(|length| length > limit)
-        {
-            return Err(BodyTooLarge { limit }.into());
+        let declared = response.body().content_length();
+        match read_bounded(declared, response.body_mut().as_reader(), limit) {
+            Ok(body) => Ok(Some(body)),
+            Err(BodyError::TooLarge) => Err(BodyTooLarge { limit }.into()),
+            Err(BodyError::Read(error)) => {
+                Err(anyhow::Error::new(error).context(format!("read {url}")))
+            }
         }
-        let mut body = Vec::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(limit.saturating_add(1))
-            .read_to_end(&mut body)
-            .with_context(|| format!("read {url}"))?;
-        if u64::try_from(body.len()).unwrap_or(u64::MAX) > limit {
-            return Err(BodyTooLarge { limit }.into());
-        }
-        Ok(Some(body))
     }
 
     fn open(&self, url: &Url) -> Result<Download> {

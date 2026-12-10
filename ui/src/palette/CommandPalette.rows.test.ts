@@ -14,6 +14,7 @@ import { RECENT_STORAGE_KEY } from './recent';
 import { registerPaletteProvider } from './registry';
 import { createPaletteCore } from './testCore';
 import type { PaletteEntry } from './types';
+import { settle } from '../test/fakeCore';
 
 const MANY = 120;
 
@@ -27,14 +28,6 @@ afterEach(() => {
   unregister = null;
   window.localStorage.removeItem(RECENT_STORAGE_KEY);
 });
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
 
 async function setup() {
   unregister = registerPaletteProvider({

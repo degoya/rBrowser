@@ -44,7 +44,8 @@ use std::collections::BTreeMap;
 
 use base64::Engine as _;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{Failure, FailureKind, PluginHost};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -65,10 +66,7 @@ pub fn error_key(name: &str) -> String {
     format!("plugin.{PLUGIN_ID}.errors.{name}")
 }
 
-fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &error_key("bad_args"))
-        .with_param("reason", reason.chars().take(200).collect::<String>())
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// Where the pages come from: exactly one field.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -101,7 +99,7 @@ pub struct GalleryArgs {
 fn url_arg(text: &str) -> Result<Url, Failure> {
     Url::parse(text).ok_or_else(|| {
         Failure::coded(FailureKind::BadData, &error_key("bad_url"))
-            .with_param("url", text.chars().take(200).collect::<String>())
+            .with_param("url", rb_util::text::cut(&text, 200))
     })
 }
 
@@ -178,14 +176,6 @@ pub fn run_gallery(host: &mut dyn PluginHost, args: &str) -> Result<Value, Failu
 
 /// The plugin.
 pub struct SitemapCapture;
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
-}
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
 
 impl Feature for SitemapCapture {
     fn run_command(

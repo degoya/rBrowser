@@ -140,8 +140,7 @@ pub fn args(args: &Value) -> Result<PlayArgs, CommandError> {
     if args.is_null() {
         return Ok(PlayArgs::default());
     }
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 /// [`inline_flow`] waiting `pause_ms` on purpose - the exporter's pauses at the `recorded`
@@ -274,9 +273,7 @@ pub fn run(core: &Core, raw: &Value) -> Result<Value, CommandError> {
         draft,
         policed: crate::mcp::origin::is_mcp(),
     };
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     let views = resolve_views(&core.host().views(), views.as_ref().unwrap_or(&Value::Null))
         .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
     let asked = recording_id.clone();

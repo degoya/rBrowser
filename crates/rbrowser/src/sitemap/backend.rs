@@ -276,7 +276,7 @@ impl CdpRenderBackend {
                 .unwrap_or_default();
             return Err(invalid(format!(
                 "the page script failed: {}",
-                text.chars().take(200).collect::<String>()
+                rb_util::text::cut(&text, 200)
             )));
         }
         Ok(answer

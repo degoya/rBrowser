@@ -47,6 +47,12 @@ pub mod names {
     pub const IPC_QUERY: &str = "ipc.query";
     /// The process start until the first view finished its first load (once per process).
     pub const STARTUP_FIRST_VIEW: &str = "startup.firstView";
+    /// A computation of the MCP tools' revision, once per change of the plugin tools
+    /// (RB-100-39): its count is how often it ran.
+    pub const MCP_TOOLS_REVISION: &str = "mcp.toolsRevision";
+    /// A page script's message to its panels dropped over the rate limit (RB-100-59): its count
+    /// is the messages dropped, its times zero.
+    pub const PLUGIN_EMIT_DROPPED: &str = "plugin.emitDropped";
 }
 
 /// One counter now.

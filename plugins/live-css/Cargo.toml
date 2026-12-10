@@ -2,7 +2,7 @@
 name = "live-css-plugin"
 description = "rBrowser's first-party Live CSS: a CSS draft applied in every view at once, block by block in all views or chosen breakpoints, copied as media queries (RB-094-04)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

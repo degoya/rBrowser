@@ -1,6 +1,7 @@
 //! A native message box for what the user must see before any window exists: CEF did not
 //! start (`crate::start_failure`). Blocks until it is closed.
 
+use rb_process::wide;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW,
 };
@@ -23,8 +24,4 @@ pub fn error(title: &str, text: &str) {
             MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
         );
     }
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
 }

@@ -11,7 +11,8 @@ import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
-import { type Comparison, failureText, findingText, type Line, lines, readEnvironments, sortedFindings, statusOf, text } from './model';
+import { type Comparison, failureText, findingText, type Line, lines, readEnvironments, statusOf, text } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 const SEVERITY: Record<string, { icon: string; class: string }> = {
   error: { icon: 'i-lucide-circle-x', class: 'text-error' },
@@ -117,7 +118,7 @@ panel.onSettings((first) => {
         </h2>
         <UAlert v-if="environment.error" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="failureText(strings, environment.error)" :description="environment.url" />
         <ul v-else class="flex flex-col gap-1">
-          <li v-for="(finding, index) in sortedFindings(environment)" :key="index" class="flex items-start gap-1.5 text-sm" :class="`sev-${finding.severity}`">
+          <li v-for="(finding, index) in sortedFindings(environment.findings ?? [])" :key="index" class="flex items-start gap-1.5 text-sm" :class="`sev-${finding.severity}`">
             <UIcon :name="SEVERITY[finding.severity]?.icon ?? 'i-lucide-info'" class="mt-0.5 size-4 shrink-0" :class="SEVERITY[finding.severity]?.class ?? 'text-info'" />
             <span class="sr-only">{{ tx(`panel.severity.${finding.severity}`) }}</span>
             <span>{{ findingText(strings, finding) }}</span>

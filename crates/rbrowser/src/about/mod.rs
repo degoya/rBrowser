@@ -7,7 +7,9 @@
 //! `app_info` from the same function, and the command `app.about` (`Ctrl+Shift+Space , A`),
 //! which opens the settings at the About category. The licence list is static and lives with
 //! the page (`scripts/licenses.sh`); MCP leaves it out (`omitted: static documents, available
-//! in NOTICE`).
+//! in NOTICE`). `app_info` keeps the data and log folders on purpose: MCP clients are
+//! authenticated local agents (threat model T6), the folders help them diagnose, and the paths
+//! are no secret on the user's own machine (security review W1c; threat model, residual risks).
 
 mod facts;
 mod firefox;
@@ -28,15 +30,6 @@ use crate::ipc::Failure;
 pub const COMMAND: &str = "app.about";
 /// The settings category the command opens.
 pub const CATEGORY: &str = "about";
-/// The MCP tool that answers the facts (RB-030-01 registers it). It keeps the data and log
-/// folders on purpose: MCP clients are authenticated local agents (threat model T6), the folders
-/// help them diagnose, and the paths are no secret on the user's own machine (security review
-/// W1c; threat model, residual risks).
-pub const APP_INFO_TOOL: &str = "app_info";
-/// The tool's description for the MCP tool list.
-pub const APP_INFO_DESCRIPTION: &str = "rBrowser's version, commit, build time and platform, the \
-     engine versions (CEF/Chromium, Firefox, WebKit, Safari on macOS, Node), the API versions and \
-     the data and log folders - the facts of Settings > About, without the licence texts.";
 /// Why the licence texts have no MCP tool.
 pub const LICENCES_OMITTED: &str = "static documents, available in NOTICE";
 

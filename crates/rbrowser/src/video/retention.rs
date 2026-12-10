@@ -8,7 +8,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use super::library::{self, LibraryError, RecordingEntry};
-use super::registry::Registry;
+use super::registry::{Recorded, Registry};
 
 /// A day.
 const DAY: Duration = Duration::from_secs(86_400);
@@ -83,9 +83,17 @@ pub fn apply(
 
 /// Removes the folders of the deleted recordings that stayed behind (a file a player held open
 /// on Windows) once they are empty, and drops them from the pending list; answers the ids
-/// cleared. Runs before every retention and every list of the panel.
+/// cleared. Runs before every retention.
 pub fn settle_pending(root: &Path, registry: &Registry) -> Vec<String> {
-    let recorded = registry.load();
+    settle_loaded(root, registry, &mut registry.load())
+}
+
+/// [`settle_pending`] with what `registry` holds already read into `recorded`, which drops the
+/// cleared ids too - for the panel's list, which reads the registry once (RB-100-40).
+pub fn settle_loaded(root: &Path, registry: &Registry, recorded: &mut Recorded) -> Vec<String> {
+    if recorded.pending.is_empty() {
+        return Vec::new();
+    }
     let cleared: Vec<String> = recorded
         .pending
         .iter()
@@ -96,6 +104,9 @@ pub fn settle_pending(root: &Path, registry: &Registry) -> Vec<String> {
         && let Err(error) = registry.clear_pending(&cleared)
     {
         tracing::warn!(%error, "the video registry was not updated");
+    }
+    for id in &cleared {
+        recorded.pending.remove(id);
     }
     cleared
 }

@@ -81,11 +81,8 @@ pub fn run(core: &Core, raw: &Value) -> Result<Value, CommandError> {
     if super::steps::forward(core, CONTINUE_FROM, raw) {
         return Ok(json!({ "forwarded": true }));
     }
-    let args: Args = serde_json::from_value(raw.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let args: Args = crate::commands::parse_args(raw)?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     if super::recorder_of(&core).outcome().name.is_some() {
         return Err(CommandError::Failed(
             "a recording runs: stop it before continuing another".to_owned(),

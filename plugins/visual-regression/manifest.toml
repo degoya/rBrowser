@@ -5,7 +5,7 @@
 manifest_version = 1
 id = "visual-regression"
 name = "Visual regression"
-version = "0.1.0"
+version = "0.1.1"
 api_version = "0.1.0"
 kinds = ["check-plugin"]
 # rBrowser's release key (docs/plugins.md, "Signing keys"); its public half, as in

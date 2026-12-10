@@ -79,7 +79,7 @@ pub fn parse(args: &Value) -> Result<CheckArgs, CommandError> {
     let raw: Raw = if args.is_null() {
         Raw::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| invalid(error.to_string()))?
+        serde::Deserialize::deserialize(args).map_err(|error| invalid(error.to_string()))?
     };
     let point = point_of(raw.x, raw.y, raw.dip)?;
     Ok(CheckArgs {
@@ -101,7 +101,7 @@ pub fn action_of(kind: CheckKind, target: &ElementTarget, text: &str) -> Result<
             assertion: Assertion::Visible { target },
         },
         CheckKind::Text => {
-            let text: String = text.chars().take(MAX_TEXT).collect();
+            let text = rb_util::text::cut(text, MAX_TEXT);
             if text.trim().is_empty() {
                 return Err("the element shows no text to check".to_owned());
             }

@@ -215,10 +215,7 @@ pub fn value_json(value: &str, values: Values) -> Map<String, Value> {
     let mut out = Map::new();
     out.insert("length".to_owned(), json!(length));
     if let Values::Shown(limit) = values {
-        out.insert(
-            "value".to_owned(),
-            json!(value.chars().take(limit).collect::<String>()),
-        );
+        out.insert("value".to_owned(), json!(rb_util::text::cut(&value, limit)));
         if length > limit {
             out.insert("truncated".to_owned(), json!(true));
         }

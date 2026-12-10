@@ -99,7 +99,7 @@ pub fn describe() -> Vec<RuleInfo> {
         .iter()
         .map(|audit| RuleInfo {
             id: audit.id.clone(),
-            title: key("rules", &audit.id),
+            title: key(&format!("rules.{}", audit.id)),
             severity: usual_severity(audit.weight),
             shared_id: SHARED_IDS
                 .iter()

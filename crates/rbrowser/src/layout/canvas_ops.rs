@@ -45,8 +45,7 @@ fn parse<T: for<'de> Deserialize<'de> + Default>(args: &Value) -> Result<T, Comm
     if args.is_null() {
         return Ok(T::default());
     }
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 /// The spec in effect and the area; the error names the mode a command needs.

@@ -3,8 +3,9 @@ use serde_json::Value;
 
 use crate::form_sync::commands::skip_next_click_in;
 use crate::host::ui::recording::UiCall;
-use crate::sync_hub::tests::{setup, until};
+use crate::sync_hub::tests::setup;
 use crate::sync_hub::{SKIP_NEXT, for_host, on_start};
+use crate::test_support::until;
 
 fn labels(calls: &[UiCall]) -> Vec<(ViewId, String)> {
     calls

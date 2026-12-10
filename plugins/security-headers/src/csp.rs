@@ -55,7 +55,7 @@ impl Policy {
             }
             let sources = tokens
                 .take(MAX_SOURCES)
-                .map(|token| token.chars().take(MAX_TOKEN_CHARS).collect::<String>())
+                .map(|token| rb_util::text::cut(&token, MAX_TOKEN_CHARS))
                 .map(|token| token.to_lowercase())
                 .collect();
             directives.push((name, sources));

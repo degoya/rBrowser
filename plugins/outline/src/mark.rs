@@ -3,7 +3,3 @@
 //! shared with `plugins/responsive-images` (RB-094-11).
 
 pub use plugin_util::mark::*;
-
-#[cfg(test)]
-#[path = "mark_tests.rs"]
-mod tests;

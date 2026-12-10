@@ -14,8 +14,8 @@ import {
   LINKS,
   REPOSITORY,
   versionInfo,
-  type Translate,
 } from './facts';
+import type { Translate } from '../i18n/translate';
 
 // The repository root: the tests run in ui/ (`npm test`).
 const ROOT = join(process.cwd(), '..');

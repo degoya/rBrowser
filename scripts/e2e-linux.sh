@@ -48,6 +48,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/e2e.sh
+source "$ROOT/scripts/lib/e2e.sh"
 # shellcheck source=lib/npm.sh
 source "$ROOT/scripts/lib/npm.sh"
 # shellcheck source=lib/tool-versions.sh
@@ -58,18 +60,6 @@ source "$ROOT/scripts/lib/workspace-version.sh"
 usage() {
     sed -n '/^# Usage:/,/^# Builds nothing/p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
-}
-
-needs_value() {
-    [[ -n "${2:-}" && "${2:0:2}" != "--" ]] || { echo "e2e-linux.sh: $1 needs a value" >&2; exit 2; }
-}
-
-# A path the caller gave, read against the caller's folder (the script works from $ROOT).
-absolute() {
-    case "$1" in
-        /*) printf '%s\n' "$1" ;;
-        *) printf '%s\n' "$PWD/$1" ;;
-    esac
 }
 
 list=0
@@ -87,11 +77,11 @@ while [[ $# -gt 0 ]]; do
         --dev-plugins) runner_args+=(--dev-plugins); shift ;;
         --install-webkit) runner_args+=(--install-webkit); shift ;;
         --only|--allow-missing)
-            needs_value "$1" "${2:-}"
+            rb_needs_value e2e-linux.sh "$1" "${2:-}"
             runner_args+=("$1" "$2"); shift 2 ;;
-        --report) needs_value "$1" "${2:-}"; runner_args+=("$1" "$(absolute "$2")"); shift 2 ;;
-        --package) needs_value "$1" "${2:-}"; package="$(absolute "$2")"; shift 2 ;;
-        --app) needs_value "$1" "${2:-}"; app="$(absolute "$2")"; shift 2 ;;
+        --report) rb_needs_value e2e-linux.sh "$1" "${2:-}"; runner_args+=("$1" "$(rb_absolute "$2")"); shift 2 ;;
+        --package) rb_needs_value e2e-linux.sh "$1" "${2:-}"; package="$(rb_absolute "$2")"; shift 2 ;;
+        --app) rb_needs_value e2e-linux.sh "$1" "${2:-}"; app="$(rb_absolute "$2")"; shift 2 ;;
         -h|--help) usage ;;
         *) echo "e2e-linux.sh: unknown argument $1" >&2; usage ;;
     esac
@@ -102,14 +92,7 @@ if [[ -n "$package" && -n "$app" ]]; then
 fi
 cd "$ROOT"
 
-runner() {
-    if [[ -n "${RB_E2E_RUNNER:-}" ]]; then
-        # shellcheck disable=SC2086  # a command line of the test, split on purpose
-        ${RB_E2E_RUNNER} "$@"
-    else
-        node tests/e2e/run.ts "$@"
-    fi
-}
+runner() { rb_e2e_runner "${RB_E2E_RUNNER:-}" node tests/e2e/run.ts "$@"; }
 
 if [[ -z "${RB_E2E_RUNNER:-}" ]]; then
     rb_use_pinned_node "$ROOT" || exit 2
@@ -156,14 +139,7 @@ stage_dir() {
 }
 
 dest="$(stage_dir)" || exit 2
-if [[ "$(basename "$dest")" != rbrowser-e2e* ]]; then
-    echo "!! the staging folder must be named rbrowser-e2e*: $dest" >&2
-    exit 2
-fi
-if ! mkdir -p "$dest" 2> /dev/null || [[ ! -w "$dest" ]]; then
-    echo "!! $dest is not writable" >&2
-    exit 2
-fi
+rb_e2e_stage_dir "$dest" || exit 2
 
 # Unpacks the tarball $1 into folder $2 and prints its one top folder, which is emptied first. A
 # tarball with more than one top folder, or a member that leaves it, is refused; tarfile's `data`
@@ -192,10 +168,7 @@ if [[ -n "$app" ]]; then
     [[ -f "$app/rbrowser" && -x "$app/rbrowser" ]] \
         || { echo "!! $app holds no executable rbrowser" >&2; exit 2; }
     folder="$dest/app"
-    echo "==> copying $app to $folder"
-    rm -rf "$folder"
-    mkdir -p "$folder"
-    cp -r "$app/." "$folder/"
+    rb_e2e_copy_app "$app" "$folder"
 else
     [[ -n "$package" ]] || package="$ROOT/artifacts/linux/rbrowser-$(rb_workspace_version < Cargo.toml)-linux-x64.tar.gz"
     if [[ ! -f "$package" ]]; then

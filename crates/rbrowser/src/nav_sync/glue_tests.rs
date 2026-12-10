@@ -4,7 +4,8 @@ use super::*;
 use crate::host::ui::recording::UiCall;
 use crate::nav_sync::tests::{started, views_of};
 use crate::nav_sync::{for_host, status};
-use crate::sync_hub::tests::{Setup, attach_all, emit_from, until};
+use crate::sync_hub::tests::{Setup, attach_all, emit_from};
+use crate::test_support::until;
 
 fn navigations_to(setup: &Setup, url: &str) -> Vec<ViewId> {
     views_of(setup, |call| match call {

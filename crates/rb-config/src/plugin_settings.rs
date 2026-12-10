@@ -1,5 +1,5 @@
 //! The `plugins` section of the user settings (RB-010-03, `docs/plugins.md`), split from
-//! `user_settings.rs` to keep both files under 500 lines.
+//! `user/settings.rs` to keep both files under 500 lines.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

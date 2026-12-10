@@ -153,6 +153,8 @@ impl ExternalWindows {
             close(handle).await;
             return;
         }
+        // A new window, where the app asked for it: the looks start afresh (RB-100-63).
+        self.placed_by_app(view);
         let events = handle.events();
         let unsupported =
             EmulationReport::for_engine(handle.engine(), &spec.emulation).unsupported();

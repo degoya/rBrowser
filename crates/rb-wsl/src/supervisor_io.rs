@@ -95,10 +95,7 @@ pub(crate) struct KeptStderr(Arc<Mutex<String>>);
 
 impl KeptStderr {
     pub(crate) fn text(&self) -> String {
-        let kept = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let kept = rb_util::lock(&self.0);
         kept.lines()
             .map(str::trim)
             .find(|line| !line.is_empty())
@@ -144,10 +141,7 @@ async fn read_stderr<R: AsyncRead + Unpin>(stderr: R, sink: KeptStderr) {
         let line = String::from_utf8_lossy(&bytes);
         let line = line.trim_end_matches(['\n', '\r']);
         tracing::debug!(%line, "WSL helper stderr");
-        let mut text = sink
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut text = rb_util::lock(&sink.0);
         if text.len() < STDERR_KEEP {
             text.push_str(line);
             text.push('\n');

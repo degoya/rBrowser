@@ -4,11 +4,10 @@
 //! `pageApi.enabled`, `pageApi.uaSuffix`) until that setting changes. MCP changes the settings
 //! themselves; the commands have no tool of their own.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
 use serde_json::{Value, json};
@@ -54,18 +53,10 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the toggles; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let switch = switch_of(def.id.as_str())?;
-            registry
-                .register(def, handler(Arc::downgrade(core), switch))
-                .err()
-        })
-        .collect()
+    crate::commands::register_all(registry, core, definitions(), |core, id, _| {
+        let switch = switch_of(id).ok_or_else(|| CommandError::UnknownCommand(id.to_owned()))?;
+        flip(core, switch)
+    })
 }
 
 /// The switch command `id` flips.
@@ -76,23 +67,19 @@ fn switch_of(id: &str) -> Option<Switch> {
         .map(|(_, _, switch)| *switch)
 }
 
-fn handler(core: Weak<Core>, switch: Switch) -> Handler {
-    Arc::new(move |_: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        let host = core.host().clone();
-        let on = host.page_api().toggle(switch, &host.config());
-        match switch {
-            Switch::UaSuffix => host.reapply_user_agent(),
-            Switch::Api | Switch::Bus => {
-                core.runtime()
-                    .spawn(async move { refresh_all(&host).await });
-            }
+/// Flips `switch`, applies it to the views and says so in the shell.
+fn flip(core: &Core, switch: Switch) -> Result<Value, CommandError> {
+    let host = core.host().clone();
+    let on = host.page_api().toggle(switch, &host.config());
+    match switch {
+        Switch::UaSuffix => host.reapply_user_agent(),
+        Switch::Api | Switch::Bus => {
+            core.runtime()
+                .spawn(async move { refresh_all(&host).await });
         }
-        core.notify(CoreToShell::Notification(notice(switch, on)));
-        Ok(json!({ "enabled": on }))
-    })
+    }
+    core.notify(CoreToShell::Notification(notice(switch, on)));
+    Ok(json!({ "enabled": on }))
 }
 
 /// What the shell shows after a toggle, with a link to the setting.

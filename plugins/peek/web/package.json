@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-peek",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The page script of rBrowser's Peek plugin (RB-060-04): the Alt+hover inspector, built into ../page/peek.js and the collector ../src/collect.js.",
   "license": "GPL-3.0-or-later",
   "type": "module",

@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use rb_engine::ViewId;
+use rb_util::time::now_ms;
 use serde_json::{Value, json};
 
 use super::held::Edits;
@@ -209,14 +210,6 @@ pub fn agent() -> ureq::Agent {
         .user_agent(format!("rBrowser/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
-}
-
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
 }
 
 /// Sends `request` once and reads at most `max_body` bytes of the answer. Blocking: call it off

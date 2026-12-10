@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rb_plugin_api::{Failure, Finding, PluginHost, ViewId};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::calls::calls;
 use crate::context::{Context, FEED_KEY};
@@ -96,13 +96,7 @@ fn options(args: &Value, settings: &EndpointSettings) -> Result<Options, Failure
     let search = match &args["search"] {
         Value::Null => None,
         Value::String(text) if text.trim().is_empty() => None,
-        Value::String(text) => Some(
-            text.trim()
-                .chars()
-                .take(200)
-                .collect::<String>()
-                .to_lowercase(),
-        ),
+        Value::String(text) => Some(rb_util::text::cut(text.trim(), 200).to_lowercase()),
         _ => return Err(bad_args("search")),
     };
     let current_only = match &args["currentPage"] {
@@ -131,14 +125,10 @@ fn sort_key(endpoint: &Value, sort: &str) -> f64 {
 
 /// A finding as an answer lists it, with the key of the endpoint it is about.
 fn finding_json(finding: &Finding) -> Value {
-    let params: Map<String, Value> = finding
-        .params
-        .iter()
-        .map(|(key, value)| (key.clone(), Value::String(value.clone())))
-        .collect();
-    json!({ "rule": finding.rule, "severity": finding.severity.as_str(), "message": finding.message,
-            "params": params, "view": finding.view, "path": finding.path,
-            "endpoint": finding.data.as_deref().and_then(endpoint_of) })
+    let mut value = plugin_util::finding::to_json(finding);
+    let endpoint = finding.data.as_deref().and_then(endpoint_of);
+    value.insert("endpoint".to_owned(), json!(endpoint));
+    Value::Object(value)
 }
 
 /// Values of `items` while their JSON stays within `budget` bytes.

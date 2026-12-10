@@ -3,16 +3,18 @@
 // is the emulation's. Nuxt UI's colours switch on the `dark` class of the root; the native parts
 // follow the same setting in the core (`crate::app_theme`, RB-080-95).
 
-import type { JsonValue } from '../ipc/protocol';
+import type { ThemeSetting } from '../../../plugins/web-common/panel-ui/src/theme';
 
-export type ThemeSetting = 'system' | 'light' | 'dark';
-export type ResolvedTheme = 'light' | 'dark';
+// The core - parse, resolve, apply - is the panels' (RB-100-45): one theme for shell and panels.
+export {
+  applyColorScheme as applyTheme,
+  parseTheme,
+  type ResolvedTheme,
+  resolveTheme,
+  type ThemeSetting,
+} from '../../../plugins/web-common/panel-ui/src/theme';
 
 export const THEME_SETTING_KEY = 'ui.theme';
-
-export function parseTheme(value: JsonValue | undefined): ThemeSetting {
-  return value === 'light' || value === 'dark' ? value : 'system';
-}
 
 /** The theme after `setting` in the toolbar's turn, as `ui.theme.cycle` steps (RB-080-95). */
 export function nextTheme(setting: ThemeSetting): ThemeSetting {
@@ -20,18 +22,6 @@ export function nextTheme(setting: ThemeSetting): ThemeSetting {
     return 'light';
   }
   return setting === 'light' ? 'dark' : 'system';
-}
-
-export function resolveTheme(setting: ThemeSetting, systemDark: boolean): ResolvedTheme {
-  if (setting === 'system') {
-    return systemDark ? 'dark' : 'light';
-  }
-  return setting;
-}
-
-export function applyTheme(root: HTMLElement, theme: ResolvedTheme): void {
-  root.classList.toggle('dark', theme === 'dark');
-  root.style.colorScheme = theme;
 }
 
 interface DarkQuery {

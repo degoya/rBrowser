@@ -2,6 +2,7 @@
 // key lint sees it, and a colour that says the same as the text.
 
 import { type InstalledPlugin, type PluginSourceId, type PluginState, type SignatureState, switchable } from './installed';
+import type { Translate } from '../../i18n/translate';
 
 type BadgeColor = 'neutral' | 'success' | 'warning' | 'error' | 'info';
 
@@ -42,8 +43,6 @@ export const SIGNATURE_COLORS: Record<SignatureState, BadgeColor> = {
   untrusted: 'warning',
   unknown: 'neutral',
 };
-
-type Translate = (key: string, named?: Record<string, unknown>) => string;
 
 /** "Signed by <key id>" for a verified signature whose key is named, else the state's text. */
 export function signatureText(plugin: InstalledPlugin, t: Translate): string {

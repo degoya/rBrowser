@@ -23,10 +23,12 @@ if [[ "${1:-}" == --typecheck-only ]]; then
 fi
 [[ "${1:-}" == -- ]] && shift
 
+# `npm ci` when node_modules/ is missing or older than package-lock.json, as in check.sh's npm
+# stages.
+# shellcheck source=../../../scripts/lib/npm.sh
+source "$root/scripts/lib/npm.sh"
+rb_npm_install_if_stale "$here"
 cd "$here"
-if [[ ! -d node_modules ]]; then
-    npm ci
-fi
 echo "==> tsc --noEmit (flow and spec)"
 npx tsc --noEmit -p tsconfig.json
 if [[ $typecheck_only -eq 1 ]]; then

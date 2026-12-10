@@ -87,7 +87,7 @@ pub struct SupervisorConfig {
 impl Default for SupervisorConfig {
     fn default() -> Self {
         Self {
-            policy: RestartPolicy::default(),
+            policy: RestartPolicy::WSL_HELPER,
             handshake_timeout: Duration::from_secs(30),
             shutdown_grace: Duration::from_secs(2),
         }

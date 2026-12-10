@@ -171,8 +171,9 @@ pub enum OAuthGrant {
 }
 
 /// How a request authenticates. Every text is a template; a secret belongs in a variable that
-/// resolves from `RB_SECRET_*` or `config.local.json`, never in the file.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// resolves from `RB_SECRET_*` or `config.local.json`, never in the file. `Debug` shows no
+/// password, token, key value or client secret (the `debug` module).
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",

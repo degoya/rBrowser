@@ -25,29 +25,12 @@ use crate::host::Host;
 
 /// `click`'s name.
 pub const CLICK_TOOL: &str = "click";
-/// `click`'s description.
-pub const CLICK_DESCRIPTION: &str = "Click an element (CSS `selector`) as real input in the \
-     views of `target` (\"all\" or a view id; the active view when absent): `button` left \
-     (default), middle or right, `clickCount` 1 to 3, `modifiers` (Alt, Control, Meta, Shift). \
-     Touch views get a tap. Answers per view `done`, `notFound`, `notVisible` or a failure.";
 /// `type`'s name.
 pub const TYPE_TOOL: &str = "type";
-/// `type`'s description.
-pub const TYPE_DESCRIPTION: &str = "Type `text` as real input in the views of `target`: into \
-     the element of `selector` after a click on it, else into the focused element. Works with \
-     every keyboard layout. Answers per view; the text never appears in the answer.";
 /// `hover`'s name.
 pub const HOVER_TOOL: &str = "hover";
-/// `hover`'s description.
-pub const HOVER_DESCRIPTION: &str = "Move the mouse onto an element (CSS `selector`) in the \
-     views of `target`, so `:hover` styles and hover menus open. Answers per view.";
 /// `press_key`'s name.
 pub const PRESS_KEY_TOOL: &str = "press_key";
-/// `press_key`'s description.
-pub const PRESS_KEY_DESCRIPTION: &str = "Press a key in the views of `target`: `key` is a key \
-     name (Enter, Tab, Escape, Backspace, Delete, ArrowUp/Down/Left/Right, Home, End, PageUp, \
-     PageDown, F1-F24, \" \") or one letter or digit, `modifiers` Alt, Control, Meta, Shift. \
-     Enter runs the default action (a form submit). Text goes through `type`. Answers per view.";
 
 /// What a view out of time answers: the input is not undone.
 pub const TIMEOUT_MESSAGE: &str = "the input did not finish within mcp.navigationTimeoutMs; \
@@ -219,7 +202,7 @@ fn invalid(message: impl Into<String>) -> CommandError {
 /// The arguments in `args`. An unknown or missing field is named; any other error says no
 /// more, since serde's message would quote the value (typed text).
 fn parse<T: DeserializeOwned>(args: &Value) -> Result<T, CommandError> {
-    serde_json::from_value(args.clone()).map_err(|error| {
+    serde::Deserialize::deserialize(args).map_err(|error| {
         let message = error.to_string();
         if message.starts_with("unknown field") || message.starts_with("missing field") {
             invalid(message)

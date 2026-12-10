@@ -4,11 +4,10 @@
 // marked "changed on disk" - Save waiting, Revert reading the file - when something is.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, RecordingList, ShellToCore } from '../ipc/protocol';
-import { mountWithShell, settle } from '../test/mountShell';
+import type { RecordingList, ShellToCore } from '../ipc/protocol';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, pick, recordingsAnswer, unmountRecorder } from './testing';
 
 function recording(name: string, url = 'https://example.test/'): Recording {
   return {
@@ -32,45 +31,30 @@ function list(modifiedMs: number): RecordingList {
   };
 }
 
-let current: VueWrapper | null = null;
-afterEach(() => {
-  current?.unmount();
-  current = null;
-});
+afterEach(unmountRecorder);
 
 async function opened() {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const asked: ShellToCore[] = [];
   const disk = { modifiedMs: 2000, url: 'https://example.test/' };
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
+  const { wrapper, core, asked } = await mountRecorder(
+    (message) => {
       switch (message.type) {
         case 'getRecordings':
         case 'saveRecording':
-          return { type: 'recordings', ...list(disk.modifiedMs) };
+          return recordingsAnswer(list(disk.modifiedMs));
         case 'getRecording':
           return { type: 'recording', name: message.name, recording: recording(message.name, disk.url) };
         default:
-          return { type: 'ack' };
+          return undefined;
       }
     },
-    subscribe: () => () => undefined,
-  });
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const { wrapper } = await mountWithShell(RecorderPage, { mount: { props: { client, subscribe, inlineDialog: true } } });
-  current = wrapper;
-  await settle();
-  await wrapper.get('[data-testid="recording-search"]').trigger('click');
-  await settle();
+    { inlineDialog: true },
+  );
+  await pick(wrapper, 'search');
   /** An agent changed the file: the core says the recordings changed. */
   const changeOnDisk = async (url: string) => {
     disk.modifiedMs += 1000;
     disk.url = url;
-    listeners.forEach((listener) => listener({ type: 'recordingsChanged' }));
+    core.emit({ type: 'recordingsChanged' });
     await settle();
   };
   return { wrapper, asked, changeOnDisk };

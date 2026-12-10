@@ -2,10 +2,12 @@
 // (tests/fixtures/containers.html, RB-094-01's acceptance). happy-dom has no layout, so the sizes
 // are the fixture's own, given by the environment; a width rBrowser set inline wins, as it would.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadPage, pluginFile } from '../../../web-common/src/load';
+import { loadPage, pluginFiles } from '../../../web-common/src/load';
 import { analyze, findByPath, pathOf } from './collect';
 import { fixtureEnv } from './fixture-env';
 import { resizeElement, resetElement } from './resize';
+
+const { pluginFile } = pluginFiles(`${import.meta.dirname}/../..`);
 
 const env = fixtureEnv;
 

@@ -17,6 +17,7 @@ import { RECENT_STORAGE_KEY } from './recent';
 import { registerPaletteProvider } from './registry';
 import { createPaletteCore } from './testCore';
 import { STEP_NEW_VIEW } from './types';
+import { settle } from '../test/fakeCore';
 
 /** Sixteen presets, as many as `crates/rb-config/data/devices.json` has. */
 const DEVICES: DevicePreset[] = Array.from({ length: 16 }, (_, index) => ({
@@ -39,14 +40,6 @@ afterEach(() => {
   unregister = null;
   window.localStorage.removeItem(RECENT_STORAGE_KEY);
 });
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
 
 /**
  * The popup's first load as `bootstrap.ts` does it: the page mounts in the step, then the shell

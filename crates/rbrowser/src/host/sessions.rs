@@ -34,6 +34,7 @@ impl Host {
     }
 
     /// The views of `session`, grid order.
+    #[cfg(test)]
     pub fn session_views(&self, session: &str) -> Vec<ViewId> {
         let state = self.state();
         state

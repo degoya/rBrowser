@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { JsonValue, Origin, PathKind, Scope, SettingIssue } from '../ipc/protocol';
 import FieldControl from './FieldControl.vue';
 import RestartNotice from './RestartNotice.vue';
@@ -47,17 +48,12 @@ const inputId = computed(() => `setting-${props.def.key.replace(/\./g, '-')}`);
 const label = computed(() => t(props.def.labelKey));
 const help = computed(() => helpTextOf(props.def, t));
 const helpOpen = ref(false);
-const copied = ref(false);
-const copyLabel = computed(() => (copied.value ? t('settings.key_copied') : t('settings.copy_key', { key: props.def.key })));
+const { copy, copied, reset: resetCopied } = useCopy();
+const copyLabel = computed(() => (copied.value !== null ? t('settings.key_copied') : t('settings.copy_key', { key: props.def.key })));
 
 /** Puts the key on the clipboard; the button says so until the pointer leaves. */
 async function copyKey(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.def.key);
-    copied.value = true;
-  } catch {
-    copied.value = false;
-  }
+  await copy(props.def.key);
 }
 const badge = computed(() => badgeOf(props.origin));
 const choices = computed(() => scopeChoices(props.def, props.hasProject));
@@ -138,8 +134,8 @@ function onUpdate(value: JsonValue): void {
             :aria-label="copyLabel"
             data-testid="copy-key"
             @click="copyKey"
-            @mouseleave="copied = false"
-            @blur="copied = false"
+            @mouseleave="resetCopied"
+            @blur="resetCopied"
           />
         </div>
         <div v-if="showKeys" class="font-mono text-xs break-all text-muted" data-testid="key">{{ def.key }}</div>

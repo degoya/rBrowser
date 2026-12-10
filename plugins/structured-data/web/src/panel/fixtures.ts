@@ -1,14 +1,7 @@
-// The structured data panel's test fixtures (RB-090-96): the English texts by full key and an
-// answer of `inspect` with nested nodes, a reference and findings.
-import en from '../../../locales/en.json';
+// The structured data panel's test fixtures (RB-090-96): the English texts as the panels window
+// sends them and an answer of `inspect` with nested nodes, a reference and findings.
+import { panelStrings } from '../../../../web-common/panel-ui/src/testing';
 
-function flatten(value: unknown, prefix = ''): Record<string, string> {
-  if (typeof value === 'string') return { [prefix]: value };
-  return Object.entries(value as Record<string, unknown>).reduce<Record<string, string>>(
-    (all, [key, child]) => ({ ...all, ...flatten(child, prefix ? `${prefix}.${key}` : key) }),
-    {},
-  );
-}
-export const STRINGS = flatten(en);
+export const STRINGS = panelStrings('structured-data');
 
 export * from './answers';

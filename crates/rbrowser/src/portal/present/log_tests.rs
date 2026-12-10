@@ -14,8 +14,8 @@ use tokio::runtime::Handle;
 
 use super::paths::PathRules;
 use super::public::Public;
-use crate::portal::log_tests::Log;
 use crate::portal::server::{Options, PortalServer};
+use crate::test_support::Log;
 
 const HOST: &str = "quick-brown-fox.trycloudflare.com";
 

@@ -9,17 +9,8 @@ use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::control::CoreSetup;
 use crate::host::Host;
-use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
-
-fn setup() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
+use crate::test_support::ui_and_core as setup;
 
 /// The keys of the notices the status bar got.
 fn notices(ui: &RecordingUi) -> Vec<String> {

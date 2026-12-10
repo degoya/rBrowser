@@ -98,6 +98,7 @@ impl State {
 
     /// How many findings are kept.
     #[must_use]
+    #[cfg(test)]
     pub fn findings_len(&self) -> usize {
         self.findings.len()
     }

@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use super::edit::{AddArgs, AddScope, Follow, Page, append, bookmark_of, ids_in};
 use super::relative::{convert, invalid_ids};
 use crate::control::Core;
+use crate::project::read_or_empty;
 use crate::settings_window::user_file;
 
 /// Adds the bookmark `args` describe to the file of `args.scope`; answers its id, scope and URL
@@ -43,8 +44,10 @@ pub fn add(core: &Core, args: &AddArgs) -> Result<Value, CommandError> {
             file.file_name()
         )));
     }
-    let mut document = read_or_empty(&path)?;
-    let other_document = read_or_empty(&other.path(&root))?;
+    let mut document =
+        read_or_empty(&path).map_err(|error| CommandError::Failed(error.to_string()))?;
+    let other_document = read_or_empty(&other.path(&root))
+        .map_err(|error| CommandError::Failed(error.to_string()))?;
     let config = host.config();
     let mut taken = ids_in(&document);
     taken.extend(ids_in(&other_document));
@@ -103,8 +106,10 @@ pub fn make_relative(core: &Core) -> Result<Value, CommandError> {
     let root = host
         .project_root()
         .ok_or_else(|| CommandError::Failed("no project is open".to_owned()))?;
-    let mut project = read_or_empty(&ConfigFile::Project.path(&root))?;
-    let mut local = read_or_empty(&ConfigFile::Local.path(&root))?;
+    let mut project = read_or_empty(&ConfigFile::Project.path(&root))
+        .map_err(|error| CommandError::Failed(error.to_string()))?;
+    let mut local = read_or_empty(&ConfigFile::Local.path(&root))
+        .map_err(|error| CommandError::Failed(error.to_string()))?;
     let config = host.config();
     let converted = convert(&mut project, &mut local, |url| {
         rb_config::bookmark_paths::stored_path(&config, url)
@@ -158,9 +163,9 @@ pub fn make_relative(core: &Core) -> Result<Value, CommandError> {
 }
 
 /// Writes every file of `changed` with `write`, or none: when a write fails, the files written
-/// before it - and the one that failed, which may be half written - get back the bytes they had
-/// (a file that was not there is removed). One file with the new `path` beside the other with
-/// the old `url` would be a bookmark with both, which the loader drops.
+/// before it - and the one that failed, which may be half written - get back the bytes they had,
+/// each written whole (a file that was not there is removed). One file with the new `path` beside
+/// the other with the old `url` would be a bookmark with both, which the loader drops.
 pub(super) fn write_all(
     root: &Path,
     changed: &[(ConfigFile, &Value)],
@@ -178,7 +183,7 @@ pub(super) fn write_all(
             .rev()
             .filter_map(|(path, before)| {
                 let restored = match before {
-                    Some(bytes) => std::fs::write(path, bytes),
+                    Some(bytes) => rb_util::fs::write_atomic(path, bytes),
                     None if path.exists() => std::fs::remove_file(path),
                     None => Ok(()),
                 };
@@ -287,14 +292,6 @@ fn active_page(core: &Core) -> Option<Page> {
             url: view.url.clone(),
             title: view.title.clone(),
         })
-}
-
-/// The JSON of `path`; an empty object when there is no such file.
-fn read_or_empty(path: &Path) -> Result<Value, CommandError> {
-    if !path.is_file() {
-        return Ok(json!({}));
-    }
-    rb_config::read_json(path).map_err(|error| CommandError::Failed(error.to_string()))
 }
 
 #[cfg(test)]

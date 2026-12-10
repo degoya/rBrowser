@@ -9,8 +9,9 @@
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
-use serde_json::{Value, json};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo};
+use serde_json::json;
 
 pub mod answer;
 pub mod css_rules;
@@ -36,14 +37,9 @@ mod guest;
 pub const PLUGIN_ID: &str = "coverage";
 /// The panel the commands open.
 pub const PANEL_ID: &str = "coverage";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 
-/// The i18n key `plugin.coverage.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls (a store lives for one call; the session is a file).
 #[derive(Clone, Copy, Debug, Default)]
@@ -98,10 +94,6 @@ impl Check for Coverage {
     }
 }
 
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
-
 impl Feature for Coverage {
     fn run_command(
         &mut self,
@@ -145,10 +137,6 @@ impl Feature for Coverage {
             _ => Err(unknown(tool)),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

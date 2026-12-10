@@ -4,7 +4,7 @@ import { sampleState } from '../ipc/mockState';
 import { STEP_NEW_VIEW, type ProviderContext } from '../palette/types';
 import { newViewProvider } from './newViewProvider';
 
-const t = (key: string, args?: Record<string, string | number>): string =>
+const t = (key: string, args?: Record<string, unknown>): string =>
   args === undefined ? key : `${key} ${JSON.stringify(args)}`;
 
 const DEVICES: DevicePreset[] = [

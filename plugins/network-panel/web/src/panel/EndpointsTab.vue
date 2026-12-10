@@ -9,7 +9,7 @@ import { computed } from 'vue';
 import type { TableColumn } from '@nuxt/ui';
 import { type Endpoint, SORTS, statusMix } from './endpointModel';
 import EndpointDetail from './EndpointDetail.vue';
-import { duration, size } from './model';
+import { formatBytes, formatMillis } from '../../../../web-common/panel-ui/src/intl';
 import { useNetwork } from './store';
 
 const net = useNetwork();
@@ -114,10 +114,10 @@ const notes = computed(() => {
             </div>
           </template>
           <template #calls-cell="{ row }">{{ row.original.calls }}</template>
-          <template #median-cell="{ row }">{{ duration(row.original.durationMs?.median, locale) }}</template>
-          <template #p95-cell="{ row }"><span data-p95>{{ duration(row.original.durationMs?.p95, locale) }}</span></template>
-          <template #ttfb-cell="{ row }">{{ duration(row.original.ttfbMs?.p95, locale) }}</template>
-          <template #size-cell="{ row }">{{ size(row.original.decoded?.median, locale) }}</template>
+          <template #median-cell="{ row }">{{ formatMillis(row.original.durationMs?.median, locale) }}</template>
+          <template #p95-cell="{ row }"><span data-p95>{{ formatMillis(row.original.durationMs?.p95, locale) }}</span></template>
+          <template #ttfb-cell="{ row }">{{ formatMillis(row.original.ttfbMs?.p95, locale) }}</template>
+          <template #size-cell="{ row }">{{ formatBytes(row.original.decoded?.median, locale) }}</template>
           <template #status-cell="{ row }">{{ statusMix(row.original.statuses, t('endpoints.failed')) }}</template>
         </UTable>
       </section>

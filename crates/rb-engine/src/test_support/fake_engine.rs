@@ -158,6 +158,7 @@ impl Engine for FakeEngine {
                 inputs: Vec::new(),
                 reloads: 0,
                 window: spec.window,
+                stalled_window: false,
                 raised: 0,
                 closed: false,
                 cells: Vec::new(),
@@ -187,6 +188,8 @@ struct FakeState {
     inputs: Vec<InputEvent>,
     reloads: u32,
     window: Option<WindowRect>,
+    /// Asked where its window is, it never answers (a hung engine, RB-100-63).
+    stalled_window: bool,
     raised: u32,
     closed: bool,
     /// Every scale asked of it (`ViewHandle::set_cell`, RB-080-40), in order.
@@ -257,6 +260,17 @@ impl FakeView {
     pub fn replace_window(&self) {
         // Nobody listening is fine.
         let _sent = self.events.send(HandleEvent::WindowReplaced);
+    }
+
+    /// The person moves or sizes its window to `rect` - or the engine put it there rather than
+    /// where it was asked (RB-100-63): it answers so when asked where its window is.
+    pub fn move_by_hand(&self, rect: WindowRect) {
+        lock(&self.state).window = Some(rect);
+    }
+
+    /// Asked where its window is, it never answers from now on (RB-100-63).
+    pub fn stall_window(&self) {
+        lock(&self.state).stalled_window = true;
     }
 
     /// Whether it is closed.
@@ -395,6 +409,18 @@ impl ViewHandle for FakeView {
     async fn raise(&self) -> Result<(), EngineError> {
         self.external_only("raising a window")?.raised += 1;
         Ok(())
+    }
+
+    /// Where its window is, as Firefox and Safari answer it; a grid view has none.
+    async fn window_rect(&self) -> Result<Option<WindowRect>, EngineError> {
+        let (window, stalled) = {
+            let state = self.state()?;
+            (state.window, state.stalled_window)
+        };
+        if stalled {
+            std::future::pending::<()>().await;
+        }
+        Ok(window.filter(|_| self.external))
     }
 
     async fn set_cell(&self, scale: Option<CellScale>) -> Result<CellApplied, EngineError> {

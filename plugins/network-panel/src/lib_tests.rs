@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::fake_host::FakeHost;
+use rb_plugin_api::codes;
 
 #[test]
 fn the_rules_request_answers_the_document() {

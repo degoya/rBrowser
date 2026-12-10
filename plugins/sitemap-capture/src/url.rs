@@ -4,7 +4,3 @@
 //! The one `plugin_util::url`, shared with `plugins/seo` (RB-094-11).
 
 pub use plugin_util::url::*;
-
-#[cfg(test)]
-#[path = "url_tests.rs"]
-mod tests;

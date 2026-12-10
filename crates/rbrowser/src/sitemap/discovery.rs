@@ -133,7 +133,7 @@ pub fn chosen(discovered: &Discovered, urls: &[String]) -> Result<Vec<String>, R
     }
     let found: HashSet<&str> = discovered.answer.pages.iter().map(String::as_str).collect();
     if let Some(foreign) = urls.iter().find(|url| !found.contains(url.as_str())) {
-        let named: String = foreign.chars().take(NAMED_URL_CHARS).collect();
+        let named = rb_util::text::cut(foreign, NAMED_URL_CHARS);
         return Err(RunError::ForeignUrl(named));
     }
     let wanted: HashSet<&str> = urls.iter().map(String::as_str).collect();

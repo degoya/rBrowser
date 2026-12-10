@@ -41,6 +41,8 @@ struct State {
     version: Mutex<String>,
     next: Mutex<u32>,
     redirects: Mutex<HashMap<String, String>>,
+    /// Each client window placed so far: its `getClientWindows` entry.
+    windows: Mutex<HashMap<String, Value>>,
 }
 
 impl FakeFirefox {
@@ -135,6 +137,17 @@ impl FakeFirefox {
     /// The Firefox version `session.new` reports.
     pub fn set_version(&self, version: &str) {
         *lock(&self.state.version) = version.to_owned();
+    }
+
+    /// The person puts `client_window` at `rect` (x, y, width, height) in `state` (`normal`,
+    /// `minimized`, ...): `getClientWindows` lists it so.
+    pub fn place_window(&self, client_window: &str, state: &str, rect: (i64, i64, i64, i64)) {
+        let (x, y, width, height) = rect;
+        lock(&self.state.windows).insert(
+            client_window.to_owned(),
+            json!({ "clientWindow": client_window, "state": state, "active": true,
+                    "x": x, "y": y, "width": width, "height": height }),
+        );
     }
 
     /// Sends the event `method` to every connection.
@@ -318,6 +331,19 @@ fn respond(state: &State, command: &Value) -> Vec<String> {
             json!({})
         }
         "browsingContext.captureScreenshot" => json!({ "data": FAKE_PNG }),
+        "browser.setClientWindowState" => {
+            let window = params["clientWindow"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            let mut entry = params.clone();
+            entry["active"] = json!(true);
+            lock(&state.windows).insert(window, entry);
+            json!({})
+        }
+        "browser.getClientWindows" => {
+            json!({ "clientWindows": lock(&state.windows).values().cloned().collect::<Vec<_>>() })
+        }
         "script.addPreloadScript" => json!({ "script": "preload-1" }),
         "script.evaluate" => evaluate(state, &params),
         _ => json!({}),

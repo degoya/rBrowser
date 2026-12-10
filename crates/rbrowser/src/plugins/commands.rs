@@ -133,7 +133,7 @@ fn handler(
     let (plugin, command, title_key) =
         (plugin.to_owned(), command.to_owned(), title_key.to_owned());
     Arc::new(move |args: Value| {
-        let closed = || CommandError::Failed("the window is closed".to_owned());
+        let closed = crate::commands::window_closed;
         let core = core.upgrade().ok_or_else(closed)?;
         let runtime = runtime.upgrade().ok_or_else(closed)?;
         let args = if args.is_null() { json!({}) } else { args };

@@ -2,7 +2,8 @@
 // findings at their nodes, the way to a node, the texts.
 import { describe, expect, it } from 'vitest';
 import { ANSWER, source, STRINGS } from './fixtures';
-import { type Answer, ancestorsOf, findingText, findingsAt, sortedFindings, statusOf, summaryText, text, toTree, type TreeItem, viewItems } from './model';
+import { type Answer, ancestorsOf, findingText, findingsAt, statusOf, summaryText, text, toTree, type TreeItem, viewItems } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 const find = (items: TreeItem[], key: string): TreeItem | undefined => {
   for (const item of items) {
@@ -74,7 +75,7 @@ describe('the texts', () => {
   });
 
   it('sort the findings errors first', () => {
-    expect(sortedFindings(ANSWER).map((finding) => finding.severity)).toEqual(['error', 'warning', 'warning']);
+    expect(sortedFindings(ANSWER.findings).map((finding) => finding.severity)).toEqual(['error', 'warning', 'warning']);
   });
 
   it('count the findings by severity', () => {

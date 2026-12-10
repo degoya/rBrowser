@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -47,14 +47,12 @@ struct Shared {
 
 impl Shared {
     fn pending(&self) -> MutexGuard<'_, HashMap<u64, Pending>> {
-        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+        rb_util::lock(&self.pending)
     }
 
     /// Marks the connection closed and ends every running request.
     fn close(&self) {
-        self.closed_at
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        rb_util::lock(&self.closed_at)
             .get_or_insert_with(|| tokio::time::Instant::now().into_std());
         self.closed.send_replace(true);
         let drained: Vec<Pending> = self.pending().drain().map(|(_, p)| p).collect();
@@ -108,11 +106,7 @@ impl RpcClient {
 
     /// When the sidecar's output ended (it died), on tokio's clock; `None` while it is open.
     pub fn closed_at(&self) -> Option<Instant> {
-        *self
-            .shared
-            .closed_at
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        *rb_util::lock(&self.shared.closed_at)
     }
 
     /// Resolves once the connection is closed.

@@ -259,6 +259,9 @@ fn agent(options: &Options, marks: &Arc<Marks>, route: Route) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .disable_verification(!options.verify_tls)
         .build();
+    // Not `rb_sign::fetch::https_config` on purpose (RB-100-42): the API client sends to `http`
+    // dev servers too, under the request's own timeout and TLS check; only the user agent is
+    // `rb_sign`'s, with the client named.
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_millis(options.timeout_ms)))
         // Redirects are followed by [`next_hop`], each new host held to the grants.
@@ -266,11 +269,7 @@ fn agent(options: &Options, marks: &Arc<Marks>, route: Route) -> ureq::Agent {
         .http_status_as_error(false)
         .proxy(proxy)
         .tls_config(tls)
-        .user_agent(concat!(
-            "rBrowser/",
-            env!("CARGO_PKG_VERSION"),
-            " (API client)"
-        ))
+        .user_agent(format!("{} (API client)", rb_sign::fetch::user_agent()))
         .build();
     ureq::Agent::with_parts(
         config,

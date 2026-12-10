@@ -14,6 +14,7 @@ schema = ["dep:schemars"]
 
 # Builds for wasm32-unknown-unknown as well: a plugin's native logic uses these types.
 [dependencies]
+rb-util = { path = "../rb-util" }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

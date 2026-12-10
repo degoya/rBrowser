@@ -4,7 +4,6 @@
 //! `checks.rules.security-headers.<rule>` ([`crate::levels`]), as for every check plugin.
 
 use rb_plugin_api::PluginHost;
-use serde_json::Value;
 
 /// One year, the `max-age` the HSTS preload list and Lighthouse ask for.
 pub const DEFAULT_HSTS_MIN_AGE: u64 = 31_536_000;
@@ -30,9 +29,7 @@ impl Default for Settings {
 impl Settings {
     /// The settings as the host holds them.
     pub fn read(host: &mut dyn PluginHost) -> Self {
-        let hsts_min_age = host
-            .setting("hstsMinAge")
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        let hsts_min_age = plugin_util::settings::value(host, "hstsMinAge")
             .and_then(|value| value.as_u64())
             .filter(|age| *age <= MAX_HSTS_MIN_AGE)
             .unwrap_or(DEFAULT_HSTS_MIN_AGE);

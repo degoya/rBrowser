@@ -15,18 +15,7 @@ describe('the network model', () => {
     expect(M.viewColor(9)).toBe(M.PALETTE[1]);
   });
 
-  it('shows sizes, times and short URLs', () => {
-    expect(M.size(512)).toBe('512 B');
-    expect(M.size(2048)).toBe('2.0 kB');
-    expect(M.size(null)).toBe('-');
-    expect(M.duration(41.5)).toBe('42 ms');
-    expect(M.duration(1500)).toBe('1.50 s');
-    // RB-110-19: the number in the UI language, the unit symbol as it is.
-    expect(M.size(2048, 'de')).toBe('2,0 kB');
-    expect(M.size(3 * 1024 * 1024 + 1024 * 1024 * 0.25, 'fr')).toBe('3,3 MB');
-    expect(M.duration(1500, 'de')).toBe('1,50 s');
-    expect(M.duration(41.5, 'de')).toBe('42 ms');
-    expect(M.duration(1500, 'en-XA')).toBe('1.50 s');
+  it('shows short URLs', () => {
     expect(M.shortUrl('http://127.0.0.1:8080/network/img/hero-480.png')).toBe('hero-480.png');
     expect(M.shortUrl('http://127.0.0.1:8080/')).toBe('/');
   });

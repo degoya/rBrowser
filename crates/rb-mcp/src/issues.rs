@@ -99,12 +99,6 @@ pub(crate) fn issue(issue: &Value) -> Option<IssueEntry> {
         report_only: details["contentSecurityPolicyIssueDetails"]["isReportOnly"]
             .as_bool()
             .unwrap_or(false),
-        time: now_ms(),
+        time: rb_util::time::now_ms() as f64,
     })
-}
-
-fn now_ms() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0.0, |elapsed| elapsed.as_secs_f64() * 1000.0)
 }

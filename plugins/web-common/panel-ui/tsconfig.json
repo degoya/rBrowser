@@ -1,34 +1,5 @@
 {
-  "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node"
-    ],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true
-  },
-  "include": [
-    "src/**/*.ts",
-    "vite.panel.ts",
-    "vitest.config.ts",
-    "scripts/*.d.mts"
-  ],
-  "exclude": [
-    "src/**/*.test.ts"
-  ]
+  "extends": "../tsconfig.base.json",
+  "include": ["src/**/*.ts", "build-lock.ts", "vite.panel.ts", "vite.runtime.ts", "vite.runtime.config.ts", "vitest.config.ts", "vitest.panel.ts", "scripts/*.d.mts"],
+  "exclude": ["src/**/*.test.ts"]
 }

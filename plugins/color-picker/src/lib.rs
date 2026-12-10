@@ -50,6 +50,7 @@ pub mod visible;
 mod testing;
 
 use rb_plugin_api::feature::Feature;
+use rb_plugin_api::skeleton::unknown;
 use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
 use serde_json::{Value, json};
 
@@ -77,16 +78,12 @@ pub fn layer_name() -> String {
         .unwrap_or_else(|| PLUGIN_ID.to_owned())
 }
 
-/// The i18n key `plugin.color-picker.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// `plugins.error.invalid` naming the argument that does not hold.
 #[must_use]
 pub fn invalid(reason: &str) -> Failure {
-    let reason: String = reason.chars().take(64).collect();
+    let reason: String = rb_util::text::cut(&reason, 64);
     Failure::coded(FailureKind::BadData, codes::INVALID).with_param("reason", reason)
 }
 
@@ -100,11 +97,6 @@ pub fn bad_data(reason: &str) -> Failure {
 #[must_use]
 pub fn failure(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(&format!("errors.{name}")))
-}
-
-fn unknown(name: &str) -> Failure {
-    let name: String = name.chars().take(64).collect();
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 /// `args` as a JSON object (`{}` for an empty text).

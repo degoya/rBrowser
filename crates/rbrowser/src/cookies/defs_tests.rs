@@ -1,26 +1,26 @@
 use rb_commands::lint::lint_defaults;
-use rb_commands::{Platform, builtin, builtin_reserved};
+use rb_commands::{Platform, builtin_reserved};
 
 use super::*;
+use crate::test_support::{Defs, core_defs, diag};
 
-/// Every core command the app registers, this one among them.
-fn core_defs() -> Vec<CommandDef> {
-    let mut defs = builtin::definitions();
-    defs.extend(crate::commands::definitions().expect("the grid's definitions"));
-    defs.extend(crate::sessions::defs::definitions().expect("sessions"));
-    defs.extend(crate::bookmarks::defs::definitions().expect("bookmarks"));
-    defs.push(rb_diag::command_def().expect("diagnostics.create"));
-    defs.extend(rb_plugin_host::core_command_defs().expect("plugins.*"));
-    defs.extend(definitions().expect("definitions"));
-    defs
-}
+/// The modules whose commands, beside the built-in and the grid's, the defaults here are
+/// linted against.
+const OTHERS: &[Defs] = &[
+    crate::sessions::defs::definitions,
+    crate::bookmarks::defs::definitions,
+    diag,
+    rb_plugin_host::core_command_defs,
+    definitions,
+];
 
 #[test]
 fn the_default_chord_passes_the_lint_and_collides_with_nothing() {
-    let issues: Vec<String> = lint_defaults(&core_defs(), builtin_reserved(), Platform::Windows)
-        .iter()
-        .map(ToString::to_string)
-        .collect();
+    let issues: Vec<String> =
+        lint_defaults(&core_defs(OTHERS), builtin_reserved(), Platform::Windows)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
     assert!(issues.is_empty(), "shortcut lint:\n{}", issues.join("\n"));
 }
 

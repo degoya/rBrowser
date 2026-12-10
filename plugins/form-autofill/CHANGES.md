@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Changed (RB-094-22, review of w33): the time one fill takes in all is the setting
   `fillBudgetSeconds` (30, 5 to 300). The field identities are verified to last across a fill's
   passes: every `evaluate` runs in the same isolated world of the document.

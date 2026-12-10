@@ -28,10 +28,3 @@ fn export_and_import_are_leader_e_w_and_e_i_and_never_mcps() {
         );
     }
 }
-
-#[test]
-fn mcp_is_refused_both_commands() {
-    assert!(refuse_mcp(EXPORT).is_err());
-    assert!(refuse_mcp(IMPORT).is_err());
-    assert!(refuse_mcp("session.clear").is_ok());
-}

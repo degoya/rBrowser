@@ -2,7 +2,7 @@
 name = "color-picker"
 description = "rBrowser's first-party colour picker: the rendered pixel under the cursor, WCAG contrast, the page's palette and characters per line in every view (RB-070-10)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -17,6 +17,8 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+rb-util = { path = "../../crates/rb-util" }
+plugin-util = { path = "../plugin-util" }
 serde_json = "1.0.157"
 # CDP answers a screenshot as base64 PNG; both decoded inside the component (the versions of
 # the app's workspace and the other plugins).

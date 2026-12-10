@@ -77,7 +77,7 @@ pub fn read(source: &Source, out: &mut Collector) -> Result<(), String> {
         }
         let at = crate::collect::title_of(&request);
         request.body = body(&raw["postData"], &at, &request.headers, out);
-        let host = host_of(&url);
+        let host = rb_util::url::host_of(&url).unwrap_or_default();
         let folder: Vec<String> = if host.is_empty() {
             Vec::new()
         } else {
@@ -92,21 +92,6 @@ pub fn read(source: &Source, out: &mut Collector) -> Result<(), String> {
         out.dropped(name, "transport", &transport.join(", "));
     }
     Ok(())
-}
-
-fn host_of(url: &str) -> String {
-    url.split_once("://")
-        .map_or("", |(_, rest)| rest)
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("")
-        .rsplit('@')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_owned()
 }
 
 fn body(data: &Value, at: &str, headers: &[Entry], out: &mut Collector) -> Body {

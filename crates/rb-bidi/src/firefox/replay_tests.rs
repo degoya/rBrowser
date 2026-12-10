@@ -73,24 +73,15 @@ async fn a_click_resolves_its_target_and_replays_trusted_input() {
         methods,
         [
             "script.evaluate",
-            "script.evaluate",
             "input.performActions",
             "input.performActions"
         ],
-        "marker, resolve, press, release"
+        "the prologue (marker and resolve in one round trip, RB-100-32), press, release"
     );
-    let expressions = agent_commands(&fake);
-    let n = expressions.len();
-    assert!(
-        expressions[n - 2].contains("\"cmd\":\"replay\""),
-        "{}",
-        expressions[n - 2]
-    );
-    assert!(
-        expressions[n - 1].contains("\"cmd\":\"resolve\""),
-        "{}",
-        expressions[n - 1]
-    );
+    let prologue = agent_commands(&fake).pop().expect("the prologue");
+    let marker = prologue.find("\"cmd\":\"replay\"").expect("the marker");
+    let resolve = prologue.find("\"cmd\":\"resolve\"").expect("the resolve");
+    assert!(marker < resolve, "{prologue}");
     let actions = fake.calls("input.performActions");
     let press = &actions[actions.len() - 2]["actions"][0]["actions"];
     assert_eq!(
@@ -102,16 +93,70 @@ async fn a_click_resolves_its_target_and_replays_trusted_input() {
     );
 }
 
+fn wheel() -> SyncEvent {
+    event(
+        json!({ "type": "wheel", "deltaX": 0, "deltaY": 3, "deltaMode": 1, "modifiers": 0, "target": target() }),
+    )
+}
+
+/// RB-100-32: a view replays its queue one event after the other, so each round trip of one
+/// event delays all behind it - a wheel is one evaluation and one action, its scroll one
+/// evaluation.
+#[tokio::test]
+async fn a_wheel_and_its_scroll_take_three_round_trips() {
+    let (fake, _engine, _view, replay) = setup().await;
+    let before = fake.commands().len();
+    assert_eq!(replay.dispatch(request(wheel())).await, ReplayOutcome::Done);
+    let scroll = event(json!({ "type": "scroll", "x": 0, "y": 120, "maxX": 0, "maxY": 600 }));
+    assert_eq!(replay.dispatch(request(scroll)).await, ReplayOutcome::Done);
+    let methods: Vec<String> = fake.commands()[before..]
+        .iter()
+        .map(|(m, _)| m.clone())
+        .collect();
+    assert_eq!(
+        methods,
+        ["script.evaluate", "input.performActions", "script.evaluate"]
+    );
+    let wheel = &fake.calls("input.performActions")[0]["actions"][0];
+    assert_eq!(wheel["type"], "wheel");
+    assert_eq!(wheel["actions"][0]["deltaY"], 120, "3 lines of 40 px");
+    let scroll = agent_commands(&fake).pop().expect("the scroll");
+    assert!(scroll.contains("\"cmd\":\"replay\""), "{scroll}");
+    assert!(scroll.contains("\"cmd\":\"scroll\""), "{scroll}");
+}
+
+/// The counters name the expensive event (RB-100-32): each kind its own, each step its own.
+#[tokio::test]
+async fn each_replay_is_counted_by_its_kind_and_steps() {
+    use super::super::timing::{ACTIONS, PROLOGUE, WHEEL};
+    let count = |name: &str| {
+        rb_util::perf::global()
+            .snapshot()
+            .iter()
+            .find(|summary| summary.name == name)
+            .map_or(0, |summary| summary.count)
+    };
+    let (_fake, _engine, _view, replay) = setup().await;
+    let before = [count(WHEEL), count(PROLOGUE), count(ACTIONS)];
+    assert_eq!(replay.dispatch(request(wheel())).await, ReplayOutcome::Done);
+    let after = [count(WHEEL), count(PROLOGUE), count(ACTIONS)];
+    assert!(
+        after
+            .iter()
+            .zip(before)
+            .all(|(after, before)| *after > before),
+        "{before:?} -> {after:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_missing_or_hidden_target_desyncs_without_input() {
     let (fake, _engine, _view, replay) = setup().await;
-    fake.answer_agent(json!({ "status": "done" }));
     fake.answer_agent(json!({ "status": "not_found" }));
     assert_eq!(
         replay.dispatch(request(click())).await,
         ReplayOutcome::NotFound
     );
-    fake.answer_agent(json!({ "status": "done" }));
     fake.answer_agent(json!({ "status": "not_visible" }));
     assert_eq!(
         replay.dispatch(request(click())).await,
@@ -125,19 +170,32 @@ async fn a_follower_blocks_its_submit_before_the_click() {
     let (fake, _engine, _view, replay) = setup().await;
     let mut blocked = request(click());
     blocked.block_submit = true;
+    let before = fake.calls("script.evaluate").len();
     assert_eq!(replay.dispatch(blocked).await, ReplayOutcome::Done);
-    let expressions = agent_commands(&fake);
-    let n = expressions.len();
-    assert!(
-        expressions[n - 1].contains("addEventListener('submit'"),
-        "{}",
-        expressions[n - 1]
+    // Marker, resolve and the guard (once the target is found): one evaluation before the
+    // click's input.
+    assert_eq!(fake.calls("script.evaluate").len(), before + 1);
+    let prologue = agent_commands(&fake).pop().expect("the prologue");
+    let guard = prologue
+        .find("addEventListener('submit'")
+        .expect("the guard");
+    let resolve = prologue.find("\"cmd\":\"resolve\"").expect("the resolve");
+    assert!(resolve < guard, "{prologue}");
+    assert!(prologue.contains("({\"ms\":1000})"), "{prologue}");
+}
+
+/// A failed marker costs the echo suppression, never the key: a context mid-navigation still
+/// gets the person's keystroke (as before the one prologue, RB-100-32).
+#[tokio::test]
+async fn a_key_is_typed_when_only_its_marker_fails() {
+    let (fake, _engine, _view, replay) = setup().await;
+    fake.refuse("script.evaluate", "no such frame");
+    let a = event(
+        json!({ "type": "keydown", "key": "a", "code": "KeyA", "keyCode": 65,
+                               "location": 0, "repeat": false, "modifiers": 0 }),
     );
-    assert!(
-        expressions[n - 1].ends_with("({\"ms\":1000})"),
-        "{}",
-        expressions[n - 1]
-    );
+    assert_eq!(replay.dispatch(request(a)).await, ReplayOutcome::Done);
+    assert_eq!(fake.calls("input.performActions").len(), 1);
 }
 
 #[tokio::test]
@@ -212,7 +270,6 @@ async fn scroll_form_state_and_focus_use_the_agents_commands() {
 #[tokio::test]
 async fn a_missing_control_desyncs() {
     let (fake, _engine, _view, replay) = setup().await;
-    fake.answer_agent(json!({ "status": "done" }));
     fake.answer_agent(json!({ "status": "not_found" }));
     let focus = event(json!({ "type": "focus", "target": target() }));
     assert_eq!(

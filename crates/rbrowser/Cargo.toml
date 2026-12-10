@@ -67,6 +67,8 @@ rb-script = { path = "../rb-script" }
 # Safari on macOS over safaridriver: the engine of the Safari views (RB-095-03).
 rb-safari = { path = "../rb-safari" }
 rb-settings = { path = "../rb-settings" }
+# The https rules and the user agent every fetcher of the app starts from (RB-100-42).
+rb-sign = { path = "../rb-sign" }
 # The Node sidecar: started on first need, stopped on quit, its versions in diagnostics (RB-040-03).
 rb-sidecar = { path = "../rb-sidecar" }
 # The sync agent's protocol (RB-020-01).
@@ -114,8 +116,9 @@ default = ["self-update"]
 self-update = ["dep:rb-update"]
 
 [target.'cfg(windows)'.dependencies]
-# Not `cef.workspace`: the workspace entry keeps the crate's default features (build-util,
-# resources), which the app does not need, and a member cannot switch them off. Same version.
+# The one crate that uses CEF, so the version lives here, once per platform table and the same
+# in each (`scripts/update-deps.sh` reads it from Cargo.lock); no default features (build-util,
+# resources): the app needs neither.
 cef = { version = "158.1.0", default-features = false, features = ["sandbox"] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",

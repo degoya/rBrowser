@@ -5,27 +5,7 @@ use serde_json::{Value, json};
 use super::{INVALID_KEY, KEPT_ABSOLUTE_KEY, MADE_RELATIVE_KEY, NONE_RELATIVE_KEY, write_all};
 use crate::bookmarks::{ADD, MAKE_RELATIVE, OPEN, run, summaries};
 use crate::sync_hub::tests::{Setup, setup};
-
-fn environment(id: &str, url: &str) -> Environment {
-    Environment {
-        id: id.to_owned(),
-        url: url.to_owned(),
-        color: None,
-        reload_interval_sec: None,
-        asset_origins: Vec::new(),
-    }
-}
-
-fn without_nulls(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            map.retain(|_, item| !item.is_null());
-            map.values_mut().for_each(without_nulls);
-        }
-        Value::Array(items) => items.iter_mut().for_each(without_nulls),
-        _ => {}
-    }
-}
+use crate::test_support::{environment, without_nulls};
 
 /// A project on disk with `local`, `staging` and `production`, the bookmarks given, its
 /// `config.json` the config in effect and `local` the environment in effect.

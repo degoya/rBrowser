@@ -134,9 +134,17 @@ fn labels_replace_the_english_defaults() {
 fn the_defaults_are_the_english_catalogue() {
     let catalogue: serde_json::Value =
         serde_json::from_str(include_str!("../locales/en.json")).expect("the catalogue");
+    let gallery = &catalogue["plugin"]["sitemap-capture"]["gallery"];
     for (name, text) in LABELS {
-        let found = &catalogue["plugin"]["sitemap-capture"]["gallery"][name];
-        assert_eq!(found, text, "gallery.{name}");
+        assert_eq!(&gallery[name], text, "gallery.{name}");
+    }
+    // And the other way round (RB-100-62): the core hands every `gallery.*` text of the
+    // catalogue to the page by its name, so each one is a text the page shows.
+    for name in gallery.as_object().expect("the gallery's texts").keys() {
+        assert!(
+            LABELS.iter().any(|(known, _)| known == name),
+            "gallery.{name} is in the catalogue but no text of the page"
+        );
     }
 }
 

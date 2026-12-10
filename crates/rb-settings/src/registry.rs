@@ -106,6 +106,7 @@ impl SettingsRegistry {
     }
 
     /// The definitions of plugin `plugin_id`, in key order: its own page under Plugins.
+    #[cfg(test)]
     pub fn iter_plugin<'a>(&'a self, plugin_id: &'a str) -> impl Iterator<Item = &'a SettingDef> {
         self.defs
             .values()

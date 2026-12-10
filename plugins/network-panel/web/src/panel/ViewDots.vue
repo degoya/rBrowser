@@ -4,7 +4,8 @@
 // Chromium, square Firefox, diamond WebKit), its label the view, its status and size - the
 // colour is never the only sign. Our own element: Nuxt UI has no per-view marker; a badge per
 // view would not fit a row.
-import { size, viewColor } from './model';
+import { viewColor } from './model';
+import { formatBytes } from '../../../../web-common/panel-ui/src/intl';
 import type { ListRow, ListView } from './types';
 import { useNetwork } from './store';
 
@@ -15,7 +16,7 @@ const t = panel.t;
 function label(row: ListRow, view: ListView): string {
   const seen = row.views[String(view.id)];
   return seen
-    ? t('list.viewSeen', { label: view.label, status: seen.status ?? seen.failed ?? '-', size: size(seen.size, locale.value) })
+    ? t('list.viewSeen', { label: view.label, status: seen.status ?? seen.failed ?? '-', size: formatBytes(seen.size, locale.value) })
     : t('list.viewMissing', { label: view.label });
 }
 

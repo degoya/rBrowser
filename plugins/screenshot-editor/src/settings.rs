@@ -3,6 +3,7 @@
 //! redaction block) are the panel's, from its `settings` message. A value that does not read
 //! falls back to the schema's default.
 
+use plugin_util::settings::value;
 use rb_plugin_api::PluginHost;
 
 use crate::paths::Format;
@@ -24,11 +25,6 @@ impl Default for Settings {
             jpeg_quality: DEFAULT_QUALITY,
         }
     }
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<serde_json::Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 /// The effective settings.

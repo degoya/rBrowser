@@ -19,7 +19,7 @@ pub(super) fn outside(path: &str) -> Failure {
 
 pub(super) fn not_found(path: &str) -> Failure {
     Failure::coded(FailureKind::NotFound, codes::NOT_FOUND)
-        .with_param("path", path.chars().take(200).collect::<String>())
+        .with_param("path", rb_util::text::cut(path, 200))
 }
 
 pub(super) fn io(error: &std::io::Error) -> Failure {
@@ -187,7 +187,7 @@ pub(crate) async fn write(
 
 fn conflict(path: &str) -> Failure {
     Failure::coded(FailureKind::Other, codes::WRITE_CONFLICT)
-        .with_param("path", path.chars().take(200).collect::<String>())
+        .with_param("path", rb_util::text::cut(path, 200))
 }
 
 /// Replaces the project file at `segments` with `bytes` while it holds `expected` (`None`: while
@@ -285,7 +285,7 @@ static PROJECT_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(()
 
 fn read_only(path: &str) -> Failure {
     Failure::coded(FailureKind::AccessDenied, codes::PATH_NOT_WRITABLE)
-        .with_param("path", path.chars().take(200).collect::<String>())
+        .with_param("path", rb_util::text::cut(path, 200))
 }
 
 /// The temporary file of [`replace`] (and of `out-stream`, `large.rs`), removed when dropped

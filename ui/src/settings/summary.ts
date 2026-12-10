@@ -6,8 +6,7 @@
 
 import type { JsonValue } from '../ipc/protocol';
 import { isObject } from '../../../plugins/web-common/src/is-object';
-
-export type Translate = (key: string, args?: Record<string, unknown>) => string;
+import type { Translate } from '../i18n/translate';
 
 type JsonObject = { [key: string]: JsonValue };
 
@@ -15,7 +14,6 @@ const SEPARATOR = ' \u00b7 ';
 const NAME_FIELDS = ['label', 'id', 'name', 'breakpoint'] as const;
 /** Fields shown as they are: a device's kind, a preset's mode and focus breakpoint. */
 const PLAIN_FIELDS = ['kind', 'mode', 'focus'] as const;
-
 
 function num(value: JsonValue | undefined): number | null {
   return typeof value === 'number' ? value : null;

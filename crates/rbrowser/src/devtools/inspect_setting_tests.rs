@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 
 use super::inspect::{NOT_OPEN_KEY, OPEN_SETTING};
 use super::run_command;
-use super::session::tests::{Setup, attach_views, setup, until};
+use super::session::tests::{Setup, attach_views, setup};
 use super::tests::{HIT_TEST, answer_node};
+use crate::test_support::until_2s as until;
 
 async fn inspect_at(setup: &Setup, args: Value) -> Value {
     let core = setup.core.clone();

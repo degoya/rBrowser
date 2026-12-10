@@ -1,6 +1,7 @@
 //! [`HostEngines`]: the external windows of one window, fed by the host's views; each running
 //! one is asked into its grid cell (`super::embed`, RB-080-39).
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -14,6 +15,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::embed::Embedding;
 use super::placement_of;
+use super::window_memory::{Memory, project_key};
 use crate::cdp::lock;
 use crate::host::Host;
 
@@ -26,6 +28,8 @@ pub struct HostEngines {
     show_tiles: AtomicBool,
     /// The views in their cells, released or failed (RB-080-39).
     pub(super) embedding: Mutex<Embedding>,
+    /// The project whose remembered windows are held (RB-100-63).
+    pub(super) memory: Memory,
 }
 
 impl HostEngines {
@@ -36,15 +40,18 @@ impl HostEngines {
         runtime: &Handle,
         settings: &ExternalWindowSettings,
     ) -> Arc<Self> {
-        Self::start_with(host, runtime, settings, Vec::new())
+        Self::start_with(host, runtime, settings, None, Vec::new())
     }
 
     /// [`HostEngines::start`] with `engines` in place of the stand-ins of their kinds, set
-    /// before the first view starts (RB-040-02: Firefox).
+    /// before the first view starts (RB-040-02: Firefox), and the windows placed on the screen
+    /// last measured and where `state` (`pop-out.json`) remembers them for `host`'s project
+    /// (RB-100-63).
     pub fn start_with(
         host: &Arc<Host>,
         runtime: &Handle,
         settings: &ExternalWindowSettings,
+        state: Option<&Path>,
         engines: Vec<Arc<dyn Engine>>,
     ) -> Arc<Self> {
         let plugged = engines;
@@ -77,8 +84,10 @@ impl HostEngines {
                     scale: settings.scale_to_cell,
                     ..Embedding::default()
                 }),
+                memory: Memory::new(state),
             }
         });
+        super::window_memory::prime(&engines.windows);
         engines.apply_settings(settings);
         engines.views_changed();
         engines.watch_views(host, runtime);
@@ -146,6 +155,10 @@ impl HostEngines {
                 }
             })
             .collect();
+        // Another project opened in the window (`Host::open_config`) brings its own windows
+        // before its views start.
+        self.memory
+            .follow(&self.windows, &project_key(host.project_root().as_deref()));
         self.windows.sync(wanted);
     }
 

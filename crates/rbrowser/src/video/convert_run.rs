@@ -110,6 +110,27 @@ fn remove_entry(path: &Path) -> Result<(), ConvertError> {
     }
 }
 
+/// Runs the file work `work` on a blocking thread: `make` runs on the runtime's workers
+/// (RB-100-40).
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, ConvertError> + Send + 'static,
+) -> Result<T, ConvertError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| ConvertError::Ffmpeg(error.to_string()))?
+}
+
+/// Renames the `part` ffmpeg wrote to `target` (named `name`): never over a file that appeared
+/// meanwhile, and only the regular file ffmpeg wrote; otherwise the part goes.
+fn place(part: &Path, target: &Path, name: &str) -> Result<(), ConvertError> {
+    let written = std::fs::symlink_metadata(part).map_err(|error| io(part, &error))?;
+    if std::fs::symlink_metadata(target).is_ok() || !written.file_type().is_file() {
+        let _ = remove_entry(part);
+        return Err(ConvertError::Exists(name.to_owned()));
+    }
+    std::fs::rename(part, target).map_err(|error| io(target, &error))
+}
+
 /// Makes `job`'s result with `ffmpeg` encoded `with`, reporting each new share done to `on_progress` and stopping when `cancel` changes; registers
 /// it in the registry folder `dir` (none: not registered, the tests). Answers the names it
 /// wrote: the result, and its poster when it made one.
@@ -129,36 +150,35 @@ pub async fn make(
     let target = job.folder.join(&job.target);
     let part = job.folder.join(part_name(&job.target));
     // A part a run the app's end cut short left behind.
-    remove_entry(&part)?;
+    let stale = part.clone();
+    blocking(move || remove_entry(&stale)).await?;
     let args = convert_args(with.encoder, with.quality, with.threads, &job.source, &part);
     if let Err(error) = run_ffmpeg(ffmpeg, &args, cancel, on_progress).await {
-        let _ = remove_entry(&part);
+        let failed = part.clone();
+        let _ = blocking(move || remove_entry(&failed)).await;
         return Err(ConvertError::Ffmpeg(error));
     }
-    // Never over a file that appeared meanwhile; only the regular file ffmpeg wrote goes there.
-    let written = std::fs::symlink_metadata(&part).map_err(|error| io(&part, &error))?;
-    if std::fs::symlink_metadata(&target).is_ok() || !written.file_type().is_file() {
-        let _ = remove_entry(&part);
-        return Err(ConvertError::Exists(job.target.clone()));
-    }
-    std::fs::rename(&part, &target).map_err(|error| io(&target, &error))?;
+    let name = job.target.clone();
+    let poster_path = poster_name(&job.target).map(|poster| job.folder.join(poster));
+    let without_poster = blocking(move || {
+        place(&part, &target, &name)?;
+        Ok(poster_path.is_some_and(|path| std::fs::symlink_metadata(path).is_err()))
+    })
+    .await?;
     let mut names = vec![job.target.clone()];
     // The breakpoint's poster, where there is none yet (an MP4 from before posters).
-    if let Some(poster) = poster_name(&job.target)
-        && std::fs::symlink_metadata(job.folder.join(&poster)).is_err()
-    {
+    if without_poster {
         let posters =
             poster::write_all(ffmpeg, &job.folder, std::slice::from_ref(&job.target)).await;
         names.extend(posters);
     }
     if let Some(dir) = dir {
         let (dir, folder, registered) = (dir.to_path_buf(), job.folder.clone(), names.clone());
-        tokio::task::spawn_blocking(move || {
+        blocking(move || {
             super::panel::register_saved(&dir, &folder, &registered)
+                .map_err(|error| io(&folder, &error))
         })
-        .await
-        .map_err(|error| ConvertError::Ffmpeg(error.to_string()))?
-        .map_err(|error| io(&job.folder, &error))?;
+        .await?;
     }
     Ok(names)
 }

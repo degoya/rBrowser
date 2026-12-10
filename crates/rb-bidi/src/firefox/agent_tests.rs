@@ -73,27 +73,3 @@ async fn a_command_runs_in_the_sandbox_and_its_answer_is_typed() {
         "JSON.stringify(globalThis.__rbAgent.command({\"cmd\":\"ping\"}))"
     );
 }
-
-#[tokio::test]
-async fn a_page_operation_gets_its_data_as_a_json_literal() {
-    let fake = FakeFirefox::start().await;
-    let client = BidiClient::connect(&fake.endpoint(), DEFAULT_TIMEOUT)
-        .await
-        .expect("connect");
-    let answer = page(
-        &client,
-        "ctx-1",
-        BLOCK_SUBMIT,
-        &json!({ "target": "x');alert(1);('" }),
-    )
-    .await
-    .expect("answer");
-    assert_eq!(answer, PageAnswer::Ok);
-    let call = fake.calls("script.evaluate").pop().expect("evaluated");
-    let expression = call["expression"].as_str().expect("text");
-    assert!(expression.starts_with("((d)=>{const stop="), "{expression}");
-    assert!(
-        expression.ends_with("})({\"target\":\"x');alert(1);('\"})"),
-        "{expression}"
-    );
-}

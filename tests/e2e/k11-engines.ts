@@ -6,7 +6,8 @@
 // docs/perf-budget.md does; the marks are each external view's `unsupported` in `views_list`,
 // held to the engines' table (crates/rb-engine/src/emulation_report.rs): Firefox has no touch
 // (the tablet's is marked), Playwright gives WebKit DPR 3, mobile and touch (the mobile view
-// carries no mark).
+// carries no mark). The Firefox replay's own counters per event kind and step go into the
+// notes (RB-100-32), so a slow run names its expensive event.
 
 import { join } from 'node:path';
 
@@ -16,6 +17,8 @@ import { centreOf, clickAt, evaluateIn } from './lib/cdp.ts';
 import { missingEngine, needSession, site } from './lib/context.ts';
 import { pause, waitFor } from './lib/measure.ts';
 import { runPerf, writePrivate } from './lib/perf.ts';
+import { firefoxBreakdown } from './lib/replay-breakdown.ts';
+import type { CounterSummary } from './lib/replay-breakdown.ts';
 import type { Session } from './lib/session.ts';
 import { cdpViews } from './lib/views.ts';
 
@@ -23,7 +26,7 @@ const BUDGET_MS = 300;
 const ENGINES = { firefox: 'tablet', webkit: 'mobile' } as const;
 
 interface Counters {
-  counters?: { name?: string; count?: number }[];
+  counters?: CounterSummary[];
 }
 
 const countOf = (answer: Counters, name: string): number =>
@@ -119,11 +122,13 @@ export const k11: Case = {
       const marked = external.filter((view) => (view.unsupported ?? []).length > 0).map((view) => view.breakpoint);
       const asTable = marks('tablet').includes('touch') && marks('mobile').length === 0;
       const p95 = (value: number | null | undefined) => (typeof value === 'number' ? value : Number.NaN);
+      const breakdown = firefoxBreakdown(counters.counters ?? []);
+      for (const line of breakdown) ctx.log(line);
       return outcome([
         measure('Firefox replay p95', p95(k11.firefoxP95Ms), `<= ${BUDGET_MS} ms`, p95(k11.firefoxP95Ms) <= BUDGET_MS, 'ms'),
         measure('WebKit replay p95', p95(k11.webkitP95Ms), `<= ${BUDGET_MS} ms`, p95(k11.webkitP95Ms) <= BUDGET_MS, 'ms'),
         measure('views with marks', marked.join(', ') || 'none', 'tablet (touch in Firefox), not mobile (WebKit emulates it)', asTable),
-      ]);
+      ], breakdown);
     } finally {
       for (const breakpoint of switched) {
         await session.mcp.call('views_set_engine', { target: breakpoint, engine: 'chromium' });

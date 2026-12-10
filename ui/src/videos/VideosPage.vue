@@ -18,6 +18,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useErrorText } from '../notify/errorText';
 import UButton from '@nuxt/ui/components/Button.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { IpcClient } from '../ipc/client';
 import { IpcErrorCode, type VideoList, type VideoTarget } from '../ipc/protocol';
 import { IpcError } from '../ipc/transport';
@@ -51,7 +52,8 @@ const chosen = ref<string | null>(null);
 const asking = ref<{ recording: string; file: string | null } | null>(null);
 /** The recording whose players left the page for its deletion. */
 const unloading = ref<string | null>(null);
-const copied = ref(false);
+/** "Copy path" says so for two seconds (`videos.copied`, read out). */
+const { copy: write, copied } = useCopy({ clipboard: () => props.clipboard, clearAfter: 2000 });
 
 const groups = computed(() => groupByDay(list.value?.recordings ?? []));
 const current = computed(() => list.value?.recordings.find((recording) => recording.id === chosen.value) ?? null);
@@ -64,8 +66,7 @@ const question = computed(() => {
 });
 const total = computed(() => {
   const bytes = current.value?.files.reduce((sum, file) => sum + file.bytes, 0) ?? 0;
-  const text = sizeText(bytes, locale.value);
-  return t(text.key, text.args);
+  return sizeText(bytes, locale.value);
 });
 
 function errorText(error: unknown): string {
@@ -176,16 +177,8 @@ function reportFailure(why: Text & { settingsKey?: string; level?: 'info' }): vo
     .catch(() => undefined);
 }
 
-let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 async function copy(path: string): Promise<void> {
-  try {
-    await (props.clipboard ?? navigator.clipboard).writeText(path);
-    copied.value = true;
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => {
-      copied.value = false;
-    }, 2000);
-  } catch {
+  if (!(await write(path))) {
     actionError.value = t('videos.error.copy');
   }
 }
@@ -194,7 +187,6 @@ const stop = channel.onChanged(() => void load());
 onMounted(() => void load());
 onBeforeUnmount(() => {
   stop();
-  clearTimeout(copiedTimer);
 });
 </script>
 
@@ -319,7 +311,7 @@ onBeforeUnmount(() => {
           @autoplayed="autoplayFor = null"
           @failed="reportFailure"
         />
-        <p class="sr-only" aria-live="polite" data-testid="videos-copied">{{ copied ? t('videos.copied') : '' }}</p>
+        <p class="sr-only" aria-live="polite" data-testid="videos-copied">{{ copied !== null ? t('videos.copied') : '' }}</p>
       </section>
       <p v-else class="min-w-64 flex-1 p-4 text-sm text-muted" data-testid="videos-choose">
         {{ t('videos.choose') }}

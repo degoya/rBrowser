@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1
+
 - Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
   view's is skipped with the reason `url` (`plugins.error.url_view_only`), never compares the
   view's own page and files it under the page asked for.

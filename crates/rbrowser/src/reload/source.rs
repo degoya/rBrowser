@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use notify::{Config, PollWatcher, RecommendedWatcher, Watcher};
 use rb_wsl::helper::{helper_args, helper_command_factory, helper_linux_path};
-use rb_wsl::path::{Translator, WslPath, parse_unc};
+use rb_wsl::path::{WslPath, parse_unc};
 use rb_wsl::protocol::{ErrorCode, Message};
 use rb_wsl::settings::WslSettings;
 use rb_wsl::supervisor::{HelperStatus, Session, Supervisor, SupervisorConfig};
@@ -267,7 +267,9 @@ pub struct HelperSpec {
 pub fn helper_spec(wsl: &WslPath, settings: &WslSettings) -> Result<HelperSpec, StartError> {
     let path_error = |error: rb_wsl::path::PathError| StartError::new(error.i18n_key(), &error);
     let distro = settings.distro().unwrap_or(&wsl.distro).to_owned();
-    let translator = Translator::new(&distro).map_err(path_error)?;
+    // Under the distribution's automount root; `restart_source` runs on a blocking thread, so
+    // the first read of its `wsl.conf` may wait for the share (RB-100-64).
+    let translator = rb_wsl::automount::translator(&distro).map_err(path_error)?;
     let exe_dir = rb_util::program::executable()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))

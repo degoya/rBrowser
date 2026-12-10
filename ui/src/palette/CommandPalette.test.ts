@@ -10,6 +10,7 @@ import { PALETTE_COMMAND } from './constants';
 import { PALETTE_CLIENT_KEY } from './palette';
 import { RECENT_STORAGE_KEY } from './recent';
 import { createPaletteCore, type PaletteCore } from './testCore';
+import { settle } from '../test/fakeCore';
 
 let current: VueWrapper | null = null;
 
@@ -18,14 +19,6 @@ afterEach(() => {
   current = null;
   window.localStorage.removeItem(RECENT_STORAGE_KEY);
 });
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await nextTick();
-}
 
 async function setup(core: PaletteCore = createPaletteCore()) {
   const shell = createShell(core.client, {

@@ -102,7 +102,7 @@ pub fn severity_of(id: &str) -> Severity {
 }
 
 fn cut(text: &str) -> String {
-    text.chars().take(MAX_PARAM_CHARS).collect()
+    rb_util::text::cut(&text, MAX_PARAM_CHARS)
 }
 
 /// `issue` as the plugin knows it: `None` for an unknown rule or variant (a variant is required

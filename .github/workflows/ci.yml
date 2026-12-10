@@ -61,14 +61,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .nvmrc
+          node: "true"
+          tools: cargo-deny
       - name: Install shellcheck, gitleaks and actionlint
         run: scripts/ci-tools.sh linters
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-deny@0.20.2
       # The preflight's `cargo deny --offline check` reads the advisory database fetched here.
       - name: Fetch the advisory database
         run: cargo deny fetch
@@ -109,9 +106,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: linux
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: nextest@0.9.151,wasm-tools@1.261.0
+          node: "true"
+          tools: nextest wasm-tools
       - name: scripts/check.sh --rust
         env:
           RB_CHECK_LOGS: ${{ runner.temp }}/check
@@ -119,9 +115,6 @@ jobs:
       # Into artifacts/plugins/, which the package takes them from.
       - name: The plugins, unsigned, with their conformance check
         run: mkdir -p artifacts/plugins && scripts/build-plugins.sh --unsigned
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
       - name: Install nfpm (pinned)
         run: scripts/release-channels.sh install-nfpm
       # Builds the front ends it ships, then the app natively, and packs the tarball, the deb
@@ -228,12 +221,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: windows-cross
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-xwin@0.23.1,wasm-tools@1.261.0
+          node: "true"
+          tools: cargo-xwin wasm-tools
       - name: scripts/check.sh --windows
         env:
           RB_CHECK_LOGS: ${{ runner.temp }}/check
@@ -351,9 +340,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache-key: windows
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: nextest@0.9.151
+          tools: nextest
       - name: scripts/check.sh --rust
         env:
           RB_CHECK_LOGS: ${{ runner.temp }}/check
@@ -410,12 +397,8 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
           cache-key: macos-${{ matrix.arch }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: wasm-tools@1.261.0
+          node: "true"
+          tools: wasm-tools
       - name: The plugins, unsigned
         run: mkdir -p artifacts/plugins && scripts/build-plugins.sh --unsigned
       - name: scripts/package-macos.sh --profile release-test

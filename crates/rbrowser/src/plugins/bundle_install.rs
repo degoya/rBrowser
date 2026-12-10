@@ -361,22 +361,6 @@ pub const NEW_INSTALLED_KEY: &str = "plugins.notice.new_installed";
 /// Its warning when some were not (`{plugins}`).
 pub const NEW_FAILED_KEY: &str = "plugins.notice.new_failed";
 
-/// Installing a plugin is a person's click: MCP's `run_command` never runs `plugins.install`,
-/// whatever tool would forward it (review of RB-094-13; its coverage is `omitted`).
-///
-/// # Errors
-///
-/// For `plugins.install`.
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == "plugins.install" {
-        return Err(CommandError::Failed(format!(
-            "plugins.install is a person's click: {}",
-            rb_plugin_host::PROTECTED_REASON
-        )));
-    }
-    Ok(())
-}
-
 /// `plugins.install` with `bundled`, the ids the notice of the plugins new in this version named
 /// (RB-094-13): installs them off the caller's thread, as the wizard's choice does - live - and
 /// says in the status bar how it went.
@@ -385,7 +369,7 @@ pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
 ///
 /// `bundled` is not a list of plugin ids, or the window is closed.
 pub fn install_new(core: &std::sync::Weak<Core>, ids: &Value) -> Result<Value, CommandError> {
-    let ids: Vec<String> = serde_json::from_value(ids.clone())
+    let ids: Vec<String> = serde::Deserialize::deserialize(ids)
         .map_err(|_| CommandError::InvalidArgs("bundled: a list of plugin ids".to_owned()))?;
     let ids = valid_ids(ids)
         .map_err(|(_, code)| CommandError::InvalidArgs(format!("bundled: {code}")))?;
@@ -396,9 +380,7 @@ pub fn install_new(core: &std::sync::Weak<Core>, ids: &Value) -> Result<Value, C
             "bundled: {id} is not a bundled plugin"
         )));
     }
-    let core = core
-        .upgrade()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.upgrade().ok_or_else(crate::commands::window_closed)?;
     let runtime = core.runtime().clone();
     runtime.spawn_blocking(move || {
         let failed: Vec<String> = match install_chosen(&core, ids.clone()) {

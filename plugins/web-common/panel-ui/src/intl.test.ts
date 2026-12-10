@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
-import { formatDate, formatDecimal, formatList, formatNumber, intlLocale, localeFormat } from './intl';
+import { formatBytes, formatDate, formatDecimal, formatList, formatMillis, formatNumber, intlLocale, localeFormat, pluralRules } from './intl';
 
 describe('numbers and lists in the panel language (RB-110-19)', () => {
   it('writes a list as the shell does', () => {
@@ -51,5 +51,39 @@ describe('numbers and lists in the panel language (RB-110-19)', () => {
     expect(fmt.number(1000)).toBe('1.000');
     expect(fmt.list(['x', 'y', 'z'])).toBe('x, y und z');
     expect(fmt.date(Date.UTC(2026, 0, 1), { timeZone: 'UTC', year: 'numeric' })).toBe('2026');
+  });
+
+  it('writes bytes in decimal units, kB and MB as DevTools do (RB-100-45)', () => {
+    expect(formatBytes(0, 'en')).toBe('0 B');
+    expect(formatBytes(999, 'en')).toBe('999 B');
+    expect(formatBytes(1000, 'en')).toBe('1.0 kB');
+    expect(formatBytes(1536, 'en')).toBe('1.5 kB');
+    expect(formatBytes(1_500_000, 'en')).toBe('1.5 MB');
+    expect(formatBytes(1_500_000, 'de')).toBe('1,5 MB');
+    expect(formatBytes(2_500_000_000, 'en')).toBe('2.5 GB');
+    // Rounded up into the next unit, never "1,000.0 kB".
+    expect(formatBytes(999_960, 'en')).toBe('1.0 MB');
+    expect(formatBytes(null, 'en')).toBe('-');
+    expect(formatBytes(undefined, 'en')).toBe('-');
+    expect(formatBytes(Number.NaN, 'en')).toBe('-');
+  });
+
+  it('writes milliseconds, seconds from 1000 ms on (RB-100-45)', () => {
+    expect(formatMillis(4.25, 'en')).toBe('4.3 ms');
+    expect(formatMillis(12, 'en')).toBe('12 ms');
+    expect(formatMillis(9.94, 'en')).toBe('9.9 ms');
+    expect(formatMillis(9.96, 'en')).toBe('10 ms');
+    expect(formatMillis(999, 'en')).toBe('999 ms');
+    expect(formatMillis(999.6, 'en')).toBe('1.00 s');
+    expect(formatMillis(1250, 'en')).toBe('1.25 s');
+    expect(formatMillis(1250, 'de')).toBe('1,25 s');
+    expect(formatMillis(null, 'en')).toBe('-');
+    expect(formatMillis(Number.POSITIVE_INFINITY, 'en')).toBe('-');
+  });
+
+  it('gives the plural rules of a language', () => {
+    expect(pluralRules('en', 0).select(1)).toBe('one');
+    expect(pluralRules('en', 1).select(1)).toBe('other');
+    expect(pluralRules('fr', 0).select(0)).toBe('one');
   });
 });

@@ -18,14 +18,6 @@ use super::for_host;
 use crate::control::Core;
 use crate::host::Host;
 
-/// The tool's name.
-pub const ENGINE_RESTART_TOOL: &str = "engine_restart";
-/// The tool's description for the MCP tool list.
-pub const ENGINE_RESTART_DESCRIPTION: &str = "Restart an external engine's views: `engine: \
-     \"firefox\"`, `\"webkit\"` or `\"safari\"` (macOS), and optionally `viewId` for one view. \
-     Each view opens again with its last URL. Fails with a readable message when no view of that \
-     engine is open or the engine is not available. Answers the restarted view ids.";
-
 /// The engines `engine_restart` takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -72,8 +64,7 @@ pub struct EngineRestartAnswer {
 
 /// Runs `engine_restart` with `args` (its JSON).
 pub fn engine_restart(core: &Core, args: &Value) -> Result<EngineRestartAnswer, CommandError> {
-    let args: EngineRestartArgs = serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
+    let args: EngineRestartArgs = crate::commands::parse_args(args)?;
     let engines = for_host(core.host())
         .ok_or_else(|| CommandError::Failed("the external windows are not started".to_owned()))?;
     restart(&engines, Some(args.engine.into()), args.view_id)

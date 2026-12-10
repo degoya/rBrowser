@@ -89,7 +89,7 @@ pub(super) fn parse(args: &Value) -> Result<Args, CommandError> {
     let raw: Raw = if args.is_null() {
         Raw::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| invalid(error.to_string()))?
+        serde::Deserialize::deserialize(args).map_err(|error| invalid(error.to_string()))?
     };
     let clear = raw.clear == Some(true);
     let given =
@@ -163,7 +163,7 @@ pub(super) fn parse_reset(args: &Value) -> Result<Target, CommandError> {
     let raw: ResetArgs = if args.is_null() {
         ResetArgs::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| invalid(error.to_string()))?
+        serde::Deserialize::deserialize(args).map_err(|error| invalid(error.to_string()))?
     };
     Ok(raw.target.unwrap_or(Target::All))
 }

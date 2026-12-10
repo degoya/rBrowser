@@ -58,7 +58,7 @@ pub(super) fn short_notes(notes: &str) -> String {
     if line.chars().count() <= NOTES_CHARS {
         return line;
     }
-    let cut: String = line.chars().take(NOTES_CHARS).collect();
+    let cut = rb_util::text::cut(&line, NOTES_CHARS);
     format!("{}...", cut.trim_end())
 }
 

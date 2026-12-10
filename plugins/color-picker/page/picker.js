@@ -314,7 +314,7 @@
       .catch(() => {});
   }
 
-  /** A selector naming `element` in every view showing the same page. @param {Element} element */
+  /** A selector naming `element` in every view (its own: the script runs unbundled). @param {Element} element */
   function selectorOf(element) {
     const parts = [];
     for (let node = /** @type {Element | null} */ (element); node && node !== document.documentElement; node = node.parentElement) {

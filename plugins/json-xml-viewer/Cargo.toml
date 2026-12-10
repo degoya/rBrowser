@@ -2,7 +2,7 @@
 name = "json-xml-viewer"
 description = "rBrowser's first-party JSON/XML viewer: a JSON or XML document in a view as a collapsible, searchable tree (RB-070-05)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -17,6 +17,7 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+plugin-util = { path = "../plugin-util" }
 serde_json = "1.0.157"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

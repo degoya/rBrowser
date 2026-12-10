@@ -240,9 +240,7 @@ fn open_report(core: &Core, summary: &EngineSummary) -> Result<(), String> {
 /// come from the CEF UI thread); a comparison that fails is a notice.
 pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
     let args = CompareEnginesArgs::parse(args).map_err(CommandError::InvalidArgs)?;
-    let core = core
-        .arc()
-        .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
+    let core = core.arc().ok_or_else(crate::commands::window_closed)?;
     let runtime = core.runtime().clone();
     runtime.spawn(async move {
         let open = args.open.unwrap_or(true);

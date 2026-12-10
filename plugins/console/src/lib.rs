@@ -7,7 +7,8 @@
 //! - **`exec`** ([`exec`]): an expression run in the views, one result per distinct value. The
 //!   command (`Ctrl+Shift+Space D E`, the panel's command line) always runs; the MCP tool
 //!   `sharedconsole_exec` only while a person allows it (`console.mcpExec`, protected).
-//! - **The check** ([`findings`]): `js-error` and `console-error` as findings for `checks_run`.
+//! - **The check** ([`findings`]): `js-error` and `console-error` as findings for `checks_run`;
+//!   `js-error` only while `error-report`, the source of that finding, is not active (RB-100-46).
 //! - **`panel`** (`Ctrl+Shift+Space P C`) asks the host to show the panel `console`.
 //!
 //! The logic is plain JSON on the native traits and tested natively; `guest.rs` translates it
@@ -30,9 +31,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{
-    CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId, codes,
-};
+use rb_plugin_api::peers;
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, ViewId};
 use serde_json::{Value, json};
 
 use config::Settings;
@@ -44,8 +45,7 @@ use group::Filter;
 pub const PLUGIN_ID: &str = "console";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "console";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 
 /// The tool `grouped`.
 pub const GROUPED: &str = "grouped";
@@ -56,23 +56,10 @@ pub const CLEAR: &str = "clear";
 /// The command `panel`.
 pub const PANEL: &str = "panel";
 
-/// The i18n key `plugin.console.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 pub(crate) fn coded(kind: FailureKind, name: &str) -> Failure {
     Failure::coded(kind, &key(name))
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    coded(FailureKind::BadData, "errors.bad_args").with_param("reason", normalize::cut(reason, 200))
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", normalize::cut(name, 64))
 }
 
 /// `args` as a JSON object (`{}` for an empty text).
@@ -232,10 +219,6 @@ pub fn exec_tool(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failu
 /// The plugin.
 pub struct Console;
 
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
-}
-
 impl Feature for Console {
     fn run_command(
         &mut self,
@@ -291,7 +274,12 @@ impl Check for Console {
             .map(|view| (view.id, view.url))
             .collect();
         let groups = group::group(&feed.entries);
-        Ok(findings::findings(&groups, ctx.view, &ctx.rules, &urls))
+        let mut found = findings::findings(&groups, ctx.view, &ctx.rules, &urls);
+        // Uncaught exceptions are the error report's findings while it is active (RB-100-46).
+        if peers::is_active(host, findings::EXCEPTIONS_SOURCE) {
+            found.retain(|finding| finding.rule != findings::JS_ERROR);
+        }
+        Ok(found)
     }
 }
 

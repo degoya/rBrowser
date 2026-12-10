@@ -59,8 +59,7 @@ fn malformed() -> Failure {
 
 /// The setting `previewMaxKb`, held to the schema's bounds.
 pub fn max_kb(host: &mut dyn PluginHost) -> u64 {
-    host.setting("previewMaxKb")
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    plugin_util::settings::value(host, "previewMaxKb")
         .and_then(|value| value.as_u64())
         .map_or(DEFAULT_MAX_KB, |kb| kb.clamp(MIN_KB, MAX_KB))
 }

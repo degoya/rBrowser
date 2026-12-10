@@ -3,12 +3,10 @@
 // its pause and pointer path; the recording's end opens the saved recording, the setting
 // switched off only hides the list, and a panel opened during a recording catches up.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
 import type { CoreToShell, ShellToCore } from '../ipc/protocol';
-import { mountWithShell, settle } from '../test/mountShell';
+import { settle } from '../test/fakeCore';
 import type { Recording, Step } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, settingsAnswer, unmountRecorder } from './testing';
 
 const NAVIGATE: Step = { id: 1, action: { type: 'navigate', url: 'http://localhost:3000/' }, view: 'w2000', atMs: 0 };
 const HOVER: Step = {
@@ -22,19 +20,12 @@ const HOVER: Step = {
   ],
 };
 
-let current: VueWrapper | null = null;
 afterEach(() => {
-  current?.unmount();
-  current = null;
+  unmountRecorder();
   vi.restoreAllMocks();
 });
 
 async function mounted() {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
   const asked: ShellToCore['type'][] = [];
   let saved = false;
   const recording: Recording = {
@@ -45,40 +36,34 @@ async function mounted() {
     appVersion: '0.9.0',
     steps: [NAVIGATE, HOVER],
   };
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message.type);
-      switch (message.type) {
-        case 'getRecordings':
-          return {
-            type: 'recordings',
-            project: true,
-            folder: '.rbrowser/out/recordings',
-            recordings: saved ? [{ name: 'rec', steps: 2, modifiedMs: 2 }] : [],
-          };
-        case 'getRecording':
-          return { type: 'recording', name: message.name, recording };
-        case 'getFlowRun':
-          return { type: 'flowRun', project: true };
-        case 'getSettings':
-          return { type: 'settings', values: [] };
-        default:
-          return { type: 'ack' };
-      }
-    },
-    subscribe: () => () => undefined,
+  const { wrapper, core } = await mountRecorder((message) => {
+    asked.push(message.type);
+    switch (message.type) {
+      case 'getRecordings':
+        return {
+          type: 'recordings',
+          project: true,
+          folder: '.rbrowser/out/recordings',
+          recordings: saved ? [{ name: 'rec', steps: 2, modifiedMs: 2 }] : [],
+        };
+      case 'getRecording':
+        return { type: 'recording', name: message.name, recording };
+      case 'getFlowRun':
+        return { type: 'flowRun', project: true };
+      case 'getSettings':
+        return settingsAnswer({});
+      default:
+        return undefined;
+    }
   });
-  const result = await mountWithShell(RecorderPage, { mount: { props: { client, subscribe } } });
-  current = result.wrapper;
-  await settle();
   return {
-    wrapper: result.wrapper,
+    wrapper,
     asked,
     save: () => {
       saved = true;
     },
     push: async (message: CoreToShell) => {
-      listeners.forEach((listener) => listener(message));
+      core.emit(message);
       await settle();
     },
   };

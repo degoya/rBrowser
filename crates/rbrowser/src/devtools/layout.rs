@@ -73,6 +73,7 @@ pub fn dock_extent(wanted: u32, available: u32) -> u32 {
 }
 
 /// The grid's extent along the dock's axis once the dock takes its share of `available`.
+#[cfg(test)]
 pub fn grid_extent(wanted: u32, available: u32) -> u32 {
     available.saturating_sub(dock_extent(wanted, available))
 }

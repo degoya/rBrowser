@@ -195,7 +195,7 @@ pub fn reason(message: &str) -> String {
     let plain = without_colours(first);
     let masked = rb_diag::redact(&without_queries(plain.trim()));
     if masked.chars().count() > MAX_REASON {
-        let mut cut: String = masked.chars().take(MAX_REASON).collect();
+        let mut cut = rb_util::text::cut(&masked, MAX_REASON);
         cut.push('\u{2026}');
         cut
     } else {

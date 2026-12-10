@@ -2,7 +2,6 @@
 // context, the marks, Esc, "only open", the section beside it and the search kept over a read.
 // The panels window is played as in panel.test.ts.
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mountPanel } from '../../../web-common/panel-ui/src/mount';
@@ -10,7 +9,7 @@ import App from './panel/App.vue';
 
 type Posted = { type?: string; id?: number; tool?: string; args?: Record<string, unknown> };
 
-const LOCALE = JSON.parse(readFileSync(join(process.cwd(), '..', 'locales', 'en.json'), 'utf8')) as {
+const LOCALE = JSON.parse(readFileSync(`${import.meta.dirname}/../../locales/en.json`, 'utf8')) as {
   plugin: { todo: Record<string, unknown> };
 };
 

@@ -1,4 +1,4 @@
-//! The MCP tool `reload` (RB-030-01 registers it): its name, description, arguments and answer.
+//! The MCP tool `reload` (RB-030-01 registers it): its name, arguments and answer.
 //! The commands `reload.all` and `reload.css_only` take the same arguments, so the toolbar, the
 //! shortcuts, `rbrowser --reload` and MCP share one path.
 
@@ -7,11 +7,6 @@ use serde::{Deserialize, Serialize};
 
 /// The tool's name.
 pub const TOOL_NAME: &str = "reload";
-/// The tool's description for the model.
-pub const TOOL_DESCRIPTION: &str = "Reload the views. mode \"full\" (default) reloads the pages; \
-     mode \"css\" swaps every stylesheet in place without a reload, so JS state, scroll position \
-     and form values stay. target is \"all\" (default) or a view id; ignoreCache bypasses the \
-     cache of a full reload. Pages with their own HMR client are reloaded too.";
 
 /// How to reload.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

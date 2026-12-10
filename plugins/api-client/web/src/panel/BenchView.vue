@@ -8,7 +8,7 @@
 import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import SettingsText from './SettingsText.vue';
 import { PHASES, counted, delta } from './checks';
-import { millis } from './model';
+import { formatMillis } from '../../../../web-common/panel-ui/src/intl';
 import type { BenchRun } from './runs';
 
 defineProps<{ run: BenchRun }>();
@@ -40,7 +40,7 @@ const STATS = ['min', 'median', 'p95', 'max'] as const;
           <template v-for="phase in PHASES" :key="phase">
             <div v-if="series.phases[phase]" role="row" class="contents" :data-phase="phase">
               <span role="rowheader">{{ t(`panel.response.phases.${phase}`) }}</span>
-              <span v-for="stat in STATS" :key="stat" role="cell" class="text-end">{{ millis(series.phases[phase]?.[stat], fmt.locale.value) }}</span>
+              <span v-for="stat in STATS" :key="stat" role="cell" class="text-end">{{ formatMillis(series.phases[phase]?.[stat], fmt.locale.value) }}</span>
             </div>
           </template>
         </div>

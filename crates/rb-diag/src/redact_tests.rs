@@ -174,10 +174,9 @@ fn json_keeps_ordinary_keys_that_look_like_secret_names() {
 
 #[test]
 fn the_log_s_names_lie_inside_the_one_list() {
-    // RB-094-10: the log rules keep their narrower lists (in prose `code=1` stays), every name of
-    // them taken from `rb_util::mask`.
+    // RB-094-10: the log's word rules are taken from `rb_util::mask`.
     use rb_util::mask::{sensitive_header, sensitive_param};
-    for name in SECRET_NAMES.iter().chain(SECRET_PARTS).chain(SECRET_WORDS) {
+    for name in SECRET_PARTS.iter().chain(SECRET_WORDS) {
         assert!(
             sensitive_param(name) || sensitive_header(name),
             "{name} is missing from rb_util::mask"
@@ -189,6 +188,45 @@ fn the_log_s_names_lie_inside_the_one_list() {
             "{name} is missing from rb_util::mask"
         );
     }
+}
+
+#[test]
+fn every_name_of_the_one_list_is_a_secret_s_in_the_log_but_its_own_fields() {
+    // RB-100-37: the log masks every name of `rb_util::mask`; only `code` stays, the error code
+    // of the log's own lines (`code=plugins.error.busy`), as RB-094-10 decided.
+    use rb_util::mask::{SENSITIVE_HEADERS, SENSITIVE_PARAMS};
+    for name in SENSITIVE_PARAMS.iter().chain(SENSITIVE_HEADERS) {
+        assert_eq!(
+            is_secret_name(name),
+            !LOG_FIELD_NAMES.contains(name),
+            "{name}"
+        );
+        assert_eq!(
+            is_secret_name(&name.to_ascii_uppercase()),
+            is_secret_name(name),
+            "{name}"
+        );
+    }
+    assert_eq!(LOG_FIELD_NAMES, ["code"]);
+}
+
+#[test]
+fn a_jwt_and_a_session_id_in_a_log_line_are_masked() {
+    assert_eq!(
+        redact_text(
+            "signed in jwt=eyJhbGciOi.eyJzdWIi.c2ln sessionid=abc123 session_id=def456 view=2"
+        ),
+        "signed in jwt=*** sessionid=*** session_id=*** view=2"
+    );
+    assert_eq!(
+        redact_text(r#"{"jwt": "eyJhbGciOi", "sessionId": "abc123", "X-CSRF-Token": "t0k3n"}"#),
+        r#"{"jwt": "***", "sessionId": "***", "X-CSRF-Token": "***"}"#
+    );
+    // The log's own error code stays.
+    assert_eq!(
+        redact_text("a plugin step was refused code=plugins.error.busy"),
+        "a plugin step was refused code=plugins.error.busy"
+    );
 }
 
 #[test]

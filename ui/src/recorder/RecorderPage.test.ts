@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { VueWrapper } from '@vue/test-utils';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, RecordingExport, RecordingList, ShellToCore } from '../ipc/protocol';
+import type { RecordingExport, RecordingList } from '../ipc/protocol';
 import { IpcError } from '../ipc/transport';
-import { mountWithShell, settle } from '../test/mountShell';
+import { settle } from '../test/fakeCore';
 import type { Recording } from './recording';
-import RecorderPage from './RecorderPage.vue';
+import { mountRecorder, pick, recordingsAnswer, unmountRecorder } from './testing';
 
 const css = (path: string) => ({ selectors: [{ kind: 'css' as const, path }] });
 
@@ -38,64 +36,43 @@ const EXPORT: RecordingExport = {
   files: [{ path: 'login.ts', content: "// Step 1: navigate\nawait page.goto('/');\n" }],
 };
 
-let current: VueWrapper | null = null;
-afterEach(() => {
-  current?.unmount();
-  current = null;
-});
+afterEach(unmountRecorder);
 
 async function mounted(list: RecordingList = LIST, saveFails = false) {
-  const listeners = new Set<(message: CoreToShell) => void>();
-  const subscribe = (listener: (message: CoreToShell) => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  const asked: ShellToCore[] = [];
   let answer = list;
-  const client = new IpcClient({
-    send: async (message) => {
-      asked.push(message);
+  const copied: string[] = [];
+  const clipboard = { writeText: async (text: string) => void copied.push(text) };
+  const { wrapper, core, asked } = await mountRecorder(
+    (message) => {
       switch (message.type) {
         case 'getRecordings':
-          return { type: 'recordings', ...answer };
+          return recordingsAnswer(answer);
         case 'getRecording':
           return { type: 'recording', name: message.name, recording: login() };
         case 'saveRecording':
           if (saveFails) {
             throw new IpcError(400, 'two steps have the same id');
           }
-          return { type: 'recordings', ...answer };
+          return recordingsAnswer(answer);
         case 'exportRecording':
           return message.write
             ? { type: 'recordingExport', written: true, folder: '.rbrowser/out/exports/login', files: EXPORT.files }
             : { type: 'recordingExport', ...EXPORT };
         default:
-          return { type: 'ack' };
+          return undefined;
       }
     },
-    subscribe: () => () => undefined,
-  });
-  const copied: string[] = [];
-  const clipboard = { writeText: async (text: string) => void copied.push(text) };
-  const result = await mountWithShell(RecorderPage, {
-    mount: { props: { client, subscribe, clipboard, inlineDialog: true } },
-  });
-  current = result.wrapper;
-  await settle();
+    { clipboard, inlineDialog: true },
+  );
   return {
-    wrapper: result.wrapper,
+    wrapper,
     asked,
     copied,
-    push: (message: CoreToShell) => listeners.forEach((listener) => listener(message)),
+    push: core.emit,
     answerNext: (next: RecordingList) => {
       answer = next;
     },
   };
-}
-
-async function pick(wrapper: VueWrapper, name: string): Promise<void> {
-  await wrapper.get(`[data-testid="recording-${name}"]`).trigger('click');
-  await settle();
 }
 
 describe('the Recorder panel (RB-090-60)', () => {

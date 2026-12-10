@@ -2,6 +2,7 @@
 //! each call and held to the schema's bounds again: a hand-edited config may hold anything.
 //! Rules on/off and their severity are the host's `checks.rules`.
 
+use plugin_util::settings::value as read;
 use rb_plugin_api::PluginHost;
 use serde_json::Value;
 
@@ -31,11 +32,6 @@ impl Default for Settings {
             essential_cookies: Vec::new(),
         }
     }
-}
-
-fn read(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 fn strings(value: Option<Value>) -> Vec<String> {

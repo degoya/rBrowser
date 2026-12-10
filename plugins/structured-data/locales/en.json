@@ -39,7 +39,6 @@
         "loading": "Reading the page…",
         "noBlocks": "The page has no JSON-LD block.",
         "noFindings": "No findings: the structured data meets every rule.",
-        "noView": "No view shows a page.",
         "rawCut": "The block is longer than shown here.",
         "rawDropped": "The raw text was left out of the shortened answer.",
         "refElsewhere": "Points outside the page: {id}",

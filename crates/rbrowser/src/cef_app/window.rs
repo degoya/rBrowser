@@ -146,9 +146,11 @@ wrap_window_delegate! {
         }
 
         // The window moved, was resized, minimized or restored: the external views' windows
-        // follow their cells (RB-080-39).
+        // follow their cells (RB-080-39), and new ones are placed by where it is now
+        // (RB-100-63).
         fn on_window_bounds_changed(&self, _window: Option<&mut Window>, _new_bounds: Option<&Rect>) {
             super::embed::place_all();
+            super::external_screen::publish();
         }
 
         // A key the focused view did not handle. A browser's own keyboard handler saw it first

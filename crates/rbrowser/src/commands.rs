@@ -2,13 +2,18 @@
 //! (RB-010-17) and what they do. Each is reachable through a leader chord; none has an MCP tool
 //! of its own (RB-030-01): zoom and keyboard focus are the person's view of the grid, and the
 //! config reloads by itself when its file changes (`config_get` reads it).
+//!
+//! It also holds what every feature's commands share (RB-100-41): [`register_all`] puts a
+//! feature's definitions into the registry, [`parse_args`] reads a command's arguments, and
+//! [`window_closed`] is the answer of a command that runs after the window closed.
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use rb_commands::{
     Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
     McpCoverage,
 };
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::host::Host;
@@ -75,24 +80,73 @@ pub fn reload_config(host: &Host) -> Result<(), String> {
 
 /// Registers every command with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, host: &Arc<Host>) -> Vec<CommandError> {
-    let definitions = match definitions() {
+    register_all(registry, host, definitions(), |host, id, args| {
+        run(host, id, args)
+    })
+}
+
+/// The text of a command that runs after the window closed.
+pub const WINDOW_CLOSED: &str = "the window is closed";
+
+/// The answer of a command that runs after the window closed.
+pub fn window_closed() -> CommandError {
+    CommandError::Failed(WINDOW_CLOSED.to_owned())
+}
+
+/// Reads a command's arguments as `T` without copying them; what does not fit is
+/// `InvalidArgs` with serde's text.
+pub fn parse_args<T: DeserializeOwned>(args: &Value) -> Result<T, CommandError> {
+    T::deserialize(args).map_err(|error| CommandError::InvalidArgs(error.to_string()))
+}
+
+/// Registers every one of `definitions` with `registry`, each running `run(owner, id, args)`
+/// while `owner` lives and answering [`window_closed`] after; returns the definitions' error or
+/// what the registry refused.
+pub fn register_all<T, F>(
+    registry: &mut CommandRegistry,
+    owner: &Arc<T>,
+    definitions: Result<Vec<CommandDef>, CommandError>,
+    run: F,
+) -> Vec<CommandError>
+where
+    T: Send + Sync + 'static,
+    F: Fn(&Arc<T>, &str, Value) -> Result<Value, CommandError> + Send + Sync + 'static,
+{
+    let definitions = match definitions {
         Ok(definitions) => definitions,
         Err(error) => return vec![error],
     };
+    let run = Arc::new(run);
     definitions
         .into_iter()
         .filter_map(|def| {
-            let weak = Arc::downgrade(host);
-            let id = def.id.as_str().to_owned();
-            let handler: Handler = Arc::new(move |args| {
-                let host = weak
-                    .upgrade()
-                    .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-                run(&host, &id, args)
-            });
+            let handler = shared_handler(Arc::downgrade(owner), def.id.as_str(), Arc::clone(&run));
             registry.register(def, handler).err()
         })
         .collect()
+}
+
+/// The handler of the command `id`: `run(owner, id, args)` while `owner` lives,
+/// [`window_closed`] after.
+pub fn handler<T, F>(owner: Weak<T>, id: &str, run: F) -> Handler
+where
+    T: Send + Sync + 'static,
+    F: Fn(&Arc<T>, &str, Value) -> Result<Value, CommandError> + Send + Sync + 'static,
+{
+    shared_handler(owner, id, Arc::new(run))
+}
+
+/// [`handler`] with a `run` several handlers share.
+fn shared_handler<T, F>(owner: Weak<T>, id: &str, run: Arc<F>) -> Handler
+where
+    T: Send + Sync + 'static,
+    F: Fn(&Arc<T>, &str, Value) -> Result<Value, CommandError> + Send + Sync + 'static,
+{
+    let id = id.to_owned();
+    Arc::new(move |args: Value| {
+        let owner = owner.upgrade().ok_or_else(window_closed)?;
+        run(&owner, id.as_str(), args)
+    })
 }
 
 #[cfg(test)]

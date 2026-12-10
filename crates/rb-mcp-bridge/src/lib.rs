@@ -9,7 +9,8 @@
 //!
 //! - [`args`]: `rbrowser-mcp [mcp] [--project DIR]` - the `mcp` the client entries carry is
 //!   taken, so an entry differs from one for `rbrowser.exe mcp` in its command alone.
-//! - [`paths`]: the command line's folders (shared with `rbrowser`'s CLI).
+//! - [`paths`]: the command line's folders (shared with `rbrowser`'s CLI); a drive path under
+//!   the caller's automount root ([`automount`], the distribution's `wsl.conf`).
 //! - [`project`]: the project as `rbrowser mcp` finds it - given (a Linux path from WSL
 //!   translated to the share), else upwards from the working folder; never the last project.
 //! - [`autostart`]: `mcp.stdioAutoStart`, shared with `rbrowser mcp`.
@@ -19,6 +20,7 @@
 //! bridge writes no log, and no message or exit names it.
 
 pub mod args;
+pub mod automount;
 pub mod autostart;
 pub mod install;
 pub mod layout;

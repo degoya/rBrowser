@@ -3,7 +3,6 @@
 // choices of a block.
 import { isObject } from '../../../../web-common/src/is-object';
 
-export const PREFIX = 'plugin.live-css.';
 /** How long the panel waits after the last keystroke before the views get the draft. */
 export const APPLY_DELAY_MS = 300;
 

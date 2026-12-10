@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::broadcast;
 
@@ -30,12 +30,25 @@ pub const QUIT_BUDGET: Duration = CLOSE_GRACE.saturating_add(EXIT_GRACE);
 /// (RB-100-29); a refusal for any other reason is not tried again.
 pub(super) const CREATE_ATTEMPTS: usize = 3;
 
+/// How long a Firefox start took (RB-100-32: 23 to 28 s on the Linux runner): until Firefox
+/// printed its endpoint (the process, its profile and its first window), then until
+/// `session.new` and the subscription answered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StartTimes {
+    /// The launch until the endpoint was printed.
+    pub launch: Duration,
+    /// The connection, `session.new`, the subscription and the first context tree.
+    pub session: Duration,
+}
+
 /// A running Firefox.
 pub(crate) struct Browser {
     /// The session.
     pub client: BidiClient,
     /// The version it reported.
     pub version: String,
+    /// How long its start took, by step (RB-100-32).
+    pub start_times: StartTimes,
     process: Mutex<Option<FirefoxProcess>>,
     /// The contexts of the window Firefox started with; closed once a view has its own.
     initial: Mutex<Vec<String>>,
@@ -52,13 +65,16 @@ impl Browser {
     pub async fn start(
         launch: &dyn Launch,
     ) -> Result<(Browser, broadcast::Receiver<Event>), BidiError> {
+        let started = Instant::now();
         let launched = launch.launch().await?;
+        let launch_took = started.elapsed();
         // Dropping `launched.process` on an error below kills the process.
         let client = BidiClient::connect(&launched.endpoint, DEFAULT_TIMEOUT).await?;
         let events = client.events();
         let browser = Browser {
             client,
             version: String::new(),
+            start_times: StartTimes::default(),
             process: Mutex::new(launched.process),
             initial: Mutex::new(Vec::new()),
             user_contexts: tokio::sync::Mutex::new(HashMap::new()),
@@ -67,7 +83,18 @@ impl Browser {
         match browser.open_session().await {
             Ok((version, initial)) => {
                 *lock(&browser.initial) = initial;
-                Ok((Browser { version, ..browser }, events))
+                let start_times = StartTimes {
+                    launch: launch_took,
+                    session: started.elapsed().saturating_sub(launch_took),
+                };
+                Ok((
+                    Browser {
+                        version,
+                        start_times,
+                        ..browser
+                    },
+                    events,
+                ))
             }
             Err(error) => {
                 browser.stop().await;

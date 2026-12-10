@@ -7,7 +7,7 @@
 //! each call.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 use rb_settings::Scope;
 use serde_json::{Map, Value};
@@ -115,14 +115,14 @@ impl SettingsCache {
     /// The values held, or those `build` resolves now (then held).
     pub fn get_or_build(&self, build: impl FnOnce() -> PluginValues) -> Arc<PluginValues> {
         let generation = {
-            let state = self.state.read().unwrap_or_else(PoisonError::into_inner);
+            let state = rb_util::read_lock(&self.state);
             if let Some(values) = &state.values {
                 return Arc::clone(values);
             }
             state.generation
         };
         let values = Arc::new(build());
-        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        let mut state = rb_util::write_lock(&self.state);
         if state.generation == generation {
             state.values = Some(Arc::clone(&values));
         }
@@ -131,7 +131,7 @@ impl SettingsCache {
 
     /// The user settings, the project or the schemas changed: the next use resolves again.
     pub fn invalidate(&self) {
-        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        let mut state = rb_util::write_lock(&self.state);
         state.generation = state.generation.wrapping_add(1);
         state.values = None;
     }

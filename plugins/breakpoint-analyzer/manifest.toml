@@ -5,7 +5,7 @@
 manifest_version = 1
 id = "breakpoint-analyzer"
 name = "Breakpoint analyser"
-version = "0.2.0"
+version = "0.3.0"
 api_version = "0.1.0"
 # `analyzer.analyze` answers proposals; the MCP tools need the `feature` export.
 kinds = ["analyzer-plugin", "feature-plugin"]

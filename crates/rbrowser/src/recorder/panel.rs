@@ -2,29 +2,29 @@
 //! its file holds it (`getRecording`), the edited one written back (`saveRecording`) and its
 //! export (`exportRecording`: a preview, or the files written - the flow into the flows folder,
 //! the test into a new export folder, [`super::panel_export`]). All
-//! four run off the UI thread ([`dispatch_off_thread`]): they read the disk - a WSL project's is
+//! four run off the UI thread ([`answer`], [`crate::ipc::off_thread`]): they read the disk - a WSL project's is
 //! a network share - and the export waits for the `recorder-export` plugin. `recordingsChanged`
 //! follows a save and a stop, so an open panel asks again. `resendRecordingSteps` (RB-090-89) runs
 //! off it too: it waits for the recorder, which a stop holds while it writes the file.
 
-use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use rb_ipc::core_error_codes::{IPC_NOT_HANDLED, NO_PROJECT};
+use rb_ipc::core_error_codes::NO_PROJECT;
 use rb_ipc::{
     CoreError, CoreToShell, IpcErrorCode, RecordingEntry, RecordingExportFormat, RecordingList,
     ShellToCore,
 };
 use rb_sync::recorder::{Recording, RecordingStore, StoreError, check_name, from_json};
+use rb_util::fs::relative;
 use serde_json::Value;
 
 use super::export::ExportFormat;
 use super::glue::{self, RecorderFailure};
 use crate::control::Core;
-use crate::ipc::{Failure, coded_failure, window_closed};
+use crate::ipc::{Failure, coded_failure};
 
 /// Answers the panel's requests; `None` for any other message. The shell's queries come
-/// through [`dispatch_off_thread`]: every one reads the disk, the export waits for the plugin.
+/// through [`answer`] off the UI thread: every one reads the disk, the export waits for the plugin.
 pub fn ipc(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Failure>> {
     Some(match message {
         ShellToCore::GetRecordings => Ok(CoreToShell::Recordings(list(core))),
@@ -56,7 +56,7 @@ pub fn ipc(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Fai
 }
 
 /// Whether `message` is one of the panel's, or the Flows panel's `getFlowRun` (which reads the
-/// last `result.json`): [`dispatch_off_thread`] answers it.
+/// last `result.json`): [`answer`] answers it off the UI thread.
 #[must_use]
 pub fn is_off_thread(message: &ShellToCore) -> bool {
     matches!(
@@ -70,30 +70,10 @@ pub fn is_off_thread(message: &ShellToCore) -> bool {
     )
 }
 
-/// Answers the panel's `message` on a blocking thread of the core's runtime.
-pub fn dispatch_off_thread(
-    core: &Core,
-    message: ShellToCore,
-    reply: impl FnOnce(Result<CoreToShell, Failure>) + Send + 'static,
-) {
-    let Some(core) = core.arc() else {
-        reply(Err(window_closed()));
-        return;
-    };
-    let runtime = core.runtime().clone();
-    runtime.spawn_blocking(move || {
-        let answer = ipc(&core, &message).or_else(|| crate::flows::panel::ipc(&core, &message));
-        reply(answer.unwrap_or_else(|| {
-            Err(coded_failure(
-                IpcErrorCode::BadRequest,
-                &CoreError::new(
-                    IPC_NOT_HANDLED,
-                    format!("{message:?} is no Recorder panel request"),
-                )
-                .with("request", crate::ipc::request_type(&message)),
-            ))
-        }));
-    });
+/// Answers the panel's `message` and the Flows panel's `getFlowRun`; `crate::ipc` runs it on a
+/// blocking thread of the core's runtime ([`crate::ipc::off_thread`]).
+pub(crate) fn answer(core: &Core, message: &ShellToCore) -> Option<Result<CoreToShell, Failure>> {
+    ipc(core, message).or_else(|| crate::flows::panel::ipc(core, message))
 }
 
 /// The stored recordings, newest first, with the one running now.
@@ -269,14 +249,6 @@ pub(super) fn recorder_message(error: &RecorderFailure) -> String {
         RecorderFailure::Store(store) => CoreError::from(store).failure_message(),
         _ => error.to_string(),
     }
-}
-
-/// `path` relative to `root`, with `/`.
-fn relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
 }
 
 #[cfg(test)]

@@ -1,8 +1,7 @@
 // The sync part of the protocol (RB-020-02/04/05/06/07): the TypeScript mirror of rb-config
 // `SyncConfig` and rb-ipc `SyncState`, split from `protocol.ts`, which re-exports it.
 
-/** A view id, as in `protocol.ts`. */
-type ViewId = number;
+import type { ViewId } from './protocol';
 
 /** rb-config `SyncConfig`. */
 export interface SyncConfig {

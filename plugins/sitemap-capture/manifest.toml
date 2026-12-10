@@ -5,7 +5,7 @@
 manifest_version = 1
 id = "sitemap-capture"
 name = "Sitemap capture"
-version = "0.1.0"
+version = "0.2.0"
 api_version = "0.1.0"
 kinds = ["feature-plugin"]
 # Not `sitemap`: the core tools `sitemap_capture`, `sitemap_status` and `sitemap_cancel` hold that

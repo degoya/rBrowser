@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use plugin_util::settings::value;
 use rb_plugin_api::PluginHost;
 use serde_json::Value;
 
@@ -58,11 +59,6 @@ pub struct EndpointSettings {
     pub types: BTreeSet<String>,
     pub templates: Vec<Template>,
     pub limits: Limits,
-}
-
-fn value(host: &mut dyn PluginHost, key: &str) -> Option<Value> {
-    host.setting(key)
-        .and_then(|text| serde_json::from_str(&text).ok())
 }
 
 fn number(host: &mut dyn PluginHost, key: &str, low: u64, high: u64) -> Option<u64> {

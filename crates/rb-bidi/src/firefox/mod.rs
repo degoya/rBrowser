@@ -14,8 +14,10 @@
 pub mod agent;
 mod cookies;
 mod engine;
+pub mod prologue;
 pub mod replay;
 mod session;
+pub mod timing;
 pub mod view;
 
 #[cfg(test)]

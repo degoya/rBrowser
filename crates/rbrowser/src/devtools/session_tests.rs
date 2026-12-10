@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use futures_util::SinkExt;
 use rb_engine::CellRect;
 use serde_json::Value;
@@ -13,6 +11,7 @@ use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::DockSide;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until_2s as until;
 
 pub(crate) struct Setup {
     pub(crate) fake: Arc<FakeBrowser>,
@@ -58,16 +57,6 @@ pub(crate) fn setup_with(user: rb_config::UserSettings) -> Setup {
 
 pub(crate) fn setup() -> Setup {
     setup_with(rb_config::UserSettings::default())
-}
-
-pub(crate) async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// Lays out and attaches views 1 to 3 (sessions S1 to S3).

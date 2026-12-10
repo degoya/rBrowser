@@ -12,10 +12,10 @@ use tokio::runtime::Handle;
 use super::*;
 use crate::cdp::fake::FakeBrowser;
 use crate::control::CoreSetup;
-use crate::engines::tests::until;
 use crate::host::nav::marker_url;
 use crate::host::state::default_config;
 use crate::host::ui::recording::RecordingUi;
+use crate::test_support::until_10s as until;
 
 /// The default window with its mobile view (3) on Safari.
 fn setup_on(runtime: Handle) -> Arc<Core> {

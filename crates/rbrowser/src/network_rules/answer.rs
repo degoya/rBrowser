@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use rb_engine::ViewId;
+use rb_util::time::now_ms;
 use serde_json::{Value, json};
 
 use super::debug::Verdict;
@@ -253,14 +254,6 @@ async fn response_decision(
         ),
         None => decision("rewrite", "Fetch.continueResponse", continue_response),
     }
-}
-
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
 }
 
 /// Holds `request` until the person decides or the timeout runs out, then answers.

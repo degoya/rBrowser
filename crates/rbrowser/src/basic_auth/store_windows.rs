@@ -7,6 +7,7 @@
 
 use std::ffi::c_void;
 
+use rb_process::wide;
 use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
 use windows_sys::Win32::Security::Credentials::{
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW,
@@ -17,11 +18,6 @@ use super::store::{Credential, CredentialStore, StoreError};
 
 /// The Credential Manager of the signed-in user.
 pub struct WindowsStore;
-
-/// `text` as a NUL-terminated UTF-16 string.
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 /// The UTF-16 string at `pointer` up to its NUL; empty for null.
 #[allow(

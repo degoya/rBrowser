@@ -7,8 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::net::IpAddr;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
+use rb_util::time::epoch_ms;
 use serde::Serialize;
 
 use crate::secret::{constant_time_eq, random_hex};
@@ -412,12 +413,6 @@ fn short_name(user_agent: &str) -> String {
         .collect();
     // Empty: the panel shows its own "unknown device" text.
     clean.trim().to_owned()
-}
-
-fn epoch_ms(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH).map_or(0, |since| {
-        u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-    })
 }
 
 #[cfg(test)]

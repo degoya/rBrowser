@@ -17,8 +17,6 @@ fn the_command_is_leader_comma_s_and_no_mcp_tool() {
     assert_eq!(defs.len(), 1);
     assert_eq!(defs[0].id.as_str(), COMMAND);
     assert!(matches!(defs[0].mcp, McpCoverage::Omitted(_)));
-    assert!(refuse_mcp(COMMAND).is_err());
-    assert!(refuse_mcp("app.about").is_ok());
 }
 
 /// The next start gets this start's arguments as given - the project, `--no-sandbox` - so the

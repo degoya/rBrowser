@@ -11,8 +11,9 @@
 
 use rb_plugin_api::check::Check;
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{CheckContext, Failure, FailureKind, Finding, PluginHost, RuleInfo, codes};
-use serde_json::{Value, json};
+use rb_plugin_api::skeleton::{answer, unknown};
+use rb_plugin_api::{CheckContext, Failure, Finding, PluginHost, RuleInfo};
+use serde_json::json;
 
 pub mod axtree;
 pub mod breakpoints;
@@ -38,14 +39,9 @@ mod guest;
 pub const PLUGIN_ID: &str = "outline";
 /// The panel the command `panel` shows.
 pub const PANEL_ID: &str = "outline";
-/// The answer key asking the host to show a panel of the plugin (as the console plugin's).
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 
-/// The i18n key `plugin.outline.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin: no state between calls (a store lives for one call).
 #[derive(Clone, Copy, Debug, Default)]
@@ -65,10 +61,6 @@ impl Check for Outline {
         ctx.views_page_only()?;
         run::check(host, ctx)
     }
-}
-
-fn answer(value: Result<Value, Failure>) -> Result<String, Failure> {
-    value.map(|value| value.to_string())
 }
 
 impl Feature for Outline {
@@ -103,10 +95,6 @@ impl Feature for Outline {
             _ => Err(unknown(tool)),
         }
     }
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
 }
 
 #[cfg(test)]

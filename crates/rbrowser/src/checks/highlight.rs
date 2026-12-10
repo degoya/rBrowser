@@ -174,7 +174,7 @@ pub(super) fn start(
     views: &[ViewId],
 ) -> Result<(), Failure> {
     let host = core.host().clone();
-    let known: Vec<ViewId> = host.views().iter().map(|view| view.id).collect();
+    let known: Vec<ViewId> = host.view_ids();
     validate(finding_id, selector, views, &known)
         .map_err(|error| (IpcErrorCode::BadRequest, error.to_string()))?;
     let (selector, views) = (selector.to_owned(), views.to_vec());

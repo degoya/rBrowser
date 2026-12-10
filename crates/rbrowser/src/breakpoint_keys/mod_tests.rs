@@ -14,6 +14,7 @@ use crate::control::{CoreSetup, KeyDown};
 use crate::host::Host;
 use crate::host::nav::marker_url;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::until;
 
 const PAGE: &str = "http://localhost:3000/products/42";
 
@@ -68,16 +69,6 @@ fn setup_with(config: ProjectConfig, user: UserSettings) -> Setup {
 
 fn setup() -> Setup {
     setup_with(config(), UserSettings::default())
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// The first view (desktop) made active.
@@ -343,7 +334,7 @@ async fn breakpoint_shortcuts_list_the_project_shortcuts_for_the_editor() {
 #[tokio::test]
 async fn breakpoint_shortcuts_mcp_args_take_a_view_and_a_breakpoint_or_a_size() {
     let setup = setup();
-    let views: Vec<ViewId> = setup.core.host().views().iter().map(|v| v.id).collect();
+    let views: Vec<ViewId> = setup.core.host().view_ids();
     let second = views[1];
     setup
         .core

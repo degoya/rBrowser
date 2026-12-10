@@ -28,6 +28,13 @@ fn the_bridge_names_its_world_by_the_plugin_and_its_binding_at_random() {
     assert_eq!(one.world, "rbplugin-sample");
     assert!(one.binding.starts_with("__rbp_") && one.binding.len() == 30);
     assert!(one.receiver.starts_with("__rbr_"));
+    // RB-100-37: 12 bytes of the OS's randomness as lower-case hex (`rb_cdp::secret::random_hex`).
+    assert!(
+        one.binding[6..]
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    );
+    assert_eq!(one.binding[6..], one.receiver[6..]);
     assert_ne!(one.binding, two.binding, "random per start");
     assert_eq!(one.scripts.len(), 2);
     assert_eq!(one.scripts[0].run_at, "document-start");

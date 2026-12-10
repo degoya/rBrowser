@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ui from '@nuxt/ui/vue-plugin';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { createShellI18n } from '../i18n';
-import { IpcClient } from '../ipc/client';
-import type { CoreToShell, ShellToCore, WebStoreExtension } from '../ipc/protocol';
-import type { Transport } from '../ipc/transport';
+import type { WebStoreExtension } from '../ipc/protocol';
+import { fakeCore, settle } from '../test/fakeCore';
 import InstalledExtensions from './InstalledExtensions.vue';
 
 let current: VueWrapper | null = null;
@@ -33,41 +32,21 @@ const REACT: WebStoreExtension = {
  */
 function core(items: WebStoreExtension[]) {
   let installed = [...items];
-  const sent: ShellToCore[] = [];
-  const listeners = new Set<(message: CoreToShell) => void>();
   const push = (now: WebStoreExtension[] = installed) => {
     installed = [...now];
-    const message: CoreToShell = { type: 'webStoreExtensions', items: [...installed] };
-    listeners.forEach((listener) => listener(message));
+    fake.emit({ type: 'webStoreExtensions', items: [...installed] });
   };
-  const transport: Transport = {
-    async send(message: ShellToCore): Promise<CoreToShell> {
-      sent.push(message);
-      if (message.type === 'listWebStoreExtensions') {
-        setTimeout(() => push(), 0);
-      }
-      if (message.type === 'runCommand' && message.id === 'extensions.remove') {
-        const args = message.args as { ref: string };
-        setTimeout(() => push(installed.filter((row) => row.id !== args.ref)), 0);
-      }
-      return { type: 'ack' };
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  return { client: new IpcClient(transport), sent, push };
-}
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
+  const fake = fakeCore((message) => {
+    if (message.type === 'listWebStoreExtensions') {
+      setTimeout(() => push(), 0);
+    }
+    if (message.type === 'runCommand' && message.id === 'extensions.remove') {
+      const args = message.args as { ref: string };
+      setTimeout(() => push(installed.filter((row) => row.id !== args.ref)), 0);
+    }
+    return undefined;
+  });
+  return { client: fake.client, sent: fake.sent, push };
 }
 
 async function mounted(items: WebStoreExtension[]) {

@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::host::ui::recording::UiCall;
-use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup, until};
+use crate::sync_hub::tests::{Setup, attach_all, emit_from, setup};
+use crate::test_support::until;
 
 fn started() -> (Setup, Arc<crate::sync_hub::HostSync>) {
     let setup = setup();
@@ -99,4 +100,61 @@ async fn with_sync_off_a_view_shown_again_is_left_alone() {
     host.on_view_bounds(ViewId(3), bounds(400));
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     assert_eq!(scrolls_into(&replay, 3), vec![400.0]);
+}
+
+fn top_scroll(y: f64) -> rb_sync::EventMessage {
+    rb_sync::EventMessage {
+        v: rb_sync::PROTOCOL_VERSION,
+        top: true,
+        frame: None,
+        seq: 1,
+        time: 0,
+        path: Vec::new(),
+        event: SyncEvent::Scroll(rb_sync::ScrollData {
+            container: None,
+            anchor: None,
+            x: 0.0,
+            y,
+            max_x: 0.0,
+            max_y: 2000.0,
+        }),
+    }
+}
+
+/// RB-100-51: the `Closed` of view 99 was pushed out of the receiver by a later event. The lag
+/// forgets every scroll - a missed navigation cannot be told apart - so the closed view's too.
+/// The sender is dropped before the loop runs: it reads what is left and ends at `Closed`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lagged_receiver_forgets_the_scrolls_of_closed_views() {
+    let setup = setup();
+    let host = setup.core.host().clone();
+    let memo = Arc::new(Mutex::new(ScrollMemo::default()));
+    for view in [ViewId(1), ViewId(99)] {
+        lock(&memo).observe(view, &top_scroll(400.0));
+    }
+    let (events, receiver) = tokio::sync::broadcast::channel(1);
+    events.send(ViewEvent::Closed(ViewId(99))).expect("sent");
+    events.send(ViewEvent::Updated(ViewId(1))).expect("sent");
+    drop(events);
+    follow_view_events(receiver, Arc::downgrade(&host), Arc::downgrade(&memo)).await;
+    assert!(lock(&memo).get(ViewId(99)).is_none(), "the closed view");
+    assert!(lock(&memo).get(ViewId(1)).is_none(), "every scroll goes");
+}
+
+/// A `Closed` that arrives forgets only the views that are not open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_closed_view_loses_its_scroll() {
+    let setup = setup();
+    let host = setup.core.host().clone();
+    let open = host.view_ids()[0];
+    let memo = Arc::new(Mutex::new(ScrollMemo::default()));
+    for view in [open, ViewId(99)] {
+        lock(&memo).observe(view, &top_scroll(400.0));
+    }
+    let (events, receiver) = tokio::sync::broadcast::channel(8);
+    events.send(ViewEvent::Closed(ViewId(99))).expect("sent");
+    drop(events);
+    follow_view_events(receiver, Arc::downgrade(&host), Arc::downgrade(&memo)).await;
+    assert!(lock(&memo).get(ViewId(99)).is_none());
+    assert!(lock(&memo).get(open).is_some());
 }

@@ -12,7 +12,8 @@ import IconAction from '../../../../web-common/panel-ui/src/components/IconActio
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
 import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.vue';
 import PhaseView from './PhaseView.vue';
-import { type Answer, bannerText, caveatTexts, diffGroups, findingText, type Section, sortedFindings, statusOf, text } from './model';
+import { type Answer, bannerText, caveatTexts, diffGroups, findingText, type Section, statusOf, text } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 const SECTION_ICON: Record<Section, string> = {
   before: 'i-lucide-shield-question',
@@ -50,7 +51,7 @@ const tabs = computed(() => {
 });
 const caveats = computed(() => (answer.value ? caveatTexts(strings.value, answer.value) : []));
 const diffs = computed(() => (answer.value ? diffGroups(strings.value, answer.value) : []));
-const findings = computed(() => (answer.value ? sortedFindings(answer.value) : []));
+const findings = computed(() => (answer.value ? sortedFindings(answer.value.findings) : []));
 
 function begin(): void {
   loading.value = true;

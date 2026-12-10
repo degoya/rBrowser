@@ -12,6 +12,7 @@ use crate::engines::webkit::fake::FakeSidecar;
 use crate::engines::webkit::rpc;
 use crate::host::nav::marker_url;
 use crate::host::ui::recording::RecordingUi;
+use crate::test_support::until_2s as until;
 
 const NOW: u64 = 1_800_000_000;
 
@@ -48,16 +49,6 @@ pub(crate) async fn webkit(fake: &Arc<FakeSidecar>) -> Arc<WebkitEngine> {
         .await
         .expect("a WebKit view");
     engine
-}
-
-pub(crate) async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 #[tokio::test]

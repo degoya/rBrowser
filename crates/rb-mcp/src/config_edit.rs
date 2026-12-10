@@ -332,6 +332,7 @@ pub fn update_breakpoint(
 /// # Errors
 ///
 /// No such breakpoint.
+#[cfg(test)]
 pub fn remove_breakpoint(document: &mut Value, id: &str) -> Result<(), ToolFailure> {
     let list = breakpoints(document)?;
     let before = list.len();

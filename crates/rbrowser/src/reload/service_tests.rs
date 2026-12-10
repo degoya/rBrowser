@@ -42,6 +42,7 @@ async fn status_where(service: &HotReload, what: impl Fn(&WatcherStatus) -> bool
         .clone()
 }
 
+/// Not `test_support::until`: one `WAIT` timeout over the whole wait, polled every 20 ms.
 async fn until(what: impl Fn() -> bool) {
     tokio::time::timeout(WAIT, async {
         while !what() {

@@ -244,8 +244,7 @@ pub fn on_unbound_key(core: &Core, shortcut: Shortcut) -> bool {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, CommandError> {
-    serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))
+    crate::commands::parse_args(args)
 }
 
 #[cfg(test)]

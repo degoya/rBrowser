@@ -8,6 +8,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
+# The text cut (RB-100-42).
+rb-util = { path = "../rb-util" }
 serde.workspace = true
 serde_json.workspace = true
 

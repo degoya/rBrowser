@@ -1,5 +1,5 @@
-Third-party code in the framework-devtools plugin (panel/dist/react.js, panel/dist/vue.js,
-page/bridge.js), RB-080-24. Each package below is bundled unchanged, under its licence.
+Third-party code in the framework-devtools plugin (page/bridge.js, panel/dist/react.js, panel/dist/vue.js).
+Each package below is bundled unchanged, under its licence.
 
 @vue/devtools-kit 8.2.1 (MIT)
 

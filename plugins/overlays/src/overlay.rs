@@ -180,7 +180,7 @@ pub fn refusal(what: &str, params: &[(&str, &str)]) -> Failure {
         &format!("plugin.overlays.errors.{what}"),
     );
     for (key, value) in params {
-        let value: String = value.chars().take(64).collect();
+        let value: String = rb_util::text::cut(&value, 64);
         failure = failure.with_param(key, value);
     }
     failure

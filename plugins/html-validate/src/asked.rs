@@ -10,7 +10,9 @@
 //! [`MAX_SOURCE_BYTES`] - is a [`Failure::url_unchecked`]: the check runner shows the job
 //! skipped with that reason, never done with the findings of the view's own page.
 
+use plugin_util::auth::asks_sign_in;
 use plugin_util::url::Url;
+use plugin_util::url::without_fragment;
 use rb_plugin_api::{Failure, FailureKind, HttpRequest, HttpResponse, PluginHost};
 
 use crate::key;
@@ -22,10 +24,6 @@ pub const MAX_HOPS: usize = 10;
 const ACCEPT: &str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8";
 /// The longest URL a failure names.
 const SHOWN_CHARS: usize = 200;
-
-fn without_fragment(url: &str) -> &str {
-    url.split_once('#').map_or(url, |(page, _)| page)
-}
 
 /// Whether `a` and `b` name the same page: equal once read as URLs (`Url::parse`: scheme and
 /// host in lower case, an empty path `/`, `.` and `..` resolved, no fragment), else equal as text
@@ -64,12 +62,14 @@ fn shown(url: &str) -> String {
         }
         None => url.to_owned(),
     };
-    clean.chars().take(SHOWN_CHARS).collect()
+    rb_util::text::cut(&clean, SHOWN_CHARS)
 }
 
 /// The skip of `url` with the plugin's reason `name` (`errors.<name>`).
 fn skip(url: &str, kind: FailureKind, name: &str) -> Failure {
-    Failure::url_unchecked(Failure::coded(kind, &key("errors", name)).with_param("url", shown(url)))
+    Failure::url_unchecked(
+        Failure::coded(kind, &key(&format!("errors.{name}"))).with_param("url", shown(url)),
+    )
 }
 
 /// The skip of `url` when the run has no view to validate it in (`errors.url_no_view`).
@@ -88,16 +88,6 @@ fn header<'a>(answer: &'a HttpResponse, name: &str) -> Option<&'a str> {
         .iter()
         .find(|(key, _)| key.eq_ignore_ascii_case(name))
         .map(|(_, value)| value.as_str())
-}
-
-/// Whether `answer` asks for a sign-in: `401` with `WWW-Authenticate`, `407` with
-/// `Proxy-Authenticate`. Its body is the auth layer's, not the page's.
-fn asks_sign_in(answer: &HttpResponse) -> bool {
-    match answer.status {
-        401 => header(answer, "www-authenticate").is_some(),
-        407 => header(answer, "proxy-authenticate").is_some(),
-        _ => false,
-    }
 }
 
 /// Whether `answer` is HTML: by its `Content-Type`, any page without one.
@@ -150,7 +140,7 @@ fn follow(host: &mut dyn PluginHost, url: &str, start: &Url) -> Result<HttpRespo
 pub fn fetch(host: &mut dyn PluginHost, url: &str) -> Result<Served, Failure> {
     let start = Url::parse(url).ok_or_else(|| unfetched(url, "not an http(s) address to fetch"))?;
     let answer = follow(host, url, &start)?;
-    if asks_sign_in(&answer) {
+    if asks_sign_in(answer.status, |name| header(&answer, name).is_some()) {
         return Err(
             skip(url, FailureKind::AccessDenied, "url_sign_in").with_param("status", answer.status)
         );
@@ -161,11 +151,7 @@ pub fn fetch(host: &mut dyn PluginHost, url: &str) -> Result<Served, Failure> {
         );
     }
     if !is_html(&answer) {
-        let kind: String = header(&answer, "content-type")
-            .unwrap_or_default()
-            .chars()
-            .take(100)
-            .collect();
+        let kind = rb_util::text::cut(header(&answer, "content-type").unwrap_or_default(), 100);
         return Err(skip(url, FailureKind::NotSupported, "url_not_html").with_param("type", kind));
     }
     if answer.body.len() > MAX_SOURCE_BYTES {

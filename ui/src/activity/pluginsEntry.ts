@@ -6,7 +6,8 @@
 
 import type { PluginProgress } from '../ipc/activity';
 import { ICONS } from '../icons';
-import type { EntryAction, EntryView, Translate } from './entries';
+import type { Translate } from '../i18n/translate';
+import type { EntryAction, EntryView } from './entries';
 
 function status(progress: PluginProgress, t: Translate): string {
   const { name, done, total } = progress;

@@ -8,6 +8,7 @@
 /** @returns {(element: Element) => unknown} */
 () => {
   'use strict';
+  // Its own selector code, not web-common/src/selector.ts: src/fill.rs injects this file unbundled.
   /** `text` as a CSS identifier or string body. @param {string} text */
   const escape = (text) =>
     typeof CSS !== 'undefined' && typeof CSS.escape === 'function'

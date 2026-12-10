@@ -23,11 +23,14 @@ use tokio::sync::{MutexGuard, broadcast};
 use crate::agent::Agent;
 use crate::client::Session;
 use crate::emulation::{
-    VIEWPORT_PROBE, ios_report, parse_probe, position_body, report, size_body, window_size,
+    VIEWPORT_PROBE, ios_report, parse_probe, position_body, rect_of, report, size_body, window_size,
 };
 use crate::engine::SafariEngine;
 use crate::error::{SafariError, engine_error_for};
 use crate::ios::touch::touch_sources;
+
+/// Whether an unreadable window rectangle was logged; once per run is enough.
+static UNREADABLE_RECT: AtomicBool = AtomicBool::new(false);
 
 /// One Safari view.
 pub struct SafariView {
@@ -324,6 +327,25 @@ impl ViewHandle for SafariView {
         self.checked(self.session.set_window_rect(position_body(rect)).await)
     }
 
+    /// Read back with `GET /window/rect` (RB-100-63): Safari tells no one when the person
+    /// moves its window. Never at the cost of the view's turn: busy with a command or a
+    /// replayed event, the view says nothing this time. An iOS view has no window.
+    async fn window_rect(&self) -> Result<Option<WindowRect>, EngineError> {
+        self.open()?;
+        if self.ios() {
+            return Ok(None);
+        }
+        let Ok(_turn) = self.turn.try_lock() else {
+            return Ok(None);
+        };
+        let answer = self.checked(self.session.window_rect().await)?;
+        let rect = rect_of(&answer);
+        if rect.is_none() && !UNREADABLE_RECT.swap(true, Ordering::AcqRel) {
+            tracing::warn!(view = %self.id, %answer, "Safari's window rectangle is not readable");
+        }
+        Ok(rect)
+    }
+
     async fn raise(&self) -> Result<(), EngineError> {
         let _turn = self.turn().await?;
         self.checked(self.session.focus_window().await)
@@ -344,3 +366,7 @@ impl ViewHandle for SafariView {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

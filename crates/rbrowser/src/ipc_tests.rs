@@ -9,15 +9,7 @@ use crate::cdp::fake::FakeBrowser;
 use crate::control::CoreSetup;
 use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
-
-fn host() -> (Arc<RecordingUi>, Arc<Core>) {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    let core = Core::new(host, ui.clone(), Handle::current(), CoreSetup::default());
-    (ui, core)
-}
+use crate::test_support::ui_and_core as host;
 
 fn answer(core: &Core, request: &str) -> Value {
     serde_json::from_str(&dispatch(core, request).expect("answered")).expect("json")
@@ -242,6 +234,55 @@ async fn file_reads_are_answered_off_the_calling_thread() {
         let _ = tx.send(std::thread::current().id());
     });
     assert_eq!(rx.try_recv().ok(), Some(caller));
+}
+
+/// RB-100-40: the Videos panel's queries read the registry and stat, delete or convert the
+/// recordings - answered off the calling thread like every other panel's that reads the disk.
+/// Without a project only `getVideos` succeeds; the thread is what counts.
+#[tokio::test]
+async fn the_videos_panel_is_answered_off_the_calling_thread() {
+    let (_ui, core) = host();
+    let caller = std::thread::current().id();
+    for request in [
+        r#"{"type":"getVideos"}"#,
+        r#"{"type":"deleteVideo","recording":"2026-11-16_14-03-07"}"#,
+        r#"{"type":"deleteVideo","recording":"2026-11-16_14-03-07","file":"mobile.webm"}"#,
+        r#"{"type":"revealVideo","recording":"2026-11-16_14-03-07"}"#,
+        r#"{"type":"convertVideo","recording":"2026-11-16_14-03-07","file":"mobile.mp4","to":"webm"}"#,
+    ] {
+        let (tx, rx) = std::sync::mpsc::channel();
+        dispatch_to(&core, request, move |answer: Result<String, Failure>| {
+            let _ = tx.send((std::thread::current().id(), answer));
+        });
+        let (thread, answer) = rx.recv_timeout(Duration::from_secs(5)).expect("answered");
+        assert_ne!(
+            thread, caller,
+            "{request} was answered on the calling thread: {answer:?}"
+        );
+        if request.contains("getVideos") {
+            assert!(answer.expect("the list").contains("\"type\":\"videos\""));
+        }
+    }
+}
+
+/// RB-100-40: the one off-thread helper answers a message its module does not know as a bad
+/// request, from the blocking thread.
+#[tokio::test]
+async fn off_thread_answers_an_unknown_message_as_a_bad_request() {
+    let (_ui, core) = host();
+    let caller = std::thread::current().id();
+    let (tx, rx) = std::sync::mpsc::channel();
+    off_thread(
+        &core,
+        ShellToCore::GetState,
+        |_, _| None,
+        move |answer: Result<String, Failure>| {
+            let _ = tx.send((std::thread::current().id(), answer));
+        },
+    );
+    let (thread, answer) = rx.recv_timeout(Duration::from_secs(5)).expect("answered");
+    assert_ne!(thread, caller);
+    assert_eq!(answer.expect_err("not handled").0, IpcErrorCode::BadRequest);
 }
 
 /// RB-099-19: a refused binding change answers its refusal from the lane, with its code.

@@ -37,14 +37,14 @@
   {
     "id": "lighthouse",
     "name": "Lighthouse (the sidecar's Lighthouse module, with its dependencies)",
-    "version": "13.7.0",
+    "version": "13.8.0",
     "license": "Apache-2.0",
     "status": "bundled"
   },
   {
     "id": "puppeteer-core",
     "name": "Puppeteer (puppeteer-core)",
-    "version": "26.0.0",
+    "version": "26.1.0",
     "license": "Apache-2.0",
     "status": "bundled"
   },

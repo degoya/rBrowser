@@ -20,6 +20,7 @@ mod guest;
 pub mod config;
 
 use rb_plugin_api::feature::Feature;
+use rb_plugin_api::skeleton::unknown;
 use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId, codes};
 use serde_json::{Value, json};
 
@@ -31,11 +32,6 @@ pub const PLUGIN_ID: &str = "json-xml-viewer";
 pub const PAGE_TOOL: &str = "@page";
 /// The command switching between tree and raw text.
 pub const TOGGLE_RAW: &str = "toggle_raw";
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION)
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
 
 fn invalid(reason: &str) -> Failure {
     Failure::coded(FailureKind::BadData, codes::INVALID).with_param("reason", reason)

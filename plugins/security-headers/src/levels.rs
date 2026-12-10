@@ -4,7 +4,3 @@
 //! the findings run gives it, a rule turned off not at all.
 
 pub use plugin_util::levels::*;
-
-#[cfg(test)]
-#[path = "levels_tests.rs"]
-mod tests;

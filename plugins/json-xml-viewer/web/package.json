@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-json-xml-viewer",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The page script of rBrowser's JSON/XML viewer plugin (RB-070-05): a JSON or XML document as a collapsible, searchable tree, built into ../page/viewer.js.",
   "license": "GPL-3.0-or-later",
   "type": "module",

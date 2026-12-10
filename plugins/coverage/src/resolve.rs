@@ -259,7 +259,7 @@ fn js_file(url: String, inline: bool, script: &ScriptCoverage) -> FileRun {
                 && whole.start_offset == 0
                 && whole.end_offset == total;
             (!top).then(|| Function {
-                name: function.function_name.chars().take(200).collect(),
+                name: rb_util::text::cut(&function.function_name, 200),
                 start: whole.start_offset,
                 end: whole.end_offset,
                 executed: whole.count > 0,

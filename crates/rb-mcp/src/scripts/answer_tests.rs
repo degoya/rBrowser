@@ -151,6 +151,15 @@ fn the_limits_answer_their_codes_and_settings() {
     ));
     assert_eq!(syntax["code"], codes::SYNTAX);
     assert_eq!(syntax["line"], 1);
+    // rb-script's sandbox words a stack overflow itself (`STACK_FAILURE`); it passes through.
+    let (_, stack) = answer_json(&answer(
+        Err(ScriptStop::Script(
+            r#"{"code":"script.stack","name":"RangeError","message":"deep"}"#.to_owned(),
+        )),
+        RAN,
+        &options(),
+    ));
+    assert_eq!(stack["code"], codes::STACK);
 }
 
 #[test]

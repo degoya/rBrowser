@@ -13,8 +13,8 @@
         },
         "maxBytes": {
           "label": "Largest document (bytes)",
-          "description": "A larger document stays plain text, with a notice. Default 20 MiB.",
-          "help": "A document larger than this many bytes stays plain text with a notice, so a huge response cannot freeze the view. Example: 20971520 for 20 MiB."
+          "description": "A larger document stays plain text, with a notice. Default 20,971,520 bytes (21.0 MB).",
+          "help": "A document larger than this many bytes stays plain text with a notice, so a huge response cannot freeze the view. Example: 20971520 for 21.0 MB."
         },
         "defaultView": {
           "label": "Open in",

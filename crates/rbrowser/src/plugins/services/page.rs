@@ -90,7 +90,7 @@ fn engine_failed(error: &EngineError) -> Failure {
     match error {
         EngineError::UnknownView(view) => Failure::coded(FailureKind::NotFound, codes::NOT_FOUND)
             .with_param("view", view.0.to_string()),
-        other => host_failed(&other.to_string().chars().take(200).collect::<String>()),
+        other => host_failed(&rb_util::text::cut(&other.to_string(), 200)),
     }
 }
 
@@ -178,8 +178,7 @@ fn evaluated(answer: &Value) -> Result<String, Failure> {
             .or_else(|| details.get("text"))
             .and_then(Value::as_str)
             .unwrap_or_default();
-        return Err(host_failed("exception")
-            .with_param("message", text.chars().take(200).collect::<String>()));
+        return Err(host_failed("exception").with_param("message", rb_util::text::cut(text, 200)));
     }
     let value = answer
         .pointer("/result/value")

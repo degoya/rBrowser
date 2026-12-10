@@ -2,8 +2,8 @@
 //! and the palette and shortcut editor of RB-010-17. Their handlers live with the host
 //! (`crates/rbrowser`), which registers each definition with
 //! [`crate::CommandRegistry::register`]. Further core commands are defined by the jobs that
-//! own them; every definition here passes the lint ([`crate::lint`]). The feature commands of
-//! wave 0.1-w1b are [`crate::builtin_features`], chained into [`definitions`].
+//! own them; every definition here passes the lint ([`crate::lint`]). The feature jobs' commands
+//! are [`crate::builtin_features`], chained into [`definitions`].
 
 use crate::chord::PALETTE_COMMAND;
 use crate::{Binding, CommandDef, CommandId, Group, McpCoverage};
@@ -97,7 +97,7 @@ const ROWS: &[Row] = &[
     ),
 ];
 
-/// The definitions, in table order, then the feature commands of wave 0.1-w1b
+/// The definitions, in table order, then the feature commands
 /// ([`crate::builtin_features`]). The title key is `commands.<id>`.
 pub fn definitions() -> Vec<CommandDef> {
     let mut defs = table_definitions();

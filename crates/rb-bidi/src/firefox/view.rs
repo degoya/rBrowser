@@ -1,7 +1,8 @@
 //! [`FirefoxView`]: one Firefox window as an `rb_engine::ViewHandle` - navigation, history,
-//! emulation with its report, real input, screenshots, the window's place, the scale into its
-//! grid cell (RB-080-40: the viewport takes the cell's height; the factor is the profile's
-//! `layout.css.devPixelsPerPx`, so the handle only keeps the cell), close.
+//! emulation with its report, real input, screenshots, the window's place (set, and read back
+//! for RB-100-63), the scale into its grid cell (RB-080-40: the viewport takes the cell's
+//! height; the factor is the profile's `layout.css.devPixelsPerPx`, so the handle only keeps
+//! the cell), close.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -17,7 +18,7 @@ use tokio::sync::broadcast;
 
 use super::engine::FirefoxEngine;
 use super::engine_error;
-use crate::browser::set_client_window_state;
+use crate::browser::{client_window_rect, get_client_windows, set_client_window_state};
 use crate::browsing_context::{self as context_cmd, Wait, client_window, screenshot_data};
 use crate::client::{BidiClient, lock};
 use crate::emulation::{overrides, report, viewport_in, wanted_viewport};
@@ -229,6 +230,23 @@ impl FirefoxView {
             None => tracing::debug!(view = %self.state.id, "the viewport could not be read back"),
         }
     }
+
+    /// The view's client window: asked of Firefox once, then kept.
+    async fn client_window(&self) -> Result<String, EngineError> {
+        let known = lock(&self.state.client_window).clone();
+        if let Some(window) = known {
+            return Ok(window);
+        }
+        let tree = self
+            .state
+            .send(context_cmd::get_tree(Some(&self.state.context)))
+            .await?;
+        let window = client_window(&tree).ok_or_else(|| {
+            EngineError::Invalid("Firefox named no window for the view".to_owned())
+        })?;
+        *lock(&self.state.client_window) = Some(window.clone());
+        Ok(window)
+    }
 }
 
 #[async_trait]
@@ -321,25 +339,19 @@ impl ViewHandle for FirefoxView {
     }
 
     async fn set_window(&self, rect: WindowRect) -> Result<(), EngineError> {
-        let known = lock(&self.state.client_window).clone();
-        let window = match known {
-            Some(window) => window,
-            None => {
-                let tree = self
-                    .state
-                    .send(context_cmd::get_tree(Some(&self.state.context)))
-                    .await?;
-                let window = client_window(&tree).ok_or_else(|| {
-                    EngineError::Invalid("Firefox named no window for the view".to_owned())
-                })?;
-                *lock(&self.state.client_window) = Some(window.clone());
-                window
-            }
-        };
+        let window = self.client_window().await?;
         self.state
             .send(set_client_window_state(&window, rect))
             .await
             .map(drop)
+    }
+
+    /// Read back over `browser.getClientWindows` (RB-100-63): Firefox tells no one when the
+    /// person moves its window.
+    async fn window_rect(&self) -> Result<Option<WindowRect>, EngineError> {
+        let window = self.client_window().await?;
+        let answer = self.state.send(get_client_windows()).await?;
+        Ok(client_window_rect(&answer, &window))
     }
 
     async fn raise(&self) -> Result<(), EngineError> {
@@ -395,3 +407,7 @@ impl ViewHandle for FirefoxView {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

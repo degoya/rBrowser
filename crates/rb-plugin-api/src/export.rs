@@ -26,12 +26,10 @@ pub trait Exporter {
     ) -> Result<ExportOutput, Failure>;
 }
 
-/// Whether `name` is a file name an export may answer: no folder, no `..`, nothing Windows would
-/// change - the path rule of [`crate::paths`] with exactly one segment.
-#[must_use]
-pub fn valid_file_name(name: &str) -> bool {
-    crate::paths::relative_segments(name).is_ok_and(|segments| segments.len() == 1)
-}
+/// Whether `name` is a file name an export may answer: one segment of `[A-Za-z0-9._-]`, nothing
+/// Windows would change - the one rule of `rb_util::win_name` (RB-100-37), which the recorder's
+/// export folder holds as well.
+pub use rb_util::win_name::valid_file_name;
 
 #[cfg(test)]
 #[path = "export_tests.rs"]

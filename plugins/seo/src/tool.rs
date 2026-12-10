@@ -4,10 +4,11 @@
 //! the answer in short. RB-080-11: `groups` narrows a run to rule groups;
 //! `plugin.seo.check_wellknown` (`K W`) is `groups: ["wellknown"]`.
 
-use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId};
+use rb_plugin_api::{Failure, PluginHost, ViewId};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::bad_args;
 use crate::config::Config;
 use crate::report::{self, Report, ReportFinding};
 use crate::rules::{GROUPS, of_groups};
@@ -31,10 +32,6 @@ struct Args {
     groups: Option<Vec<String>>,
     /// `"all"` or a view id, as the host resolves MCP's `target`.
     target: Option<Value>,
-}
-
-pub(crate) fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, "plugin.seo.errors.bad_args").with_param("reason", reason)
 }
 
 /// `args` (JSON, empty for `{}`) with `key` set to `value` unless it is set already: a

@@ -1,7 +1,6 @@
 // The network panel's logic without the DOM (RB-070-02, on Nuxt UI since RB-080-84): view
-// colours, sizes and times, the arguments of `list`, `mock_add`, `breakpoint_add` and
+// colours, the arguments of `list`, `mock_add`, `breakpoint_add` and
 // `compose`, header lines, keyboard moves, a row's key and status.
-import { formatDecimal } from '../../../../web-common/panel-ui/src/intl';
 import type { HeldEntry, ListRow } from './types';
 
 /**
@@ -22,20 +21,6 @@ export type Result<T> = { ok: true; args: T } | { ok: false; error: string };
 export function viewColor(index: number): string {
   const at = ((index % PALETTE.length) + PALETTE.length) % PALETTE.length;
   return PALETTE[at] ?? '#5f6368';
-}
-
-/** Bytes as the list shows them, the number in `locale` (RB-110-19), the unit symbol as it is. */
-export function size(bytes: number | null | undefined, locale = 'en'): string {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return '-';
-  if (bytes < 1024) return `${formatDecimal(bytes, 0, locale)} B`;
-  if (bytes < 1024 * 1024) return `${formatDecimal(bytes / 1024, 1, locale)} kB`;
-  return `${formatDecimal(bytes / 1024 / 1024, 1, locale)} MB`;
-}
-
-/** Milliseconds as the list shows them, the number in `locale` (RB-110-19). */
-export function duration(ms: number | null | undefined, locale = 'en'): string {
-  if (typeof ms !== 'number' || !Number.isFinite(ms)) return '-';
-  return ms < 1000 ? `${formatDecimal(ms, 0, locale)} ms` : `${formatDecimal(ms / 1000, 2, locale)} s`;
 }
 
 /** A URL's last path segment and query, for the list; the whole URL goes into the tooltip. */

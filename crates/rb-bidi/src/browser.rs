@@ -1,5 +1,5 @@
 //! `session.*` and `browser.*`: the session, the event subscription, the version check, the
-//! outer window and quitting.
+//! outer window (placed and read back) and quitting.
 
 use rb_engine::external::WindowRect;
 use serde_json::{Value, json};
@@ -40,6 +40,32 @@ pub fn set_client_window_state(client_window: &str, rect: WindowRect) -> Command
             "height": rect.height,
         }),
     )
+}
+
+/// Every client window with its state and rectangle (RB-100-63).
+pub fn get_client_windows() -> Command {
+    Command::call("browser.getClientWindows", json!({}))
+}
+
+/// Where `client_window` is, from a `getClientWindows` answer: its rectangle (logical px of the
+/// desktop) while it is a normal window - minimised, maximised or full screen it has none to
+/// keep.
+pub fn client_window_rect(answer: &Value, client_window: &str) -> Option<WindowRect> {
+    let window = answer
+        .get("clientWindows")?
+        .as_array()?
+        .iter()
+        .find(|window| window.get("clientWindow").and_then(Value::as_str) == Some(client_window))?;
+    if window.get("state").and_then(Value::as_str) != Some("normal") {
+        return None;
+    }
+    let number = |key: &str| window.get(key).and_then(Value::as_i64);
+    Some(WindowRect {
+        x: i32::try_from(number("x")?).ok()?,
+        y: i32::try_from(number("y")?).ok()?,
+        width: u32::try_from(number("width")?).ok()?,
+        height: u32::try_from(number("height")?).ok()?,
+    })
 }
 
 /// Quits Firefox.

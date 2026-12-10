@@ -22,7 +22,11 @@
 #     licence texts of every crate and npm package, scripts/licenses.sh),
 #     licenses/chromium-credits.html, LICENSE, CHANGELOG.md
 #     and VERSION.txt (version, commit, the bundled CEF and Node);
-# and prints a size report. No rbrowser-wsl (native Linux watches with inotify itself), no
+# and prints a size report. The tarball is reproducible: its members sorted, owned by 0:0, their
+# times the commit's (SOURCE_DATE_EPOCH, rb_package_build_time; the build time build.rs and
+# VERSION.txt name too), so two runs on one commit write the same bytes (rb_package_tar); the deb
+# and the rpm are nfpm's and not held to that. artifacts/linux/SHA256SUMS lists what the run
+# wrote. No rbrowser-wsl (native Linux watches with inotify itself), no
 # rbrowser.com (the program is a console program already), no updater (apt, dnf or the release
 # page update it). Downloads land in the build cache (~/.cache/rbrowser/package).
 #
@@ -58,30 +62,16 @@ source "$ROOT/scripts/lib/cef.sh"
 source "$ROOT/scripts/lib/package-linux.sh"
 cd "$ROOT"
 
-profile=release
-prebuilt=""
-allow_dirty=0
+rb_package_defaults
 distribution=()
 usage="usage: scripts/package-linux.sh [--profile release|release-test] [--plugins <dir>] [--allow-dirty] [--deb] [--rpm]"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --profile)
-            [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
-            profile="$2"
-            shift 2
-            ;;
-        --plugins)
-            [[ $# -ge 2 && -d "$2" ]] || { echo "$usage (an existing directory)" >&2; exit 2; }
-            prebuilt="$(cd "$2" && pwd)"
-            shift 2
-            ;;
-        --allow-dirty) allow_dirty=1; shift ;;
         --deb) distribution+=(--deb); shift ;;
         --rpm) distribution+=(--rpm); shift ;;
-        *) echo "$usage" >&2; exit 2 ;;
+        *) rb_package_option "$usage" "$@"; shift "$RB_PACKAGE_TAKEN" ;;
     esac
 done
-case "$profile" in release | release-test) ;; *) echo "!! unknown profile '$profile'" >&2; exit 2 ;; esac
 if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
     echo "!! scripts/package-linux.sh builds on Linux x86_64 only (this is $(uname -s) $(uname -m))" >&2
     exit 2
@@ -97,21 +87,16 @@ STAGE="$OUT/rbrowser-$version-linux-x64"
 TARBALL="$OUT/rbrowser-$version-linux-x64.tar.gz"
 echo "==> packaging rBrowser $version for $TARGET (profile: $profile, jobs: $JOBS) into $TARBALL"
 
-# The commit and the time, exported so the binary and VERSION.txt name the same ones (build.rs
-# takes them verbatim). An existing package of this version from another build stops the run.
+# The commit and its time, exported so the binary, VERSION.txt and the tarball's members name the
+# same ones (rb_package_build_time). An existing package of this version from another build stops
+# the run.
 commit="$(rb_package_commit)"
 rb_package_clean "$commit" "$allow_dirty"
 rb_package_guard "$TARBALL" "$(basename "$STAGE")/VERSION.txt" "$commit"
-RB_BUILD_COMMIT="$commit"
-RB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-export RB_BUILD_COMMIT RB_BUILD_TIME
+rb_package_build_time "$commit"
 
 # The bundled plugins.
-plugins=()
-if [[ -n "$prebuilt" || -x scripts/build-plugins.sh ]]; then
-    plugin_list="$(rb_package_plugins "$ROOT" "$prebuilt")"
-    while IFS= read -r package; do [[ -z "$package" ]] || plugins+=("$package"); done <<< "$plugin_list"
-fi
+rb_package_bundled_plugins "$ROOT" "$prebuilt"
 
 # The front ends and the sidecar's install run with the node .nvmrc pins.
 rb_use_pinned_node "$ROOT"
@@ -125,10 +110,7 @@ rb_stage_node_linux "$ROOT" "$CACHE" "$NODE_STAGE"
 
 # The front ends, built from the tracked sources: never a stale dist/ (the sync agent and the
 # page API are embedded by build.rs).
-for dir in ui agent sidecar; do rb_build_frontend "$ROOT/$dir"; done
-for built in ui/dist/index.html agent/dist/rb-agent.js agent/dist/rb-page-api.js sidecar/dist/main.js; do
-    [[ -s "$built" ]] || { echo "!! $built is missing after the build" >&2; exit 1; }
-done
+rb_package_frontends "$ROOT"
 
 CEF_PATH="$(rb_cef_path)"
 export CEF_PATH
@@ -154,32 +136,23 @@ rb_write_crash_reporter_cfg packaging/windows/crash_reporter.cfg.in "$STAGE" "$v
 mv "$NODE_STAGE/node" "$STAGE/node"
 rm -rf "$NODE_STAGE"
 rb_stage_sidecar "$ROOT/sidecar" "$STAGE/sidecar"
-mkdir -p "$STAGE/licenses"
-credits="$(rb_cef_linux_dir "$CEF_PATH")/CREDITS.html"
-[[ -f "$credits" ]] || { echo "!! no $credits: the Chromium licences cannot be shipped" >&2; exit 1; }
-install -m 644 "$credits" "$STAGE/licenses/chromium-credits.html"
-install -m 644 packaging/linux/README.txt packaging/linux/NOTICE packaging/THIRD-PARTY-LICENSES.txt \
-    LICENSE CHANGELOG.md "$STAGE/"
-if ((${#plugins[@]})); then
-    mkdir -p "$STAGE/plugins"
-    install -m 644 "${plugins[@]}" "$STAGE/plugins/"
-fi
+rb_package_texts "$ROOT" packaging/linux "$(rb_cef_linux_dir "$CEF_PATH")/CREDITS.html" "$STAGE" \
+    "${plugins[@]}"
 cef_build="${RB_CEF_ARCHIVE_LINUX_X64#cef_binary_}"
-printf '%s\n' "rBrowser $version" "commit $RB_BUILD_COMMIT" "built $RB_BUILD_TIME" \
-    "target $TARGET, profile $profile" "cef ${cef_build%_linux64*}" \
-    "node $(rb_node_version "$ROOT") (node SHA-256 $(sha256sum "$STAGE/node/bin/node" | cut -d ' ' -f 1))" \
-    > "$STAGE/VERSION.txt"
+rb_package_version_txt "$STAGE/VERSION.txt" "$version" "$TARGET" "$profile" "${cef_build%_linux64*}" \
+    "$(rb_node_version "$ROOT") (node SHA-256 $(sha256sum "$STAGE/node/bin/node" | cut -d ' ' -f 1))"
 rb_check_linux_stage "$STAGE"
-# Never the portable mode's marker or data.
-rb_package_unportable "$STAGE"
 
 echo "==> writing $TARBALL"
-tar -C "$OUT" --owner=0 --group=0 --numeric-owner -czf "$TARBALL" "$(basename "$STAGE")"
+rb_package_tar "$OUT" "$(basename "$STAGE")" "$TARBALL"
 rb_package_sizes "$STAGE" "$TARBALL"
 rm -rf "$STAGE"
+packed=("$(basename "$TARBALL")")
 if [[ "${#distribution[@]}" -gt 0 ]]; then
     echo "==> the distribution packages of $TARBALL"
     "$ROOT/scripts/package-deb-rpm.sh" "$TARBALL" "$OUT" "${distribution[@]}"
+    for kind in "${distribution[@]}"; do packed+=("rbrowser-$version-linux-x64.${kind#--}"); done
 fi
+rb_package_sums "$OUT" "${packed[@]}"
 echo "==> done"
-ls -la "$TARBALL"
+(cd "$OUT" && ls -la "${packed[@]}" SHA256SUMS)

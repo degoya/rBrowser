@@ -27,6 +27,8 @@ use rb_sync::recorder::{
     ExportOptions, ExportProject, ExportRequest, ExportsDir, ExportsError, Recording,
     RecordingStore, StoreError, check_name,
 };
+/// `path` relative to `root`, with `/`.
+pub(super) use rb_util::fs::relative;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::runtime::Handle;
@@ -42,17 +44,6 @@ pub const EXPORT_SPEC: &str = "recorder.export_spec";
 pub const PLUGIN_ID: &str = "recorder-export";
 /// `recorder_export`'s name.
 pub const RECORDER_EXPORT_TOOL: &str = "recorder_export";
-/// `recorder_export`'s description for the MCP tool list.
-pub const RECORDER_EXPORT_DESCRIPTION: &str = "Export a stored recording as an rBrowser flow \
-     (`format: \"flow\"`, `<name>.ts` whose default export gets `page`, `view` and `expect`), as a \
-     Playwright test (`\"spec\"`, `<name>.spec.ts` plus `playwright.config.ts` with one project \
-     per breakpoint: viewport, device scale factor, mobile, touch, user agent, locale, colour \
-     scheme) or both (`\"both\"`, the default). `recordingId` names the recording \
-     (`recorder_stop` answers it); the last saved one when absent. `name` renames the export. \
-     The files go into a new folder of `automation.recorderExport.dir` (default \
-     `.rbrowser/out/exports/<name>/`); nothing is overwritten. Secrets stay placeholders: the \
-     code reads `RB_SECRET_<NAME>` from the environment and stops when it is not set. Answers the folder and each file's path and \
-     content.";
 
 /// What `recorder_export` writes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,8 +126,7 @@ pub fn recorder_export(core: &Core, args: &Value) -> Result<RecorderExportAnswer
     let args: RecorderExportArgs = if args.is_null() {
         RecorderExportArgs::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     if let Some(Target::View(_)) = args.target {
         return Err(CommandError::InvalidArgs(
@@ -455,14 +445,6 @@ fn exports_failed(error: ExportsError) -> CommandError {
         ExportsError::BadName(_) => CommandError::InvalidArgs(error.to_string()),
         other => CommandError::Failed(other.to_string()),
     }
-}
-
-/// `path` relative to `root`, with `/`.
-pub(super) fn relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
 }
 
 #[cfg(test)]

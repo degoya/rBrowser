@@ -69,29 +69,9 @@ pub fn helper_command_factory(wsl_exe: String, args: Vec<String>) -> impl FnMut(
     }
 }
 
-/// When a crashed helper is started again.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RestartPolicy {
-    /// The most crashes within [`Self::window`] that are restarted; one more gives up.
-    pub max_crashes: u32,
-    /// The time in which crashes count together.
-    pub window: Duration,
-    /// The wait before the first restart; it doubles with every further crash in the window.
-    pub first_delay: Duration,
-    /// The longest wait.
-    pub max_delay: Duration,
-}
-
-impl Default for RestartPolicy {
-    fn default() -> Self {
-        Self {
-            max_crashes: 5,
-            window: Duration::from_secs(60),
-            first_delay: Duration::from_millis(500),
-            max_delay: Duration::from_secs(8),
-        }
-    }
-}
+/// When a crashed helper is started again: `rb_process`'s rule, the helper's values
+/// [`RestartPolicy::WSL_HELPER`] (RB-100-57).
+pub use rb_process::RestartPolicy;
 
 /// The crashes of the recent past, against a [`RestartPolicy`].
 #[derive(Debug, Clone)]
@@ -120,17 +100,7 @@ impl RestartTracker {
             self.crashes.pop_front();
         }
         self.crashes.push_back(now);
-        let count = u32::try_from(self.crashes.len()).unwrap_or(u32::MAX);
-        if count > self.policy.max_crashes {
-            return None;
-        }
-        let factor = 1u32.checked_shl(count - 1).unwrap_or(u32::MAX);
-        Some(
-            self.policy
-                .first_delay
-                .saturating_mul(factor)
-                .min(self.policy.max_delay),
-        )
+        self.policy.delay(self.recent())
     }
 
     /// The crashes within the window.

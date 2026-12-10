@@ -5,17 +5,18 @@
 // clipped) with the name, "share with the team" and Save. The name starts as the selected
 // preset's, else the mode's; sharing starts as `layoutModes.savePresetTo` says. Enter saves,
 // Escape closes; a refusal reaches the status bar and the bar stays open. Mounted in `App.vue`.
-// Closed by Escape, Cancel or done, the focus goes back to its opener (`returnFocus.ts`, RB-090-23).
+// Closed by Escape, Cancel or done, the focus goes back to its opener (`useCommandBar.ts`, RB-090-23).
 // Nuxt UI since RB-080-88: `UInput`, a `USwitch` for sharing (no popover - the bar is a strip),
 // `UButton`s.
-import { computed, nextTick, onScopeDispose, ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
 import USwitch from '@nuxt/ui/components/Switch.vue';
-import { returnFocus } from '../focus/returnFocus';
 import { useShell } from '../state/shell';
-import { windowEvents, type Subscribe } from '../whichkey/whichkey';
+import CommandBar from '../toolbar/CommandBar.vue';
+import { useCommandBar } from '../toolbar/useCommandBar';
+import type { Subscribe } from '../whichkey/whichkey';
 import { SAVE_PRESET_COMMAND, presetName, sharesByDefault, suggestedName } from './savePreset';
 
 const props = withDefaults(defineProps<{ subscribe?: Subscribe }>(), { subscribe: undefined });
@@ -29,27 +30,24 @@ const share = ref(false);
 const invalid = ref(false);
 const saving = ref(false);
 const field = ref<{ inputRef?: HTMLInputElement | null } | null>(null);
-const focus = returnFocus();
 const hint = computed(() => (invalid.value ? t('layout.save_preset.invalid') : t('layout.save_preset.hint')));
 
-const stop = (props.subscribe ?? windowEvents)((message) => {
+const strip = useCommandBar(props.subscribe, (message) => {
   if (message.type === 'uiCommand' && message.id === SAVE_PRESET_COMMAND) {
     name.value = suggestedName(shell.state.value?.layout);
     share.value = sharesByDefault(shell.settings.value);
     invalid.value = false;
-    focus.remember();
     open.value = true;
-    void nextTick(() => {
+    strip.capture(() => {
       field.value?.inputRef?.focus();
       field.value?.inputRef?.select();
     });
   }
 });
-onScopeDispose(stop);
 
 function close(): void {
   open.value = false;
-  focus.restore();
+  strip.release();
 }
 
 async function save(): Promise<void> {
@@ -72,14 +70,14 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <form
+  <CommandBar
     v-if="open"
+    as="form"
     role="dialog"
     :aria-label="t('shell.toolbar.save_preset')"
-    class="fixed inset-x-0 top-0 z-50 flex h-11 items-center gap-2 overflow-x-auto border-b border-default bg-elevated px-3 text-sm text-default"
     data-testid="save-preset"
     @submit.prevent="save"
-    @keydown.escape.prevent="close"
+    @escape="close"
   >
     <label :for="`${id}-name`" class="shrink-0 text-muted">{{ t('layout.save_preset.label') }}</label>
     <UInput
@@ -127,5 +125,5 @@ async function save(): Promise<void> {
     >
       {{ t('layout.save_preset.cancel') }}
     </UButton>
-  </form>
+  </CommandBar>
 </template>

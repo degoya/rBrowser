@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::testing::FakeHost;
+use rb_plugin_api::codes;
 
 #[test]
 fn toggle_posts_to_every_view() {

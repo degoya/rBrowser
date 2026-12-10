@@ -106,7 +106,7 @@ pub fn step(args: &Value, entry: Result<ToolEntry, ToolError>) -> Result<Step, S
     let args: InstallArgs = if args.is_null() {
         InstallArgs::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| error.to_string())?
+        serde::Deserialize::deserialize(args).map_err(|error| error.to_string())?
     };
     Ok(match entry {
         Err(error) => Step::Refused(Box::new(failed(&error))),

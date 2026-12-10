@@ -77,6 +77,7 @@ pub fn draw(pixmap: &mut Pixmap, x: f32, y: f32, text: &str, size: f32, color: R
 
 /// Whether the embedded font reads and its metrics are the constants above.
 #[must_use]
+#[cfg(test)]
 pub fn metrics_match() -> bool {
     font().is_some_and(|font| {
         font.units_per_em() == Some(UNITS_PER_EM)

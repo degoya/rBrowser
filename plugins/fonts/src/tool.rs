@@ -50,21 +50,10 @@ fn flag(args: &Value, name: &str, default: bool) -> Result<bool, Failure> {
 /// The JSON of a finding, as `fonts_check` and `fonts_list` answer it.
 #[must_use]
 pub fn finding_json(finding: &Finding) -> Value {
-    let params: serde_json::Map<String, Value> = finding
-        .params
-        .iter()
-        .map(|(key, value)| (key.clone(), Value::String(value.clone())))
-        .collect();
-    json!({
-        "rule": finding.rule,
-        "severity": finding.severity.as_str(),
-        "message": finding.message,
-        "params": params,
-        "view": finding.view,
-        "url": finding.url,
-        "selector": finding.selector,
-        "path": finding.path,
-    })
+    let mut value = plugin_util::finding::to_json(finding);
+    value.insert("url".to_owned(), json!(finding.url));
+    value.insert("selector".to_owned(), json!(finding.selector));
+    Value::Object(value)
 }
 
 /// The findings of `collected`: each view's, and the breakpoint rule over the views of each page.

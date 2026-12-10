@@ -72,6 +72,7 @@ impl ThreadWriter {
     }
 
     /// The bytes handed over and not written yet.
+    #[cfg(test)]
     pub fn pending_bytes(&self) -> u64 {
         self.pending.now()
     }

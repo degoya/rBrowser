@@ -4,16 +4,16 @@
 // empty object without one), then axe-core and the keyboard checks over the whole document.
 // A panel's `src/a11y.test.ts` is one call: `describePanelA11y('<id>', App)`.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, type Component } from 'vue';
 import { mountPanel } from '../mount';
+import { panelStrings } from '../testing';
 import { a11yFindings, NO_FINDINGS } from './index';
 
 const PANEL_UI = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PLUGINS = join(PANEL_UI, '..', '..');
 
 /** A call of the panel, as `postMessage` carries it to the panels window. */
 export interface PanelCall {
@@ -32,22 +32,6 @@ export interface PanelSpec {
   prepare?: () => void | Promise<void>;
 }
 
-function flatten(value: unknown, prefix: string, into: Record<string, string>): Record<string, string> {
-  if (typeof value === 'string') into[prefix] = value;
-  else if (value !== null && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) flatten(child, prefix === '' ? key : `${prefix}.${key}`, into);
-  }
-  return into;
-}
-
-/** The English texts a panel gets: the plugin's own and the shell's `plugins.*` (its failures). */
-export function panelStrings(plugin: string): Record<string, string> {
-  const own = flatten(JSON.parse(readFileSync(join(PLUGINS, plugin, 'locales', 'en.json'), 'utf8')), '', {});
-  const shell = flatten(JSON.parse(readFileSync(join(PLUGINS, '..', 'locales', 'en.json'), 'utf8')) as Record<string, unknown>, '', {});
-  const shared = Object.fromEntries(Object.entries(shell).filter(([key]) => key.startsWith('plugins.')));
-  return { ...shared, ...own };
-}
-
 /** The canned answers `scripts/e2e.mjs` gives `plugin`'s panel, if it has a spec there. */
 export async function e2eSpec(plugin: string): Promise<PanelSpec> {
   const file = join(PANEL_UI, 'scripts', 'e2e-panels', `${plugin}.mjs`);
@@ -56,15 +40,57 @@ export async function e2eSpec(plugin: string): Promise<PanelSpec> {
   return module.default;
 }
 
-/** The panel's calls sent and not yet answered. */
-let pending = 0;
+/** The panels window as a test plays it: `host` delivers a message to the panel; `settle` waits
+ *  until the panel drew and has the answer of every call it sent, then for the re-render. */
+export interface PlayedPanelsWindow {
+  host(data: unknown): void;
+  settle(): Promise<void>;
+}
 
-/** Waits until the panel drew and every call it sent has its answer, then for the re-render. */
-async function settle(): Promise<void> {
-  await vi.waitFor(() => {
-    if (pending > 0 || document.getElementById('app')?.childElementCount === 0) throw new Error('the panel is still busy');
+/**
+ * Plays the panels window for the panel mounted next (`window.postMessage` mocked until
+ * `vi.restoreAllMocks`): the settings it asks for and each call's value as `spec` answers it, a
+ * timer turn later, as a message would come. `settle` waits on the answers themselves - each one
+ * awaited, then a timer turn for what it set off (the next call, a render) - and has no deadline
+ * of its own: a chain of calls under load takes as long as it takes, the hook's timeout is the
+ * give-up (RB-100-60; a `vi.waitFor` with its 1 s gave up first under parallel load). The answers
+ * are this play's own: one a previous test left on its way is not waited for.
+ */
+export function playPanelsWindow(spec: PanelSpec, settings: unknown): PlayedPanelsWindow {
+  let answers: Promise<void>[] = [];
+  const host = (data: unknown): void => {
+    window.dispatchEvent(new MessageEvent('message', { data, source: window }));
+  };
+  const later = (data: () => unknown): void => {
+    answers.push(new Promise<void>((resolve) => setTimeout(() => {
+      host(data());
+      resolve();
+    }, 0)));
+  };
+  vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
+    const sent = message as { type?: string };
+    if (sent.type === 'settings') later(() => settings);
+    if (sent.type === 'call') {
+      const call = message as PanelCall;
+      const value = spec.answer?.(call) ?? {};
+      later(() => ({ type: 'result', id: call.id, ok: true, value }));
+    }
   });
-  await nextTick();
+  const drawn = (): boolean => (document.getElementById('app')?.childElementCount ?? 0) > 0;
+  return {
+    host,
+    async settle() {
+      for (;;) {
+        const waiting = answers;
+        answers = [];
+        await Promise.all(waiting);
+        // A timer turn: the microtasks an answer set off have run, a call they made is counted.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (answers.length === 0 && drawn()) break;
+      }
+      await nextTick();
+    },
+  };
 }
 
 /** The panel of `plugin` passes axe-core and the keyboard checks in both themes. */
@@ -75,31 +101,15 @@ export function describePanelA11y(plugin: string, root: Component, own: PanelSpe
     beforeEach(async () => {
       const spec = { ...(await e2eSpec(plugin)), ...own };
       const strings = panelStrings(plugin);
-      const host = (data: unknown): void => {
-        window.dispatchEvent(new MessageEvent('message', { data, source: window }));
-      };
       const settings = { type: 'settings', strings, settings: { ...spec.settings, 'ui.theme': theme } };
       document.body.innerHTML = '<div id="app"></div>';
-      pending = 0;
-      vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
-        const sent = message as { type?: string };
-        if (sent.type === 'settings') setTimeout(() => host(settings), 0);
-        if (sent.type === 'call') {
-          const call = message as PanelCall;
-          const value = spec.answer?.(call) ?? {};
-          pending += 1;
-          setTimeout(() => {
-            host({ type: 'result', id: call.id, ok: true, value });
-            pending -= 1;
-          }, 0);
-        }
-      });
+      const played = playPanelsWindow(spec, settings);
       unmount = mountPanel(root, { prefix: `plugin.${plugin}.`, name: `${plugin} panel` }).unmount;
-      host(settings);
-      await settle();
+      played.host(settings);
+      await played.settle();
       if (spec.prepare) {
         await spec.prepare();
-        await settle();
+        await played.settle();
       }
     });
 

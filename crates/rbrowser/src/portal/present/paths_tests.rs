@@ -270,3 +270,19 @@ fn a_segments_parameters_do_not_pass_a_deny_rule() {
         assert!(rules.allows(path), "{path:?}");
     }
 }
+
+/// The portal's rule on top of the strict decode (RB-100-42): an encoded `/`, `\` or NUL in any
+/// case is refused, a broken escape too; an escaped `%` decodes once and stays a plain character.
+#[test]
+fn an_encoded_separator_or_nul_is_refused_in_every_case() {
+    for path in [
+        "/a%2fb", "/a%2Fb", "/a%5cb", "/a%5Cb", "/a%00", "/a%2", "/a%zz", "/a%+1", "/%C3",
+    ] {
+        assert_eq!(normalize(path), None, "{path:?}");
+    }
+    assert_eq!(normalize("/a%252Fb").as_deref(), Some("/a%2fb"));
+    assert_eq!(
+        normalize("/%C3%A9t%C3%A9").as_deref(),
+        Some("/\u{e9}t\u{e9}")
+    );
+}

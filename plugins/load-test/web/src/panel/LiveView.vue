@@ -6,7 +6,8 @@
 import { computed } from 'vue';
 import { usePanel, useLocaleFormat } from '../../../../web-common/panel-ui/src/mount';
 import LoadChart from './LoadChart.vue';
-import { type Snapshot, clock, lastRate, millis, percent } from './model';
+import { type Snapshot, clock, lastRate, percent } from './model';
+import { formatMillis } from '../../../../web-common/panel-ui/src/intl';
 
 const props = defineProps<{ snapshot: Snapshot; stopping: boolean }>();
 const emit = defineEmits<{ stop: [] }>();
@@ -20,8 +21,8 @@ const ended = computed(() => {
   if (!end) return null;
   const abort = props.snapshot.abort;
   if (end === 'aborted' && abort) {
-    const value = abort.rule === 'errorRate' ? percent(abort.value, fmt.locale.value) : millis(abort.value, fmt.locale.value);
-    const threshold = abort.rule === 'errorRate' ? percent(abort.threshold, fmt.locale.value) : millis(abort.threshold, fmt.locale.value);
+    const value = abort.rule === 'errorRate' ? percent(abort.value, fmt.locale.value) : formatMillis(abort.value, fmt.locale.value);
+    const threshold = abort.rule === 'errorRate' ? percent(abort.threshold, fmt.locale.value) : formatMillis(abort.threshold, fmt.locale.value);
     return t(`panel.live.abort.${abort.rule}`, { value, threshold });
   }
   return t(`panel.live.end.${end}`);
@@ -42,10 +43,10 @@ const ended = computed(() => {
       <div><dt class="text-xs text-muted">{{ t('panel.live.rate') }}</dt><dd id="live-rate">{{ t('panel.live.rateValue', { now: lastRate(snapshot), mean: Math.round(snapshot.totals.rps * 10) / 10 }) }}</dd></div>
       <div><dt class="text-xs text-muted">{{ t('panel.live.requests') }}</dt><dd id="live-requests">{{ snapshot.totals.requests }}</dd></div>
       <div><dt class="text-xs text-muted">{{ t('panel.live.failures') }}</dt><dd id="live-failures">{{ t('panel.live.failuresValue', { errors: snapshot.totals.errors, share: percent(snapshot.totals.errorRate, fmt.locale.value) }) }}</dd></div>
-      <div><dt class="text-xs text-muted">{{ t('panel.live.p50') }}</dt><dd id="live-p50">{{ millis(latency?.p50, fmt.locale.value) }}</dd></div>
-      <div><dt class="text-xs text-muted">{{ t('panel.live.p95') }}</dt><dd id="live-p95">{{ millis(latency?.p95, fmt.locale.value) }}</dd></div>
-      <div><dt class="text-xs text-muted">{{ t('panel.live.p99') }}</dt><dd id="live-p99">{{ millis(latency?.p99, fmt.locale.value) }}</dd></div>
-      <div><dt class="text-xs text-muted">{{ t('panel.live.max') }}</dt><dd>{{ millis(latency?.max, fmt.locale.value) }}</dd></div>
+      <div><dt class="text-xs text-muted">{{ t('panel.live.p50') }}</dt><dd id="live-p50">{{ formatMillis(latency?.p50, fmt.locale.value) }}</dd></div>
+      <div><dt class="text-xs text-muted">{{ t('panel.live.p95') }}</dt><dd id="live-p95">{{ formatMillis(latency?.p95, fmt.locale.value) }}</dd></div>
+      <div><dt class="text-xs text-muted">{{ t('panel.live.p99') }}</dt><dd id="live-p99">{{ formatMillis(latency?.p99, fmt.locale.value) }}</dd></div>
+      <div><dt class="text-xs text-muted">{{ t('panel.live.max') }}</dt><dd>{{ formatMillis(latency?.max, fmt.locale.value) }}</dd></div>
     </dl>
     <ul v-if="kinds.length > 0" id="live-kinds" class="flex flex-wrap gap-1" :aria-label="t('panel.live.kinds')">
       <li v-for="[kind, count] in kinds" :key="kind" :data-kind="kind">

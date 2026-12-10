@@ -117,6 +117,19 @@ pub fn is_wsl_share(path: &Path) -> bool {
     text.starts_with("\\\\wsl.localhost\\") || text.starts_with("\\\\wsl$\\")
 }
 
+/// The JSON of the config file at `path`; an empty object when there is no such file (RB-100-42:
+/// once for the layout, the bookmarks and the MCP settings).
+///
+/// # Errors
+///
+/// The file does not read or is no JSON.
+pub fn read_or_empty(path: &Path) -> Result<serde_json::Value, ConfigError> {
+    if !path.is_file() {
+        return Ok(serde_json::json!({}));
+    }
+    rb_config::read_json(path)
+}
+
 #[cfg(test)]
 #[path = "project_tests.rs"]
 mod tests;

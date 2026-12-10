@@ -147,9 +147,7 @@ fn series(
             });
         }
     });
-    let samples = samples
-        .into_inner()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let samples = rb_util::mutex_into_inner(samples);
     Ok(samples.series(environment, repeats))
 }
 

@@ -63,8 +63,6 @@ fn the_command_is_leader_comma_w_and_never_mcps() {
         })]
     );
     assert_eq!(defs[0].mcp, McpCoverage::Omitted(MCP_OMITTED.to_owned()));
-    assert!(refuse_mcp(COMMAND).is_err());
-    assert!(refuse_mcp("app.about").is_ok());
 }
 
 #[tokio::test(flavor = "multi_thread")]

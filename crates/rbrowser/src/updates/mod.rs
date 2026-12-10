@@ -17,13 +17,12 @@
 //! Commands `update.check` (`Leader , U`) and `update.install` (`Leader , I`); MCP
 //! `update_status`, `update_check` and `update_install` (`mcp.rs`). MCP never installs: its
 //! install puts the offer with its button before the person, and only their click runs
-//! `update.install` ([`refuse_mcp`] keeps the command itself from MCP).
+//! `update.install` (`crate::mcp::refusal::PERSON_ONLY` keeps the command itself from MCP).
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_config::{UpdateCheck, UserSettings};
 use serde_json::Value;
@@ -103,22 +102,6 @@ pub fn about_state(built: bool, settings: &UserSettings) -> rb_ipc::AboutUpdates
     }
 }
 
-/// Refuses the command `id` to an MCP client when it is [`INSTALL_COMMAND`]: installing is a
-/// person's click; `update_install` asks them.
-///
-/// # Errors
-///
-/// [`CommandError::Failed`] for [`INSTALL_COMMAND`].
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == INSTALL_COMMAND {
-        return Err(CommandError::Failed(format!(
-            "{INSTALL_COMMAND} is a person's click; MCP asks with {}",
-            mcp::INSTALL_TOOL
-        )));
-    }
-    Ok(())
-}
-
 /// The command definitions: `Leader , U` and `Leader , I`.
 ///
 /// # Errors
@@ -146,26 +129,7 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run(&core, &id)
-    })
+    crate::commands::register_all(registry, core, definitions(), |core, id, _| run(core, id))
 }
 
 #[cfg(feature = "self-update")]

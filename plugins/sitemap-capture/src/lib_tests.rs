@@ -2,6 +2,7 @@ use rb_plugin_api::test_support::MemoryHost;
 use rb_plugin_api::{Capability, HttpResponse};
 
 use super::*;
+use rb_plugin_api::codes;
 
 const SITE: &str = "https://www.example.test";
 
@@ -199,4 +200,36 @@ fn every_error_code_has_its_text() {
     ] {
         assert!(errors[name].is_string(), "errors.{name}");
     }
+}
+
+#[test]
+fn a_catalogue_text_reaches_the_page() {
+    // RB-100-62: the core passes the catalogue's `plugin.sitemap-capture.gallery.*` texts as
+    // `labels` by name (crates/rbrowser/src/sitemap/gallery.rs, `labels`); a changed one is on
+    // the page, the placeholders filled.
+    let catalogue: Value =
+        serde_json::from_str(include_str!("../locales/en.json")).expect("the catalogue");
+    let mut labels = catalogue["plugin"]["sitemap-capture"]["gallery"].clone();
+    labels["title"] = json!("Pages at every breakpoint");
+    labels["summary"] = json!("{pages} pages, {breakpoints} widths");
+    let args = json!({
+        "run": {
+            "runId": "r1",
+            "breakpoints": [{ "name": "mobile", "width": 375, "height": 812 }],
+            "pages": [{ "url": "https://a.test/", "slug": "index", "status": 200,
+                        "shots": { "mobile": { "state": "done" } } }]
+        },
+        "labels": labels
+    });
+    let answer = call(&mut MemoryHost::new(), GALLERY, &args).expect("renders");
+    let html = answer["html"].as_str().expect("html");
+    assert!(
+        html.contains("<h1>Pages at every breakpoint</h1>"),
+        "{html}"
+    );
+    assert!(html.contains("1 pages, 1 widths"), "{html}");
+    assert!(
+        !html.contains("Sitemap capture"),
+        "the default title is gone"
+    );
 }

@@ -17,6 +17,7 @@ use rb_settings::Scope;
 use serde_json::{Value, json};
 
 use crate::control::Core;
+use crate::project::read_or_empty;
 use crate::settings_window::Caller;
 
 /// The tools' window into the core; holds it weakly, so the server never keeps a closed window
@@ -116,17 +117,13 @@ fn no_project() -> ToolFailure {
     ToolFailure::new("settings.rejected.no_project", "no project is open")
 }
 
-/// The file at `path` as JSON; an empty object when it does not exist.
-fn read_or_empty(path: &std::path::Path) -> Result<Value, ToolFailure> {
-    if !path.is_file() {
-        return Ok(json!({}));
-    }
-    rb_config::read_json(path)
-        .map_err(|error| ToolFailure::new("config.error.parse", error.to_string()))
+/// A config file that does not read, as the tool answers it.
+fn unreadable(error: rb_config::ConfigError) -> ToolFailure {
+    ToolFailure::new("config.error.parse", error.to_string())
 }
 
 fn closed() -> CommandError {
-    CommandError::Failed("the window is closed".to_owned())
+    crate::commands::window_closed()
 }
 
 #[async_trait]
@@ -136,23 +133,14 @@ impl Backend for CoreBackend {
         // MCP's `navigate`, `checks_run` and `breakpoints_detect` load http(s) and the project's
         // own files only (RB-094-10).
         super::url_policy::check_command(id, &args, core.host().project_root().as_deref())?;
-        // Adding a portal asset origin writes the project config: a person's click (RB-090-71).
-        crate::portal::offer::refuse_mcp(id)?;
-        // Installing an update is a person's click; `update_install` asks them (RB-090-14).
-        crate::updates::refuse_mcp(id)?;
-        // The setup wizard is a person's dialog (RB-091-05).
-        crate::first_run::refuse_mcp(id)?;
-        // A project folder is a person's choice in the native dialog (RB-100-21).
-        crate::instance::open::refuse_mcp(id)?;
-        // A restart ends every MCP session (RB-094-23).
-        crate::restart::refuse_mcp(id)?;
-        // Basic auth credentials and login state are a person's (RB-094-08).
-        crate::basic_auth::refuse_mcp(id)?;
-        crate::session_state::refuse_mcp(id)?;
-        // Installing a plugin is a person's (RB-094-13).
-        crate::plugins::bundle_install::refuse_mcp(id)?;
-        // A command a person runs too tells the tool's call apart (RB-099-25).
-        super::origin::as_mcp(|| core.run_command(id, args))
+        // A command the registry keeps from MCP - `omitted` as protected, secrets, human-only
+        // or a person's otherwise - is refused with its reason (RB-100-36); a command a person
+        // runs too tells the tool's call apart (RB-099-25).
+        super::origin::as_mcp(|| {
+            core.run_command_checked(id, args, |def| {
+                super::refusal::check(def.id.as_str(), &def.mcp)
+            })
+        })
     }
 
     fn views(&self) -> Vec<ViewInfo> {
@@ -169,7 +157,7 @@ impl Backend for CoreBackend {
     async fn host_tool(&self, name: &str, args: Value) -> Result<Value, ToolFailure> {
         let core = self
             .core()
-            .ok_or_else(|| ToolFailure::new("window.closed", "the window is closed"))?;
+            .ok_or_else(|| ToolFailure::new("window.closed", crate::commands::WINDOW_CLOSED))?;
         super::host_tools::call(&core, name, args).await
     }
 
@@ -177,6 +165,11 @@ impl Backend for CoreBackend {
         self.core()
             .map(|core| crate::plugins::mcp::tools(&core))
             .unwrap_or_default()
+    }
+
+    fn plugin_tools_generation(&self) -> Option<u64> {
+        // RB-100-39: the tools' revision is computed again only when this changes.
+        self.core().map(|core| super::plugin_generation::of(&core))
     }
 
     fn app_info(&self) -> Value {
@@ -226,7 +219,7 @@ impl Backend for CoreBackend {
     ) -> Result<(), ToolFailure> {
         let core = self
             .core()
-            .ok_or_else(|| ToolFailure::new("window.closed", "the window is closed"))?;
+            .ok_or_else(|| ToolFailure::new("window.closed", crate::commands::WINDOW_CLOSED))?;
         let shortcut = super::shortcuts::is_shortcut_key(key);
         // A shortcut's value lives in `shortcuts.bindings`, one key for every command.
         let audited = if shortcut {
@@ -292,7 +285,7 @@ impl Backend for CoreBackend {
     async fn cdp(&self, view: ViewId, method: &str, params: Value) -> Result<Value, ToolFailure> {
         let core = self
             .core()
-            .ok_or_else(|| ToolFailure::new("window.closed", "the window is closed"))?;
+            .ok_or_else(|| ToolFailure::new("window.closed", crate::commands::WINDOW_CLOSED))?;
         core.host()
             .cdp_send(view, method, params)
             .await
@@ -312,7 +305,7 @@ impl Backend for CoreBackend {
             .core()
             .and_then(|core| core.host().project_root())
             .ok_or_else(no_project)?;
-        read_or_empty(&file_of(scope).path(&root))
+        read_or_empty(&file_of(scope).path(&root)).map_err(unreadable)
     }
 
     fn mcp_protected_keys(&self) -> Vec<String> {
@@ -356,10 +349,10 @@ impl Backend for CoreBackend {
         let (project, local) = match file {
             ConfigFile::Project => (
                 document.clone(),
-                Some(read_or_empty(&ConfigFile::Local.path(&root))?),
+                Some(read_or_empty(&ConfigFile::Local.path(&root)).map_err(unreadable)?),
             ),
             ConfigFile::Local => (
-                read_or_empty(&ConfigFile::Project.path(&root))?,
+                read_or_empty(&ConfigFile::Project.path(&root)).map_err(unreadable)?,
                 Some(document.clone()),
             ),
         };
@@ -377,7 +370,7 @@ impl Backend for CoreBackend {
     async fn cdp_endpoint(&self, view: Option<ViewId>) -> Result<Value, ToolFailure> {
         let core = self
             .core()
-            .ok_or_else(|| ToolFailure::new("window.closed", "the window is closed"))?;
+            .ok_or_else(|| ToolFailure::new("window.closed", crate::commands::WINDOW_CLOSED))?;
         let server =
             crate::cdp_proxy::current().ok_or_else(crate::cdp_proxy::endpoint::disabled)?;
         let page = match view {

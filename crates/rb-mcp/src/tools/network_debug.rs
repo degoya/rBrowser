@@ -6,9 +6,8 @@
 
 use rmcp::{handler::server::wrapper::Parameters, schemars, tool, tool_router};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::object;
 use crate::RbMcpServer;
 use crate::answer::{ToolResult, respond};
 use crate::backend::ToolFailure;
@@ -230,24 +229,6 @@ impl RbMcpServer {
         let answer = self.backend.host_tool(tool, args).await?;
         Ok(self.backend.mask(&answer))
     }
-}
-
-/// The breakpoint fields of `params` as the host takes them (`list` sends none).
-#[must_use]
-pub fn breakpoint_fields(params: &BreakpointsParams) -> Value {
-    object([
-        ("id", params.id.clone().map(Value::String)),
-        ("urlPattern", params.url_pattern.clone().map(Value::String)),
-        ("regex", params.regex.map(Value::Bool)),
-        ("method", params.method.clone().map(Value::String)),
-        (
-            "resourceType",
-            params.resource_type.clone().map(Value::String),
-        ),
-        ("stage", params.stage.clone().map(Value::String)),
-        ("views", params.views.clone().map(|views| json!(views))),
-        ("enabled", params.enabled.map(Value::Bool)),
-    ])
 }
 
 #[cfg(test)]

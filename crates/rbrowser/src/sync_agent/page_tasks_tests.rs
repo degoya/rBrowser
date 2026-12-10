@@ -3,7 +3,6 @@
 //! needed: the agents' sessions and contexts are tracked either way.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use rb_config::{Breakpoint, ProjectConfig};
 use rb_engine::{CellRect, ViewHost, ViewId};
@@ -15,6 +14,7 @@ use crate::host::Host;
 use crate::host::nav::marker_url;
 use crate::host::ui::recording::{RecordingUi, UiCall};
 use crate::sync_agent::ua::UA_PRODUCT;
+use crate::test_support::until;
 
 struct Setup {
     fake: Arc<FakeBrowser>,
@@ -45,16 +45,6 @@ fn setup(config: ProjectConfig) -> Setup {
     fake.add_target("T1", &marker_url(ViewId(1)));
     fake.add_target("T2", &marker_url(ViewId(2)));
     Setup { fake, ui, host }
-}
-
-async fn until(mut done: impl FnMut() -> bool) {
-    for _ in 0..200 {
-        if done() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("condition not reached");
 }
 
 /// Lays out and attaches view `id` (session `S<id>`, target `T<id>`) and gives its agent the

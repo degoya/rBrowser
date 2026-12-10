@@ -4722,7 +4722,7 @@
           "default": "window",
           "x-category": "capture",
           "x-section": "sitemap",
-          "x-order": 19,
+          "x-order": 18,
           "x-scope": [
             "user"
           ],

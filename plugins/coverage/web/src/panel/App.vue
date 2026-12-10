@@ -19,7 +19,8 @@ import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.
 import FileDetail from './FileDetail.vue';
 import FileName from './FileName.vue';
 import UnusedValue from './UnusedValue.vue';
-import { type CoverageDetail, type CoverageSummary, type FileRow, type Kind, bytes, filterRows, measuredCount, percent, rows, totals, unmeasured } from './model';
+import { type CoverageDetail, type CoverageSummary, type FileRow, type Kind, filterRows, measuredCount, percent, rows, totals, unmeasured } from './model';
+import { formatBytes } from '../../../../web-common/panel-ui/src/intl';
 
 const POLL_MS = 3000;
 const STEP = 8000;
@@ -260,7 +261,7 @@ onBeforeUnmount(() => {
                 <div v-for="value in row.original.views" :key="value.view" data-view class="grid grid-cols-[minmax(5rem,auto)_1fr_auto] items-center gap-2 text-xs">
                   <span class="truncate font-medium text-highlighted">{{ value.name }}</span>
                   <UProgress :model-value="value.percent" size="xs" color="warning" :aria-label="value.name" />
-                  <span class="tabular-nums text-muted">{{ t('panel.viewValue', { size: bytes(value.unused, fmt.locale.value), total: bytes(value.total, fmt.locale.value), percent: percent(value.percent, fmt.locale.value) }) }}</span>
+                  <span class="tabular-nums text-muted">{{ t('panel.viewValue', { size: formatBytes(value.unused, fmt.locale.value), total: formatBytes(value.total, fmt.locale.value), percent: percent(value.percent, fmt.locale.value) }) }}</span>
                 </div>
                 <div>
                   <UButton
@@ -279,7 +280,7 @@ onBeforeUnmount(() => {
               <tr id="totals" class="border-t border-default bg-elevated/50">
                 <th scope="row" class="px-2 py-1.5 text-left text-sm font-semibold text-highlighted">{{ t('panel.total') }}</th>
                 <td class="px-2 py-1.5 text-right text-sm whitespace-nowrap tabular-nums text-highlighted">
-                  {{ t('panel.totalValue', { size: bytes(sum.unused, fmt.locale.value), total: bytes(sum.total, fmt.locale.value), percent: percent(sum.percent, fmt.locale.value) }) }}
+                  {{ t('panel.totalValue', { size: formatBytes(sum.unused, fmt.locale.value), total: formatBytes(sum.total, fmt.locale.value), percent: percent(sum.percent, fmt.locale.value) }) }}
                 </td>
                 <td />
               </tr>

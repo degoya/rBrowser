@@ -79,7 +79,7 @@ fn rotation_accepts_both_keys_inside_the_overlap_and_only_the_new_one_after() {
     let result: Result<u32, _> = document.verify("d", &store);
     assert!(matches!(result, Err(VerifyError::UntrustedKey { .. })));
     let store = trust_store_at(&table, &[], instant("2019-06-01T00:00:00Z")).expect("store");
-    assert_eq!(document.verify::<u32>("d", &store).expect("overlap"), 1);
+    assert_eq!(document.verify::<u32, _>("d", &store).expect("overlap"), 1);
 }
 
 #[test]

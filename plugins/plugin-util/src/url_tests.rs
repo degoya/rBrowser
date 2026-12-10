@@ -5,6 +5,13 @@ fn url(text: &str) -> Url {
 }
 
 #[test]
+fn a_fragment_is_dropped() {
+    assert_eq!(without_fragment("https://a.test/x#top"), "https://a.test/x");
+    assert_eq!(without_fragment("https://a.test/x"), "https://a.test/x");
+    assert_eq!(without_fragment("#only"), "");
+}
+
+#[test]
 fn parse_takes_http_and_https_only() {
     assert_eq!(
         url("https://Example.COM/a?b=1#top").to_string(),

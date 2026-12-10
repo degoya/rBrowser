@@ -1,4 +1,11 @@
-use super::NoConsoleWindow;
+use super::{NoConsoleWindow, wide};
+
+#[test]
+fn a_wide_string_ends_in_nul() {
+    assert_eq!(wide(""), [0]);
+    assert_eq!(wide("Ab"), [0x41, 0x62, 0]);
+    assert_eq!(wide("\u{e9}\u{1F600}"), [0xE9, 0xD83D, 0xDE00, 0]);
+}
 
 #[test]
 fn a_std_command_still_runs() {

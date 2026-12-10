@@ -1,6 +1,6 @@
 use rb_plugin_api::feature::Feature;
 use rb_plugin_api::test_support::MemoryHost;
-use rb_plugin_api::{Capability, ViewInfo};
+use rb_plugin_api::{Capability, ViewInfo, codes};
 use serde_json::{Value, json};
 
 use super::*;

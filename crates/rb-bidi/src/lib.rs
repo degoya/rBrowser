@@ -11,6 +11,7 @@
 //! | Find, start and stop Firefox (`--remote-debugging-port 0`, stderr endpoint) | [`launcher`] |
 //! | The profile folder (no links, marker), `user.js` | [`profile`] |
 //! | `FirefoxEngine`, its views, the sync agent in a sandbox, the replay | [`firefox`] |
+//! | The replay of one event, Firefox's and Safari's, behind a transport | [`replay_flow`] |
 //! | A fake Firefox over a real WebSocket, for tests (feature `test-support`) | `testing` |
 //!
 //! No log line, error or `Debug` output carries a command's parameters or a frame Firefox sent:
@@ -26,6 +27,7 @@ pub mod input;
 pub mod launcher;
 pub mod profile;
 pub mod protocol;
+pub mod replay_flow;
 pub mod script;
 pub mod storage;
 #[cfg(any(test, feature = "test-support"))]

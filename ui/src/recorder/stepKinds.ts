@@ -1,10 +1,9 @@
 // The kinds of step the Recorder panel's editor offers (RB-092-01), grouped as the add-step
 // popover shows them - Navigation, Interaction, Input, Wait, Assert -, with what each needs: an
-// element, a value and of which sort. A kind's action is built from an element and a value;
-// changing a step's kind keeps its element and value where the new kind has them.
+// element, a value and of which sort. A kind's action is built from an element and a value.
 
 import type { Action, Locator } from './recording';
-import { stepKind, stepValue, targetOf } from './recording';
+import { stepKind, stepValue } from './recording';
 
 /** A kind, the last part of its i18n key `recorder.panel.kind.<kind>`. */
 export type StepKind =
@@ -90,11 +89,6 @@ export function valueOf(kind: StepKind): ValueSort | null {
   return VALUES[kind] ?? null;
 }
 
-/** The group a kind is in. */
-export function groupOf(kind: StepKind): KindGroup {
-  return KIND_GROUPS.find((entry) => entry.kinds.includes(kind))?.group ?? 'interaction';
-}
-
 /** A fixed wait's ms from the typed value: a whole number from 0 to [`MAX_WAIT_MS`]. */
 function milliseconds(value: string): number | null {
   const ms = Number(value);
@@ -154,15 +148,4 @@ export function editorValue(action: Action): string {
     return String(action.ms);
   }
   return stepValue(action) ?? '';
-}
-
-/**
- * `action` as a step of `kind`: its element and value kept where the new kind has them; `null`
- * while the new kind needs something it does not have.
- */
-export function changeKind(action: Action, kind: StepKind): Action | null {
-  const target = targetOf(action) ?? null;
-  const sort = valueOf(kindOf(action));
-  const value = sort !== null && sort === valueOf(kind) ? editorValue(action) : '';
-  return actionFor(kind, target, value);
 }

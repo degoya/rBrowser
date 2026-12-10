@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
+import { useCopy } from '../clipboard/useCopy';
 import type { SettingValue } from '../ipc/protocol';
 import { SETTINGS_ICONS } from './icons';
 import { JSON_TOKEN_CLASSES, tokenizeJsonLines } from './jsonTokens';
@@ -13,7 +14,7 @@ import { JSON_VIEW_SCOPES, jsonHighlightOn, scopeText, type JsonViewScope } from
 const props = defineProps<{ values: SettingValue[] }>();
 const { t } = useI18n();
 const scope = ref<JsonViewScope>('effective');
-const copied = ref(false);
+const { copy: write, copied, reset: resetCopied } = useCopy();
 const text = computed(() => scopeText(props.values, scope.value));
 // Syntax colours (RB-080-42): one span per token, rendered line by line; tokenized once per
 // text. `settings.jsonHighlight` off shows the plain text. Copy always delivers `text`.
@@ -21,12 +22,7 @@ const highlight = computed(() => jsonHighlightOn(props.values));
 const lines = computed(() => (highlight.value ? tokenizeJsonLines(text.value) : []));
 
 async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text.value);
-    copied.value = true;
-  } catch {
-    copied.value = false;
-  }
+  await write(text.value);
 }
 </script>
 
@@ -46,14 +42,14 @@ async function copy(): Promise<void> {
         :aria-checked="option === scope"
         :label="t(`settings.json.${option}`)"
         :data-scope="option"
-        @click="scope = option; copied = false"
+        @click="scope = option; resetCopied()"
       />
       <UButton
         :icon="SETTINGS_ICONS.copy"
         color="neutral"
         variant="ghost"
         size="xs"
-        :label="copied ? t('settings.json.copied') : t('settings.json.copy')"
+        :label="copied !== null ? t('settings.json.copied') : t('settings.json.copy')"
         @click="copy"
       />
     </div>

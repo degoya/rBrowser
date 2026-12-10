@@ -13,6 +13,7 @@ import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
+import { copyText } from '../../../../web-common/panel-ui/src/clipboard';
 import ColorSlot from './ColorSlot.vue';
 import MeasureCard from './MeasureCard.vue';
 import PaletteCard from './PaletteCard.vue';
@@ -90,19 +91,9 @@ function swap(): void {
   void updateContrast();
 }
 
-async function copy(value: string, field: HTMLInputElement | null): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    // The sandboxed frame may not reach the async clipboard: the old way, on the field.
-    field?.focus();
-    field?.select();
-    if (!document.execCommand('copy')) {
-      say(t('panel.copy_failed'), 'error');
-      return;
-    }
-  }
-  say(t('panel.copied', { value }), 'ok');
+async function copy(value: string): Promise<void> {
+  if (await copyText(value)) say(t('panel.copied', { value }), 'ok');
+  else say(t('panel.copy_failed'), 'error');
 }
 
 function readPalette(): void {

@@ -44,10 +44,6 @@ pub struct SitemapConfig {
     pub host_interval_ms: u32,
     /// Leave out the pages the site's robots.txt disallows.
     pub respect_robots: bool,
-    /// Deprecated, kept so older configs work: more elements to hide before every capture, as
-    /// CSS selectors - they join `capture.hideSelectors` (RB-080-12), which also holds the
-    /// built-in list of consent managers.
-    pub hide_selectors: Vec<String>,
     /// How often a failed page is tried again (0 to 5).
     #[schemars(range(max = 5))]
     pub retries: u32,
@@ -78,7 +74,6 @@ impl Default for SitemapConfig {
             max_pages: 0,
             host_interval_ms: 250,
             respect_robots: true,
-            hide_selectors: Vec::new(),
             retries: 1,
             max_depth: 3,
             max_sitemap_mib: 10,

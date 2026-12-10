@@ -6,11 +6,10 @@
 //! setting (`settings_set`), `views_list` names each view's range, `view_metrics` its vitals and
 //! `lighthouse_reports` the scores of every run.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, Key,
-    McpCoverage,
+    Binding, Chord, CommandDef, CommandError, CommandId, CommandRegistry, Group, Key, McpCoverage,
 };
 use rb_ipc::CoreToShell;
 use serde_json::{Value, json};
@@ -78,28 +77,10 @@ pub fn setting_of(id: &str) -> Option<&'static str> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str().to_owned(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: String, core: Weak<Core>) -> Handler {
-    Arc::new(move |_args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        match id.as_str() {
-            VITALS_TOGGLE => toggle_vitals(&core),
-            LIGHTHOUSE_TOGGLE => toggle_lighthouse(&core),
-            _ => toggle(&core),
-        }
+    crate::commands::register_all(registry, core, definitions(), |core, id, _| match id {
+        VITALS_TOGGLE => toggle_vitals(core),
+        LIGHTHOUSE_TOGGLE => toggle_lighthouse(core),
+        _ => toggle(core),
     })
 }
 

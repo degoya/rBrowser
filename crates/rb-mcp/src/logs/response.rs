@@ -41,10 +41,6 @@ fn header<'a>(headers: &'a Value, name: &str) -> Option<&'a str> {
         .find_map(|(_, value)| value.as_str())
 }
 
-fn cut(text: &str, most: usize) -> String {
-    text.trim().chars().take(most).collect()
-}
-
 fn ttfb(timing: &Value) -> Option<f64> {
     let sent = timing["sendEnd"].as_f64().filter(|sent| *sent >= 0.0)?;
     let first = timing["receiveHeadersStart"]
@@ -61,10 +57,10 @@ pub fn facts(response: &Value) -> ResponseFacts {
     ResponseFacts {
         ttfb_ms: ttfb(&response["timing"]),
         encoding: header(headers, "content-encoding")
-            .map(|value| cut(value, MAX_ENCODING).to_ascii_lowercase())
+            .map(|value| rb_util::text::cut(value.trim(), MAX_ENCODING).to_ascii_lowercase())
             .filter(|value| !value.is_empty() && value != "identity"),
         cache_control: header(headers, "cache-control")
-            .map(|value| cut(value, MAX_CACHE_CONTROL))
+            .map(|value| rb_util::text::cut(value.trim(), MAX_CACHE_CONTROL))
             .filter(|value| !value.is_empty()),
         expires: header(headers, "expires").is_some(),
         etag: header(headers, "etag").is_some(),

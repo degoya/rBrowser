@@ -4,7 +4,7 @@
 # first-party packages as a GitHub release of their own, `plugins-v<version>` "rBrowser plugins
 # <version>", beside the application's `v<version>`, and the official catalogue's signed index
 # `rbrowser-plugin-index.json` (RB-091-01) as the one asset of the fixed release `plugin-index`,
-# the address the app knows (OFFICIAL_INDEX_URL, crates/rb-plugin-host/src/repository_types.rs).
+# the address the app knows (OFFICIAL_INDEX_URL, crates/rb-plugin-host/src/repository/types.rs).
 #
 #   scripts/release-plugins.sh sign <key.pem>                  # every built plugin, signed
 #   scripts/release-plugins.sh index <key.pem> <tag>           # the catalogue's signed index

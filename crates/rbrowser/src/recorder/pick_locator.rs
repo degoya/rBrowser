@@ -183,7 +183,7 @@ pub fn run(core: &Core, args: &Value) -> Result<Value, CommandError> {
 fn pick_args(args: &Value) -> Result<PickArgs, CommandError> {
     let invalid = |error: String| CommandError::InvalidArgs(error);
     let raw: PickArgs =
-        serde_json::from_value(args.clone()).map_err(|error| invalid(error.to_string()))?;
+        serde::Deserialize::deserialize(args).map_err(|error| invalid(error.to_string()))?;
     if let Some(name) = &raw.recording_id {
         rb_sync::recorder::check_name(name).map_err(|error| invalid(error.to_string()))?;
     }
@@ -198,7 +198,7 @@ pub fn answer_of(picked: &Picked, all: &[(ViewId, String)]) -> PickedElement {
         view: picked.source.0,
         locator: serde_json::to_value(Locator::from_target(&picked.target, None))
             .unwrap_or(Value::Null),
-        text: picked.text.chars().take(super::check::MAX_TEXT).collect(),
+        text: rb_util::text::cut(&picked.text, super::check::MAX_TEXT),
         only_in: only_in(&picked.views, all),
         options: picked
             .options

@@ -33,7 +33,7 @@ cp "$ROOT/scripts/lib/jobs.sh" "$ROOT/scripts/lib/lock.sh" "$ROOT/scripts/lib/pa
     "$ROOT/scripts/lib/workspace-version.sh" "$ROOT/scripts/lib/cef.sh" \
     "$ROOT/scripts/lib/tool-versions.sh" "$ROOT/scripts/lib/package-stage.sh" \
     "$ROOT/scripts/lib/sign.sh" "$ROOT/scripts/lib/sign_plan.py" \
-    "$ROOT/scripts/lib/wsl-helper.sh" "$TREE/scripts/lib/"
+    "$ROOT/scripts/lib/wsl-helper.sh" "$ROOT/scripts/lib/package-frame.sh" "$TREE/scripts/lib/"
 cp "$ROOT/scripts/sign-windows.sh" "$TREE/scripts/"
 # The stand-in also notes which signing variables the build would inherit: none.
 printf '%s\n' '#!/usr/bin/env bash' \

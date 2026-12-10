@@ -8,6 +8,7 @@
 //! left over from an earlier helper is never taken for it. After the handshake: `ping`/`pong`,
 //! `shutdown`, and the messages of the subcommands (RB-030-05, RB-030-06).
 
+use rb_cdp::secret::{constant_time_eq, random_hex};
 use serde::{Deserialize, Serialize};
 
 use crate::watch::{Change, WatchRules};
@@ -182,13 +183,16 @@ pub fn decode(line: &str) -> Result<Message, HandshakeError> {
         .map_err(|error| HandshakeError::Malformed(error.to_string()))
 }
 
-/// A fresh nonce for a `hello`.
+/// A fresh nonce for a `hello`: from the OS's random source, through the one helper of
+/// rBrowser's endpoint secrets (`rb_cdp::secret`, RB-100-37).
+///
+/// # Panics
+///
+/// When the OS gives no randomness - as the thread generator before it did: no helper starts on
+/// such a machine.
 #[must_use]
 pub fn new_nonce() -> String {
-    use rand::Rng as _;
-    let mut bytes = [0u8; NONCE_LEN / 2];
-    rand::rng().fill_bytes(&mut bytes);
-    rb_util::hex(&bytes)
+    random_hex(NONCE_LEN / 2).expect("the OS gives randomness")
 }
 
 /// Whether `nonce` has the form [`new_nonce`] writes.
@@ -270,7 +274,7 @@ pub fn check_welcome(answer: &Message, nonce: &str) -> Result<String, HandshakeE
                     helper: *protocol,
                 });
             }
-            if echoed != nonce {
+            if !constant_time_eq(echoed.as_bytes(), nonce.as_bytes()) {
                 return Err(HandshakeError::NonceMismatch);
             }
             Ok(helper_version.clone())

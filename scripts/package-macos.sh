@@ -23,7 +23,9 @@
 # installation page); Developer ID signing and notarisation are RB-110-06. The structure test
 # (rb_macos_check), `codesign --verify --deep --strict` and the sidecar smoke (the signed runtime
 # starts the bundled sidecar, which answers `sidecar.versions`) run before anything is packed; a
-# size report per part closes the run.
+# size report per part closes the run. The build time is the commit's (SOURCE_DATE_EPOCH,
+# rb_package_build_time), as in the Windows and Linux packages; the ZIP and the DMG are not held to
+# the same bytes - the signature, ditto and hdiutil write their own.
 #
 # Not in the test build yet: the CEF sandbox of the helpers. One bundle per architecture: CEF
 # ships one distribution per architecture, so a universal app would be twice the size
@@ -62,28 +64,19 @@ source "$ROOT/scripts/lib/package-stage.sh"
 source "$ROOT/scripts/lib/macos-bundle.sh"
 cd "$ROOT"
 
-profile=release
+rb_package_defaults
 arch=""
-prebuilt=""
-allow_dirty=0
 usage="usage: scripts/package-macos.sh [--profile release|release-test] [--arch aarch64|arm64|x86_64] [--plugins <dir>] [--allow-dirty]"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --profile | --arch)
+        --arch)
             [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
-            if [[ "$1" == --profile ]]; then profile="$2"; else arch="$2"; fi
+            arch="$2"
             shift 2
             ;;
-        --plugins)
-            [[ $# -ge 2 && -d "$2" ]] || { echo "$usage (an existing directory)" >&2; exit 2; }
-            prebuilt="$(cd "$2" && pwd)"
-            shift 2
-            ;;
-        --allow-dirty) allow_dirty=1; shift ;;
-        *) echo "$usage" >&2; exit 2 ;;
+        *) rb_package_option "$usage" "$@"; shift "$RB_PACKAGE_TAKEN" ;;
     esac
 done
-case "$profile" in release | release-test) ;; *) echo "!! unknown profile '$profile'" >&2; exit 2 ;; esac
 [[ -n "$arch" ]] || arch="$(uname -m)"
 case "$arch" in
     arm64 | aarch64) arch=aarch64 ;;
@@ -104,21 +97,16 @@ ZIP="$OUT/$NAME.zip"
 DMG="$OUT/$NAME.dmg"
 echo "==> packaging rBrowser $version for $TARGET (profile: $profile, jobs: $JOBS) into $ZIP"
 
-# The commit and the time, exported so the binary and VERSION.txt name the same ones (build.rs
-# takes them verbatim). An existing package of this version from another build stops the run.
+# The commit and its time, exported so the binary and VERSION.txt name the same ones (build.rs
+# takes them verbatim; rb_package_build_time). An existing package of this version from another
+# build stops the run.
 commit="$(rb_package_commit)"
 rb_package_clean "$commit" "$allow_dirty"
 rb_package_guard "$ZIP" "rBrowser.app/Contents/Resources/VERSION.txt" "$commit"
-RB_BUILD_COMMIT="$commit"
-RB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-export RB_BUILD_COMMIT RB_BUILD_TIME
+rb_package_build_time "$commit"
 
 # The bundled plugins, as the Windows package has them.
-plugins=()
-if [[ -n "$prebuilt" || -x scripts/build-plugins.sh ]]; then
-    plugin_list="$(rb_package_plugins "$ROOT" "$prebuilt")"
-    while IFS= read -r package; do [[ -z "$package" ]] || plugins+=("$package"); done <<< "$plugin_list"
-fi
+rb_package_bundled_plugins "$ROOT" "$prebuilt"
 
 # The shell, the sync agent (embedded by build.rs) and the sidecar, with the node .nvmrc pins.
 rb_use_pinned_node "$ROOT"
@@ -128,10 +116,7 @@ CACHE="$(rb_package_cache)"
 NODE_STAGE="$OUT/node-stage-$arch"
 rm -rf "$NODE_STAGE"
 rb_stage_node_macos "$ROOT" "$CACHE" "$arch" "$NODE_STAGE"
-for dir in ui agent sidecar; do rb_build_frontend "$ROOT/$dir"; done
-for built in ui/dist/index.html agent/dist/rb-agent.js agent/dist/rb-page-api.js sidecar/dist/main.js; do
-    [[ -s "$built" ]] || { echo "!! $built is missing after the build" >&2; exit 1; }
-done
+rb_package_frontends "$ROOT"
 
 CEF_PATH="$(rb_cef_path)"
 export CEF_PATH
@@ -154,9 +139,7 @@ resources="$APP/Contents/Resources"
 # The MCP bridge without CEF beside the program (RB-099-40): the MCP setup registers it there.
 rb_stage_mcp_bridge "${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/$profile" "$APP/Contents/MacOS"
 python3 -I scripts/lib/icns.py "$resources/rbrowser.icns" crates/rbrowser/resources/rbrowser.ico
-mkdir -p "$resources/licenses"
-[[ -f "$cef_dir/CREDITS.html" ]] || { echo "!! no $cef_dir/CREDITS.html: the licences cannot be shipped" >&2; exit 1; }
-install -m 644 "$cef_dir/CREDITS.html" "$resources/licenses/chromium-credits.html"
+rb_package_texts "$ROOT" packaging/macos "$cef_dir/CREDITS.html" "$resources" "${plugins[@]}"
 # The cef crate extracts no LICENSE.txt; CEF's own licence comes from the archive, checked
 # against its pin above.
 cef_pin="$(rb_cef_macos_pin "$arch")"
@@ -168,12 +151,6 @@ elif ! tar -xjOf "$CEF_PATH/$RB_CEF_VERSION/$cef_archive" "${cef_archive%.tar.bz
     echo "!! no LICENSE.txt in $cef_dir or $cef_archive: the licences cannot be shipped" >&2
     exit 1
 fi
-install -m 644 packaging/macos/README.txt packaging/macos/NOTICE packaging/THIRD-PARTY-LICENSES.txt \
-    LICENSE CHANGELOG.md "$resources/"
-if ((${#plugins[@]})); then
-    mkdir -p "$resources/plugins"
-    install -m 644 "${plugins[@]}" "$resources/plugins/"
-fi
 # The Node runtime and the sidecar (RB-097-01), where rb-sidecar finds them in the bundle.
 mv "$NODE_STAGE/node" "$resources/node"
 rm -rf "$NODE_STAGE"
@@ -182,10 +159,8 @@ node_version="$(rb_node_version "$ROOT")"
 node_pin="$RB_NODE_DARWIN_ARM64_SHA256"
 [[ "$arch" == aarch64 ]] || node_pin="$RB_NODE_DARWIN_X64_SHA256"
 cef_build="${cef_archive#cef_binary_}"
-printf '%s\n' "rBrowser $version" "commit $RB_BUILD_COMMIT" "built $RB_BUILD_TIME" \
-    "target $TARGET, profile $profile" "cef ${cef_build%_macos*}" \
-    "node $node_version (tar.gz SHA-256 $node_pin)" \
-    > "$resources/VERSION.txt"
+rb_package_version_txt "$resources/VERSION.txt" "$version" "$TARGET" "$profile" "${cef_build%_macos*}" \
+    "$node_version (tar.gz SHA-256 $node_pin)"
 
 echo "==> checking the bundle"
 rb_macos_check "$APP"

@@ -43,19 +43,13 @@ fn severity(severity: Severity) -> &'static str {
 }
 
 fn finding_json(finding: &Finding, with_data: bool) -> Value {
-    let params: Map<String, Value> = finding
-        .params
-        .iter()
-        .map(|(key, value)| (key.clone(), Value::String(value.clone())))
-        .collect();
-    let mut value = json!({
-        "rule": finding.rule, "severity": severity(finding.severity), "message": finding.message,
-        "params": params, "view": finding.view, "url": finding.url, "path": finding.path,
-    });
-    if with_data && let Some(data) = finding.data.as_deref() {
-        value["data"] = serde_json::from_str(data).unwrap_or(Value::Null);
+    let mut value = plugin_util::finding::to_json(finding);
+    value.insert("url".to_owned(), json!(finding.url));
+    if with_data && finding.data.is_some() {
+        let data = plugin_util::finding::data(finding).unwrap_or(Value::Null);
+        value.insert("data".to_owned(), data);
     }
-    value
+    Value::Object(value)
 }
 
 /// The answer of a run: its pages, findings, a count per severity and the skipped views.

@@ -39,7 +39,6 @@
         "invalid": "Cannot run: {reason}",
         "keep": "Keep",
         "list": "Snippets",
-        "localUntrusted": "Saved snippets need workspace trust.",
         "modified": "Changed: runs as written, not saved",
         "name": "Name",
         "new": "New",

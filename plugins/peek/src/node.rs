@@ -63,7 +63,7 @@ pub struct Extras {
 }
 
 fn cut(text: &str) -> String {
-    text.chars().take(MAX_TEXT).collect()
+    rb_util::text::cut(&text, MAX_TEXT)
 }
 
 fn send(host: &mut dyn PluginHost, view: ViewId, method: &str, params: &Value) -> Option<Value> {

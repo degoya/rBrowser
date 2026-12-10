@@ -48,11 +48,12 @@ pub struct Verdict {
     pub problem: Option<Problem>,
 }
 
-fn cut(text: &str) -> String {
+/// `text` as an answer shows it: at most [`MAX_ACTUAL`] characters, an ellipsis behind a cut.
+fn shown_actual(text: &str) -> String {
     if text.chars().count() <= MAX_ACTUAL {
         return text.to_owned();
     }
-    let mut out: String = text.chars().take(MAX_ACTUAL).collect();
+    let mut out = rb_util::text::cut(text, MAX_ACTUAL);
     out.push('\u{2026}');
     out
 }
@@ -113,7 +114,7 @@ fn verdict(
     Verdict {
         check: check.to_line(),
         passed,
-        actual: actual.map(|text| cut(&text)),
+        actual: actual.map(|text| shown_actual(&text)),
         problem,
     }
 }

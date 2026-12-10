@@ -11,6 +11,7 @@ use crate::control::CoreSetup;
 use crate::host::Host;
 use crate::host::state::default_config;
 use crate::host::ui::recording::{RecordingUi, UiCall};
+use crate::test_support::shell_messages as sent;
 
 const CONFIG: &str = r#"{
   "version": 1,
@@ -36,20 +37,6 @@ fn core_in(dir: &Path) -> (Arc<RecordingUi>, Arc<Core>) {
     };
     let core = Core::new(host, ui.clone(), Handle::current(), setup);
     (ui, core)
-}
-
-fn sent(ui: &RecordingUi) -> Vec<Value> {
-    ui.calls()
-        .into_iter()
-        .filter_map(|call| match call {
-            UiCall::Shell(script) => {
-                let start = script.find("detail:")? + "detail:".len();
-                let end = script.rfind("}));")?;
-                serde_json::from_str(&script[start..end]).ok()
-            }
-            _ => None,
-        })
-        .collect()
 }
 
 fn windows(ui: &RecordingUi) -> Vec<String> {

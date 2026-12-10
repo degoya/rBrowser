@@ -146,7 +146,7 @@ pub(crate) fn refuse_links(root: &Path, path: &Path) -> Result<(), FlowFileError
     let mut at = root.to_path_buf();
     for part in below.components() {
         at.push(part);
-        if std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        if rb_util::fs::is_link(&at) {
             return Err(FlowFileError::Linked(relative(root, &at)));
         }
     }

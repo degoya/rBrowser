@@ -32,6 +32,7 @@ pub mod http;
 pub mod net;
 pub mod origins;
 pub mod page;
+pub mod peers;
 pub mod progress;
 pub mod resets;
 pub mod settings;
@@ -40,7 +41,7 @@ pub mod widths;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock, PoisonError, RwLock, Weak};
+use std::sync::{Arc, OnceLock, RwLock, Weak};
 
 use async_trait::async_trait;
 use rb_engine::ViewId;
@@ -106,11 +107,7 @@ impl AppServices {
     /// `plugins.error.untrusted_workspace` for a project plugin while the workspace is not
     /// trusted.
     fn admit(&self, plugin_id: &str) -> Result<(), Failure> {
-        let project = self
-            .project_plugins
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(plugin_id);
+        let project = rb_util::read_lock(&self.project_plugins).contains(plugin_id);
         if project && !self.workspace_trusted() {
             return Err(
                 Failure::coded(FailureKind::AccessDenied, codes::UNTRUSTED_WORKSPACE)
@@ -323,6 +320,24 @@ impl HostServices for AppServices {
 
     fn setting(&self, plugin_id: &str, key: &str) -> Option<String> {
         self.admit(plugin_id).ok()?;
+        if let Some(other) = key.strip_prefix(rb_plugin_types::PLUGIN_ACTIVE_SETTING) {
+            // Whether a first-party peer runs, so a finding two plugins could report is reported
+            // once (RB-100-46).
+            let core = self.core();
+            let disabled: Option<Vec<String>> = core.as_ref().map(|core| {
+                let user = core.user_settings();
+                user.plugins
+                    .disabled
+                    .iter()
+                    .map(|id| id.0.clone())
+                    .collect()
+            });
+            let served = core
+                .as_ref()
+                .and_then(|core| crate::plugins::for_host(core.host()))
+                .is_some_and(|runtime| runtime.serves(other));
+            return Some(peers::active_answer(other, disabled.as_deref(), served));
+        }
         if key == rb_plugin_types::RULE_LEVELS_SETTING {
             // The levels of the plugin's own rules, as the findings run applies them (RB-091-06).
             let core = self.core()?;
@@ -421,10 +436,7 @@ impl HostServices for AppServices {
         match tokio::time::timeout(caller.timeout, call).await {
             Ok(Ok(answer)) => Ok(answer.to_string()),
             Ok(Err(error)) => Err(Failure::coded(FailureKind::Other, codes::HOST_FAILED)
-                .with_param(
-                    "reason",
-                    error.to_string().chars().take(200).collect::<String>(),
-                )),
+                .with_param("reason", rb_util::text::cut(&error.to_string(), 200))),
             Err(_) => Err(Failure::coded(FailureKind::Other, codes::HOST_FAILED)
                 .with_param("reason", "timeout")),
         }

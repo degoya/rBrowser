@@ -32,7 +32,8 @@ pub mod state;
 mod testing;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, PluginHost};
 use serde_json::json;
 
 /// The plugin's id, as in `manifest.toml`.
@@ -44,20 +45,7 @@ pub const SET_TOOL: &str = "set";
 /// The picker's panel id.
 pub const PICKER_PANEL: &str = "picker";
 
-/// `plugin.simulators.errors.bad_args` naming what does not fit.
-#[must_use]
-pub fn bad_args(reason: &str) -> Failure {
-    Failure::coded(
-        FailureKind::BadData,
-        &format!("plugin.{PLUGIN_ID}.errors.bad_args"),
-    )
-    .with_param("reason", reason.chars().take(64).collect::<String>())
-}
-
-fn unknown(name: &str) -> Failure {
-    Failure::coded(FailureKind::NotFound, "plugins.error.unknown_contribution")
-        .with_param("name", name.chars().take(64).collect::<String>())
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// The plugin's `feature` export.
 #[derive(Clone, Copy, Debug, Default)]

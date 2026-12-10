@@ -4,7 +4,7 @@
 //! `.rbrowser/config.json` starts rBrowser on it ([`super::recent::start`], one instance per
 //! project), any other becomes a new project - the setup wizard's project step with that folder
 //! chosen. `project.new` opens that step without a folder. Both are a person's: no MCP tool, and
-//! MCP is refused ([`refuse_mcp`]).
+//! MCP is refused (`crate::mcp::refusal::PERSON_ONLY`).
 
 use std::path::{Path, PathBuf};
 
@@ -135,18 +135,6 @@ fn failed(error: &CommandError) -> CoreToShell {
         args: Default::default(),
         settings_key: None,
     })
-}
-
-/// Refuses both commands to an MCP client: the folder is a person's choice.
-///
-/// # Errors
-///
-/// [`CommandError::Failed`] for [`OPEN`] and [`NEW`].
-pub fn refuse_mcp(id: &str) -> Result<(), CommandError> {
-    if id == OPEN || id == NEW {
-        return Err(CommandError::Failed(format!("{id}: {MCP_OMITTED}")));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

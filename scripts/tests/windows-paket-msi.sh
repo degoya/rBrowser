@@ -146,7 +146,7 @@ cp "$ROOT/scripts/package-windows.sh" "$ROOT/scripts/package-msi.sh" "$TREE/scri
 cp "$ROOT/scripts/lib/jobs.sh" "$ROOT/scripts/lib/lock.sh" "$ROOT/scripts/lib/package.sh" \
     "$ROOT/scripts/lib/workspace-version.sh" "$ROOT/scripts/lib/cef.sh" \
     "$ROOT/scripts/lib/tool-versions.sh" "$ROOT/scripts/lib/package-stage.sh" \
-    "$ROOT/scripts/lib/wsl-helper.sh" "$TREE/scripts/lib/"
+    "$ROOT/scripts/lib/wsl-helper.sh" "$ROOT/scripts/lib/package-frame.sh" "$TREE/scripts/lib/"
 printf '%s\n' '#!/usr/bin/env bash' 'echo reached > "$RB_FAKE_REACHED"' 'exit 3' > "$TREE/scripts/build-plugins.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$TREE/scripts/set-version.sh"
 printf '%s\n' '[workspace]' '' '[workspace.package]' 'version = "1.2.3"' > "$TREE/Cargo.toml"

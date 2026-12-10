@@ -175,7 +175,7 @@ pub(crate) fn domain_allowed(domain: &str) -> bool {
 
 /// The refusal of `method` for `reason`.
 pub(crate) fn denied(method: &str, reason: &str) -> Failure {
-    let shown: String = method.chars().take(64).collect();
+    let shown = rb_util::text::cut(method, 64);
     let domain = rules::cdp_domain(method)
         .unwrap_or(shown.as_str())
         .to_owned();

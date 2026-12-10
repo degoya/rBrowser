@@ -7,7 +7,7 @@
 
 import type { VideoConversion, VideoFile, VideoRecording } from '../ipc/protocol';
 import type { MediaFailure } from './memory';
-import { formatDecimal } from '../i18n/intl';
+import { formatBytes } from '../i18n/intl';
 
 /** A message key with its arguments, for `t()`. */
 export interface Text {
@@ -47,19 +47,9 @@ export function recordingTime(id: string): string {
   return match === null ? id : `${match[2]}:${match[3]}:${match[4]}`;
 }
 
-/** A size in bytes, KB, MB or GB, the number in `locale` (the UI language). */
-export function sizeText(bytes: number, locale = 'en'): Text {
-  const units: [string, number][] = [
-    ['videos.size.gb', 1024 ** 3],
-    ['videos.size.mb', 1024 ** 2],
-    ['videos.size.kb', 1024],
-  ];
-  for (const [key, unit] of units) {
-    if (bytes >= unit) {
-      return { key, args: { size: formatDecimal(bytes / unit, 1, locale) } };
-    }
-  }
-  return { key: 'videos.size.bytes', args: { size: bytes } };
+/** A size as every panel writes it (`1.5 MB`, decimal units), the number in `locale`. */
+export function sizeText(bytes: number, locale = 'en'): string {
+  return formatBytes(bytes, locale);
 }
 
 /** `m:ss` or `h:mm:ss`; empty while the duration is not known. */
@@ -166,12 +156,12 @@ export function memoryNotice(name: string, failure: MediaFailure): Text & { leve
 }
 
 /** A video that did not stream and is too large to play from memory: its size and the limit
- * per recording, in MB; the player's error rides along for the log. */
+ * per recording, in the units the list shows ([`sizeText`]); the player's error rides along for
+ * the log. */
 export function tooLargeError(name: string, bytes: number, limit: number, failure: MediaFailure): Text {
-  const mb = (value: number): string => String(Math.ceil(value / 1024 ** 2));
   return {
     key: 'videos.error.too_large',
-    args: { name, size: mb(bytes), limit: mb(limit), code: String(failure.code), detail: failure.detail },
+    args: { name, size: sizeText(bytes), limit: sizeText(limit), code: String(failure.code), detail: failure.detail },
   };
 }
 

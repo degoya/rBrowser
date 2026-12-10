@@ -2,8 +2,7 @@
 //! (media features, device, locale, network, headers - those of `config.json` and
 //! `config.local.json` only in a trusted workspace), `emulation.set` / `emulation.toggle_*` /
 //! `emulation.reset_view` with [`rb_engine::EmulationSetArgs`], and the shell's `getEmulation`.
-//! The host's metrics path (`host/attach.rs`, `host/state.rs::emulation_for`) is this job's in
-//! wave 0.1-w1b.
+//! The host's metrics path is `host/attach.rs` and `host/state.rs::emulation_for`.
 //!
 //! A view's emulation is its breakpoint resolved against the project defaults and the device
 //! presets, with the live overrides of `emulation.set` on top until `emulation.reset_view`. The
@@ -107,8 +106,7 @@ fn set(core: &Core, args: &Value) -> Result<Value, CommandError> {
             .is_some_and(Value::is_null)
     };
     let (no_scheme, no_dir, no_lang) = (cleared("colorScheme"), cleared("dir"), cleared("lang"));
-    let args: EmulationSetArgs = serde_json::from_value(args.clone())
-        .map_err(|error| CommandError::InvalidArgs(error.to_string()))?;
+    let args: EmulationSetArgs = crate::commands::parse_args(args)?;
     // A header set live may be a token: never in a log from here on.
     for value in args.fields.headers.values() {
         rb_diag::register_secret(value);

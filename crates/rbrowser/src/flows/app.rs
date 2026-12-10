@@ -5,14 +5,15 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
-use rb_commands::{CommandError, Handler};
+use rb_commands::CommandError;
 use rb_engine::{ViewHost as _, ViewId};
 use rb_i18n::{ListStyle, format_list};
 use rb_ipc::{CoreToShell, Notification, NotificationLevel};
+use rb_util::time::epoch_ms;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -264,13 +265,6 @@ fn begin(
     Ok(Started { run_id: id, done })
 }
 
-fn epoch_ms(at: SystemTime) -> u64 {
-    at.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
-}
-
 /// Ends the run going on and a `flows.run_all` queue; `false` when none runs.
 pub fn cancel() -> bool {
     queue::note_cancel();
@@ -345,64 +339,56 @@ fn finish(
     core.send(&CoreToShell::FlowRunChanged);
 }
 
-/// The handler of the command `id`.
-pub fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        let failed = |error: FlowError| CommandError::Failed(error.to_string());
-        match id.as_str() {
-            RUN => {
-                let name = match args.get("name").and_then(Value::as_str) {
-                    Some(name) => name.to_owned(),
-                    None => only_flow(&core).map_err(failed)?,
-                };
-                let views = scoped::views(&core, &args).map_err(failed)?;
-                let run_id = args.get("runId").and_then(Value::as_str).map(str::to_owned);
-                let started = start(&core, &name, views, run_id).map_err(failed)?;
-                Ok(json!({ "runId": started.run_id }))
-            }
-            RUN_ALL => {
-                queue::run_all(&core, scoped::views(&core, &args).map_err(failed)?).map_err(failed)
-            }
-            RUN_ALL_VISIBLE => {
-                queue::run_all(&core, scoped::visible(&core).map_err(failed)?).map_err(failed)
-            }
-            RERUN_LAST => {
-                let last = lock(&STATE)
-                    .last
-                    .as_ref()
-                    .map(|last| (last.name.clone(), last.views.clone(), last.inline.clone()));
-                let (name, views, inline) = last.ok_or(FlowError::NothingYet).map_err(failed)?;
-                let started = begin(&core, &name, views, None, inline).map_err(failed)?;
-                Ok(json!({ "runId": started.run_id }))
-            }
-            CANCEL => Ok(json!({ "cancelled": cancel() })),
-            DELETE => super::delete::command(&core, &args),
-            PANEL => {
-                // A person's (RB-090-71): a folded dock opens.
-                let flows = crate::panel_dock::core_panels::FLOWS;
-                crate::panel_dock::core_panels::open_unfolded(&core, flows);
-                Ok(Value::Null)
-            }
-            OPEN_RESULTS => {
-                let dir = lock(&STATE).last.as_ref().map(|last| last.dir.clone());
-                let file = dir
-                    .ok_or(FlowError::NothingYet)
-                    .map_err(failed)?
-                    .join(RESULT_FILE);
-                core.runtime().spawn_blocking(move || {
-                    if let Err(error) = rb_diag::reveal(&file) {
-                        tracing::warn!(%error, "the flow results could not be shown");
-                    }
-                });
-                Ok(Value::Null)
-            }
-            other => Err(CommandError::UnknownCommand(other.to_owned())),
+/// Runs the flow command `id`.
+pub fn run_command(core: &Arc<Core>, id: &str, args: &Value) -> Result<Value, CommandError> {
+    let failed = |error: FlowError| CommandError::Failed(error.to_string());
+    match id {
+        RUN => {
+            let name = match args.get("name").and_then(Value::as_str) {
+                Some(name) => name.to_owned(),
+                None => only_flow(core).map_err(failed)?,
+            };
+            let views = scoped::views(core, args).map_err(failed)?;
+            let run_id = args.get("runId").and_then(Value::as_str).map(str::to_owned);
+            let started = start(core, &name, views, run_id).map_err(failed)?;
+            Ok(json!({ "runId": started.run_id }))
         }
-    })
+        RUN_ALL => queue::run_all(core, scoped::views(core, args).map_err(failed)?).map_err(failed),
+        RUN_ALL_VISIBLE => {
+            queue::run_all(core, scoped::visible(core).map_err(failed)?).map_err(failed)
+        }
+        RERUN_LAST => {
+            let last = lock(&STATE)
+                .last
+                .as_ref()
+                .map(|last| (last.name.clone(), last.views.clone(), last.inline.clone()));
+            let (name, views, inline) = last.ok_or(FlowError::NothingYet).map_err(failed)?;
+            let started = begin(core, &name, views, None, inline).map_err(failed)?;
+            Ok(json!({ "runId": started.run_id }))
+        }
+        CANCEL => Ok(json!({ "cancelled": cancel() })),
+        DELETE => super::delete::command(core, args),
+        PANEL => {
+            // A person's (RB-090-71): a folded dock opens.
+            let flows = crate::panel_dock::core_panels::FLOWS;
+            crate::panel_dock::core_panels::open_unfolded(core, flows);
+            Ok(Value::Null)
+        }
+        OPEN_RESULTS => {
+            let dir = lock(&STATE).last.as_ref().map(|last| last.dir.clone());
+            let file = dir
+                .ok_or(FlowError::NothingYet)
+                .map_err(failed)?
+                .join(RESULT_FILE);
+            core.runtime().spawn_blocking(move || {
+                if let Err(error) = rb_diag::reveal(&file) {
+                    tracing::warn!(%error, "the flow results could not be shown");
+                }
+            });
+            Ok(Value::Null)
+        }
+        other => Err(CommandError::UnknownCommand(other.to_owned())),
+    }
 }
 
 /// The only flow of the project; with none or several the shell says what to do.

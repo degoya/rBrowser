@@ -5,10 +5,10 @@
 //! The placeholder's click and the cell's context menu run them too.
 
 use std::path::Path;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use rb_commands::{
-    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, Handler, McpCoverage,
+    Binding, CommandDef, CommandError, CommandId, CommandRegistry, Group, McpCoverage,
 };
 use rb_engine::{ViewHost, ViewId};
 use serde_json::{Value, json};
@@ -46,29 +46,12 @@ pub fn definitions() -> Result<Vec<CommandDef>, CommandError> {
 
 /// Registers the commands with `registry`; returns what the registry refused.
 pub fn register(registry: &mut CommandRegistry, core: &Arc<Core>) -> Vec<CommandError> {
-    let defs = match definitions() {
-        Ok(defs) => defs,
-        Err(error) => return vec![error],
-    };
     // The remembered bounds are read here, off the UI thread, not in the first command.
     if let Some(path) = store::default_path() {
         core.runtime().spawn_blocking(move || store::warm(&path));
     }
-    defs.into_iter()
-        .filter_map(|def| {
-            let handler = handler(def.id.as_str(), Arc::downgrade(core));
-            registry.register(def, handler).err()
-        })
-        .collect()
-}
-
-fn handler(id: &str, core: Weak<Core>) -> Handler {
-    let id = id.to_owned();
-    Arc::new(move |args: Value| {
-        let core = core
-            .upgrade()
-            .ok_or_else(|| CommandError::Failed("the window is closed".to_owned()))?;
-        run_with(&core, &id, &args, store::default_path().as_deref())
+    crate::commands::register_all(registry, core, definitions(), |core, id, args| {
+        run_with(core, id, &args, store::default_path().as_deref())
     })
 }
 
@@ -139,7 +122,7 @@ pub fn window_closed(core: &Core, view: ViewId, client: Option<ScreenRect>, stat
 /// The view of `args.view`, else the active view, else the first.
 fn view_arg(core: &Core, args: &Value) -> Result<ViewId, CommandError> {
     match args.get("view").filter(|value| !value.is_null()) {
-        Some(value) => serde_json::from_value(value.clone())
+        Some(value) => serde::Deserialize::deserialize(value)
             .map_err(|_| CommandError::InvalidArgs("view is a view id".to_owned())),
         None => core
             .host()

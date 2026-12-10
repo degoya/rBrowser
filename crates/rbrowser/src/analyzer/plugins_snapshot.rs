@@ -4,7 +4,7 @@
 //! a cache built from the plugins (the panel files) knows when to build again.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 /// One value in effect, replaced whole.
 pub(super) struct Snapshots<T> {
@@ -23,15 +23,12 @@ impl<T> Snapshots<T> {
 
     /// The snapshot in effect; `None` before the first [`Snapshots::put`].
     pub(super) fn get(&self) -> Option<Arc<T>> {
-        self.current
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        rb_util::read_lock(&self.current).clone()
     }
 
     /// Puts `next` in effect; the snapshot it replaced, which its readers keep until they drop it.
     pub(super) fn put(&self, next: Arc<T>) -> Option<Arc<T>> {
-        let mut current = self.current.write().unwrap_or_else(PoisonError::into_inner);
+        let mut current = rb_util::write_lock(&self.current);
         let old = current.replace(next);
         // Counted under the lock: a reader that sees the new generation finds the new snapshot.
         self.generation.fetch_add(1, Ordering::AcqRel);

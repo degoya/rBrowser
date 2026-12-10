@@ -30,7 +30,7 @@ fn plan(settle_ms: u32) -> CleanPlan {
         settle_ms,
         ..CleanSettings::default()
     }
-    .plan(&[], CleanOverrides::default())
+    .plan(CleanOverrides::default())
 }
 
 fn media() -> Value {
@@ -100,13 +100,10 @@ async fn prepare_freezes_and_hides_in_the_isolated_world_and_undo_puts_it_back()
 #[tokio::test]
 async fn hiding_alone_leaves_the_timeline_and_the_media() {
     let (script, router) = page();
-    let hide_only = CleanSettings::default().plan(
-        &[],
-        CleanOverrides {
-            hide_banners: None,
-            freeze_animations: Some(false),
-        },
-    );
+    let hide_only = CleanSettings::default().plan(CleanOverrides {
+        hide_banners: None,
+        freeze_animations: Some(false),
+    });
     prepare(&router, "S1", &hide_only, &media())
         .await
         .undo(&router)
@@ -123,13 +120,10 @@ async fn hiding_alone_leaves_the_timeline_and_the_media() {
 #[tokio::test]
 async fn a_plan_that_does_nothing_sends_nothing() {
     let (script, router) = page();
-    let off = CleanSettings::default().plan(
-        &[],
-        CleanOverrides {
-            hide_banners: Some(false),
-            freeze_animations: Some(false),
-        },
-    );
+    let off = CleanSettings::default().plan(CleanOverrides {
+        hide_banners: Some(false),
+        freeze_animations: Some(false),
+    });
     let prepared = prepare(&router, "S1", &off, &media()).await;
     assert!(!prepared.is_prepared());
     prepared.undo(&router).await;

@@ -2,8 +2,7 @@
   "plugin": {
     "breakpoint-analyzer": {
       "errors": {
-        "bad_args": "The analyser got arguments it cannot read: {reason}",
-        "no_breakpoint": "Nothing to write: no breakpoint was selected."
+        "bad_args": "The analyser got arguments it cannot read: {reason}"
       },
       "hints": {
         "dynamic": "{path}: {name} is not statically readable; the breakpoints the pages use still count.",

@@ -4,10 +4,10 @@ use super::*;
 
 fn policy() -> RestartPolicy {
     RestartPolicy {
-        base: Duration::from_millis(500),
+        first_delay: Duration::from_millis(500),
         max_delay: Duration::from_secs(2),
         max_crashes: 4,
-        stable_after: Duration::from_secs(60),
+        window: Duration::from_secs(60),
     }
 }
 
@@ -83,9 +83,13 @@ fn failed_starts_count_like_crashes_without_a_run() {
     );
 }
 
+/// The sidecar's values (RB-100-57): five restarts from 500 ms, at most 30 s, a 60 s run is
+/// healthy.
 #[test]
 fn the_default_policy_restarts_five_times() {
-    let policy = RestartPolicy::default();
+    let policy = RestartPolicy::SIDECAR;
     assert_eq!(policy.max_crashes, 5);
-    assert_eq!(policy.base, Duration::from_millis(500));
+    assert_eq!(policy.first_delay, Duration::from_millis(500));
+    assert_eq!(policy.max_delay, Duration::from_secs(30));
+    assert_eq!(policy.window, Duration::from_secs(60));
 }

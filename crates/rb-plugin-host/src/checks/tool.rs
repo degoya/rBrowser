@@ -1,5 +1,6 @@
 //! The core MCP tool `checks_run` as its argument and answer model; the MCP server (RB-030-01)
-//! registers it under [`CHECKS_RUN_TOOL`] and the command `checks.run_all` is covered by it.
+//! registers it (its name and description are rb-mcp's) and the command `checks.run_all` is
+//! covered by it.
 
 use rb_plugin_types::{
     CheckFailure, CheckSkip, CheckTarget, Failure, FailureKind, FindingsFile, FindingsSummary,
@@ -9,20 +10,6 @@ use serde::{Deserialize, Serialize};
 
 use super::progress::{JobProgress, RunOutcome};
 use crate::valid_plugin_id;
-
-/// The tool's name: a core tool, unprefixed.
-pub const CHECKS_RUN_TOOL: &str = "checks_run";
-
-/// The tool's description for MCP clients.
-pub const CHECKS_RUN_DESCRIPTION: &str = "Runs every enabled check plugin (SEO, accessibility, \
-     console, ...) over the views of `target` (\"all\" or a view id) and answers the merged \
-     findings - deduplicated across views and plugins, each with a stable id - and a summary per \
-     severity and plugin. `plugins` limits the run to those plugin ids. `url`: SEO, security \
-     headers, Lighthouse and HTML validation check that page instead of the views' own (a page \
-     HTML validation cannot read is skipped with the reason); every other check is skipped with \
-     the reason url when that page is not its view's; a url with a user name or password is \
-     refused (the environment's Basic auth signs the views in). The run is also written to \
-     .rbrowser/out/checks/.";
 
 /// The most findings one answer carries; the summary still counts all of them.
 pub const MAX_ANSWER_FINDINGS: usize = 500;

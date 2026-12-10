@@ -2,7 +2,7 @@
 name = "breakpoint-analyzer"
 description = "rBrowser's first-party breakpoint analyser: media queries and project sources to breakpoints and a grid (RB-010-13, RB-030-07)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

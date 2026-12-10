@@ -262,22 +262,6 @@ export function makeSelector(element: Element): ElementSelector {
   return { kind: 'css', path };
 }
 
-/** A selector for people (desync tooltips, logs): `[data-testid="save"]`, `role=button[...]`. */
-export function describeSelector(selector: ElementSelector): string {
-  const nth = 'nth' in selector && selector.nth ? ` >> nth=${selector.nth}` : '';
-  const within = 'within' in selector && selector.within ? `${selector.within} >> ` : '';
-  switch (selector.kind) {
-    case 'testid':
-      return `[data-testid="${selector.testid}"]${nth}`;
-    case 'role':
-      return `${within}role=${selector.role}[name="${selector.name}"]${nth}`;
-    case 'text':
-      return `${within}${selector.tag}:text("${selector.text}")${nth}`;
-    case 'css':
-      return selector.path;
-  }
-}
-
 /** What a pointer on `element` is meant for: its nearest interactive ancestor, else itself. */
 export function actionable(element: Element): Element {
   return element.closest(ACTIONABLE) ?? element;

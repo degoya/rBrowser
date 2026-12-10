@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Changed (RB-100-47): the panel loads Vue, Nuxt UI and its styles from the app's shared
+  panel runtime (`/_runtime/1/`) instead of bundling its own copy; it needs rBrowser 0.9.23
+  (`min_app_version`).
 - Fixed (RB-099-43): a checks run with `url` (`checks_run`) that names another page than the
   view's is skipped with the reason `url` (`plugins.error.url_view_only`) instead of filing
   the app manifest and service worker of the view's page under the page asked for.

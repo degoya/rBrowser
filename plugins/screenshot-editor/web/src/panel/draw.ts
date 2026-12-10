@@ -12,7 +12,6 @@ const MARKER_TEXT = 0.8;
 const DIGIT_HALF = 0.357;
 const UNITS = 1000;
 const ASCENT = 1069;
-const DESCENT = -293;
 const ADVANCE = 0.6;
 /** The annotation font's family (panel/annotation-font.css). */
 export const FONT = 'ShotAnnotation';
@@ -106,7 +105,6 @@ export function arrowHead(x1: number, y1: number, x2: number, y2: number, width:
 
 export const font = (size: number): string => `${size}px ${FONT}, monospace`;
 export const textWidth = (text: string, size: number): number => [...text].length * ADVANCE * size;
-export const lineHeight = (size: number): number => (size * (ASCENT - DESCENT)) / UNITS;
 
 function words(ctx: CanvasRenderingContext2D, text: string, x: number, top: number, size: number, color: string): void {
   ctx.font = font(size);

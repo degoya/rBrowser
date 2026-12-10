@@ -3,13 +3,11 @@
 // window itself). The clocks are fake, so a poll runs only when a test advances them.
 import { vi } from 'vitest';
 import { nextTick } from 'vue';
-import { mountPanel } from '../../../web-common/panel-ui/src/mount';
+import { fromPanelsWindow, mountPanelForTest, type MountedPanel, type Posted } from '../../../web-common/panel-ui/src/testing';
 import App from './panel/App.vue';
 
-export type Posted = { type: string; id?: number; tool?: string; command?: string; args?: Record<string, unknown> };
-
 export const posted: Posted[] = [];
-let unmount: () => void = () => undefined;
+let mounted: MountedPanel | undefined;
 
 export async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -21,15 +19,15 @@ export async function settle(): Promise<void> {
 }
 
 export async function host(data: unknown): Promise<void> {
-  window.dispatchEvent(new MessageEvent('message', { data, source: window.parent as Window }));
+  fromPanelsWindow(data);
   await settle();
 }
 
 /** Answers the newest call to `name` with `value` (or fails it with `value` as the code). */
 export async function answer(name: string, value: unknown, ok = true): Promise<void> {
-  const call = [...posted].reverse().find((m) => m.type === 'call' && (m.tool === name || m.command === name));
-  if (!call) throw new Error(`no call to ${name}`);
-  await host(ok ? { type: 'result', id: call.id, ok: true, value } : { type: 'result', id: call.id, ok: false, error: value });
+  if (!mounted) throw new Error('the panel is not mounted');
+  mounted.answer(name, value, ok);
+  await settle();
 }
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => document.querySelector<T>(selector) as T;
@@ -64,16 +62,13 @@ export async function start(strings: Record<string, string>): Promise<void> {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
     return this.tagName === 'TR' ? 33 : 0;
   });
-  document.body.innerHTML = '<div id="app"></div>';
-  vi.spyOn(window.parent, 'postMessage').mockImplementation((message: unknown) => {
-    posted.push(message as Posted);
-  });
-  unmount = mountPanel(App, { prefix: 'plugin.network-panel.', name: 'network panel' }).unmount;
+  mounted = mountPanelForTest(App, { prefix: 'plugin.network-panel.', name: 'network panel', posted });
   await host({ type: 'settings', strings, settings: {} });
 }
 
 export function stop(): void {
-  unmount();
+  mounted?.unmount();
+  mounted = undefined;
   vi.useRealTimers();
   vi.restoreAllMocks();
   document.body.innerHTML = '';

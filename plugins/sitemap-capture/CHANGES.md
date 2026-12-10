@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0
+
 - Fixed (RB-099-30): a site behind Basic auth is read behind it - the host signs `robots.txt` and
   the sitemaps of an environment's exact origin in with the credential stored for it, which the
   plugin never sees. A file that still asks for a sign-in (`401` with `WWW-Authenticate`, `407`

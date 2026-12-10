@@ -33,15 +33,15 @@
 mod guest;
 
 use rb_plugin_api::feature::Feature;
-use rb_plugin_api::{Failure, FailureKind, PluginHost, codes};
+use rb_plugin_api::skeleton::unknown;
+use rb_plugin_api::{Failure, FailureKind, PluginHost};
 use serde_json::{Value, json};
 
 /// The plugin's id: the prefix of its keys.
 pub const PLUGIN_ID: &str = "api-client";
 /// The panel the commands show.
 pub const PANEL_ID: &str = "api-client";
-/// The answer key asking the host to show a panel of the plugin.
-pub const OPEN_KEY: &str = "$open";
+pub use rb_plugin_api::skeleton::OPEN_KEY;
 /// The core's offer in the arguments, and the op in an answer.
 pub const OFFER_KEY: &str = "$apiClient";
 /// The op's answer in the second call's arguments.
@@ -73,20 +73,7 @@ pub const TREE_COMMANDS: [(&str, &str); 8] = [
     ("tree_export", "export"),
 ];
 
-/// The i18n key `plugin.api-client.<name>`.
-#[must_use]
-pub fn key(name: &str) -> String {
-    format!("plugin.{PLUGIN_ID}.{name}")
-}
-
-fn bad_args(reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors.bad_args")).with_param("reason", reason)
-}
-
-fn unknown(name: &str) -> Failure {
-    let name: String = name.chars().take(64).collect();
-    Failure::coded(FailureKind::NotFound, codes::UNKNOWN_CONTRIBUTION).with_param("name", name)
-}
+rb_plugin_api::plugin_skeleton!(PLUGIN_ID);
 
 /// `args` as a JSON object (`{}` for an empty text).
 ///

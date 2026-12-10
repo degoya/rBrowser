@@ -176,9 +176,8 @@ pub fn parse_selectors(value: &Value) -> Result<Vec<String>, String> {
 }
 
 impl CleanSettings {
-    /// The plan of one capture: `overrides` over these settings; `extra` are selectors of an
-    /// older key that still count (`sitemap.hideSelectors`).
-    pub fn plan(&self, extra: &[String], overrides: CleanOverrides) -> CleanPlan {
+    /// The plan of one capture: `overrides` over these settings.
+    pub fn plan(&self, overrides: CleanOverrides) -> CleanPlan {
         let hide = overrides.hide_banners.unwrap_or(self.hide_banners);
         let freeze = overrides
             .freeze_animations
@@ -190,7 +189,7 @@ impl CleanSettings {
                 .then(|| BUILTIN.iter())
                 .into_iter()
                 .flatten();
-            for selector in builtin.chain(&self.hide_selectors).chain(extra) {
+            for selector in builtin.chain(&self.hide_selectors) {
                 let Some(selector) = usable(selector) else {
                     continue;
                 };

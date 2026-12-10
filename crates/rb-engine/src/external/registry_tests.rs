@@ -26,6 +26,22 @@ fn the_backoff_doubles_up_to_the_last_attempt() {
     assert_eq!(backoff.delay(4), None);
 }
 
+/// The external views had no longest wait; RB-100-57 sets 30 s, the sidecar's, which the
+/// default three attempts (1, 2, 4 s) never reach. More attempts stop doubling there.
+#[test]
+fn the_backoff_waits_at_most_30_s() {
+    let backoff = Backoff {
+        max_attempts: 8,
+        ..Backoff::default()
+    };
+    assert_eq!(backoff.delay(5), Some(Duration::from_secs(16)));
+    assert_eq!(backoff.delay(6), Some(Duration::from_secs(30)));
+    assert_eq!(backoff.delay(8), Some(Duration::from_secs(30)));
+    assert_eq!(backoff.delay(9), None);
+    assert_eq!(backoff.policy().max_delay, Duration::from_secs(30));
+    assert_eq!(STABLE_RUN, Duration::from_secs(60));
+}
+
 #[test]
 fn sync_reports_the_new_and_the_gone_views_and_keeps_the_rest() {
     let mut registry = registry(true);

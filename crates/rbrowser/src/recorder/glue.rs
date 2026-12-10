@@ -5,7 +5,6 @@
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use rb_config::RecordHover;
 use rb_engine::{ViewEvent, ViewHost, ViewId};
@@ -15,6 +14,7 @@ use rb_sync::recorder::{
     StartInfo, StoreError, check_name,
 };
 use rb_sync::{EventMessage, Observer, ReplayOutcome, Route, SyncEvent};
+use rb_util::time::now_ms;
 use tokio::runtime::Handle;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -66,7 +66,8 @@ pub enum RecorderFailure {
     Store(#[from] StoreError),
     /// A flow runs: the recording would take its navigations as steps (RB-090-71).
     #[error(
-        "the flow {0:?} is running: stop it (flows.cancel) or wait for its end before a recording takes steps (recorder.flow_running)"
+        "the flow {0:?} is running: stop it (flows.cancel) or wait for its end before a recording takes steps ({code})",
+        code = FLOW_RUNNING
     )]
     FlowRunning(String),
     /// The recording continued from a step cannot take the new steps (RB-092-01).
@@ -441,14 +442,6 @@ fn relative(host: &Host, path: &Path) -> String {
         .and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf))
         .unwrap_or_else(|| path.to_path_buf());
     shown.to_string_lossy().replace('\\', "/")
-}
-
-/// Now, ms since the epoch.
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
-        .unwrap_or(0)
 }
 
 /// `recording-YYYYMMDD-HHMMSS` in local time (RB-090-69).

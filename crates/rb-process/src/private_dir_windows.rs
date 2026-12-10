@@ -75,7 +75,7 @@ impl Descriptor {
         reason = "ConvertStringSecurityDescriptorToSecurityDescriptorW has no safe wrapper"
     )]
     fn from_sddl(sddl: &str) -> io::Result<Self> {
-        let wide: Vec<u16> = sddl.encode_utf16().chain(std::iter::once(0)).collect();
+        let wide = crate::wide(sddl);
         let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
         // SAFETY: a NUL-terminated wide string and a valid out pointer; the size is not wanted.
         let converted = unsafe {

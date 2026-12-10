@@ -17,6 +17,7 @@ pub const SYNC_MENU: &str = super::model::KEY_SYNC;
 /// The Sessions submenu's label, under Environments as in the main menu.
 pub const SESSION_MENU: &str = super::model::KEY_SESSIONS;
 /// The Tools submenu's label, the main menu's; [`super::model::groups`] builds it.
+#[cfg(test)]
 pub const TOOLS_MENU: &str = super::model::KEY_TOOLS;
 /// The Fill forms submenu's label, inside Tools.
 pub const FILL_MENU: &str = "contextmenu.tools.fill_menu";
@@ -38,6 +39,7 @@ pub const FILL_INVALID: &str = "plugin.form_autofill.fill_invalid";
 pub const FILL_CAPTURE: &str = "plugin.form_autofill.capture";
 /// The plugins' commands the Tools submenu waits for; a plugin id's `-` is `_` in its command
 /// ids (`rb_plugin_host` `PluginManifest::command_id`).
+#[cfg(test)]
 pub const PLUGIN_COMMANDS: [&str; 5] = [PEEK, RAW_VIEW, FILL_VALID, FILL_INVALID, FILL_CAPTURE];
 
 /// What the entries show of the clicked view.

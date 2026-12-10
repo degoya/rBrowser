@@ -91,7 +91,7 @@ impl Drop for Running {
 enum StartError {
     #[error("{key}", key = BUSY_KEY)]
     Busy,
-    #[error("the window is closed")]
+    #[error("{text}", text = crate::commands::WINDOW_CLOSED)]
     Closed,
     #[error("the check thread did not start: {0}")]
     Thread(std::io::Error),

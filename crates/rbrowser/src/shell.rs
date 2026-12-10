@@ -8,6 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use rb_plugin_types::html::escape;
+/// The strict percent decode, also the video route's (`crate::video::serve`).
+pub(crate) use rb_util::url::percent_decode;
 
 /// The app's scheme.
 pub const SCHEME: &str = "rbrowser";
@@ -122,25 +124,6 @@ pub fn resolve(ui_dir: &Path, url: &str) -> ShellResource {
     } else {
         ShellResource::NotFound
     }
-}
-
-/// `text` with its `%XX` escapes decoded; `None` for a broken escape or text that is no UTF-8
-/// (also the video route's, `crate::video::serve`).
-pub(crate) fn percent_decode(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            let hex = text.get(index + 1..index + 3)?;
-            out.push(u8::from_str_radix(hex, 16).ok()?);
-            index += 3;
-        } else {
-            out.push(bytes[index]);
-            index += 1;
-        }
-    }
-    String::from_utf8(out).ok()
 }
 
 /// The MIME type of a shell file by its extension.

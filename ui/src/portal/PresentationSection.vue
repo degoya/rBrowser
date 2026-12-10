@@ -6,11 +6,12 @@
 // module rows, never markup), a new link and the stop. Every button runs a command of the
 // registry; only the clicked page writes the clipboard. Off, the hint opens Settings at
 // `portal.presentation.enabled` (RB-096-09).
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UAlert from '@nuxt/ui/components/Alert.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
 import UInput from '@nuxt/ui/components/Input.vue';
+import { useCopy } from '../clipboard/useCopy';
 import { ICONS } from '../icons';
 import type { PortalPresentation, ShellToCore } from '../ipc/protocol';
 import { clock, qrPath } from './portal';
@@ -29,7 +30,7 @@ const emit = defineEmits<{ run: [message: ShellToCore] }>();
 /** The setting the off hint opens Settings at (RB-096-09); only a person switches it on. */
 const ENABLED_SETTING = 'portal.presentation.enabled';
 const { t } = useI18n();
-const copied = ref(false);
+const { copy: write, copied, reset } = useCopy({ clipboard: () => props.clipboard });
 
 const link = computed(() => props.presentation.link ?? null);
 const left = computed(() => linkSecondsLeft(props.presentation, props.nowMs));
@@ -38,9 +39,7 @@ const download = computed(() => props.presentation.download ?? null);
 
 watch(
   () => link.value?.url,
-  () => {
-    copied.value = false;
-  },
+  () => reset(),
 );
 
 function start(): void {
@@ -51,12 +50,8 @@ function start(): void {
 }
 
 async function copy(): Promise<void> {
-  if (link.value === null) return;
-  try {
-    await (props.clipboard ?? navigator.clipboard).writeText(link.value.url);
-    copied.value = true;
-  } catch {
-    copied.value = false;
+  if (link.value !== null) {
+    await write(link.value.url);
   }
 }
 </script>
@@ -139,7 +134,7 @@ async function copy(): Promise<void> {
               data-testid="presentation-link"
             />
             <UButton size="sm" variant="outline" data-testid="presentation-copy" @click="copy">
-              {{ copied ? t('portal.present.panel.copied') : t('portal.present.panel.copy') }}
+              {{ copied !== null ? t('portal.present.panel.copied') : t('portal.present.panel.copy') }}
             </UButton>
           </div>
           <figure class="flex flex-col items-start gap-2" data-testid="presentation-qr">

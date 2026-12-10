@@ -177,9 +177,10 @@ export class WebkitService {
     await state.browser.close().catch(() => {});
   }
 
-  /** Closes every view, each with its browser. */
+  /** Closes every view, each with its browser, side by side: each view has its own browser and
+   * its own queue, so the order does not count and a slow one holds back no other. */
   async shutdown(): Promise<void> {
-    for (const view of [...this.#views.keys()]) await this.close(view);
+    await Promise.all([...this.#views.keys()].map((view) => this.close(view)));
   }
 
   views(): number[] {

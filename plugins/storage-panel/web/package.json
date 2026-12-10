@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-storage-panel",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The storage panel plugin's panel (RB-070-01), on Nuxt UI since RB-080-84: web/src/panel built by Vite into ../panel/dist; also the type check and tests of its page script and storage operations (page/pins.js, src/ops.js).",
   "license": "GPL-3.0-or-later",
   "type": "module",

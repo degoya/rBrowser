@@ -1,6 +1,6 @@
 [package]
 name = "rb-util"
-description = "The small helpers every crate and plugin writes once: lower-case hex, a poison-tolerant mutex lock, the origin and host of a URL and whether it is a web page, the JSON pointer escape, a whole-file write, a text cut, timing counters (RB-080-28, RB-094-10, RB-090-32)"
+description = "The small helpers every crate and plugin writes once: lower-case hex, poison-tolerant locks, milliseconds since the epoch, the percent coding, a symlink-guarded project path, the origin and host of a URL and whether it is a web page, the JSON pointer escape, a whole-file write, a text cut, timing counters, the secret names, Windows device and file names and the WSL distribution rule (RB-080-28, RB-094-10, RB-090-32, RB-100-37, RB-100-42)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

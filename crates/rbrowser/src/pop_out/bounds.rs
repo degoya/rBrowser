@@ -139,6 +139,7 @@ pub fn frame_insets(outer: ScreenRect, client: ScreenRect) -> Insets {
 }
 
 /// A rectangle in physical pixels as DIP at the monitor's `scale_factor` (1.5 at 150 %).
+#[cfg(test)]
 pub fn dip_area(pixels: ScreenRect, scale_factor: f64) -> ScreenRect {
     let scale = if scale_factor.is_finite() && scale_factor > 0.0 {
         scale_factor

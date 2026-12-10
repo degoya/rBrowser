@@ -795,6 +795,7 @@
     },
     "warning": {
       "bookmark_ignored": "This bookmark is invalid and was ignored; the rest of the config is in force.",
+      "joined_list": "This list moved into Capture › More elements to hide, where the project's list replaces your own; the next save of the project settings writes it there.",
       "local_only_ignored": "This setting only takes effect in config.local.json; it is ignored in config.json.",
       "not_allowed": "This value is not one of the values this setting allows; it is ignored. Remove it in the settings.",
       "retired_key": "rBrowser no longer reads this setting, so it is ignored; the next save leaves it out.",
@@ -4355,11 +4356,6 @@
           "help": "\"A window of rBrowser\" opens the gallery beside the main window, a page of the app that shows only that run's pictures; \"Your browser\" opens the run's index.html in the system's default browser, which the capture writes when it ends. It never opens in the views of the grid, and an agent over MCP always opens the window. This setting is yours, not the project's.",
           "label": "Open the gallery in"
         },
-        "hideSelectors": {
-          "description": "Deprecated, kept so older configs work: more elements to hide before each capture, as CSS selectors. Use Settings › Capture › Cookie-banner hiding › More elements to hide (capture.hideSelectors) instead; these join that list.",
-          "help": "Deprecated: extra CSS selectors hidden before each sitemap capture. Use Capture › Cookie banners › More elements to hide instead; entries here still join that list.",
-          "label": "Cookie banners to hide (deprecated)"
-        },
         "hostIntervalMs": {
           "description": "The least time between two page loads on one host, in milliseconds (0 to 60000), so a site is not flooded.",
           "help": "The least time between two page loads on one host, in milliseconds (0 to 60000), so a capture does not flood a production server. Example: 1000 for one page per second.",
@@ -6817,7 +6813,7 @@
       "not_found": "The recording is gone. The list shows what is there now.",
       "play": "{name} cannot be played here: the player could not load or decode it ({detail}). Show it in the folder to watch it.",
       "refused": "rBrowser does not delete or show this: it is no recording of the project, or it is still being recorded.",
-      "too_large": "{name} could not be streamed, and at {size} MB it is too large to play from memory (at most {limit} MB per recording). Show it in the folder to watch it."
+      "too_large": "{name} could not be streamed, and at {size} it is too large to play from memory (at most {limit} per recording). Show it in the folder to watch it."
     },
     "fallback": "{name} could not be streamed ({detail}); it is loaded whole and played from memory.",
     "loading": "Loading the recordings…",
@@ -6829,12 +6825,6 @@
     "reveal_file": "Show {name} in the folder",
     "reveal_recording": "Show the recording in the folder",
     "seek": "Position",
-    "size": {
-      "bytes": "{size, plural, one {# byte} other {# bytes}}",
-      "gb": "{size} GB",
-      "kb": "{size} KB",
-      "mb": "{size} MB"
-    },
     "speed": "Speed",
     "speed_value": "{speed}x",
     "title": "Videos",

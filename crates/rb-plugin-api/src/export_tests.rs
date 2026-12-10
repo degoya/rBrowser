@@ -58,4 +58,8 @@ fn an_export_file_name_has_no_folder() {
     for name in ["", "a/b.ts", "../b.ts", "CON", "x.ts."] {
         assert!(!valid_file_name(name), "{name}");
     }
+    // RB-100-37: the one rule the recorder's export folder holds too (`rb_util::win_name`).
+    for name in ["a b.ts", ".spec.ts", "lpt0.ts", "GIT~1", &"x".repeat(97)] {
+        assert!(!valid_file_name(name), "{name}");
+    }
 }

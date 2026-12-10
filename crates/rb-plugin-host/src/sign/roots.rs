@@ -15,7 +15,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::trust::TrustStore;
+use rb_sign::TrustStore;
 
 /// One compiled-in public key.
 #[derive(Clone, Copy, Debug)]
@@ -61,19 +61,18 @@ pub fn root_keys_at(table: &'static [EmbeddedKey], now: u64) -> Vec<&'static Emb
         .collect()
 }
 
-impl TrustStore {
-    /// A store holding every configured root.
-    ///
-    /// # Errors
-    ///
-    /// A root does not decode: the build is broken, and nothing is trusted rather than less.
-    pub fn with_roots() -> anyhow::Result<Self> {
-        let store = Self::new();
-        for entry in root_keys() {
-            store.trust_base64(entry.key_id.to_owned(), entry.public_key)?;
-        }
-        Ok(store)
+/// A store holding every configured root - `TrustStore::with_roots` before the store moved to
+/// `rb-sign` (RB-100-38), where a method of the plugin roots has no place.
+///
+/// # Errors
+///
+/// A root does not decode: the build is broken, and nothing is trusted rather than less.
+pub fn root_store() -> anyhow::Result<TrustStore> {
+    let store = TrustStore::new();
+    for entry in root_keys() {
+        store.trust_base64(entry.key_id.to_owned(), entry.public_key)?;
     }
+    Ok(store)
 }
 
 #[cfg(test)]

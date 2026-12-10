@@ -18,18 +18,6 @@ use crate::host::Host;
 
 /// The tool's name.
 pub const SYNC_SET_TOOL: &str = "sync_set";
-/// The tool's description for the MCP tool list.
-pub const SYNC_SET_DESCRIPTION: &str = "Switch the synchronisation between the views: \
-     `action: \"set\"` with `enabled` turns sync on or off as a whole (`target: \"all\"`), one \
-     kind of it (`feature`: navigation, scroll, click, input, keyboard, hover, forms - the \
-     state of form controls, focus - the focused field) or one view (`target: <viewId>`, \
-     excluded from sync while off; with `feature: \"navigation\"` only its navigation, which \
-     then neither leads nor follows); `action: \"resync\"` has a desynced view (or every one, \
-     `target: \"all\"`) load the active view's URL; `action: \"skipNextClick\"` leaves the next \
-     click unsynced. `scrollMode` (\"anchor\" or \"wheel\") switches how scroll sync moves the \
-     views until the project's settings change. Answers the sync state: the switches, the \
-     excluded and the desynced views with the reason and the selector that failed, and whether \
-     the next click is skipped.";
 
 /// What `sync_set` does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,8 +59,7 @@ pub fn sync_set(core: &Core, args: &Value) -> Result<SyncState, CommandError> {
     let args: SyncSetArgs = if args.is_null() {
         SyncSetArgs::default()
     } else {
-        serde_json::from_value(args.clone())
-            .map_err(|error| CommandError::InvalidArgs(error.to_string()))?
+        crate::commands::parse_args(args)?
     };
     let host = core.host();
     let sync =

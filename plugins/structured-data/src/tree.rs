@@ -115,7 +115,7 @@ pub fn pointer_step(key: &str) -> String {
 }
 
 fn cut(text: &str) -> String {
-    text.chars().take(MAX_TEXT).collect()
+    rb_util::text::cut(&text, MAX_TEXT)
 }
 
 /// A type or property name as a schema.org short name: an IRI or `schema:` name of schema.org,

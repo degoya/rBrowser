@@ -38,72 +38,23 @@ fn windows_to_linux_cases() {
 }
 
 #[test]
-fn linux_to_windows_cases() {
-    let t = ubuntu();
-    let cases: &[(&str, &str)] = &[
-        ("/home/u/app", r"\\wsl.localhost\Ubuntu\home\u\app"),
-        ("/", r"\\wsl.localhost\Ubuntu\"),
-        ("/home/u/app/", r"\\wsl.localhost\Ubuntu\home\u\app"),
-        ("//home///u", r"\\wsl.localhost\Ubuntu\home\u"),
-        ("/home/u/my app", r"\\wsl.localhost\Ubuntu\home\u\my app"),
-        (
-            "/home/j\u{fc}rgen/\u{dc}bung",
-            "\\\\wsl.localhost\\Ubuntu\\home\\j\u{fc}rgen\\\u{dc}bung",
-        ),
-        ("/mnt/c/Users/Me", r"C:\Users\Me"),
-        ("/mnt/c", r"C:\"),
-        ("/mnt/c/", r"C:\"),
-        ("/mnt/d/My Site/\u{e4}", "D:\\My Site\\\u{e4}"),
-        ("/mnt/wsl/shared", r"\\wsl.localhost\Ubuntu\mnt\wsl\shared"),
-        ("/mnt/cd/x", r"\\wsl.localhost\Ubuntu\mnt\cd\x"),
-        ("/mnt/C/x", r"\\wsl.localhost\Ubuntu\mnt\C\x"),
-        ("/mnt", r"\\wsl.localhost\Ubuntu\mnt"),
-    ];
-    for (linux, windows) in cases {
-        assert_eq!(t.to_windows(linux).as_deref(), Ok(*windows), "{linux}");
-    }
-}
-
-#[test]
-fn round_trips_hold() {
-    let t = ubuntu();
-    for linux in [
-        "/home/u/app",
-        "/mnt/c/Users/Me",
-        "/opt/a b/\u{fc}",
-        "/",
-        "/mnt/z",
-    ] {
-        let windows = t.to_windows(linux).expect("translates");
-        assert_eq!(t.to_linux(&windows).as_deref(), Ok(linux), "{windows}");
-    }
-}
-
-#[test]
-fn the_legacy_host_and_another_mount_root() {
-    let t = ubuntu().with_host(UncHost::Legacy).with_mount_root("/");
-    assert_eq!(
-        t.to_windows("/home/u").as_deref(),
-        Ok(r"\\wsl$\Ubuntu\home\u")
-    );
-    assert_eq!(t.to_windows("/c/Users").as_deref(), Ok(r"C:\Users"));
+fn another_mount_root() {
+    let t = ubuntu().with_mount_root("/");
     assert_eq!(t.to_linux(r"C:\Users").as_deref(), Ok("/c/Users"));
+    assert_eq!(
+        t.to_linux(r"\\wsl.localhost\Ubuntu\home\u").as_deref(),
+        Ok("/home/u")
+    );
     let t = ubuntu().with_mount_root("/windows/");
     assert_eq!(t.to_linux(r"C:\x").as_deref(), Ok("/windows/c/x"));
-    assert_eq!(t.to_windows("/windows/c/x").as_deref(), Ok(r"C:\x"));
-    assert_eq!(
-        t.to_windows("/mnt/c/x").as_deref(),
-        Ok(r"\\wsl.localhost\Ubuntu\mnt\c\x")
-    );
+    // A root that is not a plain absolute path counts as `/mnt`.
+    let t = ubuntu().with_mount_root("../x");
+    assert_eq!(t.to_linux(r"C:\x").as_deref(), Ok("/mnt/c/x"));
 }
 
 #[test]
 fn a_distribution_name_with_dots_and_dashes() {
     let t = Translator::new("Ubuntu-24.04").expect("valid");
-    assert_eq!(
-        t.to_windows("/srv").as_deref(),
-        Ok(r"\\wsl.localhost\Ubuntu-24.04\srv")
-    );
     assert_eq!(
         t.to_linux(r"\\wsl$\ubuntu-24.04\srv").as_deref(),
         Ok("/srv")
@@ -131,9 +82,6 @@ fn what_has_no_path_on_the_other_side() {
     assert_eq!(t.to_linux(r"C:relative"), Err(PathError::NotAbsolute));
     assert_eq!(t.to_linux(r"relative\x"), Err(PathError::NotAbsolute));
     assert_eq!(t.to_linux(""), Err(PathError::NotAbsolute));
-    assert_eq!(t.to_windows("home/u"), Err(PathError::NotAbsolute));
-    assert_eq!(t.to_windows(""), Err(PathError::NotAbsolute));
-    assert_eq!(t.to_windows(r"/home/a\b"), Err(PathError::Backslash));
 }
 
 #[test]
@@ -145,10 +93,9 @@ fn parent_components_are_refused_both_ways() {
     );
     assert_eq!(t.to_linux(r"C:\a\..\b"), Err(PathError::ParentComponent));
     assert_eq!(
-        t.to_windows("/home/../etc"),
+        unc_path("Ubuntu", "/home/../etc", UncHost::Localhost),
         Err(PathError::ParentComponent)
     );
-    assert_eq!(t.to_windows("/mnt/c/.."), Err(PathError::ParentComponent));
 }
 
 #[test]
@@ -178,6 +125,18 @@ fn unc_path_and_its_refusals() {
     assert_eq!(
         unc_path("Ubuntu", "/home/u", UncHost::Localhost).as_deref(),
         Ok(r"\\wsl.localhost\Ubuntu\home\u")
+    );
+    assert_eq!(
+        unc_path("Ubuntu", "/etc/wsl.conf", UncHost::Legacy).as_deref(),
+        Ok(r"\\wsl$\Ubuntu\etc\wsl.conf")
+    );
+    assert_eq!(
+        unc_path("Ubuntu", "home/u", UncHost::Localhost),
+        Err(PathError::NotAbsolute)
+    );
+    assert_eq!(
+        unc_path("Ubuntu", r"/home/a\b", UncHost::Localhost),
+        Err(PathError::Backslash)
     );
     assert_eq!(
         unc_path("Bad/Name", "/", UncHost::Localhost),
@@ -219,4 +178,38 @@ fn normalized_linux_paths() {
         normalize_linux("/opt/../etc"),
         Err(PathError::ParentComponent)
     );
+}
+
+/// RB-100-37: the same table in `rb-wsl` and `rb-mcp-bridge`, so a distribution name is valid in
+/// both or in neither.
+#[test]
+fn a_distribution_name_is_valid_here_as_in_the_other_crate() {
+    let valid = [
+        "Ubuntu",
+        "Ubuntu-24.04",
+        "kali-linux",
+        "OracleLinux_9_1",
+        "a",
+        ".x",
+    ];
+    let refused = [
+        "",
+        ".",
+        "..",
+        "a b",
+        "a:b",
+        "a/b",
+        "a\\b",
+        "a*b",
+        "Ubunt\u{fc}",
+        "a\u{0}b",
+    ];
+    for name in valid {
+        assert!(valid_distro(name), "{name}");
+    }
+    for name in refused {
+        assert!(!valid_distro(name), "{name:?}");
+    }
+    assert!(valid_distro(&"x".repeat(64)));
+    assert!(!valid_distro(&"x".repeat(65)));
 }

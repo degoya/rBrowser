@@ -1,0 +1,29 @@
+[package]
+name = "rb-sign"
+description = "rBrowser's signing primitives, once for the self-update and the plugin host: the length-prefixed digest, detached Ed25519 signatures, the trust store, the signed-document format bound to a domain string, the UTC instants of signed documents and the https-only client rules with the bounded body read (RB-100-38)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# A leaf on purpose: rb-update (and with it `rbrowser-updater`) links it, so nothing here may pull
+# in CEF, the config, Wasmtime or the plugin host. The domain strings, the root tables, the
+# revocation list and the freshness rules stay with the crate whose documents they are.
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+rb-util = { path = "../rb-util" }
+serde.workspace = true
+# A signed document's payload is signed as the bytes it arrived as (`document.rs`).
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+# The https-only client rules both fetchers start from (`fetch.rs`); blocking, rustls.
+ureq.workspace = true
+
+[lints]
+workspace = true

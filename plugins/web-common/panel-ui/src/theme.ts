@@ -1,29 +1,46 @@
 // The app's theme in a panel (RB-080-83): the `settings` message carries `ui.theme` (`system`,
 // `light`, `dark`) beside the plugin's own keys. Nuxt UI's colours switch on the `dark` class of
-// the root, as in the shell (ui/src/theme); `data-theme` stays set for `light` and `dark` as the
-// kit panels set it (docs/plugins.md, "Theme"). `system` follows the system's scheme, live.
+// the root; the shell takes the same core - parse, resolve, apply - from here (ui/src/theme,
+// RB-100-45); `data-theme` stays set for `light` and `dark` as the kit panels set it
+// (docs/plugins.md, "Theme"). `system` follows the system's scheme, live.
 // The same message carries the shell's text size as `ui.textScale` (RB-090-39): Windows' text
 // size in percent while `ui.followWindowsTextSize` is on, else 100. The panel takes it as its
 // root font size, as the shell's pages do (ui/src/theme/textScale.ts), so every rem grows.
 
 export type ThemeSetting = 'system' | 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark';
 
 interface DarkQuery {
   matches: boolean;
   addEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void;
 }
 
+/** A value of `ui.theme` as a setting; `system` for anything else. The shell reads its setting
+ * so too (ui/src/theme/theme.ts, RB-100-45). */
+export function parseTheme(value: unknown): ThemeSetting {
+  return value === 'light' || value === 'dark' ? value : 'system';
+}
+
+/** The theme `setting` draws while the system is dark or not. */
+export function resolveTheme(setting: ThemeSetting, systemDark: boolean): ResolvedTheme {
+  if (setting === 'system') return systemDark ? 'dark' : 'light';
+  return setting;
+}
+
+/** Sets the root's `dark` class (Nuxt UI's colours) and colour scheme for `theme`. */
+export function applyColorScheme(root: HTMLElement, theme: ResolvedTheme): void {
+  root.classList.toggle('dark', theme === 'dark');
+  root.style.colorScheme = theme;
+}
+
 /** The theme setting of a panel's settings; `system` for anything else. */
 export function themeOf(settings: Record<string, unknown> | undefined): ThemeSetting {
-  const value = settings?.['ui.theme'];
-  return value === 'light' || value === 'dark' ? value : 'system';
+  return parseTheme(settings?.['ui.theme']);
 }
 
 /** Sets the root's class, colour scheme and `data-theme` for `setting`. */
 export function applyTheme(root: HTMLElement, setting: ThemeSetting, systemDark: boolean): void {
-  const dark = setting === 'dark' || (setting === 'system' && systemDark);
-  root.classList.toggle('dark', dark);
-  root.style.colorScheme = dark ? 'dark' : 'light';
+  applyColorScheme(root, resolveTheme(setting, systemDark));
   if (setting === 'system') delete root.dataset.theme;
   else root.dataset.theme = setting;
 }

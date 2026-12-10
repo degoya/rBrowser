@@ -3,8 +3,7 @@
 
 import type { JsonValue } from '../ipc/protocol';
 import type { SettingDef } from './schema';
-
-export type Translate = (key: string, named?: Record<string, unknown>) => string;
+import type { Translate } from '../i18n/translate';
 
 /** The default of `schema` as the help shows it: a string as it is, other values as JSON. */
 export function defaultTextOf(schema: { default?: JsonValue }, t: Translate): string {

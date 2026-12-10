@@ -43,7 +43,7 @@ impl Default for Settings {
 
 /// `plugin.a11y-axe.errors.bad_setting` for key `name`.
 pub fn bad_setting(name: &str, reason: &str) -> Failure {
-    Failure::coded(FailureKind::BadData, &key("errors", "bad_setting"))
+    Failure::coded(FailureKind::BadData, &key("errors.bad_setting"))
         .with_param("key", name)
         .with_param("reason", reason)
 }

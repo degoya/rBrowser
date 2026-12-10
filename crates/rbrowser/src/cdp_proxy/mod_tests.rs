@@ -86,10 +86,10 @@ fn the_proxy_starts_rotates_and_stops_from_a_thread_outside_the_runtime() {
     let bearer = format!("Authorization: {}\r\n", server.token().bearer());
     assert!(get_status(port, &bearer).contains(" 200 "));
 
-    let copied = handler(COPY_ENDPOINT, Arc::downgrade(&core))(Value::Null).expect("copied");
+    let copied = run(&core, COPY_ENDPOINT).expect("copied");
     assert_eq!(copied["port"], serde_json::json!(port));
     assert!(copied.get("token").is_none());
-    handler(ROTATE_TOKEN, Arc::downgrade(&core))(Value::Null).expect("rotated");
+    run(&core, ROTATE_TOKEN).expect("rotated");
     assert!(get_status(port, &bearer).contains(" 401 "));
 
     let mut user = core.user_settings();
@@ -107,7 +107,7 @@ fn the_proxy_starts_rotates_and_stops_from_a_thread_outside_the_runtime() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(closed, "the port still accepts connections");
-    let off = handler(COPY_ENDPOINT, Arc::downgrade(&core))(Value::Null);
+    let off = run(&core, COPY_ENDPOINT);
     assert!(off.is_err());
     shutdown();
 }

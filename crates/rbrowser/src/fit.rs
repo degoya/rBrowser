@@ -147,11 +147,13 @@ pub fn strip_size(width: i32, height: i32) -> (i32, i32) {
 }
 
 /// A point in the view (widget DIP, relative to its top left) to the page (CSS px).
+#[cfg(test)]
 pub fn view_to_page(x: f64, y: f64, scale: f64) -> (f64, f64) {
     (x / scale, y / scale)
 }
 
 /// A point in the page (CSS px) to the view (widget DIP).
+#[cfg(test)]
 pub fn page_to_view(x: f64, y: f64, scale: f64) -> (f64, f64) {
     (x * scale, y * scale)
 }

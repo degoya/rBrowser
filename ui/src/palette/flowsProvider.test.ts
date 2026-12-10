@@ -3,7 +3,7 @@ import { sampleState } from '../ipc/mockState';
 import { flowsProvider, RUN_FLOW_COMMAND, STEP_RUN_FLOW } from './flowsProvider';
 import type { ProviderContext } from './types';
 
-const t = (key: string, args?: Record<string, string | number>): string =>
+const t = (key: string, args?: Record<string, unknown>): string =>
   args === undefined ? key : `${key} ${JSON.stringify(args)}`;
 
 function context(extra: Partial<ProviderContext> = {}): ProviderContext {

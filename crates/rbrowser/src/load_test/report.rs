@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use rb_plugin_types::{Failure, FailureKind};
@@ -17,6 +16,7 @@ use super::engine::Finished;
 use super::error;
 use super::gate::Standing;
 use super::scenario::Profile;
+use super::store::io_failure;
 
 /// The folder, below the project.
 pub const OUT_DIR: &str = ".rbrowser/out/load-test";
@@ -178,10 +178,6 @@ pub fn row_of(report: &Value) -> Value {
     })
 }
 
-fn io_failure(name: &str, failure: &io::Error) -> Failure {
-    error(FailureKind::Io, name).with_param("reason", failure.kind().to_string())
-}
-
 /// The reports of one project.
 pub struct Reports {
     root: PathBuf,
@@ -196,14 +192,8 @@ impl Reports {
     }
 
     fn dir(&self) -> Result<PathBuf, Failure> {
-        let mut path = self.root.clone();
-        for step in OUT_DIR.split('/') {
-            path.push(step);
-            if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-                return Err(error(FailureKind::AccessDenied, "link"));
-            }
-        }
-        Ok(path)
+        rb_util::fs::path_below(&self.root, OUT_DIR)
+            .ok_or_else(|| error(FailureKind::AccessDenied, "link"))
     }
 
     /// Keeps `report` and its page; the report's id.

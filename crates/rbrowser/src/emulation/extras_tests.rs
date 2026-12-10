@@ -1,26 +1,12 @@
-use std::sync::Arc;
-
 use rb_commands::lint::lint_defaults;
 use rb_commands::{McpCoverage, Platform, builtin, builtin_reserved};
 use rb_config::{EmulationUserSettings, Geolocation, MediaType, Paper};
 use rb_engine::{ViewHost, ViewId};
 use serde_json::json;
-use tokio::runtime::Handle;
 
 use super::*;
-use crate::cdp::fake::FakeBrowser;
-use crate::control::{Core, CoreSetup};
-use crate::host::Host;
-use crate::host::state::default_config;
-use crate::host::ui::recording::RecordingUi;
-
-fn core() -> Arc<Core> {
-    let (_fake, router) = FakeBrowser::connect();
-    let ui = Arc::new(RecordingUi::default());
-    let host = Host::new(ui.clone(), router, Handle::current());
-    host.open_config(default_config(), None).expect("opens");
-    Core::new(host, ui, Handle::current(), CoreSetup::default())
-}
+use crate::control::Core;
+use crate::test_support::core;
 
 fn emulation(core: &Core, view: u32) -> rb_engine::Emulation {
     core.host()

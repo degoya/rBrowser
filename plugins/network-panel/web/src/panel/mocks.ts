@@ -7,8 +7,6 @@ import type { Panel } from '../../../../web-common/panel-ui/src/panel';
 import { escapeGlob, mockArgs } from './model';
 import type { MocksAnswer } from './types';
 
-export type MocksStore = ReturnType<typeof createMocks>;
-
 export function createMocks(panel: Panel, changed: () => void) {
   const answer = ref<MocksAnswer | null>(null);
   const note = ref('');

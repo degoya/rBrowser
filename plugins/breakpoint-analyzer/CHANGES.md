@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 UnoCSS configs in the static source (RB-090-50): `uno.config.{js,cjs,mjs,ts}` and
 `unocss.config.*` (new `project-read` glob `**/{uno,unocss}.config.{js,cjs,mjs,ts}`), their
 `theme.breakpoint` (`presetWind4`) or `theme.breakpoints` read as literals - the object replaces the

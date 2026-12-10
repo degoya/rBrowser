@@ -142,10 +142,13 @@ impl HostEngines {
             match decide(&embedding, view, hint) {
                 EmbedAction::Embed(request) => {
                     embedding.requested.insert(view.view);
+                    // Before it is queued: a look under way shows the app's doing (RB-100-63).
+                    self.windows.placed_by_app(view.view);
                     ui.embed_external(request);
                 }
                 EmbedAction::Release => {
                     embedding.requested.remove(&view.view);
+                    // Resets the looks at the window before the window side moves it out.
                     self.windows.set_embedded(view.view, false);
                     let rect = running
                         .contains(&view.view)

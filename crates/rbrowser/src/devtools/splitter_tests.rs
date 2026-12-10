@@ -1,9 +1,10 @@
 use rb_config::DevtoolsMode;
 use rb_engine::ViewId;
 
-use super::super::session::tests::{attach_views, docks, open_prepared, setup, until};
+use super::super::session::tests::{attach_views, docks, open_prepared, setup};
 use super::*;
 use crate::devtools::layout::{MAX_DOCK, MIN_DOCK};
+use crate::test_support::until_2s as until;
 
 #[test]
 fn the_page_reports_moves_and_the_end_of_a_drag_in_its_title() {

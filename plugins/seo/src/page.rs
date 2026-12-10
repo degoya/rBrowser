@@ -23,12 +23,8 @@ pub fn sel(text: &str) -> Selector {
 /// White space collapsed and the text cut to [`MAX_TEXT`] characters.
 #[must_use]
 pub fn squash(text: &str) -> String {
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(MAX_TEXT)
-        .collect()
+    let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    rb_util::text::cut(&joined, MAX_TEXT)
 }
 
 /// The visible text of an element, collapsed.

@@ -178,14 +178,6 @@ export function totals(list: FileRow[]): { unused: number; total: number; percen
   return { unused, total, percent: total > 0 ? (unused / total) * 100 : 0 };
 }
 
-/** Bytes for a reader in `locale` (RB-110-19): `512 B`, `12.3 KB`, `1.4 MB` (1024-based, as
- * DevTools). */
-export function bytes(value: number, locale = 'en'): string {
-  if (value < 1024) return `${formatDecimal(value, 0, locale)} B`;
-  if (value < 1024 * 1024) return `${formatDecimal(value / 1024, 1, locale)} KB`;
-  return `${formatDecimal(value / (1024 * 1024), 1, locale)} MB`;
-}
-
 /** A share for a reader in `locale`: whole percent, one decimal below 10. */
 export function percent(value: number, locale = 'en'): string {
   return formatDecimal(value, value < 10 && value > 0 ? 1 : 0, locale);

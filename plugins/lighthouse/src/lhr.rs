@@ -79,7 +79,7 @@ fn text(value: &Value) -> Option<String> {
 }
 
 fn cut(value: &Value) -> Option<String> {
-    text(value).map(|text| text.chars().take(MAX_TEXT).collect())
+    text(value).map(|text| rb_util::text::cut(&text, MAX_TEXT))
 }
 
 /// The link of "[Learn more ...](https://...)" in an audit's description.
@@ -286,10 +286,10 @@ pub fn findings(
             let mut finding = base;
             match &audit.display_value {
                 Some(value) => {
-                    finding.message = key("findings", "audit_value");
+                    finding.message = key("findings.audit_value");
                     finding.params.push(("value".to_owned(), value.clone()));
                 }
-                None => finding.message = key("findings", "audit"),
+                None => finding.message = key("findings.audit"),
             }
             finding.data = Some(data(audit, None));
             out.push(finding);
@@ -297,7 +297,7 @@ pub fn findings(
         }
         for element in &audit.elements {
             let mut finding = base.clone();
-            finding.message = key("findings", "element");
+            finding.message = key("findings.element");
             let name = element
                 .label
                 .clone()

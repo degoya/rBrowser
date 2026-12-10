@@ -48,6 +48,7 @@ pub struct Prepared {
 
 impl Prepared {
     /// Whether the page script prepared the page (and has something to undo).
+    #[cfg(test)]
     pub fn is_prepared(&self) -> bool {
         self.token.is_some()
     }

@@ -263,7 +263,7 @@ pub fn parse_clock(args: &Value, now_ms: i64) -> Result<ClockRequest, String> {
     let raw: RawClock = if args.is_null() {
         RawClock::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| error.to_string())?
+        serde::Deserialize::deserialize(args).map_err(|error| error.to_string())?
     };
     match raw.reset {
         Some(true) if raw.time.is_some() || raw.speed.is_some() => {
@@ -379,7 +379,7 @@ pub fn parse_animations(args: &Value) -> Result<AnimationArgs, String> {
     let raw: RawAnimations = if args.is_null() {
         RawAnimations::default()
     } else {
-        serde_json::from_value(args.clone()).map_err(|error| error.to_string())?
+        serde::Deserialize::deserialize(args).map_err(|error| error.to_string())?
     };
     let request = match (raw.rate, raw.step) {
         (Some(_), Some(_)) => return Err("`rate` or `step`, not both".to_owned()),

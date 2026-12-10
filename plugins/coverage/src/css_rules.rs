@@ -46,7 +46,7 @@ fn grouping(prelude: &str) -> bool {
 
 fn collapse(text: &str) -> String {
     let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    joined.chars().take(MAX_PRELUDE).collect()
+    rb_util::text::cut(&joined, MAX_PRELUDE)
 }
 
 struct Open {

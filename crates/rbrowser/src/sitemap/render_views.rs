@@ -288,14 +288,14 @@ impl RenderViews for HostViews {
     fn open(&self, view: RenderView, made: RenderViewMade) {
         match self.0.upgrade() {
             Some(host) => host.ui().open_render_view(view, made),
-            None => made(Err("the window is closed".to_owned())),
+            None => made(Err(crate::commands::WINDOW_CLOSED.to_owned())),
         }
     }
 
     fn resize(&self, marker: String, width: u32, height: u32, painted: RenderViewMade) {
         match self.0.upgrade() {
             Some(host) => host.ui().resize_render_view(marker, width, height, painted),
-            None => painted(Err("the window is closed".to_owned())),
+            None => painted(Err(crate::commands::WINDOW_CLOSED.to_owned())),
         }
     }
 

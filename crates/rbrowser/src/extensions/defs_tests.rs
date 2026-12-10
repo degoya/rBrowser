@@ -1,25 +1,24 @@
 use rb_commands::lint::lint_defaults;
-use rb_commands::{Platform, builtin, builtin_reserved};
+use rb_commands::{Platform, builtin_reserved};
 
 use super::*;
+use crate::test_support::{Defs, core_defs, diag};
 
-/// Every core command the app registers besides this module's.
-fn other_core_defs() -> Vec<CommandDef> {
-    let mut defs = builtin::definitions();
-    defs.extend(crate::commands::definitions().expect("the grid's definitions"));
-    defs.extend(crate::sessions::defs::definitions().expect("sessions"));
-    defs.extend(crate::breakpoint_keys::definitions().expect("breakpoint keys"));
-    defs.extend(crate::bookmarks::definitions().expect("bookmarks"));
-    defs.extend(crate::sitemap::defs::definitions().expect("sitemap"));
-    defs.extend(crate::video::defs::definitions().expect("video"));
-    defs.push(rb_diag::command_def().expect("diagnostics.create"));
-    defs.extend(rb_plugin_host::core_command_defs().expect("plugins.*"));
-    defs
-}
+/// The modules whose commands, beside the built-in and the grid's, the defaults here are
+/// linted against.
+const OTHERS: &[Defs] = &[
+    crate::sessions::defs::definitions,
+    crate::breakpoint_keys::definitions,
+    crate::bookmarks::definitions,
+    crate::sitemap::defs::definitions,
+    crate::video::defs::definitions,
+    diag,
+    rb_plugin_host::core_command_defs,
+];
 
 #[test]
 fn extension_defaults_pass_the_lint_against_the_reserved_list_and_the_others() {
-    let mut defs = other_core_defs();
+    let mut defs = core_defs(OTHERS);
     defs.extend(definitions().expect("definitions"));
     let issues: Vec<String> = lint_defaults(&defs, builtin_reserved(), Platform::Windows)
         .iter()

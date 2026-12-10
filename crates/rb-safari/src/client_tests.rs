@@ -80,6 +80,10 @@ async fn scripts_actions_window_and_screenshots_reach_the_driver() {
         .await
         .expect("sized");
     assert_eq!(fake.rect_of(session.id()), Some((0, 0, 375, 741)));
+    assert_eq!(
+        session.window_rect().await.expect("read back"),
+        json!({ "x": 0, "y": 0, "width": 375, "height": 741 })
+    );
     session.focus_window().await.expect("focused");
     assert_eq!(session.screenshot().await.expect("png"), FAKE_PNG);
     let html = session.find_css("html").await.expect("html");

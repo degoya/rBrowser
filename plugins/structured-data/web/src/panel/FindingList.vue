@@ -4,13 +4,14 @@
 // finding's node in the tree.
 import { computed } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
-import { type Answer, type Finding, findingText, SEVERITY_ICON, sortedFindings, summaryText, text } from './model';
+import { type Answer, type Finding, findingText, SEVERITY_ICON, summaryText, text } from './model';
+import { sortedFindings } from '../../../../web-common/panel-ui/src/findings';
 
 const props = defineProps<{ answer: Answer }>();
 const emit = defineEmits<{ jump: [finding: Finding] }>();
 const { strings } = usePanel();
 
-const list = computed(() => sortedFindings(props.answer));
+const list = computed(() => sortedFindings(props.answer.findings));
 const columns = computed(() => [
   { id: 'severity', header: text(strings.value, 'panel.severity.label'), meta: { class: { td: 'w-24 align-top' } } },
   { id: 'finding', header: text(strings.value, 'panel.finding') },

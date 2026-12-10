@@ -2,7 +2,7 @@
 name = "overlays-plugin"
 description = "rBrowser's first-party debug overlays: overflow detector, element highlight and layout outlines in every view (RB-060-03)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"
@@ -17,6 +17,7 @@ publish = false
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [dependencies]
 rb-plugin-api = { path = "../../crates/rb-plugin-api" }
+rb-util = { path = "../../crates/rb-util" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 

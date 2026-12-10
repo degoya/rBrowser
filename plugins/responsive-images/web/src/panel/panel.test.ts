@@ -129,6 +129,6 @@ describe('the responsive images panel', () => {
 
   it('says a failed call in one sentence', async () => {
     await reply('check', 'plugins.error.busy', false);
-    expect($('#status')?.textContent).toBe('The plugin could not do that.');
+    expect($('#status')?.textContent).toBe('The plugin is still answering earlier requests.');
   });
 });

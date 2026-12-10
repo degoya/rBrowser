@@ -1,7 +1,8 @@
-//! The MCP tool `sitemap_discover` (RB-099-09): its name, description and arguments. It finds
-//! the pages as `sitemap_capture` would, without capturing one, and answers them as a list and as
-//! a tree by path segments with a `discoveryId`; `sitemap_capture` with `discovery` and `urls`
-//! then takes exactly the pages chosen. `rbrowser capture sitemap --list` asks the same.
+//! The MCP tool `sitemap_discover` (RB-099-09): its name and arguments; the description is
+//! `rb-mcp`'s (`tools/sitemap.rs`). It finds the pages as `sitemap_capture` would, without
+//! capturing one, and answers them as a list and as a tree by path segments with a
+//! `discoveryId`; `sitemap_capture` with `discovery` and `urls` then takes exactly the pages
+//! chosen. `rbrowser capture sitemap --list` asks the same.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,15 +10,6 @@ use super::tool::CaptureArgs;
 
 /// The tool's name.
 pub const DISCOVER_TOOL: &str = "sitemap_discover";
-/// The tool's description for the agent.
-pub const DISCOVER_DESCRIPTION: &str = "Find the pages of a sitemap without capturing one. url: \
-a site, a sitemap or a project-relative .xml, .xml.gz or .txt file; the project's startUrl when \
-absent; bookmarks: true takes the project bookmarks. Optional: include/exclude (globs or \
-re:regex; the settings' when absent), max, depth (tree levels answered, default 3). Answers \
-discoveryId, source, site, pages (every URL, in the tree's order), tree (nodes name, first, count, \
-children: a node's pages are pages[first..first+count]), truncated, maxPages and views (Chromium \
-breakpoints with all and with the visible views). Capture a choice with sitemap_capture \
-{ discovery: discoveryId, urls: [...] }: only URLs of that discovery are taken.";
 
 /// The tree levels answered when `depth` is absent.
 pub const DEFAULT_DEPTH: usize = 3;

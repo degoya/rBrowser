@@ -2,8 +2,9 @@
 
 use rb_engine::{ViewHost, ViewId};
 
-use super::tests::{Setup, attach_views, docks, open_prepared, setup, setup_with, until};
+use super::tests::{Setup, attach_views, docks, open_prepared, setup, setup_with};
 use crate::host::state::{default_config, layout_for};
+use crate::test_support::until_2s as until;
 
 /// Closes view 1 by a config without its breakpoint: the host's `Closed` event for it comes after
 /// every event sent before.

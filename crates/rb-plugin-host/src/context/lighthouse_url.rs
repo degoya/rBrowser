@@ -37,7 +37,7 @@ pub(crate) fn check(params: &str, views: &[ViewInfo]) -> Result<(), Failure> {
     } else {
         Err(
             Failure::coded(FailureKind::AccessDenied, codes::SIDECAR_URL_DENIED)
-                .with_param("url", url.chars().take(200).collect::<String>()),
+                .with_param("url", rb_util::text::cut(&url, 200)),
         )
     }
 }

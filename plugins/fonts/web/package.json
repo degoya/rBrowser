@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-fonts",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The page part and the panel of rBrowser's Fonts plugin (RB-070-13): the page part built by esbuild into ../src/page.js, the panel on Nuxt UI (RB-080-83) built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",
