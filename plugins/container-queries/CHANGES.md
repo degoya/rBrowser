@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Changed (RB-090-37): the page script's start request answers `$pages`, so rBrowser keeps the
+  page script out of every view while no view shows the container overlay; switching it on posts
+  to the views, which brings the script back. Behaviour after the switch is unchanged.
 
 ## 0.2.0
 

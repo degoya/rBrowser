@@ -81,6 +81,8 @@ fn the_command_toggles_the_overlay_in_every_view_and_posts_it() {
     let off = command(&mut host, "overlay", json!({})).expect("off");
     assert_eq!(off["on"], json!(false));
     assert_eq!(hello(&mut host, 2)["on"], json!(false));
+    // RB-090-37: the overlay off everywhere, the page scripts are not needed.
+    assert_eq!(hello(&mut host, 2)["$pages"], json!(false));
 }
 
 #[test]
@@ -90,6 +92,8 @@ fn the_tool_switches_one_view_and_the_active_one() {
     assert_eq!(on["$post"][0]["target"], json!(1));
     assert_eq!(hello(&mut host, 1)["on"], json!(true));
     assert_eq!(hello(&mut host, 2)["on"], json!(false));
+    // RB-090-37: one view shows the overlay, so every view's page script is needed.
+    assert_eq!(hello(&mut host, 2)["$pages"], json!(true));
     let active = tool(
         &mut host,
         "overlay",

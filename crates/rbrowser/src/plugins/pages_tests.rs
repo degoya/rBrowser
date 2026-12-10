@@ -9,7 +9,7 @@ use crate::test_support::until;
 
 /// An inbox that answers every request with `{"echo": <message>}` and keeps what it got.
 #[derive(Default)]
-struct FakeInbox {
+pub(super) struct FakeInbox {
     requests: Mutex<Vec<(String, ViewId, Value)>>,
     events: Mutex<Vec<(String, ViewId, Value)>>,
     logs: Mutex<Vec<(String, ViewId, PageLog)>>,
@@ -34,7 +34,7 @@ impl Inbox for FakeInbox {
     }
 }
 
-fn bridge(id: &str) -> Arc<PageBridge> {
+pub(super) fn bridge(id: &str) -> Arc<PageBridge> {
     Arc::new(PageBridge {
         plugin_id: id.to_owned(),
         world: world_name(id),
@@ -48,7 +48,7 @@ fn bridge(id: &str) -> Arc<PageBridge> {
     })
 }
 
-fn setup() -> (Arc<FakeBrowser>, Arc<FakeInbox>, Arc<PluginPages>) {
+pub(super) fn setup() -> (Arc<FakeBrowser>, Arc<FakeInbox>, Arc<PluginPages>) {
     let (fake, router) = FakeBrowser::connect();
     let inbox = Arc::new(FakeInbox::default());
     let weak: Weak<dyn Inbox> = Arc::downgrade(&(inbox.clone() as Arc<dyn Inbox>));
@@ -56,7 +56,7 @@ fn setup() -> (Arc<FakeBrowser>, Arc<FakeInbox>, Arc<PluginPages>) {
     (fake, inbox, pages)
 }
 
-fn context_created(session: &str, id: i64, name: &str) -> Value {
+pub(super) fn context_created(session: &str, id: i64, name: &str) -> Value {
     json!({
         "method": "Runtime.executionContextCreated",
         "sessionId": session,
@@ -64,7 +64,7 @@ fn context_created(session: &str, id: i64, name: &str) -> Value {
     })
 }
 
-fn binding(session: &str, name: &str, context: i64, payload: &str) -> Value {
+pub(super) fn binding(session: &str, name: &str, context: i64, payload: &str) -> Value {
     json!({
         "method": "Runtime.bindingCalled",
         "sessionId": session,
@@ -72,7 +72,7 @@ fn binding(session: &str, name: &str, context: i64, payload: &str) -> Value {
     })
 }
 
-fn evaluated(fake: &FakeBrowser) -> Vec<Value> {
+pub(super) fn evaluated(fake: &FakeBrowser) -> Vec<Value> {
     fake.sent("Runtime.evaluate")
 }
 

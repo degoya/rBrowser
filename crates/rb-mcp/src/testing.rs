@@ -16,11 +16,15 @@ use serde_json::{Value, json};
 use crate::backend::{Backend, ConfigScope, McpOptions, SettingScope, ToolFailure};
 use crate::logs::LogStore;
 
+mod helpers;
 mod latest;
+mod saved;
 mod scripts;
 mod settings;
 mod views;
+pub use helpers::{answer_json, server};
 pub use latest::FakeLatest;
+pub use saved::SavedSlot;
 pub use scripts::{FakeScripts, ScriptSlot};
 pub use settings::settings_document;
 pub use views::view;
@@ -65,6 +69,7 @@ pub struct FakeBackend {
     plugin_tool_reads: AtomicUsize,
     latest: Mutex<FakeLatest>,
     scripts: ScriptSlot,
+    saved: SavedSlot,
 }
 
 /// The fake records a host tool `name` as the command `host:<name>` ([`FakeBackend::calls`])
@@ -117,6 +122,7 @@ impl FakeBackend {
             plugin_tool_reads: AtomicUsize::new(0),
             latest: Mutex::new(FakeLatest::default()),
             scripts: ScriptSlot::default(),
+            saved: SavedSlot::default(),
         }
     }
 
@@ -128,6 +134,12 @@ impl FakeBackend {
     /// The sandbox `script_run` runs in from now on (RB-098-01); none until set.
     pub fn set_script_runner(&self, runner: std::sync::Arc<dyn crate::scripts::ScriptRunner>) {
         self.scripts.set(runner);
+    }
+
+    /// The saved scripts the fake lists and runs (RB-110-21).
+    #[must_use]
+    pub fn saved(&self) -> &SavedSlot {
+        &self.saved
     }
 
     /// The plugin tools the fake lists from now on (RB-060-12).
@@ -429,6 +441,21 @@ impl Backend for FakeBackend {
         self.scripts.get()
     }
 
+    fn saved_scripts(&self) -> crate::scripts::saved::SavedScripts {
+        self.saved.scripts()
+    }
+
+    fn saved_scripts_generation(&self) -> Option<u64> {
+        Some(self.saved.generation())
+    }
+
+    async fn saved_script(
+        &self,
+        name: &str,
+    ) -> Result<crate::scripts::saved::SavedScript, ToolFailure> {
+        self.saved.script(name)
+    }
+
     fn latest_findings(&self) -> Option<Value> {
         lock(&self.latest).findings.clone()
     }
@@ -458,20 +485,4 @@ fn scope_name(scope: ConfigScope) -> &'static str {
         ConfigScope::Project => "project",
         ConfigScope::Local => "local",
     }
-}
-
-/// A tool's answer as `(is_error, the JSON of its first text block)`.
-#[must_use]
-pub fn answer_json(result: &rmcp::model::CallToolResult) -> (bool, Value) {
-    let wire = serde_json::to_value(result).unwrap_or(Value::Null);
-    let is_error = wire["isError"].as_bool().unwrap_or(false);
-    let text = wire["content"][0]["text"].as_str().unwrap_or("null");
-    (is_error, serde_json::from_str(text).unwrap_or(Value::Null))
-}
-
-/// A server over `fake`.
-#[must_use]
-pub fn server(fake: &std::sync::Arc<FakeBackend>) -> crate::RbMcpServer {
-    let backend: std::sync::Arc<dyn Backend> = fake.clone();
-    crate::RbMcpServer::new(backend)
 }

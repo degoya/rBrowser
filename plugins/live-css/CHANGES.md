@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Changed (RB-090-37): the page script's start request answers `$pages`, so rBrowser keeps the
+  page script out of every view while the draft is off or has no rules (or the workspace is
+  untrusted) - a block for a breakpoint the grid lacks keeps it; switching it on posts to the
+  views, which brings the script back. Behaviour after the switch is unchanged.
 
 ## 0.2.0
 

@@ -17,6 +17,10 @@
 //!   answer. A `status` post is a notice for the status bar (RB-080-64): the application shows
 //!   the plugin's own text of `{"key", "params", "level"}`. A `host` post asks for an action the
 //!   application offers that plugin (`{"action": ...}`, RB-080-74).
+//! - **Page scripts on demand** (RB-090-37): an answer object may carry [`PAGES_KEY`], a
+//!   boolean - whether the plugin's page scripts are needed now. `false` takes them out of every
+//!   view until a post to the pages or a `true` brings them back; without the key they run in
+//!   every document as before. The host takes it out ([`split_pages`]).
 
 use rb_cdp::secret::random_hex;
 use serde_json::{Value, json};
@@ -42,6 +46,9 @@ pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 pub const MAX_POSTS: usize = 16;
 /// The key of an answer object whose posts the host delivers.
 pub const POST_KEY: &str = "$post";
+/// The key of an answer object that says whether the plugin's page scripts are needed now
+/// (RB-090-37, [`split_pages`]).
+pub const PAGES_KEY: &str = "$pages";
 /// The most requests of one plugin waiting for its component at once; more are refused with
 /// `plugins.error.busy`.
 pub const MAX_PENDING: usize = 32;
@@ -281,6 +288,17 @@ pub fn split_posts(answer: Value) -> (Value, Vec<Post>, usize) {
         .collect();
     let dropped = total - posts.len();
     (Value::Object(object), posts, dropped)
+}
+
+/// Splits `answer` into the answer proper and the component's verdict on its page scripts: an
+/// object's [`PAGES_KEY`] is taken out, and only a boolean is a verdict.
+#[must_use]
+pub fn split_pages(answer: Value) -> (Value, Option<bool>) {
+    let Value::Object(mut object) = answer else {
+        return (answer, None);
+    };
+    let needed = object.remove(PAGES_KEY).and_then(|value| value.as_bool());
+    (Value::Object(object), needed)
 }
 
 fn post_of(entry: Value) -> Option<Post> {

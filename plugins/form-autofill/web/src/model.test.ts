@@ -6,6 +6,7 @@ import {
   type AutofillField,
   type AutofillResult,
   type AutofillView,
+  failureSetting,
   fieldName,
   fillArgs,
   formState,
@@ -192,6 +193,20 @@ describe('the status line', () => {
     expect(formState(t, checked(false, false, null))).toEqual({ text: 'Form invalid', color: 'error' });
     expect(formState(t, checked(true, false))).toEqual({ text: 'Form invalid in 1 view', color: 'warning' });
     expect(formState(t, checked(null))).toBeNull();
+  });
+
+  // RB-094-21: a failure whose text names a settings path links to its key.
+  it('names the setting a failure points to', () => {
+    expect(STRINGS['plugin.form-autofill.errors.profile_unknown']).toContain('Settings ›');
+    expect(failureSetting('plugin.form-autofill.errors.profile_unknown')).toBe('form-autofill.profiles');
+    expect(failureSetting('plugin.form-autofill.errors.capture_unsupported')).toBeUndefined();
+    expect(failureSetting(null)).toBeUndefined();
+  });
+
+  it('names no setting for a code that is an inherited property of an object', () => {
+    for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(failureSetting(code)).toBeUndefined();
+    }
   });
 
   it('counts the cancelled submits in plurals', () => {

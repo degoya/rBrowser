@@ -187,3 +187,18 @@ fn unbalanced_braces_and_control_characters_name_their_block() {
     };
     assert!(fine.check().is_ok());
 }
+
+// RB-090-37: whether a view could get anything, whatever the grid holds now.
+#[test]
+fn a_draft_has_rules_when_it_is_on_and_a_block_has_css() {
+    let on = |blocks: Vec<Block>| Draft {
+        enabled: true,
+        blocks,
+    };
+    assert!(!on(Vec::new()).has_rules());
+    assert!(!on(vec![block("  ", &[])]).has_rules());
+    assert!(on(vec![block("a{}", &["xxl"])]).has_rules());
+    let mut off = on(vec![block("a{}", &[])]);
+    off.enabled = false;
+    assert!(!off.has_rules());
+}

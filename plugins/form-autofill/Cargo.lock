@@ -28,7 +28,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form-autofill"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "plugin-util",
  "rb-plugin-api",
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-api"
-version = "0.9.23"
+version = "0.9.24"
 dependencies = [
  "rb-plugin-types",
  "rb-util",
@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-types"
-version = "0.9.23"
+version = "0.9.24"
 dependencies = [
  "rb-util",
  "serde",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "rb-util"
-version = "0.9.23"
+version = "0.9.24"
 
 [[package]]
 name = "semver"

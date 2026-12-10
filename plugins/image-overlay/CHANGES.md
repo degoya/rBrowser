@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Changed (RB-090-37): the page script's start request answers `$pages`, so rBrowser keeps the
+  page script out of every view while the design overlay is off (always without a project, where
+  the page keeps the overrides); switching it on posts to the views, which brings the script
+  back. Behaviour after the switch is unchanged.
 
 ## 0.2.0
 

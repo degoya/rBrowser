@@ -57,3 +57,15 @@ fn the_target_is_a_view_id_or_every_view() {
     assert_eq!(Target::from_args(&json!({})), Target::All);
     assert_eq!(Target::View(7).view(), Some(7));
 }
+
+#[test]
+fn the_overlay_shows_somewhere_in_every_view_or_in_one() {
+    let mut state = State::default();
+    assert!(!state.any_on());
+    state.set(Target::View(3), true);
+    assert!(state.any_on());
+    state.set(Target::View(3), false);
+    assert!(!state.any_on());
+    state.set(Target::All, true);
+    assert!(state.any_on());
+}

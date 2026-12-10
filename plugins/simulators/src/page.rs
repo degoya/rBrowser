@@ -3,7 +3,8 @@
 //! - `{"op": "init"}`, sent when a document starts: the view's simulation. A Chromium view whose
 //!   simulation Chromium renders gets the emulation again (a new session after a renderer came
 //!   back has none) and answers `{"spec": null}`; otherwise the answer is the page script's
-//!   drawing, `{"spec": {...}}`, or none.
+//!   drawing, `{"spec": {...}}`, or none. `$pages` says whether any view simulates something
+//!   (RB-090-37): with none the page scripts are not needed until a choice posts to them.
 
 use rb_plugin_api::{Failure, PluginHost, ViewId, ViewInfo};
 use serde::Deserialize;
@@ -30,7 +31,8 @@ pub fn handle(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> 
         return Err(bad_args("op"));
     }
     let settings = Settings::read(host);
-    let choice = state::load(host).effective(args.view, &settings);
+    let saved = state::load(host);
+    let choice = saved.effective(args.view, &settings);
     // A view the host does not list (no window yet) is drawn by the page script.
     let view = host
         .views()
@@ -45,7 +47,8 @@ pub fn handle(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> 
         Mode::Off => Mode::Off,
         _ => apply::apply(host, &view, None, &choice, &settings),
     };
-    Ok(json!({ "spec": apply::message(&mode)["spec"] }).to_string())
+    let needed = saved.any_simulation(&settings);
+    Ok(json!({ "spec": apply::message(&mode)["spec"], "$pages": needed }).to_string())
 }
 
 #[cfg(test)]

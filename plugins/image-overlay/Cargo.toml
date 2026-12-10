@@ -2,7 +2,7 @@
 name = "image-overlay"
 description = "rBrowser's first-party image overlay: each view's design image over the page, with opacity, blend modes, offset and a split view, the same settings in every view (RB-070-09)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

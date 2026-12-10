@@ -65,9 +65,9 @@ pub mod testbed;
 pub use bridge::{
     BUSY, LogLevel, MAX_LOG_CHARS, MAX_LOG_VALUES, MAX_MESSAGE_BYTES, MAX_PENDING, MAX_POSTS,
     MAX_STACK_CHARS, NETWORK_RULES_TOOL, NO_ANSWER, PAGE_MESSAGE_TOOL, PAGE_TIMEOUT_MILLISECONDS,
-    POST_KEY, PageBridge, PageInput, PageLog, PageRefusal, PageScriptSource, Post, PostTarget,
-    STOPPED, page_request_args, parse_page_payload, post_message, receiver_call, reply_message,
-    split_posts, stop_message, world_name,
+    PAGES_KEY, POST_KEY, PageBridge, PageInput, PageLog, PageRefusal, PageScriptSource, Post,
+    PostTarget, STOPPED, page_request_args, parse_page_payload, post_message, receiver_call,
+    reply_message, split_pages, split_posts, stop_message, world_name,
 };
 // The bundled plugins the person chose (RB-091-04).
 pub use bundle::{

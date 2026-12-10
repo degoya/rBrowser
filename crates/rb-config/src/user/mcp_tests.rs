@@ -63,6 +63,7 @@ fn code_mode_is_off_by_default_with_bounded_runs() {
             timeout_ms: 30_000,
             max_calls: 200,
             max_result_bytes: 65_536,
+            dir: ".rbrowser/scripts".to_owned(),
         }
     );
     let settings: McpSettings =
@@ -74,6 +75,20 @@ fn code_mode_is_off_by_default_with_bounded_runs() {
     let written = serde_json::to_value(McpSettings::default()).expect("serialises");
     assert_eq!(written["scripts"]["maxResultBytes"], 65_536);
     assert_eq!(written["scripts"]["timeoutMs"], 30_000);
+}
+
+#[test]
+fn saved_scripts_live_in_the_protected_scripts_folder_by_default() {
+    // RB-110-21: `.rbrowser/scripts`, which workspace trust covers, as flows live in
+    // `.rbrowser/flows`.
+    let settings: McpSettings = serde_json::from_value(json!({})).expect("defaults");
+    assert_eq!(settings.scripts.dir, ".rbrowser/scripts");
+    let settings: McpSettings =
+        serde_json::from_value(json!({ "scripts": { "dir": ".rbrowser/scripts/team" } }))
+            .expect("a folder inside");
+    assert_eq!(settings.scripts.dir, ".rbrowser/scripts/team");
+    let written = serde_json::to_value(McpSettings::default()).expect("serialises");
+    assert_eq!(written["scripts"]["dir"], ".rbrowser/scripts");
 }
 
 #[test]

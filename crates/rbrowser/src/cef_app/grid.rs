@@ -85,6 +85,8 @@ pub fn apply(grid: &UiGrid) {
     // The external views' windows over their new cells (RB-080-39), after the borrow of `UI`
     // ends: placing reads it.
     super::embed::place_all();
+    // The windows and views as AppKit holds them after the rebuild (macOS, RB-100-20).
+    super::input_diag::schedule_dump("layout");
 }
 
 /// Drops a browser view taken out of the hierarchy: with its last reference CEF destroys the

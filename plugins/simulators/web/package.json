@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-simulators-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The page script of rBrowser's simulators plugin (RB-070-08), bundled by esbuild into ../page, and its picker on Nuxt UI (RB-080-86), built by Vite into ../panel/dist; Vitest in happy-dom, and Playwright in a real Chromium (test:e2e): the colour chart per type, Chromium's own emulation beside the page script's, position: fixed under the filter.",
   "license": "GPL-3.0-or-later",
   "type": "module",

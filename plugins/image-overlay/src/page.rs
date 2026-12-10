@@ -14,6 +14,8 @@
 //!   the split is on in every view at that position.
 //!
 //! `overrides` is the page's copy, used only when the state file cannot be read (no project).
+//! `init` also answers `$pages` (RB-090-37): whether the page scripts are needed - the overlay
+//! on, or no stored state, so the page's copy is all there is.
 
 use rb_plugin_api::{Failure, PluginHost, ViewId};
 use serde::Deserialize;
@@ -157,12 +159,16 @@ fn init(host: &mut dyn PluginHost, view: ViewId, request: InitRequest) -> Result
         cache::prepare(host, &chosen.path, &chosen.hash);
     }
     let (image, problem) = choice_json(&choice);
+    // `$pages` (RB-090-37): the overlay off, the page scripts are not needed - unless there is
+    // no stored state and the page's copy of the overrides is all there is.
+    let needed = state.enabled || !matches!(store::load(host), store::Loaded::Stored(_));
     Ok(json!({
         "state": state,
         "overrides": overrides,
         "image": image,
         "problem": problem,
         "chunkBytes": CHUNK_BYTES,
+        "$pages": needed,
     })
     .to_string())
 }

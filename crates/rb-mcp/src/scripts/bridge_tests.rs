@@ -98,6 +98,23 @@ async fn script_run_is_refused_inside_a_script_without_reaching_the_router() {
 }
 
 #[tokio::test]
+async fn a_saved_script_is_refused_inside_a_script_and_script_tools_is_not() {
+    // RB-110-21: a script calls no saved script, as it calls no script_run.
+    let bridge = Bridge::new(Fake::default(), 10);
+    let refusal = bridge
+        .call("script_overflow_check", "{}")
+        .await
+        .expect_err("refused");
+    assert_eq!(parsed(&refusal)["code"], codes::RECURSION);
+    assert!(rb_util::lock(&bridge.dispatch.calls).is_empty());
+    bridge
+        .call("script_tools", r#"{"query":"screenshot"}"#)
+        .await
+        .expect("the search is a tool like any other");
+    assert_eq!(bridge.calls(), 1);
+}
+
+#[tokio::test]
 async fn the_call_after_the_limit_is_refused_and_marks_the_run() {
     let bridge = Bridge::new(Fake::default(), 2);
     for _ in 0..2 {
@@ -177,4 +194,70 @@ fn a_refusal_names_the_flat_code_only_where_one_was_renamed() {
     assert_eq!(renamed["legacyCode"], "tool_not_found");
     let kept = parsed(&super::refusal("script.recursion", "no"));
     assert!(kept.get("legacyCode").is_none(), "{kept}");
+}
+
+#[tokio::test]
+async fn every_call_is_noted_for_the_runs_log_entry_refused_ones_too() {
+    let bridge = Bridge::new(Fake::default(), 2);
+    let _ = bridge.call("views_list", "{}").await;
+    let _ = bridge.call("evaluate", "{}").await;
+    let _ = bridge.call(TOOL, "{}").await;
+    let _ = bridge.call("reload", "{}").await;
+    let (calls, more) = bridge.inner().taken();
+    assert_eq!(more, 0);
+    let noted: Vec<(&str, Option<&str>)> = calls
+        .iter()
+        .map(|call| (call.tool.as_str(), call.code.as_deref()))
+        .collect();
+    assert_eq!(
+        noted,
+        [
+            ("views_list", None),
+            ("evaluate", Some("evaluate.disabled")),
+            (TOOL, Some(codes::RECURSION)),
+            ("reload", Some(codes::CALL_LIMIT)),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_name_no_tool_can_have_is_refused_unread_and_named_only_cut() {
+    let bridge = Bridge::new(Fake::default(), 10);
+    let long = "x".repeat(100_000);
+    let names = [long.as_str(), "Navigate", "nav-igate", "", "views\nlist"];
+    for name in names {
+        let refusal = bridge.call(name, "{}").await.expect_err("no tool's name");
+        let refusal = parsed(&refusal);
+        assert_eq!(refusal["code"], "tool.not_found");
+        let message = refusal["message"].as_str().expect("a message");
+        assert!(message.len() < 200, "a cut name: {} bytes", message.len());
+        assert!(!message.contains('\n'));
+    }
+    assert!(
+        rb_util::lock(&bridge.dispatch.calls).is_empty(),
+        "never reaches the router"
+    );
+    assert_eq!(bridge.calls(), 0);
+    let (calls, more) = bridge.inner().taken();
+    assert_eq!((calls.len(), more), (names.len(), 0));
+    for call in &calls {
+        assert!(
+            call.tool.len() < 100,
+            "noted cut: {} bytes",
+            call.tool.len()
+        );
+        assert!(!call.tool.contains('\n'), "one log line");
+        assert_eq!(call.code.as_deref(), Some("tool.not_found"));
+    }
+}
+
+#[tokio::test]
+async fn the_longest_names_of_real_tools_pass() {
+    let bridge = Bridge::new(Fake::default(), 10);
+    // A plugin's: `<mcp_prefix>_<tool>`, a prefix of 24 and a tool of 40 characters.
+    let plugin = format!("{}_{}", "p".repeat(24), "t_2".repeat(13) + "t");
+    for name in [plugin.as_str(), "script_tools", "views_list"] {
+        bridge.call(name, "{}").await.expect(name);
+    }
+    assert_eq!(bridge.calls(), 3);
 }

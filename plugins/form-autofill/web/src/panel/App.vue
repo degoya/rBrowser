@@ -21,7 +21,7 @@ import FillResult from './FillResult.vue';
 import ProfileChoice from './ProfileChoice.vue';
 import CaptureDialog from './CaptureDialog.vue';
 import { type Capture, isCapture, presetNames, profileChoices } from './capture';
-import { type AutofillForm, type AutofillResult, type FillForm, fillArgs, formsOf, outcome, profiles, statusLine, STRATEGIES } from './model';
+import { type AutofillForm, type AutofillResult, type FillForm, failureSetting, fillArgs, formsOf, outcome, profiles, statusLine, STRATEGIES } from './model';
 
 const panel = usePanel();
 const t = panel.t;
@@ -29,7 +29,7 @@ const t = panel.t;
 const result = ref<AutofillResult | null>(null);
 const forms = ref<AutofillForm[]>([]);
 const busy = ref(false);
-const failure = ref<string | null>(null);
+const failure = ref<StatusLine | null>(null);
 const tooLarge = ref<number | null>(null);
 const open = ref(false);
 const options = ref<FillForm>({ selector: '', strategy: 'mixed', profile: '', seed: null });
@@ -58,11 +58,17 @@ const seen = computed(() => {
 /** A failure code as a sentence, its blanks closed (a code comes without its parameters). */
 const say = (failed: unknown): string => panel.error(failed).replace(/\s{2,}/g, ' ');
 
+/** The error line of `text`, linked to the setting the failure `error` names (RB-094-21). */
+function failed(text: string, error: unknown): StatusLine {
+  const key = failureSetting(error instanceof Error ? error.message : null);
+  return key === undefined ? { tone: 'error', text } : { tone: 'error', text, setting: { key, label: t('panel.setting_link') } };
+}
+
 const line = computed<StatusLine | null>(() => {
   void panel.strings.value;
   if (busy.value) return { tone: 'busy', text: panel.waiting.value ? panel.strings.value['plugins.panel.waiting'] ?? t('panel.running') : t('panel.running') };
   if (reading.value) return { tone: 'busy', text: t('panel.capture.reading') };
-  if (failure.value) return { tone: 'error', text: failure.value };
+  if (failure.value) return failure.value;
   if (notice.value) return { tone: 'ok', text: notice.value };
   if (tooLarge.value !== null) return { tone: 'info', text: t('panel.tooLarge', { seed: tooLarge.value }) };
   if (result.value && seen.value) return statusLine(t, (code) => say(new Error(code)), result.value, seen.value);
@@ -85,7 +91,7 @@ async function fill(mode: 'valid' | 'invalid'): Promise<void> {
   try {
     show((await panel.call({ tool: 'fill' }, fillArgs(mode, options.value))) as AutofillResult);
   } catch (error) {
-    failure.value = t('panel.error', { text: say(error) });
+    failure.value = failed(t('panel.error', { text: say(error) }), error);
   } finally {
     busy.value = false;
   }
@@ -125,7 +131,7 @@ async function takeForm(args: Record<string, unknown>, quiet = false): Promise<v
     presets.value = answer.presets;
     dialogOpen.value = true;
   } catch (error) {
-    failure.value = t('panel.capture.readFailed', { text: say(error) });
+    failure.value = failed(t('panel.capture.readFailed', { text: say(error) }), error);
   } finally {
     if (!quiet) reading.value = false;
   }

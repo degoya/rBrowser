@@ -1,7 +1,8 @@
 //! `script_run` (RB-098-01, MCP code mode): a short JavaScript calls the tools itself and only its
 //! return value comes back - one call instead of a round trip per tool and view. Off until a
 //! person switches on `mcp.scripts.enabled`; the run, its bridge and its answer are
-//! [`crate::scripts`].
+//! [`crate::scripts`]. `script_tools` (RB-110-21) finds the `rb.*` signatures a script needs
+//! ([`crate::scripts::search`]).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,11 +15,14 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::RbMcpServer;
-use crate::answer::ToolResult;
+use crate::answer::{ToolResult, json_result};
 use crate::scripts::answer::{Ran, answer, refused};
 use crate::scripts::bridge::{Bridge, RouterDispatch};
+use crate::scripts::run_log;
+use crate::scripts::saved_route::disabled;
+use crate::scripts::search::search;
 use crate::scripts::{
-    ENABLED_KEY, MAX_ARGS_BYTES, MAX_CODE_BYTES, ScriptRequest, ScriptStop, ScriptTools, codes,
+    MAX_ARGS_BYTES, MAX_CODE_BYTES, ScriptRequest, ScriptStop, ScriptTools, TOOL, codes,
 };
 use crate::target::TargetArg;
 
@@ -42,6 +46,18 @@ pub struct ScriptRunParams {
     pub target: Option<TargetArg>,
 }
 
+/// `script_tools`.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScriptToolsParams {
+    /// Words to look for in the tools' names and descriptions (`screenshot`, `cookies copy`).
+    #[serde(default)]
+    pub query: Option<String>,
+    /// Exact tool names whose signatures to answer, before the query's hits.
+    #[serde(default)]
+    pub names: Option<Vec<String>>,
+}
+
 #[tool_router(router = script_router, vis = "pub(crate)")]
 impl RbMcpServer {
     #[tool(
@@ -54,6 +70,26 @@ impl RbMcpServer {
     ) -> ToolResult {
         Ok(self.run_script(params, context).await)
     }
+
+    #[tool(
+        description = "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }"
+    )]
+    pub(crate) async fn script_tools(
+        &self,
+        Parameters(params): Parameters<ScriptToolsParams>,
+    ) -> ToolResult {
+        let query = params.query.unwrap_or_default();
+        let names = params.names.unwrap_or_default();
+        if query.trim().is_empty() && names.is_empty() {
+            return Ok(refused(
+                "args.invalid",
+                "give query (words to look for) or names (exact tool names)",
+                None,
+            ));
+        }
+        let tools = self.tool_router.list_all();
+        json_result(&search(&tools, &query, &names))
+    }
 }
 
 impl RbMcpServer {
@@ -62,14 +98,8 @@ impl RbMcpServer {
         params: ScriptRunParams,
         context: RequestContext<RoleServer>,
     ) -> CallToolResult {
-        let options = self.backend.options().scripts;
-        if !options.enabled {
-            return refused(
-                codes::DISABLED,
-                "MCP code mode is switched off; a person can switch it on in rBrowser at \
-                 Settings > Security & Privacy > Evaluate (rbrowser://settings/mcp.scripts.enabled)",
-                Some(ENABLED_KEY),
-            );
+        if !self.backend.options().scripts.enabled {
+            return disabled();
         }
         if params.code.len() > MAX_CODE_BYTES {
             return refused(
@@ -80,8 +110,28 @@ impl RbMcpServer {
         }
         let args = params
             .args
-            .unwrap_or_else(|| Value::Object(serde_json::Map::new()))
-            .to_string();
+            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+        let target = params.target.unwrap_or_else(TargetArg::all);
+        self.run_code(TOOL, params.code, args, target, context)
+            .await
+    }
+
+    /// Runs `code` with `args` and `target` in the sandbox, its `rb.*` calls through this
+    /// session's router: `script_run`'s run and a saved script's (RB-110-21), `tool` naming
+    /// which in the log.
+    pub(crate) async fn run_code(
+        &self,
+        tool: &str,
+        code: String,
+        args: Value,
+        target: TargetArg,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        let options = self.backend.options().scripts;
+        if !options.enabled {
+            return disabled();
+        }
+        let args = args.to_string();
         if args.len() > MAX_ARGS_BYTES {
             return refused(
                 "args.invalid",
@@ -89,7 +139,6 @@ impl RbMcpServer {
                 None,
             );
         }
-        let target = params.target.unwrap_or_else(TargetArg::all);
         let target = serde_json::to_string(&target).unwrap_or_else(|_| "\"all\"".to_owned());
         let Some(runner) = self.backend.script_runner() else {
             return refused(
@@ -104,7 +153,7 @@ impl RbMcpServer {
         ));
         let tools: Arc<dyn ScriptTools> = bridge.clone();
         let request = ScriptRequest {
-            code: params.code,
+            code,
             args,
             target,
             timeout: options.timeout,
@@ -117,11 +166,14 @@ impl RbMcpServer {
                 Ok(outcome) => outcome,
                 Err(_) => Err(ScriptStop::Timeout),
             };
+        let duration = started.elapsed();
         let ran = Ran {
             calls: bridge.calls(),
-            duration: started.elapsed(),
+            duration,
             exceeded: bridge.exceeded(),
         };
-        answer(outcome, ran, &options)
+        let result = answer(outcome, ran, &options);
+        run_log::record(tool, duration, &result, bridge.inner());
+        result
     }
 }

@@ -1,7 +1,8 @@
 //! The page script's requests (`call-tool("@page", {view, message})`, `docs/plugins.md`).
 //!
 //! - `{"op": "init", "geometry"}`: the state, the overrides (the page keeps a copy), the
-//!   preferences and the view's drawing.
+//!   preferences, the view's drawing and `$pages` (RB-090-37): whether the page scripts are
+//!   needed - anything shown, or no stored state, so the page's copy is all there is.
 //! - `{"op": "layout", "geometry", "overrides"?}`: the view's drawing, again after a resize or a
 //!   posted change.
 //! - `{"op": "guide", "action": "add", "axis", "pos", "snap"?, "geometry"}`,
@@ -83,11 +84,16 @@ pub fn handle(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> 
                 return Ok(json!({ "layout": drawn }).to_string());
             }
             let prefs = store::prefs(host);
+            // `$pages` (RB-090-37): nothing shown, the page scripts are not needed - unless
+            // there is no stored state and the page's copy of the overrides is all there is.
+            let shown = state.visible.rulers || state.visible.columns || state.visible.baseline;
+            let needed = shown || !matches!(store::load(host), store::Loaded::Stored(_));
             Ok(json!({
                 "state": state,
                 "overrides": overrides,
                 "prefs": { "unit": prefs.unit, "snapPx": prefs.snap_px },
                 "layout": drawn,
+                "$pages": needed,
             })
             .to_string())
         }

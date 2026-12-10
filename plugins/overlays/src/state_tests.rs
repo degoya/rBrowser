@@ -112,3 +112,27 @@ fn a_loaded_state_keeps_only_known_overlays_with_valid_options() {
     assert_eq!(state.all.keys().collect::<Vec<_>>(), ["overflow"]);
     assert!(state.views.is_empty());
 }
+
+#[test]
+fn an_overlay_is_on_in_every_view_or_in_one() {
+    let mut state = State::default();
+    assert!(!state.any_enabled());
+    state.set(Target::View(2), "outlines", on());
+    assert!(state.any_enabled());
+    state.off();
+    assert!(!state.any_enabled());
+    state.set(Target::All, "overflow", on());
+    assert!(state.any_enabled());
+    state.set(
+        Target::All,
+        "overflow",
+        OverlayState {
+            enabled: false,
+            options: Map::new(),
+        },
+    );
+    assert!(
+        !state.any_enabled(),
+        "options without enabled are nothing to show"
+    );
+}

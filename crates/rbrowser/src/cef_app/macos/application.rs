@@ -13,10 +13,13 @@
 //! copy, paste, select all, sent down the responder chain to the focused page or field) and
 //! Window (Minimize, Close Window: the key window's own `performMiniaturize:` and
 //! `performClose:`). The titles come from the catalogue. Main thread only.
+//!
+//! The input diagnosis (RB-100-20, `../input_diag.rs`) reads each mouse-down and key-down here,
+//! before and after its dispatch, and the application observes the windows' key changes for it.
 
 #![allow(
     unsafe_code,
-    reason = "an Objective-C subclass of NSApplication: the class definition, a super call and the selectors of the menu items"
+    reason = "an Objective-C subclass of NSApplication: the class definition, a super call, the selectors of the menu items and of the key-window observer"
 )]
 
 use std::cell::Cell;
@@ -27,9 +30,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, Sel};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{NSApplication, NSEvent, NSMenu, NSMenuItem, NSResponder};
-use objc2_foundation::NSString;
+use objc2_foundation::{NSNotification, NSString};
 use rb_i18n::t;
 
+use super::input_diag::appkit as input_diag;
 use super::views::{UI, core};
 
 thread_local! {
@@ -40,7 +44,8 @@ thread_local! {
 define_class!(
     // SAFETY: NSApplication may be subclassed; the class adds no instance variables and does
     // not implement Drop; `sendEvent:` calls the superclass's, `terminate:` ends the app by the
-    // main window's close, which ends the message loop.
+    // main window's close, which ends the message loop; the key-window methods only read the
+    // window their notification names.
     #[unsafe(super(NSApplication, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "RbApplication"]
@@ -50,9 +55,23 @@ define_class!(
         #[unsafe(method(sendEvent:))]
         fn send_event(&self, event: &NSEvent) {
             let outer = HANDLING_SEND_EVENT.with(|handling| handling.replace(true));
+            let diagnosed = input_diag::before(MainThreadMarker::from(self), event);
             // SAFETY: NSApplication's own `sendEvent:` with the event this one was given.
             let _: () = unsafe { msg_send![super(self), sendEvent: event] };
+            if let Some(diagnosed) = diagnosed {
+                input_diag::after(diagnosed);
+            }
             HANDLING_SEND_EVENT.with(|handling| handling.set(outer));
+        }
+
+        #[unsafe(method(rbWindowDidBecomeKey:))]
+        fn window_did_become_key(&self, notification: &NSNotification) {
+            input_diag::key_changed(notification, true);
+        }
+
+        #[unsafe(method(rbWindowDidResignKey:))]
+        fn window_did_resign_key(&self, notification: &NSNotification) {
+            input_diag::key_changed(notification, false);
         }
 
         #[unsafe(method(terminate:))]
@@ -107,7 +126,10 @@ pub fn install(main_thread: MainThreadMarker) {
     // as an instance of it (the first call in the process: nothing has asked for NSApp yet).
     let app: Retained<NSApplication> =
         unsafe { msg_send![RbApplication::class(), sharedApplication] };
-    if !app.isKindOfClass(RbApplication::class()) {
+    if app.isKindOfClass(RbApplication::class()) {
+        // Only rBrowser's answers the observer's selectors.
+        input_diag::observe_key_changes(&app);
+    } else {
         tracing::error!(
             "the shared application is not rBrowser's; Chromium cannot pump its events"
         );

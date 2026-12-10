@@ -263,13 +263,18 @@ pub fn on_user_settings_changed(core: &Core) {
 
 /// The project or its trust changed: the project plugins follow the trust, a trusted project's
 /// origins are the local ones a plugin may fetch, project network rules (mocks) follow the trust
-/// at once, and project plugins refused for want of trust load now (RB-092-06).
+/// at once, and project plugins refused for want of trust load now (RB-092-06). Every plugin
+/// whose page scripts are idle gets them back: what its component said may no longer hold - a
+/// draft it could not read untrusted (RB-090-37, code review of wave 100-w12).
 pub fn on_config_changed(core: &Core) {
     services::shared().project_changed(core);
     if let Some(rules) = crate::network_rules::current() {
         rules.set_trusted(core.host().shell_state().trusted);
     }
     on_user_settings_changed(core);
+    if let Some(runtime) = for_host(core.host()) {
+        runtime.pages().wake_all();
+    }
     if core.host().shell_state().trusted && refused_for_trust() {
         live::reload_for_trust(core);
     }

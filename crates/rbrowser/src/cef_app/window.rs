@@ -70,7 +70,7 @@ wrap_window_delegate! {
             } else {
                 tracing::error!("the window's views could not be built");
             }
-            window.set_title(Some(&CefString::from(self.title.as_str())));
+            super::input_diag::set_own_title(window, &self.title);
             super::icon::apply(window);
             super::theme::adopt(window);
             super::activate::show(window, self.background);
@@ -193,7 +193,7 @@ pub fn open(title: &str, background: bool) {
 pub fn set_title(title: &str) {
     let window = UI.with(|ui| ui.borrow().window.clone());
     if let Some(window) = window {
-        window.set_title(Some(&CefString::from(title)));
+        super::input_diag::set_own_title(&window, title);
     }
 }
 

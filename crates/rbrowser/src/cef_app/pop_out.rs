@@ -184,7 +184,7 @@ fn arrange(window: &Window, request: &PopOutWindow) {
     let placed = place(&input);
     window.set_bounds(Some(&cef_rect(placed.outer)));
     let title = title(request, &placed);
-    window.set_title(Some(&CefString::from(title.as_str())));
+    super::input_diag::set_own_title(window, &title);
 }
 
 /// The work area of the screen the window goes to: the remembered bounds' screen, else the

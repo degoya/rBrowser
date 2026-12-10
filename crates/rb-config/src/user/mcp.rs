@@ -54,8 +54,9 @@ pub struct McpSettings {
 }
 
 /// `mcp.scripts`: MCP code mode (RB-098-01) - `script_run` runs a short JavaScript whose tool
-/// calls go through the same guards as direct ones. Protected from MCP itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// calls go through the same guards as direct ones - and the project's saved scripts, each an
+/// MCP tool of its own (RB-110-21). Protected from MCP itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpScriptSettings {
     /// `script_run` runs scripts that call the MCP tools (off by default).
@@ -70,7 +71,14 @@ pub struct McpScriptSettings {
     /// The most bytes of a script's answer; more is cut.
     #[schemars(range(min = 1024, max = 16_777_216))]
     pub max_result_bytes: u32,
+    /// The folder of the saved scripts, relative to the project: `.rbrowser/scripts` or a folder
+    /// inside it, which workspace trust covers. Each `<name>.js` in it is the MCP tool
+    /// `script_<name>` (RB-110-21).
+    pub dir: String,
 }
+
+/// The folder of the saved scripts when `mcp.scripts.dir` is not set (RB-110-21).
+pub const DEFAULT_SCRIPTS_DIR: &str = ".rbrowser/scripts";
 
 impl Default for McpScriptSettings {
     fn default() -> Self {
@@ -79,6 +87,7 @@ impl Default for McpScriptSettings {
             timeout_ms: 30_000,
             max_calls: 200,
             max_result_bytes: 65_536,
+            dir: DEFAULT_SCRIPTS_DIR.to_owned(),
         }
     }
 }

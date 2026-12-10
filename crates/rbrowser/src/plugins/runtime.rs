@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use rb_engine::ViewId;
 use rb_plugin_host::{
     BUSY, LoadedEntry, MAX_MESSAGE_BYTES, PageBridge, PageLog, PluginSource, Post, PostTarget,
-    split_posts,
+    split_pages, split_posts,
 };
 use rb_plugin_types::{Failure, FailureKind, PluginKind, codes};
 use serde_json::{Value, json};
@@ -72,7 +72,6 @@ pub struct PluginRuntime {
     plugins: Mutex<Arc<Vec<Plugin>>>,
     pages: Arc<PluginPages>,
     sinks: Sinks,
-    runtime: Handle,
     /// Page requests waiting for their component, by plugin.
     pending: Mutex<HashMap<String, usize>>,
     /// The window's interception rules, once started ([`PluginRuntime::set_network_rules`]).
@@ -98,9 +97,8 @@ impl PluginRuntime {
             let inbox: Weak<dyn Inbox> = me.clone();
             Self {
                 plugins: Mutex::new(Arc::new(plugins)),
-                pages: PluginPages::new(cdp, runtime.clone(), inbox),
+                pages: PluginPages::new(cdp, runtime, inbox),
                 sinks,
-                runtime,
                 pending: Mutex::new(HashMap::new()),
                 network: Mutex::new(None),
                 project_trusted: AtomicBool::new(false),
@@ -160,8 +158,9 @@ impl PluginRuntime {
         let component = self.component(plugin)?;
         let args = self.fed(plugin, args, Origin::Command);
         let raw = with_load(&*component, Call::Command(command), &args).await;
+        let at = self.pages.stamp();
         self.sync_network(plugin).await;
-        self.answered_noted(plugin, raw, Answer::Command)
+        self.answered_noted(plugin, raw, Answer::Command, at)
     }
 
     /// Calls tool `tool` of plugin `plugin`, as [`PluginRuntime::run_command`].
@@ -190,8 +189,9 @@ impl PluginRuntime {
         let component = self.component(plugin)?;
         let args = self.fed(plugin, args, origin);
         let raw = with_load(&*component, Call::Tool(tool), &args).await;
+        let at = self.pages.stamp();
         self.sync_network(plugin).await;
-        self.answered(plugin, raw, Answer::Tool)
+        self.answered(plugin, raw, Answer::Tool, at)
     }
 
     /// A panel's call: as [`PluginRuntime::run_command`] or [`PluginRuntime::call_tool`], its
@@ -336,14 +336,16 @@ impl PluginRuntime {
         Ok(Arc::clone(&served.component))
     }
 
-    /// The JSON of a raw answer without its posts; the posts are delivered.
+    /// The JSON of a raw answer without its posts; the posts are delivered. `at`: the answer's
+    /// stamp, taken when the component's call ended ([`PluginPages::stamp`], RB-090-37).
     fn answered(
         &self,
         plugin: &str,
         raw: Result<String, Failure>,
         from: Answer,
+        at: u64,
     ) -> Result<Value, Failure> {
-        Ok(self.answered_noted(plugin, raw, from)?.0)
+        Ok(self.answered_noted(plugin, raw, from, at)?.0)
     }
 
     /// [`PluginRuntime::answered`], and whether a status-bar notice was shown; `from`: whose
@@ -353,6 +355,7 @@ impl PluginRuntime {
         plugin: &str,
         raw: Result<String, Failure>,
         from: Answer,
+        at: u64,
     ) -> Result<(Value, bool), Failure> {
         // RB-092-06: the plugin was removed while the call ran; its answer and posts are dropped.
         if self.served(plugin).is_none() {
@@ -361,6 +364,7 @@ impl PluginRuntime {
         let answer: Value = serde_json::from_str(&raw?)
             .map_err(|_| Failure::coded(FailureKind::BadData, codes::BAD_OUTPUT))?;
         let (answer, posts, dropped) = split_posts(answer);
+        let (answer, needed) = split_pages(answer);
         if dropped > 0 {
             tracing::warn!(
                 plugin_id = plugin,
@@ -368,13 +372,20 @@ impl PluginRuntime {
                 "posts of a plugin answer dropped"
             );
         }
-        let noted = self.deliver(plugin, posts, from);
+        let noted = self.deliver(plugin, posts, (needed, at), from);
         Ok((answer, noted))
     }
 
-    /// Hands `posts` on: to the page scripts on the runtime's tasks, to the panels, the status
+    /// Hands `posts` on: to the page scripts with the component's verdict on them and the
+    /// answer's stamp (`verdict`, RB-090-37, [`PluginPages::deliver`]), to the panels, the status
     /// bar and the host at once; whether a notice was shown.
-    fn deliver(&self, plugin: &str, posts: Vec<Post>, from: Answer) -> bool {
+    fn deliver(
+        &self,
+        plugin: &str,
+        posts: Vec<Post>,
+        verdict: (Option<bool>, u64),
+        from: Answer,
+    ) -> bool {
         let (mut to_pages, mut noted) = (Vec::new(), false);
         let served = self.served(plugin);
         for post in posts {
@@ -390,16 +401,8 @@ impl PluginRuntime {
                 }
             }
         }
-        if to_pages.is_empty() {
-            return noted;
-        }
-        let pages = Arc::clone(&self.pages);
-        let plugin = plugin.to_owned();
-        self.runtime.spawn(async move {
-            for (view, message) in to_pages {
-                pages.post(&plugin, view, &message).await;
-            }
-        });
+        let (needed, at) = verdict;
+        self.pages.deliver(plugin, needed, to_pages, at);
         noted
     }
 }
@@ -413,7 +416,8 @@ impl Inbox for PluginRuntime {
         };
         let component = self.component(plugin).map_err(code_of)?;
         let raw = super::page_wait::within_page_time(&*component, plugin, view, &message).await?;
-        self.answered(plugin, raw, Answer::Page)
+        let at = self.pages.stamp();
+        self.answered(plugin, raw, Answer::Page, at)
             .and_then(bounded)
             .map_err(code_of)
     }
@@ -466,3 +470,7 @@ mod health_tests;
 #[cfg(test)]
 #[path = "runtime_origin_tests.rs"]
 mod origin_tests;
+
+#[cfg(test)]
+#[path = "runtime_demand_tests.rs"]
+mod demand_tests;

@@ -71,7 +71,7 @@ pub fn open(gallery: GalleryOpen) {
             frame.load_url(Some(&CefString::from(gallery.url.as_str())));
         }
         if let Some(window) = window {
-            window.set_title(Some(&CefString::from(gallery.title.as_str())));
+            super::input_diag::set_own_title(&window, &gallery.title);
             window.show();
             window.activate();
         }
@@ -162,7 +162,7 @@ wrap_window_delegate! {
             if let Some(view) = &view {
                 window.add_child_view(Some(&mut View::from(view)));
             }
-            window.set_title(Some(&CefString::from(self.title.as_str())));
+            super::input_diag::set_own_title(window, &self.title);
             super::icon::apply(window);
             super::theme::adopt(window);
             window.center_window(Some(&SIZE));

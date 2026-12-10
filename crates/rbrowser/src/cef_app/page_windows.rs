@@ -249,7 +249,7 @@ wrap_window_delegate! {
             if let Some(view) = &view {
                 window.add_child_view(Some(&mut View::from(view)));
             }
-            window.set_title(Some(&CefString::from(self.title.as_str())));
+            super::input_diag::set_own_title(window, &self.title);
             super::icon::apply(window);
             super::theme::adopt(window);
             if !self.kind.is_popup() {

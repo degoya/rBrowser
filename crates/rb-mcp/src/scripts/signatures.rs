@@ -1,8 +1,8 @@
-//! The `rb.*` signatures in `script_run`'s description: every tool the session serves - the
-//! core's, which `schema/mcp-tools.v1.json` is written from, and the loaded plugins' - as
-//! `rb.<name>({ argument, optional? })`, so a model writes the script without asking first.
-//! Built when the session's server is made ([`describe`]), so a plugin tool is in it as soon as
-//! it is listed.
+//! The `rb.*` signatures in `script_run`'s description, `rb.<name>({ argument, optional? })`:
+//! those of the most used core tools ([`super::search::COMMON`]), so a model writes the usual
+//! script without asking first, and a pointer to `script_tools` for every other tool of the
+//! session - the core's and the loaded plugins' (RB-110-21; before, every tool's signature made
+//! the description several kilobytes). Built when the session's server is made ([`describe`]).
 
 use std::borrow::Cow;
 
@@ -11,6 +11,7 @@ use rmcp::model::Tool;
 use serde_json::Value;
 
 use super::TOOL;
+use super::search::{COMMON, SEARCH_TOOL};
 use crate::RbMcpServer;
 
 /// One line per tool, by name; `script_run` itself is left out.
@@ -26,7 +27,7 @@ pub fn signatures(tools: &[Tool]) -> String {
 }
 
 /// `rb.<name>({ a, b? })`.
-fn signature(tool: &Tool) -> String {
+pub(crate) fn signature(tool: &Tool) -> String {
     let required: Vec<&str> = tool
         .input_schema
         .get("required")
@@ -57,17 +58,27 @@ fn signature(tool: &Tool) -> String {
     }
 }
 
-/// `base` with the signatures of `tools` after it.
+/// `base` with the signatures of the [`COMMON`] tools of `tools` after it and the pointer to
+/// `script_tools`.
 #[must_use]
 pub fn description(base: &str, tools: &[Tool]) -> String {
+    let common: Vec<Tool> = tools
+        .iter()
+        .filter(|tool| COMMON.contains(&&*tool.name))
+        .cloned()
+        .collect();
     format!(
-        "{base}\n\nInside the script, rb has one async method per tool (the argument is the \
-         tool's arguments object; the promise gives the tool's JSON answer):\n{}",
-        signatures(tools)
+        "{base}\n\nInside the script, rb has one async method per tool of this session (the \
+         argument is the tool's arguments object; the promise gives the tool's JSON answer; calls \
+         started without an await between them run at once, so Promise.all works). The most \
+         used:\n{}\nEvery other tool, plugins' included: find its signature with \
+         {SEARCH_TOOL}({{ query }}) - as a tool or rb.{SEARCH_TOOL} in the script.",
+        signatures(&common)
     )
 }
 
-/// Writes the signatures of every tool `router` serves into its `script_run` description.
+/// Writes the common signatures among the tools `router` serves into its `script_run`
+/// description.
 pub fn describe(router: &mut ToolRouter<RbMcpServer>) {
     let tools = router.list_all();
     if let Some(route) = router.map.get_mut(TOOL) {

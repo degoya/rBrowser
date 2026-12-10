@@ -2,7 +2,7 @@
 name = "container-queries-plugin"
 description = "rBrowser's first-party container query overlay and analysis: size containers framed in every view, their @container conditions and bounds, a container's width dragged (RB-094-01)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

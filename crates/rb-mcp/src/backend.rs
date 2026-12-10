@@ -248,6 +248,35 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The project's saved scripts (RB-110-21) as the app's catalogue last found them, with
+    /// `mcp.scripts.enabled` and the workspace's trust: what `tools/list` offers as
+    /// `script_<name>`. None by default.
+    fn saved_scripts(&self) -> crate::scripts::saved::SavedScripts {
+        crate::scripts::saved::SavedScripts::default()
+    }
+
+    /// A value that changes whenever [`Backend::saved_scripts`] may answer otherwise - a file
+    /// added, changed or removed, the folder, `mcp.scripts.enabled` or the trust changed - so
+    /// the tools are listed again and the client hears `notifications/tools/list_changed`
+    /// (RB-110-21). `None`, the default: the backend has no saved scripts.
+    fn saved_scripts_generation(&self) -> Option<u64> {
+        None
+    }
+
+    /// The saved script `name` to run now, read again from its file with its head and the
+    /// workspace's trust checked again from the files (`scripts.untrusted`), never from what
+    /// [`Backend::saved_scripts`] found. Refused by default.
+    async fn saved_script(
+        &self,
+        name: &str,
+    ) -> Result<crate::scripts::saved::SavedScript, ToolFailure> {
+        let _ = name;
+        Err(ToolFailure::new(
+            "command.not_implemented",
+            "this rBrowser has no saved scripts",
+        ))
+    }
+
     /// The last check run (RB-060-01) as `{ run, messages }`: the run's `findings.json` and the
     /// texts of its message keys (`rbrowser://findings/latest`, RB-095-01). `None` before the
     /// first run, and by default.

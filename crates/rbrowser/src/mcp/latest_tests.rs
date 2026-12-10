@@ -67,11 +67,12 @@ fn the_files_of_the_last_screenshots_are_read_by_index_within_the_limit() {
     );
     // Only a PNG is answered: a file put in its place that is none is refused.
     fs::write(&first, b"not an image").expect("written");
-    assert_eq!(
-        screenshot_png(Some(root), 0, 1024)
-            .expect_err("no PNG")
-            .code,
-        "screenshots.none"
+    let no_png = screenshot_png(Some(root), 0, 1024).expect_err("no PNG");
+    assert_eq!(no_png.code, "screenshots.none");
+    assert!(
+        no_png.message.contains("no PNG"),
+        "refused for its signature: {}",
+        no_png.message
     );
     fs::remove_file(first).expect("removed");
     assert_eq!(

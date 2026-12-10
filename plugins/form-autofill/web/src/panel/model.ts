@@ -63,6 +63,16 @@ const REASONS = ['disabled', 'file', 'hidden', 'readonly', 'filled'];
 /** Engine names are product names, never translated. */
 const ENGINES: Record<string, string> = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
 
+/** The setting each failure's text names (RB-094-21, `crates/rbrowser/data/settings-links.json`). */
+const FAILURE_SETTINGS: Readonly<Record<string, string>> = {
+  'plugin.form-autofill.errors.profile_unknown': 'form-autofill.profiles',
+};
+
+/** The setting the failure `code` names, `undefined` for none. */
+export function failureSetting(code: string | null | undefined): string | undefined {
+  return code && Object.hasOwn(FAILURE_SETTINGS, code) ? FAILURE_SETTINGS[code] : undefined;
+}
+
 /** The profile names of the settings (`form-autofill.profiles`). */
 export function profiles(settings: Record<string, unknown>): string[] {
   const list = settings['form-autofill.profiles'];

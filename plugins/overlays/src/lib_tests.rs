@@ -271,6 +271,31 @@ fn a_page_says_hello_and_gets_the_state_and_the_settings() {
     assert_eq!(hello["state"]["all"]["outlines"]["enabled"], json!(true));
     assert_eq!(hello["settings"]["colors"]["cause"], json!("#e5262b"));
     assert!(hello.get("$post").is_none());
+    assert_eq!(
+        hello["$pages"],
+        json!(true),
+        "an overlay is on: the page scripts are needed"
+    );
+}
+
+// RB-090-37: with every overlay off the page scripts are not needed; a switch posts to them,
+// which brings them back.
+#[test]
+fn a_hello_with_every_overlay_off_says_the_page_scripts_are_not_needed() {
+    let mut host = host();
+    let hello = |host: &mut MemoryHost| {
+        tool(
+            host,
+            PAGE_TOOL,
+            json!({ "view": 1, "message": { "type": "hello" } }),
+        )
+        .expect("hello")
+    };
+    assert_eq!(hello(&mut host)["$pages"], json!(false));
+    command(&mut host, "outlines", json!({})).expect("on");
+    assert_eq!(hello(&mut host)["$pages"], json!(true));
+    command(&mut host, "off", json!({})).expect("off");
+    assert_eq!(hello(&mut host)["$pages"], json!(false));
 }
 
 #[test]

@@ -10,8 +10,9 @@
 //! - `state` (`overlay_state`): `{ target? }` answers `{ overlays, settings }`.
 //! - every command of [`overlay::COMMANDS`] toggles its overlay (`highlight` takes `{ selector }`
 //!   or `{ step }`, `force_state` `{ selector, states }`); `off` switches every overlay off.
-//! - `@page`: `{ type: "hello" }` answers `{ state, settings }` (and forces the view's state and
-//!   disables its scripts again, [`effects::hello`]); `{ type: "overflow", report }` logs the
+//! - `@page`: `{ type: "hello" }` answers `{ state, settings, $pages }` - `$pages` whether any
+//!   overlay is on (RB-090-37) - and forces the view's state and disables its scripts again
+//!   ([`effects::hello`]); `{ type: "overflow", report }` logs the
 //!   report; `{ type: "tab-focus", path }` is the tab order's live focus ([`tab_order::focus`]).
 //!
 //! Every change is posted to the page scripts (`"all"`) and the panel as
@@ -374,7 +375,13 @@ pub fn page(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
         Some("hello") => {
             let state = State::load(host);
             effects::hello(host, view, &state);
-            let body = json!({ "state": state, "settings": settings::page_settings(host) });
+            // `$pages` (RB-090-37): with every overlay off the page scripts are not needed; a
+            // switch posts the state to them, which brings them back.
+            let body = json!({
+                "state": state,
+                "settings": settings::page_settings(host),
+                "$pages": state.any_enabled(),
+            });
             Ok(body.to_string())
         }
         Some("tab-focus") => tab_order::focus(host, view, message),

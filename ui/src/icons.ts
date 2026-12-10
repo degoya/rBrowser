@@ -52,6 +52,8 @@ export const ICONS = {
   videoStop: 'i-lucide-square',
   checks: 'i-lucide-list-checks',
   menu: 'i-lucide-menu',
+  // A shell page without the core (RB-100-20).
+  coreUnreachable: 'i-lucide-unplug',
   ...PRESET_ICONS,
   ...STATUS_ICONS,
   // A check run's job states in the findings panel (RB-080-89).

@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-live-css-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Live CSS plugin's page script checks and its panel (RB-094-04): a strict type check of the shipped page script, Vitest in happy-dom, Playwright in a real Chromium reading the computed style per breakpoint (test:e2e); the panel on Nuxt UI built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

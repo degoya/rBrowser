@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Added (RB-094-21): a fill that fails on an unknown profile links from the panel's status line
+  to the setting of the profiles (*Open the setting*).
 
 ## 0.2.0
 

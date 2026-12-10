@@ -8,9 +8,13 @@
 //! instance per run. The logic here is plain Rust and tested natively.
 //!
 //! A run: a fresh realm, the prelude (`src/prelude.js`: `rb`, `console`), then the script as the
-//! body of `async function (args, target)`. `rb.<tool>(input)` calls the host synchronously and
-//! answers a promise; a refusal rejects it with an `Error` named `ToolError` carrying `tool` and
-//! `code`. The jobs run to the end; a promise that never settles is `script.unsettled`.
+//! body of `async function (args, target)`. `rb.<tool>(input)` queues the call and answers a
+//! promise; when the jobs have run to the end, every call queued meanwhile goes to the host as
+//! one batch ([`Host::call_batch`], RB-110-21) - so `Promise.all([rb.a(), rb.b()])` runs both
+//! at once - and each answer settles its promise; then the jobs run again, until no call is
+//! queued. A refusal rejects the promise with an `Error` named `ToolError` carrying `tool` and
+//! `code`. A promise that never settles is `script.unsettled`. [`check`] parses a script and
+//! runs nothing (a saved script's check, RB-110-21).
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -20,7 +24,7 @@ use boa_engine::context::Clock;
 use boa_engine::context::time::JsInstant;
 use boa_engine::module::IdleModuleLoader;
 use boa_engine::property::Attribute;
-use boa_engine::{Context, JsNativeError, JsResult, JsString, JsValue, NativeFunction, Source};
+use boa_engine::{Context, JsResult, JsString, JsValue, Source};
 
 #[cfg(target_arch = "wasm32")]
 mod guest;
@@ -34,6 +38,16 @@ pub trait Host {
     ///
     /// The tool's refusal.
     fn call(&mut self, tool: &str, arguments: &str) -> Result<String, String>;
+
+    /// Runs `calls` (tool, arguments) and answers each as [`Host::call`] does, in the order of
+    /// `calls` (RB-110-21); the component's host runs them at once. One after the other by
+    /// default.
+    fn call_batch(&mut self, calls: &[(String, String)]) -> Vec<Result<String, String>> {
+        calls
+            .iter()
+            .map(|(tool, arguments)| self.call(tool, arguments))
+            .collect()
+    }
 
     /// Milliseconds since the Unix epoch.
     fn clock_ms(&self) -> u64;
@@ -72,32 +86,68 @@ pub fn run(code: &str, args: &str, target: &str, host: Box<dyn Host>) -> Result<
     answer
 }
 
-fn run_in_realm(code: &str, args: &str, target: &str) -> Result<String, String> {
-    let mut context = Context::builder()
+/// Parses `code` as [`run`] wraps it and runs nothing: no host is reached (RB-110-21).
+///
+/// # Errors
+///
+/// The failure JSON of [`run`]: `script.syntax` with the line, or `script.internal`.
+pub fn check(code: &str) -> Result<(), String> {
+    let mut context = realm()?;
+    let source = format!("{WRAPPER_HEAD}{code}{WRAPPER_TAIL}");
+    let parsed = Source::from_bytes(source.as_bytes()).with_path(Path::new("script"));
+    boa_engine::script::Script::parse(parsed, None, &mut context)
+        .map(|_| ())
+        .map_err(|error| syntax_failure(&error.to_string()))
+}
+
+/// A fresh context: the host's clock, no module loader.
+fn realm() -> Result<Context, String> {
+    Context::builder()
         .clock(Rc::new(HostClock::default()))
         // No module is ever loaded: `import()` is refused, and no file is read.
         .module_loader(Rc::new(IdleModuleLoader))
         .build()
-        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))?;
-    prepare(&mut context, args, target)
-        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))?;
+        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))
+}
+
+/// The failure of a script that does not parse, from the parser's `message`.
+fn syntax_failure(message: &str) -> String {
+    failure(SYNTAX, "SyntaxError", message, syntax_line(message))
+}
+
+fn internal(error: &impl std::fmt::Display) -> String {
+    failure(INTERNAL, "Error", &error.to_string(), None)
+}
+
+fn run_in_realm(code: &str, args: &str, target: &str) -> Result<String, String> {
+    let mut context = realm()?;
+    prepare(&mut context, args, target).map_err(|error| internal(&error))?;
     let source = format!("{WRAPPER_HEAD}{code}{WRAPPER_TAIL}");
     let parsed = Source::from_bytes(source.as_bytes()).with_path(Path::new("script"));
     if let Err(error) = context.eval(parsed) {
-        let message = error.to_string();
-        return Err(failure(
-            SYNTAX,
-            "SyntaxError",
-            &message,
-            syntax_line(&message),
-        ));
+        return Err(syntax_failure(&error.to_string()));
     }
-    context
-        .run_jobs()
-        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))?;
+    // RB-110-21: the jobs run until they wait for tool calls only; the calls queued meanwhile
+    // go to the host as one batch, their answers settle the promises, and the jobs run again.
+    loop {
+        context.run_jobs().map_err(|error| internal(&error))?;
+        let calls = queued(&mut context)?;
+        if calls.is_empty() {
+            break;
+        }
+        let answers = HOST.with(|slot| {
+            slot.borrow_mut()
+                .as_mut()
+                .map(|host| host.call_batch(&calls))
+        });
+        let Some(answers) = answers else {
+            return Err(failure(INTERNAL, "Error", "no host for this run", None));
+        };
+        settle(&mut context, &answers)?;
+    }
     let outcome = context
         .eval(Source::from_bytes("__rb_outcome()"))
-        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))?;
+        .map_err(|error| internal(&error))?;
     if outcome.is_undefined() {
         return Err(failure(
             UNSETTLED,
@@ -108,7 +158,7 @@ fn run_in_realm(code: &str, args: &str, target: &str) -> Result<String, String> 
     }
     let text = outcome
         .to_string(&mut context)
-        .map_err(|error| failure(INTERNAL, "Error", &error.to_string(), None))?
+        .map_err(|error| internal(&error))?
         .to_std_string_lossy();
     match text.split_at_checked(1) {
         Some(("1", rest)) => Ok(rest.to_owned()),
@@ -117,13 +167,51 @@ fn run_in_realm(code: &str, args: &str, target: &str) -> Result<String, String> 
     }
 }
 
+/// The calls the script queued since the last batch (`__rb_take()`), as (tool, arguments).
+fn queued(context: &mut Context) -> Result<Vec<(String, String)>, String> {
+    let taken = context
+        .eval(Source::from_bytes("__rb_take()"))
+        .map_err(|error| internal(&error))?;
+    let text = taken
+        .to_string(context)
+        .map_err(|error| internal(&error))?
+        .to_std_string_lossy();
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    serde_json::from_str(&text).map_err(|error| internal(&error))
+}
+
+/// Settles the promises of the last batch with `answers`, in its order (`__rb_settle`): each
+/// `"1" + answer` or `"0" + refusal`, as one JSON array of strings.
+fn settle(context: &mut Context, answers: &[Result<String, String>]) -> Result<(), String> {
+    let flagged: Vec<String> = answers
+        .iter()
+        .map(|answer| match answer {
+            Ok(answer) => format!("1{answer}"),
+            Err(refusal) => format!("0{refusal}"),
+        })
+        .collect();
+    let text = serde_json::to_string(&flagged).map_err(|error| internal(&error))?;
+    let settle = context
+        .global_object()
+        .get(JsString::from("__rb_settle"), context)
+        .map_err(|error| internal(&error))?;
+    let settle = settle
+        .as_callable()
+        .ok_or_else(|| failure(INTERNAL, "Error", "the prelude has no __rb_settle", None))?;
+    settle
+        .call(
+            &JsValue::undefined(),
+            &[JsString::from(text.as_str()).into()],
+            context,
+        )
+        .map(|_| ())
+        .map_err(|error| internal(&error))
+}
+
 /// The natives and inputs the prelude takes, then the prelude.
 fn prepare(context: &mut Context, args: &str, target: &str) -> JsResult<()> {
-    context.register_global_callable(
-        JsString::from("__rb_call"),
-        2,
-        NativeFunction::from_fn_ptr(native_call),
-    )?;
     let removable = Attribute::WRITABLE | Attribute::CONFIGURABLE;
     context.register_global_property(
         JsString::from("__rb_args"),
@@ -137,35 +225,6 @@ fn prepare(context: &mut Context, args: &str, target: &str) -> JsResult<()> {
     )?;
     context.eval(Source::from_bytes(PRELUDE).with_path(Path::new("rb")))?;
     Ok(())
-}
-
-/// `__rb_call(tool, json)`: `"1" + answer` or `"0" + refusal`.
-fn native_call(_this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
-    let text = |index: usize, context: &mut Context| -> JsResult<String> {
-        Ok(args
-            .get(index)
-            .cloned()
-            .unwrap_or_else(JsValue::undefined)
-            .to_string(context)?
-            .to_std_string_lossy())
-    };
-    let tool = text(0, context)?;
-    let arguments = text(1, context)?;
-    let answer = HOST.with(|slot| {
-        slot.borrow_mut()
-            .as_mut()
-            .map(|host| host.call(&tool, &arguments))
-    });
-    let flagged = match answer {
-        Some(Ok(answer)) => format!("1{answer}"),
-        Some(Err(refusal)) => format!("0{refusal}"),
-        None => {
-            return Err(JsNativeError::typ()
-                .with_message("no host for this run")
-                .into());
-        }
-    };
-    Ok(JsString::from(flagged.as_str()).into())
 }
 
 /// The failure JSON the host reads.

@@ -55,7 +55,19 @@ pub struct Sandbox {
     engine: Engine,
     pre: InstancePre<RunState>,
     run: ComponentExportIndex,
+    /// The engine's `check` (RB-110-21); an engine built before it has none.
+    check: Option<ComponentExportIndex>,
     ticker: Ticker,
+}
+
+/// The tools of a check: it runs no script, so it calls none.
+struct NoTools;
+
+#[async_trait::async_trait]
+impl Tools for NoTools {
+    async fn call(&self, _tool: String, _arguments: String) -> Result<String, String> {
+        Err(r#"{"code":"script.error","message":"a check calls no tool"}"#.to_owned())
+    }
 }
 
 impl Sandbox {
@@ -96,6 +108,7 @@ impl Sandbox {
         let run = component
             .get_export_index(Some(&interface), "run")
             .context("the script engine component exports no run")?;
+        let check = component.get_export_index(Some(&interface), "check");
         let mut linker = Linker::new(&engine);
         link(&mut linker).map_err(|error| anyhow::anyhow!("link the host: {error}"))?;
         let pre = linker
@@ -106,6 +119,7 @@ impl Sandbox {
             engine,
             pre,
             run,
+            check,
             ticker,
         })
     }
@@ -124,6 +138,53 @@ impl Sandbox {
         limits: Limits,
         tools: Arc<dyn Tools>,
     ) -> Result<String, RunError> {
+        let mut store = self.store(limits, tools);
+        let params = (code.to_owned(), args.to_owned(), target.to_owned());
+        let call = async {
+            let instance = self.pre.instantiate_async(&mut store).await?;
+            let function = instance
+                .get_typed_func::<(String, String, String), (Result<String, String>,)>(
+                    &mut store, self.run,
+                )?;
+            function.call_async(&mut store, params).await
+        };
+        match tokio::time::timeout(limits.timeout, call).await {
+            Ok(Ok((Ok(answer),))) => Ok(answer),
+            Ok(Ok((Err(failure),))) => Err(RunError::Script(failure)),
+            Ok(Err(error)) => Err(stopped(&error)),
+            Err(_) => Err(RunError::Timeout),
+        }
+    }
+
+    /// Parses `code` as [`Sandbox::run`] would, in a fresh instance with `limits`, and runs
+    /// nothing (RB-110-21): a saved script that does not parse is not offered. An engine without
+    /// `check` (built before it) answers Ok - its scripts are checked when they run.
+    ///
+    /// # Errors
+    ///
+    /// [`RunError::Script`] with the `script.syntax` failure; the time or memory ran out, or the
+    /// engine trapped.
+    pub async fn check(&self, code: &str, limits: Limits) -> Result<(), RunError> {
+        let Some(check) = self.check else {
+            return Ok(());
+        };
+        let mut store = self.store(limits, Arc::new(NoTools));
+        let call = async {
+            let instance = self.pre.instantiate_async(&mut store).await?;
+            let function =
+                instance.get_typed_func::<(String,), (Result<(), String>,)>(&mut store, check)?;
+            function.call_async(&mut store, (code.to_owned(),)).await
+        };
+        match tokio::time::timeout(limits.timeout, call).await {
+            Ok(Ok((Ok(()),))) => Ok(()),
+            Ok(Ok((Err(failure),))) => Err(RunError::Script(failure)),
+            Ok(Err(error)) => Err(stopped(&error)),
+            Err(_) => Err(RunError::Timeout),
+        }
+    }
+
+    /// A fresh store for one run or check: the memory limit, the deadline, the tools.
+    fn store(&self, limits: Limits, tools: Arc<dyn Tools>) -> Store<RunState> {
         let state = RunState {
             limits: StoreLimitsBuilder::new()
                 .memory_size(limits.memory_bytes)
@@ -146,25 +207,11 @@ impl Sandbox {
             Ok(UpdateDeadline::Yield(1))
         });
         store.set_epoch_deadline(1);
-        let params = (code.to_owned(), args.to_owned(), target.to_owned());
-        let call = async {
-            let instance = self.pre.instantiate_async(&mut store).await?;
-            let function = instance
-                .get_typed_func::<(String, String, String), (Result<String, String>,)>(
-                    &mut store, self.run,
-                )?;
-            function.call_async(&mut store, params).await
-        };
-        match tokio::time::timeout(limits.timeout, call).await {
-            Ok(Ok((Ok(answer),))) => Ok(answer),
-            Ok(Ok((Err(failure),))) => Err(RunError::Script(failure)),
-            Ok(Err(error)) => Err(stopped(&error)),
-            Err(_) => Err(RunError::Timeout),
-        }
+        store
     }
 }
 
-/// `rbrowser:script/host`: the tool call and the clock, nothing else.
+/// `rbrowser:script/host`: the tool calls and the clock, nothing else.
 fn link(linker: &mut Linker<RunState>) -> wasmtime::Result<()> {
     let mut host = linker.instance(HOST_INTERFACE)?;
     host.func_wrap_async::<(String, String), (Result<String, String>,), _>(
@@ -172,6 +219,14 @@ fn link(linker: &mut Linker<RunState>) -> wasmtime::Result<()> {
         |store, (tool, arguments)| {
             let tools = Arc::clone(&store.data().tools);
             Box::new(async move { Ok((tools.call(tool, arguments).await,)) })
+        },
+    )?;
+    // RB-110-21: the calls a script started without waiting in between, run at once.
+    host.func_wrap_async::<(Vec<(String, String)>,), (Vec<Result<String, String>>,), _>(
+        "call-batch",
+        |store, (calls,)| {
+            let tools = Arc::clone(&store.data().tools);
+            Box::new(async move { Ok((tools.call_batch(calls).await,)) })
         },
     )?;
     host.func_wrap_async::<(), (u64,), _>("clock-ms", |_store, ()| {

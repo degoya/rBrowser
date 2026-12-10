@@ -109,6 +109,11 @@ pub const WITHOUT_COMMAND: &[(&str, &str)] = &[
     ),
     ("views_list", "a read: the views of the grid"),
     (
+        "script_tools",
+        "a read: the rb.* signatures of the session's tools for a code-mode script; no command \
+         searches them (RB-110-21)",
+    ),
+    (
         "view_metrics",
         "a read: the Web Vitals and resources of the views",
     ),
@@ -232,6 +237,7 @@ pub const UNTARGETED: &[(&str, &str)] = &[
     ),
     ("views_list", "the grid"),
     ("wsl_info", "WSL"),
+    ("script_tools", "the session's tool list"),
     ("bookmarks_list", "the project's bookmarks"),
     ("bookmarks_make_relative", "the project config"),
     ("panels_dock", "the window's plugin panels"),
@@ -349,7 +355,9 @@ pub const GUARDS: &[Guard] = &[
                script.disabled); every rb.* call inside runs through the same router and guards \
                as a direct call, script_run itself is refused there (script.recursion), and a run \
                is bounded by mcp.scripts.timeoutMs and mcp.scripts.maxCalls in a sandbox without \
-               file system, network or process.",
+               file system, network or process; calls started together run at most 8 at once, \
+               each counted. The project's saved scripts (script_<name>) run the same way, only \
+               in a workspace a person trusted (scripts.untrusted) and never inside a script.",
     },
     Guard {
         tool: "evaluate",

@@ -53,6 +53,8 @@ mod gallery_window;
 mod grid;
 mod handle;
 mod icon;
+// What AppKit does with a click in the main window, in the log (macOS; RB-100-20).
+mod input_diag;
 mod keys;
 mod label_strip;
 mod leftovers;

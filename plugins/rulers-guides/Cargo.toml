@@ -2,7 +2,7 @@
 name = "rulers-guides"
 description = "rBrowser's first-party rulers and guides: rulers, guides, a column overlay and a baseline grid, the same in every view (RB-060-05)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

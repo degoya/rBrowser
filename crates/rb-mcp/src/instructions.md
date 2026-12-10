@@ -91,7 +91,10 @@ URI is read) and `rbrowser://config` (the project config without its protected k
 Many calls with a small answer (code mode, off until a person switches on
 `mcp.scripts.enabled`): `script_run` runs a short JavaScript whose `await rb.<tool>(arguments)`
 calls these tools with the same guards and answers only what the script returns - one call
-instead of a round trip per view; its description lists every `rb.*` signature.
+instead of a round trip per view; calls started together (`Promise.all`) run at once. Its
+description lists the most used `rb.*` signatures; `script_tools` finds any other tool's. In a
+trusted workspace the project's saved scripts (`.rbrowser/scripts/<name>.js`) are tools of their
+own, `script_<name>`.
 
 Other tools: `devtools_open`, `devtools_inspect_at` (DevTools with the element at a point
 selected; it opens them whatever `devtools.openOnInspect` says), `app_info`, `wsl_info`, `diagnostics`, `plugins_list`,

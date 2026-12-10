@@ -279,3 +279,23 @@ fn the_prologue_sends_the_worlds_console_to_rbrowser() {
     assert!(!source.contains("console.error("));
     assert!(source.contains("line.stack = cut(failed.stack, 4000)"));
 }
+
+// RB-090-37: the component says whether its page scripts are needed; the key never reaches the
+// page or the panel, and anything but a boolean says nothing.
+#[test]
+fn the_pages_verdict_is_taken_out_of_an_answer() {
+    let (rest, needed) = split_pages(json!({ "state": 1, "$pages": false }));
+    assert_eq!((rest, needed), (json!({ "state": 1 }), Some(false)));
+    let (rest, needed) = split_pages(json!({ "$pages": true }));
+    assert_eq!((rest, needed), (json!({}), Some(true)));
+    let (rest, needed) = split_pages(json!({ "$pages": "no", "ok": 1 }));
+    assert_eq!((rest, needed), (json!({ "ok": 1 }), None));
+    for answer in [
+        json!({ "ok": 1 }),
+        json!([1, 2]),
+        json!("text"),
+        json!(null),
+    ] {
+        assert_eq!(split_pages(answer.clone()), (answer, None));
+    }
+}

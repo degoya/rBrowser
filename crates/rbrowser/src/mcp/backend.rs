@@ -274,6 +274,22 @@ impl Backend for CoreBackend {
         Some(super::scripts::runner())
     }
 
+    fn saved_scripts(&self) -> rb_mcp::scripts::saved::SavedScripts {
+        super::saved_scripts::catalogue().scripts()
+    }
+
+    fn saved_scripts_generation(&self) -> Option<u64> {
+        let inputs = super::saved_scripts::inputs(&*self.core()?);
+        Some(super::saved_scripts::catalogue().generation(inputs))
+    }
+
+    async fn saved_script(
+        &self,
+        name: &str,
+    ) -> Result<rb_mcp::scripts::saved::SavedScript, ToolFailure> {
+        super::saved_scripts::script(self.core(), name).await
+    }
+
     async fn wsl_info(&self) -> Value {
         let user = self
             .core()

@@ -118,6 +118,12 @@ impl State {
         }
     }
 
+    /// Whether any view shows the overlay: the page scripts are needed (RB-090-37).
+    #[must_use]
+    pub fn any_on(&self) -> bool {
+        self.all || self.views.values().any(|on| *on)
+    }
+
     /// Forgets what single views show (their ids are gone after a start).
     pub fn forget_views(&mut self) {
         self.views.clear();

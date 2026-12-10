@@ -101,6 +101,11 @@ pub fn build(grid: &UiGrid, placed: &[PlacedView], ui: &mut UiState) {
                 };
                 // The area the places were computed for (RB-080-55).
                 apply(&overlay, place, grid.area);
+                // The core's rectangle beside CEF's, in the log (macOS, RB-100-20).
+                let expected = overlay_cut(place.outer, trim, grid.area)
+                    .filter(|_| place.visible)
+                    .map(|cut| cut.bounds);
+                super::input_diag::overlay_built(place.view, expected, &overlay.controller);
                 OVERLAYS.with(|overlays| overlays.borrow_mut().insert(place.view, overlay));
             }
             None => tracing::warn!(view = %place.view, "the view's overlay was not created"),

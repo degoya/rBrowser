@@ -15,7 +15,7 @@ fn a_reloaded_chromium_view_gets_its_native_emulation_again() {
     set::run(&mut first, r#"{"type": "deuteranopia", "target": 2}"#).expect("set");
     let mut host = with_saved(host(), &first);
     let answer = init(&mut host, 2);
-    assert_eq!(answer, json!({ "spec": null }));
+    assert_eq!(answer, json!({ "spec": null, "$pages": true }));
     assert_eq!(emulated(&host), [(2, "deuteranopia".to_owned())]);
 }
 
@@ -32,13 +32,25 @@ fn a_reloaded_view_gets_its_drawing_again() {
 #[test]
 fn a_view_without_a_choice_follows_the_default_setting() {
     let mut host = host();
-    assert_eq!(init(&mut host, 1), json!({ "spec": null }));
+    // RB-090-37: no view simulates anything, so the page scripts are not needed.
+    assert_eq!(init(&mut host, 1), json!({ "spec": null, "$pages": false }));
     assert!(host.cdp_sent.is_empty());
 
     host.settings
         .insert("default".to_owned(), "\"glaucoma\"".to_owned());
     let answer = init(&mut host, 3);
     assert_eq!(answer["spec"]["overlay"]["kind"], "tunnel");
+    assert_eq!(answer["$pages"], json!(true));
+}
+
+#[test]
+fn one_views_simulation_makes_every_views_page_script_needed() {
+    let mut first = host();
+    set::run(&mut first, r#"{"type": "tritanomaly", "target": 1}"#).expect("set");
+    let mut host = with_saved(host(), &first);
+    let answer = init(&mut host, 2);
+    assert_eq!(answer["spec"], json!(null));
+    assert_eq!(answer["$pages"], json!(true));
 }
 
 #[test]

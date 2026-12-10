@@ -218,6 +218,21 @@ describe('the autofill panel', () => {
     expect($('#status')?.textContent).toContain('The autofill profile ghost is not in the settings');
   });
 
+  // RB-094-21: the failure names Settings › ... › Profiles; the status line links to that key, and
+  // a failure that names no setting carries no link.
+  it('links an unknown profile to the setting of the profiles', async () => {
+    ($('#fill-valid') as HTMLButtonElement).click();
+    await fromHost({ type: 'result', id: calls()[0]?.id, ok: false, error: 'plugin.form-autofill.errors.profile_unknown', params: { name: 'ghost' } });
+    const link = $('#status [data-testid="setting-link-form-autofill.profiles"]') as HTMLElement;
+    expect(link?.textContent?.trim()).toBe('Open the setting');
+    link.click();
+    expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'form-autofill.profiles' });
+    ($('#fill-valid') as HTMLButtonElement).click();
+    await fromHost({ type: 'result', id: calls()[1]?.id, ok: false, error: 'plugins.error.busy' });
+    expect($('#status')?.dataset.tone).toBe('error');
+    expect($('#status [data-testid^="setting-link-"]')).toBeNull();
+  });
+
   it('shows a fill from a shortcut and ignores messages from elsewhere', async () => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'event', message: { type: 'filled', result: RESULT } }, source: null }));
     await settle();

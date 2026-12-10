@@ -85,6 +85,7 @@ const CORE_TOOLS: &[&str] = &[
     "reload",
     "screenshot",
     "script_run",
+    "script_tools",
     "scroll",
     "session_assign",
     "session_clear",

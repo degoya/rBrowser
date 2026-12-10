@@ -5,7 +5,8 @@
 # --counters an app_perf answer, so the JSON it writes, its summary and its exit code are checked
 # here; --dry-run, the usage errors, the baseline comparison of scripts/lib/perf_report.py, the
 # frame statistics of scripts/lib/perf-measure.mjs and the click latency of
-# scripts/lib/perf-k1.mjs (when a node is on PATH) too.
+# scripts/lib/perf-k1.mjs and the document loads of scripts/lib/perf-doc-load.mjs (RB-090-37; when a
+# node is on PATH) too.
 #
 #   scripts/tests/perf.sh
 # shellcheck disable=SC2016  # single-quoted on purpose: expect_true evaluates them
@@ -233,6 +234,12 @@ let missing = "";
 try { viewPosition([1, 2], 0); } catch (error) { missing = error.message; }
 console.log(viewPosition([2, 0, 1], 0), viewPosition([2, 0, 1], 2), viewPosition([null, null], 1), missing);')"
     expect "the grid's view by its page API index" "1 0 1 --view 0: the grid's view 0 is no Chromium view of the proxy" "$position"
+    # The document loads of RB-090-37: p50 and p95 per view, a load that never finished missed.
+    loads="$(cd "$ROOT" && node --input-type=module -e '
+import { loadStats } from "./scripts/lib/perf-doc-load.mjs";
+const samples = [{ dcl: 40, load: 90 }, { dcl: 20, load: 70 }, null, { dcl: 30, load: 80.04 }];
+console.log(JSON.stringify(loadStats(samples)), JSON.stringify(loadStats([])));')"
+    expect "the document load times per view" '{"loads":3,"missed":1,"dclP50Ms":30,"dclP95Ms":40,"loadP50Ms":80,"loadP95Ms":90} {"loads":0,"missed":0,"dclP50Ms":0,"dclP95Ms":0,"loadP50Ms":0,"loadP95Ms":0}' "$loads"
     # Run as a program, each script reaches its own code from any path: a Windows path
     # (C:\...) or one with a space never equals `file://<argv[1]>` - perf-k1.mjs and
     # perf-measure.mjs then exited 0 without measuring (RB-100-22, K1 on the GitHub runner).
@@ -242,6 +249,10 @@ console.log(viewPosition([2, 0, 1], 0), viewPosition([2, 0, 1], 2), viewPosition
     run_status node "$spaced/perf-k1.mjs" --clicks 0
     expect_status "perf-k1.mjs runs from a path with a space" 1
     expect_output "and checks its arguments" "--clicks is 1 to 1000"
+    cp "$ROOT/scripts/lib/perf-doc-load.mjs" "$spaced/"
+    run_status node "$spaced/perf-doc-load.mjs" --loads 0
+    expect_status "perf-doc-load.mjs runs from a path with a space" 1
+    expect_output "and checks its arguments" "--loads is 1 to 500"
     run_status node "$spaced/perf-measure.mjs" --bogus 1
     expect_status "perf-measure.mjs runs from a path with a space" 1
     expect_output "and checks its arguments" "unknown argument --bogus"

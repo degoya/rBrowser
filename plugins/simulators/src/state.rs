@@ -61,6 +61,17 @@ impl State {
             severity: None,
         })
     }
+
+    /// Whether any view simulates something - its own choice or the `default` setting: the
+    /// page scripts are needed (RB-090-37).
+    #[must_use]
+    pub fn any_simulation(&self, settings: &Settings) -> bool {
+        settings.default != Simulation::None
+            || self
+                .views
+                .values()
+                .any(|choice| choice.kind != Simulation::None)
+    }
 }
 
 #[derive(Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-overlays-web",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "The page script and the overflow measurement of rBrowser's overlays plugin (RB-060-03), bundled by esbuild into ../page and ../assets, and its panel on Nuxt UI (RB-080-86), built by Vite into ../panel/dist.",
   "license": "GPL-3.0-or-later",
   "type": "module",

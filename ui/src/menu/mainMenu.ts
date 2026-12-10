@@ -390,6 +390,8 @@ export const APP_MENU: readonly MenuNode[] = [
     cmd('mcp.copy_config'),
     // RB-098-01: opens Settings at mcp.scripts.enabled.
     cmd('mcp.run_script'),
+    // RB-110-21: the saved scripts' folder.
+    cmd('mcp.open_scripts_folder'),
   ]),
   sub('shell.menu.cdp', [cmd('cdp.copy_endpoint'), cmd('cdp.rotate_token')]),
   sep,

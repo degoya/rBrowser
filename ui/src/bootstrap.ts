@@ -17,11 +17,15 @@ import { PORTAL_SOURCE_KEY, portalSource } from './toolbar/portalButton';
 import { ACTIVITIES_KEY, activitySource, createActivities } from './activity/store';
 import { createTrust, TRUST_KEY } from './trust/trust';
 import { guardZoom } from './zoomGuard';
+import { reportNoCore, withCoreUnreachable } from './notify/coreUnreachable';
 // The panel runtime's, as the zoom guard: the shell and the panels hold one rule.
 import { inertBehindModals } from '../../plugins/web-common/panel-ui/src/inertBehindModal';
 
-/** Without CEF's message router in a production build: every request fails, the status says so. */
-const NO_CORE: Transport = {
+/**
+ * Without CEF's message router in a production build: every request fails, and the page says so
+ * above its content (RB-100-20).
+ */
+export const NO_CORE: Transport = {
   send: () => Promise.reject(new Error('window.cefQuery is missing')),
   subscribe: () => () => undefined,
 };
@@ -38,6 +42,11 @@ export function createTransport(win: Window = window): Transport {
     return createMockTransport({ latencyMs: 30 });
   }
   return NO_CORE;
+}
+
+/** Whether `transport` can reach the core: every one but the fallback without CEF's router. */
+export function reachesCore(transport: Transport): boolean {
+  return transport !== NO_CORE;
 }
 
 declare global {
@@ -63,7 +72,8 @@ export function mountShell(
   inertBehindModals(document);
   // Icons are bundled at build time; the shell never fetches one from the Iconify API.
   iconifyApi.setFetch(() => Promise.reject(new Error('icons are bundled')));
-  const client = new IpcClient(createTransport());
+  const transport = createTransport();
+  const client = new IpcClient(transport);
   const shell = createShell(client, {
     root: document.documentElement,
     matchMedia: (query) => window.matchMedia(query),
@@ -72,7 +82,11 @@ export function mountShell(
   const i18n = createShellI18n(catalogues);
   followUiLanguage(i18n.global, () => shell.settings.value['ui.language'], document, titleKey);
   window.rbShell = { measureIpc: (n) => measureRoundtrip(client, n) };
-  createApp(root)
+  const reachable = reachesCore(transport);
+  if (!reachable) {
+    reportNoCore();
+  }
+  createApp(reachable ? root : withCoreUnreachable(root))
     .provide(SHELL_KEY, shell)
     .provide(TRUST_KEY, trust)
     .provide(PALETTE_CLIENT_KEY, client)

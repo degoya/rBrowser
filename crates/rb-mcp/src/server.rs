@@ -9,9 +9,10 @@ use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     handler::server::router::tool::ToolRouter,
     model::{
-        GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
-        ListResourceTemplatesResult, ListResourcesResult, PaginatedRequestParams,
-        ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities, ServerConfig,
+        CallToolRequestParams, CallToolResponse, GetPromptRequestParams, GetPromptResponse,
+        Implementation, ListPromptsResult, ListResourceTemplatesResult, ListResourcesResult,
+        PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse,
+        ServerCapabilities, ServerConfig, Tool,
     },
     service::RequestContext,
     tool_handler,
@@ -37,17 +38,21 @@ impl RbMcpServer {
     /// A server over `backend` with every tool.
     #[must_use]
     pub fn new(backend: Arc<dyn Backend>) -> Self {
-        let tool_router = Self::router_with(backend.plugin_tools());
+        let (plugins, saved) = listed(backend.as_ref());
+        let tool_router = Self::router_with(plugins, saved);
         Self {
             backend,
             tool_router,
         }
     }
 
-    /// The core tools and the loaded plugins' `tools` (RB-060-12); `script_run` lists the
-    /// `rb.*` signatures of every tool this session serves (RB-098-01).
-    fn router_with(tools: Vec<PluginToolInfo>) -> ToolRouter<Self> {
-        let mut tool_router = Self::router() + crate::tools::plugins::router(tools);
+    /// The core tools, the loaded plugins' `tools` (RB-060-12) and the offered saved scripts
+    /// `saved` (RB-110-21); `script_run` lists the `rb.*` signatures of every tool this session
+    /// serves (RB-098-01).
+    fn router_with(tools: Vec<PluginToolInfo>, saved: Vec<Tool>) -> ToolRouter<Self> {
+        let mut tool_router = Self::router()
+            + crate::tools::plugins::router(tools)
+            + crate::scripts::saved_route::router(saved);
         crate::scripts::signatures::describe(&mut tool_router);
         tool_router
     }
@@ -135,18 +140,26 @@ impl RbMcpServer {
     }
 }
 
+/// The plugin tools of `backend` and the tools of its offered saved scripts (RB-110-21).
+fn listed(backend: &dyn Backend) -> (Vec<PluginToolInfo>, Vec<Tool>) {
+    let plugins = backend.plugin_tools();
+    let saved = crate::scripts::saved_route::offered_tools(&backend.saved_scripts(), &plugins);
+    (plugins, saved)
+}
+
 /// What the servers over one backend share (RB-100-39): the stateless HTTP transport makes a
 /// server for every `/mcp` request, and every answer names the tools' revision
 /// (`http::TOOLS_REVISION`). Both come from one read of the plugin tools, kept while
-/// [`Backend::plugin_tools_generation`] stays; a backend without a generation is read for each.
+/// [`Backend::plugin_tools_generation`] and [`Backend::saved_scripts_generation`] stay; a backend
+/// without a plugin generation is read for each.
 pub(crate) struct ToolCache {
     backend: Arc<dyn Backend>,
     kept: Mutex<Option<Built>>,
 }
 
-/// The router and the revision of one generation of the plugin tools.
+/// The router and the revision of one generation of the plugin tools and the saved scripts.
 struct Built {
-    generation: u64,
+    generation: (u64, Option<u64>),
     router: ToolRouter<RbMcpServer>,
     revision: String,
 }
@@ -163,7 +176,10 @@ impl ToolCache {
     pub(crate) fn server(&self) -> RbMcpServer {
         let tool_router = self
             .with_built(|built| built.router.clone())
-            .unwrap_or_else(|| RbMcpServer::router_with(self.backend.plugin_tools()));
+            .unwrap_or_else(|| {
+                let (plugins, saved) = listed(self.backend.as_ref());
+                RbMcpServer::router_with(plugins, saved)
+            });
         RbMcpServer {
             backend: Arc::clone(&self.backend),
             tool_router,
@@ -173,25 +189,28 @@ impl ToolCache {
     /// The revision of the plugin tools now.
     pub(crate) fn revision(&self) -> String {
         self.with_built(|built| built.revision.clone())
-            .unwrap_or_else(|| crate::http::revision_of(&self.backend.plugin_tools()))
+            .unwrap_or_else(|| crate::http::tools_revision(self.backend.as_ref()))
     }
 
     /// `read` of the build of the current generation, built when there is none yet; `None` for
     /// a backend without a generation. The generation is read before the tools, so a change
     /// while they are read leaves the next call to build again.
     fn with_built<T>(&self, read: impl FnOnce(&Built) -> T) -> Option<T> {
-        let generation = self.backend.plugin_tools_generation()?;
+        let generation = (
+            self.backend.plugin_tools_generation()?,
+            self.backend.saved_scripts_generation(),
+        );
         let mut kept = rb_util::lock(&self.kept);
         if let Some(built) = kept.as_ref()
             && built.generation == generation
         {
             return Some(read(built));
         }
-        let tools = self.backend.plugin_tools();
-        let revision = crate::http::revision_of(&tools);
+        let (tools, saved) = listed(self.backend.as_ref());
+        let revision = crate::http::revision_of(&tools, &saved);
         let built = kept.insert(Built {
             generation,
-            router: RbMcpServer::router_with(tools),
+            router: RbMcpServer::router_with(tools, saved),
             revision,
         });
         Some(read(&*built))
@@ -200,6 +219,22 @@ impl ToolCache {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for RbMcpServer {
+    /// The router's call; a saved script's tool the session does not list answers why - code
+    /// mode off, the workspace untrusted (RB-110-21) - instead of "no such tool".
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        if !self.tool_router.has_route(&request.name)
+            && let Some(refusal) = self.saved_refusal(&request.name).await
+        {
+            return Ok(refusal.into());
+        }
+        let call = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        self.tool_router.call(call).await
+    }
+
     fn get_info(&self) -> ServerConfig {
         let mut info = ServerConfig::new(
             ServerCapabilities::builder()

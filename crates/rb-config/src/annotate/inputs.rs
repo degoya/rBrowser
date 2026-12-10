@@ -79,6 +79,8 @@ pub const PROJECT_INPUTS: &[InputDef] = &[
 /// The paths of the user settings.
 pub const USER_INPUTS: &[InputDef] = &[
     folder("automation.flows.dir"),
+    // The saved scripts of MCP code mode (RB-110-21).
+    folder("mcp.scripts.dir"),
     file("engines.nodePath"),
     folder("engines.playwrightBrowsersPath"),
     // The installed Firefox editions, offered by the core (RB-080-32).

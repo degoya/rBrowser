@@ -1634,6 +1634,19 @@
                 "user"
               ],
               "x-protected": true
+            },
+            "dir": {
+              "type": "string",
+              "description": "The folder of the saved scripts, relative to the project: `.rbrowser/scripts` or a folder\ninside it, which workspace trust covers. Each `<name>.js` in it is the MCP tool\n`script_<name>` (RB-110-21).",
+              "default": ".rbrowser/scripts",
+              "x-category": "security",
+              "x-section": "evaluate",
+              "x-order": 6,
+              "x-scope": [
+                "user"
+              ],
+              "x-protected": true,
+              "x-input": "folder"
             }
           },
           "description": "MCP code mode: `script_run` (RB-098-01).",
@@ -1641,7 +1654,8 @@
             "enabled": false,
             "timeoutMs": 30000,
             "maxCalls": 200,
-            "maxResultBytes": 65536
+            "maxResultBytes": 65536,
+            "dir": ".rbrowser/scripts"
           }
         }
       },
@@ -1664,7 +1678,8 @@
           "enabled": false,
           "timeoutMs": 30000,
           "maxCalls": 200,
-          "maxResultBytes": 65536
+          "maxResultBytes": 65536,
+          "dir": ".rbrowser/scripts"
         }
       }
     },

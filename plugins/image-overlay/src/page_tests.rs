@@ -52,6 +52,8 @@ fn init_answers_the_state_and_the_views_design() {
     let mut host = host();
     let answer = ask(&mut host, 1, json!({ "op": "init" })).expect("answer");
     assert_eq!(answer["state"]["enabled"], json!(false));
+    // RB-090-37: the overlay off, the page scripts are not needed until a switch posts to them.
+    assert_eq!(answer["$pages"], json!(false));
     assert_eq!(answer["problem"], Value::Null);
     let image = &answer["image"];
     assert_eq!(image["path"], json!("designs/mobile.png"));
@@ -210,6 +212,23 @@ fn without_a_project_the_pages_copy_of_the_overrides_is_used() {
     assert_eq!(answer["state"]["opacity"], json!(20));
     assert_eq!(answer["image"], Value::Null);
     assert!(!host.project.contains_key(STATE_PATH));
+    assert_eq!(answer["$pages"], json!(true));
+}
+
+// RB-090-37: without a project only the page holds the overrides, so its scripts stay even
+// with the overlay off.
+#[test]
+fn without_a_project_the_page_scripts_are_always_needed() {
+    let mut host = MemoryHost::new().grant(Capability::Views);
+    let overrides = json!({ "enabled": false, "opacity": 20 });
+    let answer = ask(
+        &mut host,
+        1,
+        json!({ "op": "init", "overrides": overrides }),
+    )
+    .expect("init");
+    assert_eq!(answer["state"]["enabled"], json!(false));
+    assert_eq!(answer["$pages"], json!(true));
 }
 
 #[test]

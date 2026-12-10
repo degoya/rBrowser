@@ -158,3 +158,47 @@ fn a_component_importing_anything_but_the_host_is_refused() {
     };
     assert!(error.to_string().contains("wasi:filesystem"), "{error}");
 }
+
+#[tokio::test]
+async fn a_check_answers_the_engines_verdict_and_runs_nothing() {
+    // RB-110-21: a saved script is parsed before it is offered.
+    let fine = Sandbox::from_component(&Bed::endless().build()).expect("the bed loads");
+    assert_eq!(fine.check("return 1;", limits(5000)).await, Ok(()));
+    let refusing = Bed::endless().refusing_check(r#"{"code":"script.syntax","line":2}"#);
+    let sandbox = Sandbox::from_component(&refusing.build()).expect("the bed loads");
+    assert_eq!(
+        sandbox.check("return (;", limits(5000)).await,
+        Err(RunError::Script(
+            r#"{"code":"script.syntax","line":2}"#.to_owned()
+        ))
+    );
+}
+
+/// Answers each call with its tool's name, recording the order of starts.
+#[derive(Default)]
+struct Batched {
+    started: Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl Tools for Batched {
+    async fn call(&self, tool: String, _arguments: String) -> Result<String, String> {
+        self.started
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(tool.clone());
+        Ok(tool)
+    }
+}
+
+#[tokio::test]
+async fn a_batch_answers_in_the_order_of_its_calls_by_default() {
+    let tools = Batched::default();
+    let answers = tools
+        .call_batch(vec![
+            ("a".to_owned(), "{}".to_owned()),
+            ("b".to_owned(), "{}".to_owned()),
+        ])
+        .await;
+    assert_eq!(answers, [Ok("a".to_owned()), Ok("b".to_owned())]);
+}

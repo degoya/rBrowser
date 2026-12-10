@@ -48,6 +48,8 @@ pub(crate) struct Bed {
     imports: Vec<&'static str>,
     functions: Vec<&'static str>,
     body: String,
+    /// The body of `check`, which answers ok unless a test sets another.
+    check: String,
 }
 
 impl Bed {
@@ -58,7 +60,16 @@ impl Bed {
             imports: Vec::new(),
             functions: Vec::new(),
             body: String::new(),
+            check: ok(0, (0, 0)),
         }
+    }
+
+    /// `check` answers `err(text)` (RB-110-21).
+    #[must_use]
+    pub(crate) fn refusing_check(mut self, text: &str) -> Self {
+        let text = self.data(text.as_bytes());
+        self.check = ok(1, text);
+        self
     }
 
     /// `run` answers `ok(text)`.
@@ -181,6 +192,13 @@ impl Bed {
              (param i32 i32 i32 i32 i32 i32) (result i32) (local i32)\n{})",
             self.body
         );
+        // `check(code)`: one string, two core parameters (RB-110-21).
+        let _ = writeln!(
+            text,
+            "(func (export \"rbrowser:script/engine@0.1.0#check\") \
+             (param i32 i32) (result i32)\n{})",
+            self.check
+        );
         text.push_str(")\n");
         text
     }
@@ -210,7 +228,8 @@ impl Bed {
     }
 }
 
-/// `result<string, string>` at [`RET`]: discriminant `case` (0 ok, 1 err) and `pair`.
+/// `result<string, string>` at [`RET`]: discriminant `case` (0 ok, 1 err) and `pair` - for
+/// `result<_, string>` the ok case ignores the pair.
 fn ok(case: u32, (pointer, length): (u32, u32)) -> String {
     format!(
         "(i32.store8 (i32.const {RET}) (i32.const {case}))\n\

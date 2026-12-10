@@ -11,6 +11,8 @@ use super::*;
 struct FakeHost {
     calls: Rc<RefCell<Vec<(String, Value)>>>,
     answers: Rc<RefCell<BTreeMap<String, Result<String, String>>>>,
+    /// The tools of each batch, in order (RB-110-21).
+    batches: Rc<RefCell<Vec<Vec<String>>>>,
 }
 
 impl FakeHost {
@@ -25,6 +27,10 @@ impl FakeHost {
     fn calls(&self) -> Vec<(String, Value)> {
         self.calls.borrow().clone()
     }
+
+    fn batches(&self) -> Vec<Vec<String>> {
+        self.batches.borrow().clone()
+    }
 }
 
 impl Host for FakeHost {
@@ -36,6 +42,16 @@ impl Host for FakeHost {
             .get(tool)
             .cloned()
             .unwrap_or_else(|| Ok("null".to_owned()))
+    }
+
+    fn call_batch(&mut self, calls: &[(String, String)]) -> Vec<Result<String, String>> {
+        self.batches
+            .borrow_mut()
+            .push(calls.iter().map(|(tool, _)| tool.clone()).collect());
+        calls
+            .iter()
+            .map(|(tool, arguments)| self.call(tool, arguments))
+            .collect()
     }
 
     fn clock_ms(&self) -> u64 {
@@ -277,4 +293,122 @@ fn the_console_keeps_at_most_64_kib_of_utf8() {
     assert!(bytes <= 65_536, "{bytes} bytes");
     assert!(bytes >= 65_534, "{bytes} bytes");
     assert_eq!(lines.len(), 1, "the cap is reached");
+}
+
+#[test]
+fn calls_started_without_an_await_in_between_go_to_the_host_as_one_batch() {
+    // RB-110-21: `Promise.all` runs its calls at once; the answers follow the promises.
+    let host = FakeHost::default()
+        .answer("a", Ok(json!("first")))
+        .answer("b", Ok(json!("second")));
+    let answer = ok("return await Promise.all([rb.a({}), rb.b({})]);", &host);
+    assert_eq!(answer["value"], json!(["first", "second"]));
+    assert_eq!(host.batches(), [vec!["a".to_owned(), "b".to_owned()]]);
+}
+
+#[test]
+fn an_await_between_calls_makes_one_batch_each() {
+    let host = FakeHost::default();
+    ok("await rb.a({});\nawait rb.b({});", &host);
+    assert_eq!(host.batches(), [vec!["a".to_owned()], vec!["b".to_owned()]]);
+}
+
+#[test]
+fn each_view_s_steps_run_at_once_step_by_step() {
+    let host = FakeHost::default().answer("views_list", Ok(json!([1, 2, 3])));
+    let answer = ok(
+        "const views = await rb.views_list({});\n\
+         return await Promise.all(views.map(async (view) => {\n\
+           await rb.navigate({ target: view });\n\
+           return rb.screenshot({ target: view });\n\
+         }));",
+        &host,
+    );
+    assert_eq!(answer["value"], json!([null, null, null]));
+    let navigate = vec!["navigate".to_owned(); 3];
+    let screenshot = vec!["screenshot".to_owned(); 3];
+    assert_eq!(
+        host.batches(),
+        [vec!["views_list".to_owned()], navigate, screenshot]
+    );
+}
+
+#[test]
+fn a_refusal_in_a_batch_rejects_only_its_own_promise() {
+    let host = FakeHost::default().answer("a", Ok(json!(1))).answer(
+        "evaluate",
+        Err(json!({ "code": "evaluate.disabled", "message": "off" })),
+    );
+    let answer = ok(
+        "const [a, b] = await Promise.allSettled([rb.a({}), rb.evaluate({})]);\n\
+         return [a.status, a.value, b.status, b.reason.name, b.reason.code, b.reason.tool];",
+        &host,
+    );
+    assert_eq!(
+        answer["value"],
+        json!([
+            "fulfilled",
+            1,
+            "rejected",
+            "ToolError",
+            "evaluate.disabled",
+            "evaluate"
+        ])
+    );
+    assert_eq!(host.batches().len(), 1);
+}
+
+#[test]
+fn arguments_that_are_no_json_reject_the_call_without_reaching_the_host() {
+    let host = FakeHost::default();
+    let answer = ok(
+        "const cyclic = {}; cyclic.self = cyclic;\n\
+         try { await rb.a(cyclic); return 'sent'; } catch (error) { return error.name; }",
+        &host,
+    );
+    assert_eq!(answer["value"], "TypeError");
+    assert!(host.batches().is_empty());
+}
+
+#[test]
+fn arguments_a_json_text_cannot_hold_are_a_refusal_the_script_can_catch() {
+    let host = FakeHost::default().answer("a", Ok(json!(1)));
+    let answer = ok(
+        "const caught = [];\n\
+         for (const input of [() => 1, Symbol('x')]) {\n\
+           try { await rb.x(input); }\n\
+           catch (error) { caught.push([error.name, error.code, error.legacyCode, error.tool]); }\n\
+         }\n\
+         caught.push(await rb.a({}));\n\
+         return caught;",
+        &host,
+    );
+    let refused = json!(["ToolError", "args.invalid", "invalid_arguments", "x"]);
+    assert_eq!(answer["value"], json!([refused, refused, 1]));
+    assert_eq!(host.batches(), vec![vec!["a".to_owned()]], "never queued");
+}
+
+#[test]
+fn an_uncaught_call_with_arguments_no_json_names_its_tool_and_line() {
+    let host = FakeHost::default();
+    let failure = err("const a = 1;\nawait rb.x(() => a);", &host);
+    assert_eq!(failure["code"], "args.invalid", "{failure}");
+    assert_eq!(failure["name"], "ToolError");
+    assert_eq!(failure["tool"], "x");
+    assert_eq!(failure["line"], 2, "{failure}");
+    assert!(host.batches().is_empty());
+}
+
+#[test]
+fn a_check_parses_and_runs_nothing() {
+    // RB-110-21: a saved script is checked before it is offered.
+    assert_eq!(
+        check("const a = 1;\nawait rb.navigate({});\nreturn a;"),
+        Ok(())
+    );
+    let failure: Value =
+        serde_json::from_str(&check("const a = 1;\nconst = 2;").expect_err("does not parse"))
+            .expect("JSON");
+    assert_eq!(failure["code"], SYNTAX);
+    assert_eq!(failure["line"], 2, "{failure}");
 }

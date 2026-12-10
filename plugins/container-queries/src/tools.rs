@@ -12,7 +12,8 @@
 //!   at `path` in each view of the target, `{ reset: true, path?, target? }` brings back the
 //!   inline style of that container or of every container rBrowser resized. Answers
 //!   `{ views: [{ view, resized | reset } | { view, error }] }` and asks the panel to refresh.
-//! - `@page`: `{ type: "hello" }` answers `{ on, settings }` for the view.
+//! - `@page`: `{ type: "hello" }` answers `{ on, settings }` for the view, and `$pages`: whether
+//!   any view shows the overlay (RB-090-37).
 
 use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId, ViewInfo, codes};
 use serde_json::{Map, Value, json};
@@ -224,8 +225,15 @@ pub fn page(host: &mut dyn PluginHost, args: &str) -> Result<String, Failure> {
     let message = args.get("message").ok_or_else(invalid_args)?;
     match message.get("type").and_then(Value::as_str) {
         Some("hello") => {
-            let on = State::load(host).effective(Some(view));
-            let answer = json!({ "on": on, "settings": settings::page_settings(host) });
+            let state = State::load(host);
+            let on = state.effective(Some(view));
+            // `$pages` (RB-090-37): the overlay off in every view, the page scripts are not
+            // needed; switched on, its post brings them back.
+            let answer = json!({
+                "on": on,
+                "settings": settings::page_settings(host),
+                "$pages": state.any_on(),
+            });
             Ok(answer.to_string())
         }
         _ => Err(invalid_args()),

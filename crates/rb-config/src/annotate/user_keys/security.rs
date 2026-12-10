@@ -12,6 +12,8 @@ pub(super) const KEYS: &[KeyDef] = &[
     protected("mcp.scripts.timeoutMs", Category::Security, "evaluate"),
     protected("mcp.scripts.maxCalls", Category::Security, "evaluate"),
     protected("mcp.scripts.maxResultBytes", Category::Security, "evaluate"),
+    // RB-110-21: the folder whose files become MCP tools; only a person points it elsewhere.
+    protected("mcp.scripts.dir", Category::Security, "evaluate"),
     // The portal (RB-080-05): every key widens what reaches the LAN, so none is MCP's to set.
     protected("portal.enabled", Category::Security, "portal"),
     protected("portal.interface", Category::Security, "portal"),

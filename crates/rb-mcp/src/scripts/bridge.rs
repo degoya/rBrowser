@@ -1,11 +1,13 @@
 //! The bridge between a script and the server: every `rb.<tool>(...)` becomes one call through
 //! the session's tool router ([`RouterDispatch`]) - the same route, arguments check and guards
-//! as the client's own call - after the bridge's checks: no `script_run` inside a script
-//! (`script.recursion`), at most `mcp.scripts.maxCalls` calls (`script.call_limit`, which then
-//! ends the run's answer whatever the script does with it).
+//! as the client's own call - after the bridge's checks: no `script_run` and no saved script
+//! inside a script (`script.recursion`), at most `mcp.scripts.maxCalls` calls (`script.call_limit`, which then
+//! ends the run's answer whatever the script does with it). A name no tool can have
+//! (`rb["x".repeat(3e7)]()`) is refused as an unknown tool before anything keeps it, and named
+//! in the refusal and the log only cut ([`MAX_TOOL_NAME`]).
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use async_trait::async_trait;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -14,8 +16,16 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer};
 use serde_json::{Map, Value, json};
 
+use super::run_log::InnerCalls;
 use super::{ScriptTools, TOOL, codes};
 use crate::RbMcpServer;
+
+/// The longest tool name a script can call: MCP's own bound for a tool's name. The longest of
+/// rBrowser's is a plugin's, `<mcp_prefix>_<tool>`: 24, 1 and 40 characters.
+pub const MAX_TOOL_NAME: usize = 128;
+
+/// How much of a name no tool can have a refusal and the log show.
+const SHOWN: usize = 64;
 
 /// Where the bridge sends a call.
 #[async_trait]
@@ -69,6 +79,7 @@ pub struct Bridge<D> {
     attempts: AtomicU32,
     dispatched: AtomicU32,
     exceeded: AtomicBool,
+    inner: InnerCalls,
 }
 
 impl<D: Dispatch> Bridge<D> {
@@ -80,6 +91,7 @@ impl<D: Dispatch> Bridge<D> {
             attempts: AtomicU32::new(0),
             dispatched: AtomicU32::new(0),
             exceeded: AtomicBool::new(false),
+            inner: InnerCalls::default(),
         }
     }
 
@@ -92,15 +104,23 @@ impl<D: Dispatch> Bridge<D> {
     pub fn exceeded(&self) -> bool {
         self.exceeded.load(Ordering::Acquire)
     }
-}
 
-#[async_trait]
-impl<D: Dispatch> ScriptTools for Bridge<D> {
-    async fn call(&self, tool: &str, arguments: &str) -> Result<String, String> {
+    /// Every call the script made, refused ones included, for the run's log entry.
+    pub fn inner(&self) -> &InnerCalls {
+        &self.inner
+    }
+
+    async fn attempt(&self, tool: &str, arguments: &str) -> Result<String, String> {
         if tool == TOOL {
             return Err(refusal(
                 codes::RECURSION,
                 "script_run cannot be called from a script",
+            ));
+        }
+        if is_saved(tool) {
+            return Err(refusal(
+                codes::RECURSION,
+                "a saved script cannot be called from a script",
             ));
         }
         let attempt = self
@@ -138,6 +158,47 @@ impl<D: Dispatch> ScriptTools for Bridge<D> {
         tracing::debug!(tool, "script_run: a tool call from the script");
         answer_of(self.dispatch.dispatch(tool, arguments).await)
     }
+}
+
+#[async_trait]
+impl<D: Dispatch> ScriptTools for Bridge<D> {
+    async fn call(&self, tool: &str, arguments: &str) -> Result<String, String> {
+        let started = Instant::now();
+        if !tool_shaped(tool) {
+            let shown = shown(tool);
+            let result = Err(refusal(
+                "tool.not_found",
+                &format!("this rBrowser has no tool {shown}"),
+            ));
+            self.inner.note(&shown, started.elapsed(), &result);
+            return result;
+        }
+        let result = self.attempt(tool, arguments).await;
+        self.inner.note(tool, started.elapsed(), &result);
+        result
+    }
+}
+
+/// Whether `tool` has the form of a tool's name, core or plugin: `[a-z0-9_]`, 1 to
+/// [`MAX_TOOL_NAME`] characters.
+fn tool_shaped(tool: &str) -> bool {
+    (1..=MAX_TOOL_NAME).contains(&tool.len())
+        && tool
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// A name no tool can have as a refusal and the log show it: its start, escaped to one line.
+fn shown(tool: &str) -> String {
+    rb_util::text::cut_ellipsis(tool, SHOWN)
+        .escape_debug()
+        .to_string()
+}
+
+/// Whether `tool` has the form of a saved script's tool (RB-110-21) and is no core tool
+/// (`script_tools` is one): a script calls no saved script, as it calls no `script_run`.
+fn is_saved(tool: &str) -> bool {
+    super::saved::name_of_tool(tool).is_some() && !super::saved_route::is_core(tool)
 }
 
 /// A refusal as the engine reads it: `{code, message, legacyCode?}` - the flat code a dotted one

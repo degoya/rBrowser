@@ -141,6 +141,13 @@ impl Draft {
         Ok(())
     }
 
+    /// Whether the draft is on and a block has rules - in some view now or in one the grid gets
+    /// later: the page scripts are needed (RB-090-37).
+    #[must_use]
+    pub fn has_rules(&self) -> bool {
+        self.enabled && self.blocks.iter().any(|block| !block.css.trim().is_empty())
+    }
+
     /// The sheet the views apply: [`Draft::stylesheet`], or nothing while the draft is off.
     #[must_use]
     pub fn sheet(&self, breakpoints: &Breakpoints) -> String {

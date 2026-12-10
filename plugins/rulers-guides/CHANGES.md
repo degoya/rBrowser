@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Changed (RB-090-37): the page script's start request answers `$pages`, so rBrowser keeps the
+  page script out of every view while nothing is shown - no rulers, columns or baseline grid
+  (always without a project, where the page keeps the overrides); switching it on posts to the
+  views, which brings the script back. Behaviour after the switch is unchanged.
 
 ## 0.2.0
 

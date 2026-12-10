@@ -12,6 +12,8 @@ pub fn show(window: &Window, background: bool) {
     if !background {
         window.activate();
     }
+    // The windows and views as AppKit holds them, once they are built (RB-100-20).
+    super::input_diag::schedule_dump("window shown");
 }
 
 /// Brings the main window to the front and focuses it.

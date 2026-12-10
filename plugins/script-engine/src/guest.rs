@@ -1,6 +1,7 @@
-//! The component: [`crate::run`] behind `rbrowser:script/engine`, the imports of
-//! `rbrowser:script/host` as the [`crate::Host`]. Built only for `wasm32`; no logic of its own
-//! beyond the randomness Boa's `Math.random` asks for.
+//! The component: [`crate::run`] and [`crate::check`] (RB-110-21) behind
+//! `rbrowser:script/engine`, the imports of `rbrowser:script/host` as the [`crate::Host`] -
+//! `call-batch` for the calls a script started at once. Built only for `wasm32`; no logic of its
+//! own beyond the randomness Boa's `Math.random` asks for.
 #![allow(
     unsafe_code,
     reason = "the canonical-ABI glue wit-bindgen generates and getrandom's custom backend symbol"
@@ -24,6 +25,10 @@ impl crate::Host for ImportedHost {
         host::call(tool, arguments)
     }
 
+    fn call_batch(&mut self, calls: &[(String, String)]) -> Vec<Result<String, String>> {
+        host::call_batch(calls)
+    }
+
     fn clock_ms(&self) -> u64 {
         host::clock_ms()
     }
@@ -34,6 +39,10 @@ struct Component;
 impl Guest for Component {
     fn run(code: String, args: String, target: String) -> Result<String, String> {
         crate::run(&code, &args, &target, Box::new(ImportedHost))
+    }
+
+    fn check(code: String) -> Result<(), String> {
+        crate::check(&code)
     }
 }
 

@@ -3,7 +3,8 @@
 //! ([`super::services::AppServices::plugin_values`]) differ from the ones seen last gets the post
 //! `{"$settings": true}` in every view (`rbPlugin.on`), so an overlay drawn from its settings -
 //! the rulers' colours - follows at once, without a reload. The values themselves stay with the
-//! component; the script asks it again.
+//! component; the script asks it again. A plugin whose scripts are idle (RB-090-37) is woken by
+//! it: a setting can switch its feature on.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -72,7 +73,8 @@ pub fn post_changes(core: &Core, runtime: Arc<PluginRuntime>) {
         let changed = lock(seen()).changed(now);
         let message = message();
         for plugin in changed {
-            runtime.pages().post(&plugin, None, &message).await;
+            let pages = runtime.pages();
+            pages.deliver(&plugin, None, vec![(None, message.clone())], pages.stamp());
         }
     });
 }

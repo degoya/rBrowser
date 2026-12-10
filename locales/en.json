@@ -519,6 +519,7 @@
     },
     "mcp": {
       "copy_config": "Show the Claude Code line for MCP",
+      "open_scripts_folder": "Open MCP scripts folder",
       "run_script": "MCP code mode settings",
       "setup": "Connect an AI agent over MCP…",
       "toggle": "Switch the MCP server on or off"
@@ -1283,6 +1284,9 @@
       "not_found": "There is no recording named \"{name}\".",
       "unsupported_step": "Step {step} cannot be exported: {detail}",
       "version": "The recording has format version {version}; this rBrowser reads version {expected}."
+    },
+    "scripts": {
+      "folder_missing": "The folder {folder} is not there. Create it in the project yourself: workspace trust covers every folder in .rbrowser/scripts, so a new one asks for trust again."
     },
     "sync": {
       "not_started": "Sync is not started."
@@ -3861,6 +3865,11 @@
           "label": "Offer resources"
         },
         "scripts": {
+          "dir": {
+            "description": "Where the project's saved MCP scripts live: .rbrowser/scripts or a folder inside it, which workspace trust covers.",
+            "help": "Each file <name>.js in this folder is offered to MCP agents as the tool script_<name>, in a trusted workspace and with Allow MCP scripts on. It must be .rbrowser/scripts or a folder inside it, which workspace trust covers. Example: .rbrowser/scripts.",
+            "label": "Saved scripts folder"
+          },
           "enabled": {
             "description": "Let MCP agents run short scripts that call rBrowser's tools in one request (code mode).",
             "help": "Lets MCP agents send a short JavaScript with the script_run tool: it calls rBrowser's tools itself and only its result comes back, which saves round trips and context with many views. The script runs in a sandbox without file system, network or processes and gets no right a direct call lacks: evaluate still needs Allow evaluate, flows still need a trusted workspace, protected settings stay protected.",
@@ -5948,6 +5957,10 @@
     },
     "cell": {
       "session": "Session {session}"
+    },
+    "core_unreachable": {
+      "description": "This page has no connection to rBrowser's core (the message router is missing), so its buttons and shortcuts do nothing. Restart rBrowser; if this stays, attach a diagnostics ZIP (rbrowser diagnostics --out <file>) to your report.",
+      "title": "rBrowser's core is not reachable"
     },
     "devices": {
       "android_add": "Add Android device",

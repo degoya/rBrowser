@@ -4,7 +4,8 @@
 //!
 //! - The component's one import is `rbrowser:script/host` ([`WIT`]): `call` - one MCP tool call,
 //!   which the caller ([`Tools`], rb-mcp's script bridge) runs through the server's dispatcher
-//!   and guards - and `clock-ms`. No WASI is linked, so a script has no file system, network,
+//!   and guards -, `call-batch` - the calls a script started without waiting in between, run at
+//!   once ([`Tools::call_batch`], RB-110-21) - and `clock-ms`. No WASI is linked, so a script has no file system, network,
 //!   environment or process; a component importing anything else is refused before it runs.
 //! - Every run gets a fresh store and instance: nothing survives between runs. Its memory is
 //!   capped ([`Limits::memory_bytes`]), its time by an epoch deadline that also makes a busy
@@ -34,6 +35,17 @@ pub trait Tools: Send + Sync + 'static {
     /// Runs the tool `tool` with `arguments` (a JSON object as text): its answer as JSON text,
     /// or the refusal as JSON text `{"code", "message"}`.
     async fn call(&self, tool: String, arguments: String) -> Result<String, String>;
+
+    /// Runs `calls` (tool, arguments) and answers each as [`Tools::call`] does, in the order of
+    /// `calls` (RB-110-21). One after the other by default; rb-mcp's bridge runs them at once,
+    /// a fixed number at a time.
+    async fn call_batch(&self, calls: Vec<(String, String)>) -> Vec<Result<String, String>> {
+        let mut answers = Vec::with_capacity(calls.len());
+        for (tool, arguments) in calls {
+            answers.push(self.call(tool, arguments).await);
+        }
+        answers
+    }
 }
 
 #[cfg(test)]

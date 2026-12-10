@@ -122,7 +122,7 @@ wrap_window_delegate! {
             if let Some(view) = PAGES.with(|pages| pages.borrow().view.clone()) {
                 window.add_child_view(Some(&mut View::from(&view)));
             }
-            window.set_title(Some(&CefString::from(self.title.as_str())));
+            super::input_diag::set_own_title(window, &self.title);
             super::icon::apply(window);
             super::theme::adopt(window);
             window.center_window(Some(&SIZE));

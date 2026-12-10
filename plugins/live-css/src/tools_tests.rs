@@ -268,6 +268,43 @@ fn apply_on_navigate_off_leaves_a_new_document_bare_but_not_a_refresh() {
     assert_eq!(host.logs.len(), 1);
 }
 
+// RB-090-37: an empty sheet needs no page script in any view; a change posts the sheet, which
+// brings them back. A draft that is on keeps them, even where a new document stays bare.
+#[test]
+fn a_page_request_says_whether_the_page_scripts_are_needed() {
+    let mut host = host();
+    let needed = |host: &mut FakeHost, reason: &str| {
+        let message = json!({ "op": "sheet", "reason": reason });
+        page(host, &json!({ "view": 2, "message": message })).expect("answers")["$pages"].clone()
+    };
+    assert_eq!(needed(&mut host, "start"), json!(false));
+    set(&mut host, &json!({ "css": OUTLINE })).expect("set");
+    assert_eq!(needed(&mut host, "start"), json!(true));
+    host.set("applyOnNavigate", "false");
+    assert_eq!(start(&mut host), "");
+    assert_eq!(needed(&mut host, "start"), json!(true));
+    set(&mut host, &json!({ "enabled": false })).expect("off");
+    assert_eq!(needed(&mut host, "refresh"), json!(false));
+}
+
+// Code review of wave 100-w12: the verdict is the draft's, not the grid's - a block scoped to a
+// breakpoint the grid lacks now (a view added later), or a start before the views are listed,
+// keeps the page scripts.
+#[test]
+fn the_page_scripts_stay_for_a_draft_the_grid_does_not_apply_yet() {
+    let mut host = host();
+    set(&mut host, &json!({ "css": OUTLINE, "breakpoints": ["md"] })).expect("set");
+    host.views.retain(|view| view.breakpoint != "md");
+    let message = json!({ "op": "sheet", "reason": "start" });
+    let answer =
+        page(&mut host, &json!({ "view": 1, "message": message.clone() })).expect("answers");
+    assert_eq!(answer["css"], json!(""), "no md view: nothing applies");
+    assert_eq!(answer["$pages"], json!(true));
+    host.views.clear();
+    let answer = page(&mut host, &json!({ "view": 1, "message": message })).expect("answers");
+    assert_eq!(answer["$pages"], json!(true));
+}
+
 #[test]
 fn a_page_request_other_than_sheet_is_refused() {
     for message in [

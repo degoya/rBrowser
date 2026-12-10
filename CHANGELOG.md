@@ -7,6 +7,27 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.24] - 2026-12-10
+
+### Added
+
+- Form autofill: a fill that fails on an unknown profile links from the panel's status line to
+  the setting of the profiles (*Open the setting*), the last panel text naming a settings path
+  without its link (RB-094-21).
+- macOS diagnosis of the main window's input (RB-100-20): the normal log names, for the first 30 clicks and key presses, the window AppKit gives the event to, the key and main window, the view the click hits and the first responder before and after; every key-window change; each overlay's rectangle beside CEF's; and every window with its view tree after the start and a layout change. A shell page that cannot reach the core says so above its content and in the log.
+- MCP code mode: the project's saved scripts `.rbrowser/scripts/<name>.js` (a head comment with `description` and `params`) are tools of their own, `script_<name>`, in a trusted workspace with `mcp.scripts.enabled`; a change of the folder updates the tool list without a restart (`notifications/tools/list_changed`), a name that shadows a tool or a file that does not parse is not offered and the log says why; a direct call in an untrusted workspace answers `scripts.untrusted`. New: the setting `mcp.scripts.dir`, the command Open MCP scripts folder (`Ctrl+Shift+Space X Y`), the tool `script_tools` (the `rb.*` signatures a script needs, found by words; `script_run`'s description keeps only the common ones), `rb.*` calls started together run at once (at most 8), and one log entry per run with its inner calls (RB-110-21).
+
+### Changed
+
+- First-party plugins with a new version: container-queries, form-autofill, image-overlay, live-css,
+  rulers-guides and simulators 0.3.0, overlays 0.5.0 (page scripts on demand, RB-090-37; form
+  autofill's setting link, RB-094-21).
+- Plugins' page scripts run in a view's documents only while the plugin needs them (RB-090-37):
+  a component may answer `$pages` (`docs/plugins.md`), and the overlays, container queries,
+  simulators, image overlay, rulers and guides and Live CSS keep their scripts out of every view
+  while nothing of theirs is shown; switching one on brings them back into every view's current
+  document. `scripts/lib/perf-doc-load.mjs` measures the views' document loads and JS heap.
+
 ## [0.9.23] - 2026-12-10
 
 ### Fixed

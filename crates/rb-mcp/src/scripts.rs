@@ -8,7 +8,9 @@
 //! itself is refused inside (`script.recursion`). The sandbox is the host's ([`ScriptRunner`],
 //! `crates/rb-script` in the app): no file system, network, environment or process, a memory
 //! limit, a deadline. This module holds the contract, the bridge, the `rb.*` signatures of the
-//! tool's description ([`signatures`]) and the answer ([`answer`]).
+//! tool's description ([`signatures`]) and the answer ([`answer`]). The project's saved scripts
+//! are tools of their own, `script_<name>`, run the same way ([`saved`], [`saved_route`],
+//! RB-110-21).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +19,11 @@ use async_trait::async_trait;
 
 pub mod answer;
 pub mod bridge;
+pub mod parallel;
+pub mod run_log;
+pub mod saved;
+pub mod saved_route;
+pub mod search;
 pub mod signatures;
 
 /// The tool.
@@ -87,6 +94,12 @@ pub trait ScriptTools: Send + Sync + 'static {
     /// Runs `tool` with `arguments` (a JSON object as text): its answer as JSON text, or the
     /// refusal as JSON text `{"code", "message"}`.
     async fn call(&self, tool: &str, arguments: &str) -> Result<String, String>;
+
+    /// Runs the calls a script started at once (RB-110-21): each as [`ScriptTools::call`], at
+    /// most [`parallel::MAX_PARALLEL_CALLS`] at a time; the answers in the order of `calls`.
+    async fn call_batch(&self, calls: Vec<(String, String)>) -> Vec<Result<String, String>> {
+        parallel::call_all(self, calls).await
+    }
 }
 
 /// One run as the sandbox gets it.

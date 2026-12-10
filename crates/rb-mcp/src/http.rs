@@ -226,23 +226,42 @@ async fn revision(State(tools): State<Arc<ToolCache>>, request: Request, next: N
 
 /// The revision of the tools `backend` serves: a hash over the plugin tools' names and their
 /// argument schemas (the core tools are fixed for a build) - a plugin updated live may keep a
-/// tool's name and change its arguments (RB-092-06). The server keeps it while the plugin tools
-/// stay as they are (`server::ToolCache`, RB-100-39).
+/// tool's name and change its arguments (RB-092-06) - and over the offered saved scripts' names,
+/// schemas and descriptions (RB-110-21). The server keeps it while neither changes
+/// (`server::ToolCache`, RB-100-39).
 #[must_use]
 pub fn tools_revision(backend: &dyn Backend) -> String {
-    revision_of(&backend.plugin_tools())
+    let plugins = backend.plugin_tools();
+    let saved = crate::scripts::saved_route::offered_tools(&backend.saved_scripts(), &plugins);
+    revision_of(&plugins, &saved)
 }
 
-/// [`tools_revision`] of the plugin tools `tools`, timed (the counter `mcp.toolsRevision`).
-pub(crate) fn revision_of(tools: &[PluginToolInfo]) -> String {
+/// [`tools_revision`] of the plugin tools `tools` and the saved tools `saved`, timed (the
+/// counter `mcp.toolsRevision`).
+pub(crate) fn revision_of(tools: &[PluginToolInfo], saved: &[rmcp::model::Tool]) -> String {
     let started = Instant::now();
     let mut names: Vec<(&str, String)> = tools
         .iter()
         .map(|tool| (tool.name.as_str(), tool.input_schema.to_string()))
         .collect();
     names.sort();
+    let mut scripts: Vec<(&str, String, &str)> = saved
+        .iter()
+        .map(|tool| {
+            let schema = serde_json::to_string(&*tool.input_schema).unwrap_or_default();
+            (
+                &*tool.name,
+                schema,
+                tool.description.as_deref().unwrap_or_default(),
+            )
+        })
+        .collect();
+    scripts.sort();
     let mut hasher = std::hash::DefaultHasher::new();
     std::hash::Hash::hash(&names, &mut hasher);
+    if !scripts.is_empty() {
+        std::hash::Hash::hash(&scripts, &mut hasher);
+    }
     let revision = format!("{:016x}", std::hash::Hasher::finish(&hasher));
     rb_util::perf::record(rb_util::perf::names::MCP_TOOLS_REVISION, started.elapsed());
     revision

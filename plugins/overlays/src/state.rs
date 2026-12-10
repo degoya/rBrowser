@@ -161,6 +161,15 @@ impl State {
         }
     }
 
+    /// Whether any view shows an overlay: the page scripts are needed (RB-090-37).
+    #[must_use]
+    pub fn any_enabled(&self) -> bool {
+        self.all
+            .values()
+            .chain(self.views.values().flat_map(BTreeMap::values))
+            .any(|state| state.enabled)
+    }
+
     /// Forgets what single views show (their ids are gone after a start).
     pub fn forget_views(&mut self) {
         self.views.clear();

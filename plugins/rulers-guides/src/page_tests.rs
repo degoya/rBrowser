@@ -63,6 +63,8 @@ fn init_answers_the_state_the_prefs_and_the_views_drawing() {
     assert_eq!(answer["layout"]["columns"]["columns"][1]["x"], 105.75);
     assert_eq!(answer["state"]["visible"]["rulers"], false);
     assert_eq!(answer["overrides"], json!({"visible": {}}));
+    // RB-090-37: nothing shown, the page scripts are not needed until a change posts to them.
+    assert_eq!(answer["$pages"], false);
     // The desktop view has no setup: no columns.
     let desktop = ask(
         &mut host,
@@ -179,6 +181,25 @@ fn without_a_project_the_pages_copy_carries_the_session() {
     .expect("added");
     assert_eq!(answer["saved"], false);
     assert_eq!(answer["state"]["guides"].as_array().map(Vec::len), Some(2));
+}
+
+// RB-090-37: the page scripts are needed while anything is shown, and always without a
+// project, where the page's copy carries the session.
+#[test]
+fn init_says_whether_the_page_scripts_are_needed() {
+    let mut host = host();
+    host.settings
+        .insert("visible".to_owned(), "true".to_owned());
+    let init = json!({"op": "init", "geometry": geometry(375.0)});
+    let answer = ask(&mut host, 1, init.clone()).expect("init");
+    assert_eq!(answer["state"]["visible"]["rulers"], true);
+    assert_eq!(answer["$pages"], true);
+
+    let mut bare = MemoryHost::new().grant(Capability::Views);
+    bare.views = vec![view(1, "mobile", 375)];
+    let answer = ask(&mut bare, 1, init).expect("init");
+    assert_eq!(answer["state"]["visible"]["rulers"], false);
+    assert_eq!(answer["$pages"], true);
 }
 
 #[test]

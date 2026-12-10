@@ -2573,6 +2573,17 @@
       }
     },
     {
+      "id": "mcp.open_scripts_folder",
+      "titleKey": "commands.mcp.open_scripts_folder",
+      "group": "plugins",
+      "defaultBindings": [
+        "Ctrl+Shift+Space X Y"
+      ],
+      "mcp": {
+        "omitted": "opens the file manager; tools/list names each saved script's file"
+      }
+    },
+    {
       "id": "mcp.run_script",
       "titleKey": "commands.mcp.run_script",
       "group": "plugins",

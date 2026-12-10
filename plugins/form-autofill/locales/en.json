@@ -22,6 +22,7 @@
         "broken": "broken: {violation}",
         "empty": "No fill yet. Fill the forms with the buttons above or Ctrl+Shift+Space D F and D N.",
         "error": "The fill failed: {text}",
+        "setting_link": "Open the setting",
         "field": "Field",
         "fillInvalid": "Fill invalid",
         "fillInvalidTip": "Fill invalid values; no profile is used",

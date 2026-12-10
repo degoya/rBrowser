@@ -4471,7 +4471,7 @@
       },
       "target": "all",
       "guard": {
-        "note": "Off until a person switches on the setting mcp.scripts.enabled (code script.disabled); every rb.* call inside runs through the same router and guards as a direct call, script_run itself is refused there (script.recursion), and a run is bounded by mcp.scripts.timeoutMs and mcp.scripts.maxCalls in a sandbox without file system, network or process.",
+        "note": "Off until a person switches on the setting mcp.scripts.enabled (code script.disabled); every rb.* call inside runs through the same router and guards as a direct call, script_run itself is refused there (script.recursion), and a run is bounded by mcp.scripts.timeoutMs and mcp.scripts.maxCalls in a sandbox without file system, network or process; calls started together run at most 8 at once, each counted. The project's saved scripts (script_<name>) run the same way, only in a workspace a person trusted (scripts.untrusted) and never inside a script.",
         "setting": "mcp.scripts.enabled"
       },
       "inputSchema": {
@@ -4520,6 +4520,44 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    {
+      "name": "script_tools",
+      "area": "scripts",
+      "description": "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "target": "none",
+      "actsOn": "the session's tool list",
+      "withoutCommand": "a read: the rb.* signatures of the session's tools for a code-mode script; no command searches them (RB-110-21)",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "Words to look for in the tools' names and descriptions (`screenshot`, `cookies copy`).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "names": {
+            "description": "Exact tool names whose signatures to answer, before the query's hits.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          }
+        },
+        "type": "object"
       }
     },
     {

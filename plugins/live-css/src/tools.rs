@@ -6,7 +6,8 @@
 //! - **`clear`** (MCP `livecss_clear`): the draft without blocks.
 //! - **`toggle`** (command): on or off, the blocks kept, said in the status bar.
 //! - **`@page`** `{"op": "sheet", "reason": "start" | "refresh"}`: the views' sheet. `start` is a
-//!   new document (a navigation, a reload): nothing while `applyOnNavigate` is off.
+//!   new document (a navigation, a reload): nothing while `applyOnNavigate` is off. `$pages`
+//!   says whether the draft is on with rules (RB-090-37).
 //!
 //! A change is written ([`crate::store`]) and posted: the sheet to every view's page script, and
 //! `{"changed": true}` to the panel. Every view gets the same sheet; a scoped block applies by
@@ -213,7 +214,8 @@ pub fn toggle(host: &mut dyn PluginHost) -> Result<Value, Failure> {
     commit(host, &context, vec![status])
 }
 
-/// A page script's request: `{"css"}`, the sheet of the view - none outside a trusted workspace.
+/// A page script's request: `{"css", "$pages"}`, the sheet of the view - none outside a trusted
+/// workspace - and whether the page scripts are needed (RB-090-37).
 ///
 /// # Errors
 ///
@@ -228,14 +230,23 @@ pub fn page(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
         Some("refresh") => false,
         _ => return Err(bad_args("reason")),
     };
-    if start && !apply_on_navigate(host) {
-        return Ok(json!({ "css": "" }));
-    }
     let context = context(host);
-    if context.access != Access::Trusted {
-        return Ok(json!({ "css": "" }));
-    }
-    Ok(json!({ "css": context.draft.sheet(&context.breakpoints) }))
+    let trusted = context.access == Access::Trusted;
+    let sheet = if trusted {
+        context.draft.sheet(&context.breakpoints)
+    } else {
+        String::new()
+    };
+    // `$pages` (RB-090-37): a draft without rules needs no page script in any view; a change
+    // posts the sheet to them, which brings them back. The draft decides, not the grid: a
+    // block for a breakpoint the grid gets later still needs them.
+    let needed = trusted && context.draft.has_rules();
+    let css = if start && !apply_on_navigate(host) {
+        String::new()
+    } else {
+        sheet
+    };
+    Ok(json!({ "css": css, "$pages": needed }))
 }
 
 #[cfg(test)]
