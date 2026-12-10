@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use rb_engine::EngineError;
 
-use crate::cdp::{CdpRouter, CdpTransport, FrameDecoder, lock};
+use crate::cdp::{CdpRouter, FrameDecoder, ThreadWriter, lock};
 
 /// The descriptor Chromium reads the messages from.
 const CHROMIUM_READ: RawFd = 3;
@@ -127,20 +127,8 @@ fn place(fd: &OwnedFd, target: RawFd) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Writes the router's messages into the pipe.
-struct PipeWriter {
-    file: Mutex<File>,
-}
-
-impl CdpTransport for PipeWriter {
-    fn send(&self, frame: Vec<u8>) -> Result<(), EngineError> {
-        lock(&self.file)
-            .write_all(&frame)
-            .map_err(|_| EngineError::Closed)
-    }
-}
-
-/// Connects `ends` to a new router: the writer goes into it, a reader thread feeds it every
+/// Connects `ends` to a new router: a writer thread takes its messages ([`ThreadWriter`], so a
+/// full pipe blocks that thread, never a tokio worker; RB-090-35), a reader thread feeds it every
 /// message and closes it when Chromium closes its end.
 #[allow(
     unsafe_code,
@@ -149,10 +137,12 @@ impl CdpTransport for PipeWriter {
 pub fn connect(ends: PipeEnds) -> Arc<CdpRouter> {
     // SAFETY: both descriptors were made by `make` for this launch, are open, and are handed to
     // this one call (the launch has one pipe, `start` connects it once).
-    let (read, write) = unsafe { (File::from_raw_fd(ends.read), File::from_raw_fd(ends.write)) };
-    let router = CdpRouter::new(Arc::new(PipeWriter {
-        file: Mutex::new(write),
-    }));
+    let (read, mut write) =
+        unsafe { (File::from_raw_fd(ends.read), File::from_raw_fd(ends.write)) };
+    let writer = ThreadWriter::spawn("rb-cdp-pipe-write", move |frame: &[u8]| {
+        write.write_all(frame).map_err(|_| EngineError::Closed)
+    });
+    let router = CdpRouter::new(Arc::new(writer));
     let reader = router.clone();
     let spawned = std::thread::Builder::new()
         .name("rb-cdp-pipe".to_owned())

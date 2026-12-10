@@ -66,6 +66,7 @@ const ENGINES: Record<string, string> = { chromium: 'Chromium', firefox: 'Firefo
 /** The setting each failure's text names (RB-094-21, `crates/rbrowser/data/settings-links.json`). */
 const FAILURE_SETTINGS: Readonly<Record<string, string>> = {
   'plugin.form-autofill.errors.profile_unknown': 'form-autofill.profiles',
+  'plugin.form-autofill.errors.preset_in_settings': 'form-autofill.profiles',
 };
 
 /** The setting the failure `code` names, `undefined` for none. */

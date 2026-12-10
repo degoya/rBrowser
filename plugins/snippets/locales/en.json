@@ -45,7 +45,7 @@
         "noProject": "No project is open: only your own snippets are listed.",
         "ok": "Done",
         "plainLarge": "Shown in one colour: larger than 200 KiB.",
-        "projectDisabled": "The project's snippets are switched off in the settings.",
+        "projectDisabled": "The project's snippets are switched off in Settings › DevTools & Debugging › Snippets › Project snippets.",
         "projectUntrusted": "The project's snippets (.rbrowser/snippets) are not loaded until you trust this workspace.",
         "results": "Recent runs",
         "run": "Run",

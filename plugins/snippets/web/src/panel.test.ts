@@ -31,6 +31,7 @@ const STRINGS: Record<string, string> = {
   'plugin.snippets.errors.header': 'Bad header: @{tag}.',
   'plugin.snippets.errors.save_untrusted': 'Saving needs trust.',
   'plugin.snippets.panel.setting_link': 'Open the setting',
+  'plugin.snippets.panel.projectDisabled': 'The project snippets are off.',
   'plugin.snippets.errors.no_active_view': 'No view is active.',
   'plugins.error.busy': 'The plugin is busy.',
 };
@@ -213,6 +214,17 @@ describe('the snippets panel', () => {
     // RB-094-21: "keep the snippet in Settings > DevTools & Debugging > Snippets" links there.
     ($('status').querySelector('[data-testid="setting-link-snippets.library"]') as HTMLElement).click();
     expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'snippets.library' });
+  });
+
+  // RB-100-67: "switched off in Settings > DevTools & Debugging > Snippets > Project snippets"
+  // links there.
+  it('links the switched-off project snippets to their setting', async () => {
+    await host({ type: 'event', message: { changed: true } });
+    await reply(calls('list').at(-1), { ...LIST, project: 'disabled' });
+    expect($('status').textContent).toContain('The project snippets are off.');
+    expect($('status').dataset.tone).toBe('info');
+    ($('status').querySelector('[data-testid="setting-link-snippets.projectEnabled"]') as HTMLElement).click();
+    expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'snippets.projectEnabled' });
   });
 
   // RB-094-21: "or add one in Settings > DevTools & Debugging > Snippets" links there.

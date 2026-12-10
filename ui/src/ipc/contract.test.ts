@@ -83,6 +83,7 @@ const SHELL_TYPES: Record<ShellToCore['type'], true> = {
   setup: true, // RB-091-05
   bugReport: true, // RB-093-04
   mcpSetup: true, // RB-091-09
+  savedScripts: true, // RB-100-69
   getBasicAuthStatus: true, // RB-094-29
   sitemapStart: true, // RB-099-09
   authPromptReply: true, // RB-099-04
@@ -135,6 +136,7 @@ const CORE_TYPES: Record<CoreToShell['type'], true> = {
   setup: true, // RB-091-05
   bugReport: true, // RB-093-04
   mcpSetup: true, // RB-091-09
+  savedScripts: true, // RB-100-69
   basicAuthStatus: true, // RB-094-29
   sitemapDiscovery: true, // RB-099-09
   authPrompt: true, // RB-099-04

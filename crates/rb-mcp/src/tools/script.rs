@@ -56,6 +56,10 @@ pub struct ScriptToolsParams {
     /// Exact tool names whose signatures to answer, before the query's hits.
     #[serde(default)]
     pub names: Option<Vec<String>>,
+    /// Also answer the project's saved scripts with their state (offered, disabled, untrusted,
+    /// invalid with its reason, conflict with the tool): why a `script_<name>` is missing.
+    #[serde(default)]
+    pub saved: Option<bool>,
 }
 
 #[tool_router(router = script_router, vis = "pub(crate)")]
@@ -72,7 +76,7 @@ impl RbMcpServer {
     }
 
     #[tool(
-        description = "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }"
+        description = "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. saved: true also answers the project's saved scripts (.rbrowser/scripts/<name>.js): name, path and state - offered, disabled (code mode off), untrusted (workspace not trusted), invalid (with reason) or conflict (with the tool that has the name) - never a script's description or schema. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }"
     )]
     pub(crate) async fn script_tools(
         &self,
@@ -80,15 +84,29 @@ impl RbMcpServer {
     ) -> ToolResult {
         let query = params.query.unwrap_or_default();
         let names = params.names.unwrap_or_default();
-        if query.trim().is_empty() && names.is_empty() {
+        let saved = params.saved.unwrap_or(false);
+        if query.trim().is_empty() && names.is_empty() && !saved {
             return Ok(refused(
                 "args.invalid",
-                "give query (words to look for) or names (exact tool names)",
+                "give query (words to look for), names (exact tool names) or saved: true",
                 None,
             ));
         }
         let tools = self.tool_router.list_all();
-        json_result(&search(&tools, &query, &names))
+        let found = search(&tools, &query, &names);
+        if !saved {
+            return json_result(&found);
+        }
+        // RB-100-69: the same entries as the shell's list, after the scan a change started;
+        // nothing of an untrusted file's head.
+        self.backend.saved_scripts_settle().await;
+        match self
+            .read(|backend| (backend.saved_scripts(), backend.plugin_tools()))
+            .await
+        {
+            Ok((scripts, plugins)) => json_result(&found.with_saved(&scripts, &plugins)),
+            Err(failure) => Ok(refused(&failure.code, &failure.message, None)),
+        }
     }
 }
 
@@ -99,13 +117,16 @@ impl RbMcpServer {
         context: RequestContext<RoleServer>,
     ) -> CallToolResult {
         if !self.backend.options().scripts.enabled {
-            return disabled();
+            return run_log::refused_run(TOOL, disabled());
         }
         if params.code.len() > MAX_CODE_BYTES {
-            return refused(
-                "args.invalid",
-                &format!("code is longer than {MAX_CODE_BYTES} bytes"),
-                None,
+            return run_log::refused_run(
+                TOOL,
+                refused(
+                    "args.invalid",
+                    &format!("code is longer than {MAX_CODE_BYTES} bytes"),
+                    None,
+                ),
             );
         }
         let args = params
@@ -129,22 +150,28 @@ impl RbMcpServer {
     ) -> CallToolResult {
         let options = self.backend.options().scripts;
         if !options.enabled {
-            return disabled();
+            return run_log::refused_run(tool, disabled());
         }
         let args = args.to_string();
         if args.len() > MAX_ARGS_BYTES {
-            return refused(
-                "args.invalid",
-                &format!("args is longer than {MAX_ARGS_BYTES} bytes as JSON"),
-                None,
+            return run_log::refused_run(
+                tool,
+                refused(
+                    "args.invalid",
+                    &format!("args is longer than {MAX_ARGS_BYTES} bytes as JSON"),
+                    None,
+                ),
             );
         }
         let target = serde_json::to_string(&target).unwrap_or_else(|_| "\"all\"".to_owned());
         let Some(runner) = self.backend.script_runner() else {
-            return refused(
-                codes::UNAVAILABLE,
-                "this rBrowser has no script engine",
-                None,
+            return run_log::refused_run(
+                tool,
+                refused(
+                    codes::UNAVAILABLE,
+                    "this rBrowser has no script engine",
+                    None,
+                ),
             );
         };
         let bridge = Arc::new(Bridge::new(

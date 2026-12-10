@@ -4,9 +4,11 @@
 // field that can be taken with the value it holds, and the fields that are not taken with the
 // reason (a password, a secret or a file input never shows its value). Save stores the fields
 // ticked through the tool `save` - the plugin's own file - and closes; a refusal stays here as
-// one sentence. Esc or Cancel closes it.
+// one sentence; a name a profile of the settings holds links to them (RB-100-67). Esc or
+// Cancel closes it.
 import { computed, nextTick, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
+import SettingLink from '../../../../web-common/panel-ui/src/components/SettingLink.vue';
 import { type Capture, captureReason, chosenAtFirst, excludedOf, MAX_NAME, nameState, NO_PROJECT, saveArgs, takeableOf } from './capture';
 
 const props = defineProps<{ capture: Capture | null }>();
@@ -93,7 +95,11 @@ async function save(): Promise<void> {
           <UInput id="preset-name" ref="nameInput" v-model="name" :maxlength="MAX_NAME" class="w-full" @keydown.enter.prevent="save" />
         </UFormField>
         <UAlert v-if="state === 'replaces'" id="name-replaces" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('panel.capture.replaces', { name: name.trim() })" />
-        <UAlert v-else-if="state === 'inSettings'" id="name-in-settings" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('panel.capture.inSettings', { name: name.trim() })" />
+        <UAlert v-else-if="state === 'inSettings'" id="name-in-settings" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('panel.capture.inSettings', { name: name.trim() })">
+          <template #actions>
+            <SettingLink setting-key="form-autofill.profiles" :label="t('panel.setting_link')" />
+          </template>
+        </UAlert>
         <UAlert v-if="noProject" id="no-project" color="warning" variant="subtle" icon="i-lucide-folder-x" :title="t('panel.capture.noProject')" />
         <UAlert v-if="storeFailed" id="store-failed" color="error" variant="subtle" icon="i-lucide-circle-x" :title="storeFailed" />
         <UAlert v-if="refusal" id="save-refused" color="error" variant="subtle" icon="i-lucide-circle-x" :title="refusal" />

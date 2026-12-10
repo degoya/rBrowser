@@ -11,6 +11,7 @@
 use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewInfo};
 use serde_json::{Value, json};
 
+use crate::demand::{self, Shown};
 use crate::settings::{MAX_SELECTOR, Settings};
 use crate::targets::{self, Default};
 use crate::{bad_data, failure, invalid, layer_name, panel};
@@ -170,18 +171,37 @@ fn selector(args: &Value, settings: &Settings) -> Result<String, Failure> {
 }
 
 /// Measures `selector` in the views `args["target"]` names (every view without one): the answer
-/// with the posts of its marks and of the panel's copy.
+/// with the posts of its marks and of the panel's copy, and whether the page scripts are needed
+/// (RB-100-68): for long lines marked now, or kept in a view this call did not measure.
 ///
 /// # Errors
 ///
 /// `invalid` for bad arguments; the views' failure.
 pub fn measure(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
+    measured(host, args, |_| {})
+}
+
+/// [`measure`] for the element a person chose (`chosen`): the choice has ended.
+///
+/// # Errors
+///
+/// As [`measure`].
+pub fn chosen(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
+    measured(host, args, |shown| shown.choosing = false)
+}
+
+fn measured(
+    host: &mut dyn PluginHost,
+    args: &Value,
+    also: impl FnOnce(&mut Shown),
+) -> Result<Value, Failure> {
     let settings = Settings::read(host);
     let selector = selector(args, &settings)?;
     let views = targets::resolve(host, args, Default::All)?;
     let script = script(&selector);
     let mut answers = Vec::new();
     let mut posts = Vec::new();
+    let mut marked = false;
     for view in views {
         if !targets::supported(&view) {
             answers.push(targets::unsupported(&view));
@@ -201,6 +221,7 @@ pub fn measure(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure
             Ok(page) => {
                 let (answer, marks) = rate(&view, &page, &settings);
                 if posts.len() < MAX_MARKED_VIEWS {
+                    marked |= !marks.is_empty();
                     let message = json!({ "type": "lines", "warnAbove": settings.warn_above, "marks": marks });
                     posts.push(json!({ "target": view.id, "message": message }));
                 }
@@ -218,7 +239,13 @@ pub fn measure(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure
     posts.push(json!({ "target": "panel", "message": { "type": "measured", "result": result } }));
     let mut answer = result;
     answer["$post"] = Value::Array(posts);
-    Ok(answer)
+    // One view measured leaves the others' lines as they were.
+    let one_view = args["target"].is_u64();
+    let needed = demand::update(host, |shown| {
+        shown.lines = marked || (shown.lines && one_view);
+        also(shown);
+    });
+    Ok(demand::with_verdict(answer, needed))
 }
 
 /// `color_measure_text`: `clear` removes the marks, `choose` lets a person click the element to
@@ -233,17 +260,29 @@ pub fn tool(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
         Value::Bool(on) => Ok(*on),
         _ => Err(invalid(key)),
     };
+    // `clear` takes the lines and the palette's marks away (page/marks.js); `choose` ends a
+    // pipette (page/picker.js `start`). RB-100-68.
     if flag("clear")? {
-        return Ok(json!({
+        let needed = demand::update(host, |shown| {
+            shown.lines = false;
+            shown.marks = false;
+        });
+        let answer = json!({
             "cleared": true,
             "$post": [{ "target": "all", "message": { "type": "clear" } }],
-        }));
+        });
+        return Ok(demand::with_verdict(answer, needed));
     }
     if flag("choose")? {
-        return Ok(json!({
+        let needed = demand::update(host, |shown| {
+            shown.choosing = true;
+            shown.picking = false;
+        });
+        let answer = json!({
             "choosing": true,
             "$post": [{ "target": "all", "message": { "type": "choose", "label": layer_name() } }],
-        }));
+        });
+        return Ok(demand::with_verdict(answer, needed));
     }
     measure(host, args)
 }

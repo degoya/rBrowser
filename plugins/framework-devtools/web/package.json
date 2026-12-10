@@ -1,7 +1,7 @@
 {
   "name": "rbrowser-plugin-framework-devtools",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The page script and panels of rBrowser's Framework DevTools plugin (RB-080-24): the relay in ../page/bridge.js, the React DevTools frontend in ../panel/dist/react.js and the Vue component tree in ../panel/dist/vue.js.",
   "license": "GPL-3.0-or-later",
   "type": "module",

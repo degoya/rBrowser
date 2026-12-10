@@ -24,6 +24,8 @@
 //! - **Panel** `picker` (command `panel`, `Ctrl+Shift+Space P I`): the colours in every format
 //!   ([`convert`]) to copy, the contrast, the palette and the measurements per view.
 //!
+//! The page scripts run only while a view shows something of the plugin ([`demand`], RB-100-68).
+//!
 //! Chromium views only for now (`evaluate` and CDP); a Firefox or WebKit view answers
 //! `plugin.color-picker.errors.unsupported_engine`. The logic is plain JSON against the native
 //! [`PluginHost`]; `guest.rs` translates it into the contract's vocabulary on `wasm32` alone.
@@ -35,6 +37,7 @@ pub mod calibrate;
 pub mod color;
 pub mod contrast;
 pub mod convert;
+pub mod demand;
 pub mod finder;
 pub mod measure;
 pub mod page;
@@ -124,14 +127,21 @@ pub fn notice(name: &str, level: &str, params: &Value) -> Value {
     })
 }
 
-/// The pipette ends in every view; the panel and the status bar say so.
-#[must_use]
-pub fn stopped() -> Value {
-    json!({ "$post": [
+/// The pipette ends in every view - and with it an element choice -; the panel and the status
+/// bar say so. The page scripts are needed only for the lines or marks still shown (RB-100-68).
+pub fn stopped(host: &mut dyn PluginHost) -> Value {
+    let answer = json!({ "$post": [
         { "target": "all", "message": { "type": "stop" } },
         { "target": "panel", "message": { "type": "stopped" } },
         notice("stopped", "info", &json!({})),
-    ] })
+    ] });
+    demand::with_verdict(answer, demand::update(host, end_pipette))
+}
+
+/// What the end of a pipette ends: the `stop` it posts ends an element choice too.
+pub fn end_pipette(shown: &mut demand::Shown) {
+    shown.picking = false;
+    shown.choosing = false;
 }
 
 /// `pick`: the page script of every Chromium view shows the pipette, with the settings it draws
@@ -139,11 +149,10 @@ pub fn stopped() -> Value {
 /// active view, the only one that shows the loupe before the pointer comes - one read at its
 /// centre, never one in every view (RB-080-56). The panel shows the pipette as on and the status
 /// bar says how it ends, however it was started (RB-080-64). `{"stop": true}` ends it instead
-/// ([`stopped`]).
-#[must_use]
+/// ([`stopped`]). The posts bring the page scripts back where they were out (RB-100-68).
 pub fn pick(host: &mut dyn PluginHost, args: &Value) -> Value {
     if args["stop"].as_bool() == Some(true) {
-        return stopped();
+        return stopped(host);
     }
     let config = Settings::read(host).to_json();
     let active = host.active_view().ok().flatten();
@@ -160,7 +169,12 @@ pub fn pick(host: &mut dyn PluginHost, args: &Value) -> Value {
     };
     posts.push(json!({ "target": "panel", "message": { "type": "picking" } }));
     posts.push(notice("picking", "info", &json!({})));
-    json!({ "$post": posts })
+    // Starting a pipette ends an element choice (page/picker.js `start`).
+    let needed = demand::update(host, |shown| {
+        shown.picking = true;
+        shown.choosing = false;
+    });
+    demand::with_verdict(json!({ "$post": posts }), needed)
 }
 
 /// `panel`: the panel opens.
@@ -174,6 +188,12 @@ pub fn panel() -> Value {
 pub struct ColorPicker;
 
 impl Feature for ColorPicker {
+    /// Nothing is shown after a start (RB-100-68).
+    fn activate(&mut self, host: &mut dyn PluginHost) -> Result<(), Failure> {
+        demand::forget(host);
+        Ok(())
+    }
+
     fn run_command(
         &mut self,
         host: &mut dyn PluginHost,

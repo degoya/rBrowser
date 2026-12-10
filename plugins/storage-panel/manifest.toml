@@ -8,7 +8,7 @@
 manifest_version = 1
 id = "storage-panel"
 name = "Storage"
-version = "0.2.0"
+version = "0.3.0"
 api_version = "0.1.0"
 kinds = ["feature-plugin"]
 mcp_prefix = "storage"

@@ -137,8 +137,11 @@ describe('take form as preset', () => {
     name.value = 'testuser';
     name.dispatchEvent(new Event('input'));
     await settle();
-    expect($('#name-in-settings')?.textContent).toContain('testuser is a profile in the settings');
+    expect($('#name-in-settings')?.textContent).toContain('testuser is a profile in Settings › DevTools & Debugging › Form autofill › Profiles');
     expect(($('#save-preset') as HTMLButtonElement).disabled).toBe(true);
+    // RB-100-67: the path it names is a link.
+    ($('#name-in-settings')?.querySelector('[data-testid="setting-link-form-autofill.profiles"]') as HTMLElement).click();
+    expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'form-autofill.profiles' });
   });
 
   it('cannot save without a project and keeps a refusal in the dialog', async () => {

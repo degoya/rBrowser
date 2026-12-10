@@ -10,6 +10,7 @@
 #
 #   source "$ROOT/scripts/tests/lib/settings-fixture.sh"
 #   fixture="$(settings_fixture "$SCRATCH/case")"
+#   edit_json "$fixture/locales/en.json" 'doc["a"] = "b"'
 
 settings_fixture() {
     local dir="$1"
@@ -159,4 +160,17 @@ EOF
 }
 EOF
     echo "$dir"
+}
+
+# Edits the JSON file $1 of the fixture in place with the Python statement $2 on `doc`.
+edit_json() {
+    python3 -I - "$1" "$2" << 'EOF'
+import json, sys
+path, statement = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    doc = json.load(handle)
+exec(statement)
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(doc, handle, indent=2)
+EOF
 }

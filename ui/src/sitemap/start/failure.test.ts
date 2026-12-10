@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureDetail, failureKey } from './failure';
+import { failureDetail, failureKey, namesSitemapSettings } from './failure';
 
 describe('the start page failure', () => {
   it('turns a known code into its sentence and any other into the general one', () => {
@@ -23,5 +23,13 @@ describe('the start page failure', () => {
   it('shows the details without the code', () => {
     expect(failureDetail('sitemap.error.no_pages: the sitemap gave no page')).toBe('the sitemap gave no page');
     expect(failureDetail('timed out')).toBe('timed out');
+  });
+
+  // RB-100-67: the sentences that name Capture › Sitemap link there.
+  it('knows the failures whose sentence names the sitemap settings', () => {
+    expect(namesSitemapSettings('sitemap.error.no_pages: the sitemap gave no page')).toBe(true);
+    expect(namesSitemapSettings('command failed: sitemap.error.bad_file: not XML')).toBe(true);
+    expect(namesSitemapSettings('command failed: sitemap.error.busy: running')).toBe(false);
+    expect(namesSitemapSettings('timed out')).toBe(false);
   });
 });

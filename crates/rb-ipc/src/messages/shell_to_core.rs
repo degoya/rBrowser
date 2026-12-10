@@ -474,6 +474,11 @@ pub enum ShellToCore {
         /// The request.
         request: crate::McpSetupRequest,
     },
+    /// The saved scripts' list (RB-100-69), pages window only: `ack`, then `savedScripts` events.
+    SavedScripts {
+        /// The request.
+        request: crate::SavedScriptsRequest,
+    },
     /// Per environment whether a Basic auth credential is stored, and its user - never the
     /// password (RB-094-29); answered with `basicAuthStatus`.
     GetBasicAuthStatus,

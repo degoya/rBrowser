@@ -118,6 +118,7 @@ fn a_check_answer_names_the_port_and_the_last_call_but_no_token() {
         port: Some(7420),
         last_call_secs: Some(12),
         calls: 5,
+        runs: Vec::new(),
     };
     let written = serde_json::to_value(&answer).expect("serialises");
     assert_eq!(
@@ -132,4 +133,60 @@ fn a_check_answer_names_the_port_and_the_last_call_but_no_token() {
             "calls": 5
         })
     );
+}
+
+#[test]
+fn a_check_answer_carries_each_script_run_with_its_inner_calls_and_no_words() {
+    let answer = McpSetupAnswer::Check {
+        request_id: 4,
+        enabled: true,
+        running: true,
+        port: Some(7420),
+        last_call_secs: Some(1),
+        calls: 9,
+        runs: vec![
+            McpScriptRun {
+                tool: "script_overflow_check".to_owned(),
+                ago_secs: 1,
+                duration_ms: 1_250,
+                outcome: "ok".to_owned(),
+                calls: vec![
+                    McpScriptCall {
+                        tool: "navigate".to_owned(),
+                        duration_ms: 900,
+                        outcome: "ok".to_owned(),
+                    },
+                    McpScriptCall {
+                        tool: "evaluate".to_owned(),
+                        duration_ms: 3,
+                        outcome: "evaluate.disabled".to_owned(),
+                    },
+                ],
+                more: 0,
+            },
+            McpScriptRun {
+                tool: "script_run".to_owned(),
+                ago_secs: 60,
+                duration_ms: 30_000,
+                outcome: "script.timeout".to_owned(),
+                calls: Vec::new(),
+                more: 2,
+            },
+        ],
+    };
+    let written = serde_json::to_value(&answer).expect("serialises");
+    assert_eq!(
+        written["runs"],
+        json!([
+            { "tool": "script_overflow_check", "agoSecs": 1, "durationMs": 1250, "outcome": "ok",
+              "calls": [
+                  { "tool": "navigate", "durationMs": 900, "outcome": "ok" },
+                  { "tool": "evaluate", "durationMs": 3, "outcome": "evaluate.disabled" }
+              ] },
+            { "tool": "script_run", "agoSecs": 60, "durationMs": 30000,
+              "outcome": "script.timeout", "more": 2 }
+        ])
+    );
+    let back: McpSetupAnswer = serde_json::from_value(written).expect("reads back");
+    assert_eq!(back, answer);
 }

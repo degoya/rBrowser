@@ -27,6 +27,7 @@ use async_trait::async_trait;
 use rb_mcp::ToolFailure;
 use rb_mcp::scripts::saved::{SavedEntry, SavedScript, SavedScripts};
 use rb_util::lock;
+use tokio::sync::Notify;
 
 use super::saved_files;
 use crate::control::Core;
@@ -34,6 +35,9 @@ use crate::flows::gate;
 
 /// How often the folder's files are looked at, at most.
 pub const REFRESH: Duration = Duration::from_secs(1);
+/// How long a list waits for the scan it started ([`Catalogue::settled`]): the shell's and
+/// `script_tools({ saved: true })`'s.
+pub const SETTLE: Duration = Duration::from_secs(5);
 
 /// The script engine's parse of a saved script.
 #[async_trait]
@@ -84,6 +88,8 @@ pub struct Catalogue {
     state: Mutex<State>,
     checker: Arc<dyn SyntaxCheck>,
     refresh: Duration,
+    /// Woken when a scan ends ([`Catalogue::settled`]).
+    ended: Notify,
 }
 
 impl Catalogue {
@@ -95,6 +101,7 @@ impl Catalogue {
             state: Mutex::new(State::default()),
             checker,
             refresh,
+            ended: Notify::new(),
         })
     }
 
@@ -146,13 +153,51 @@ impl Catalogue {
         files
     }
 
+    /// [`Catalogue::generation`], and when that starts a scan or one runs, the generation once
+    /// it ended - waiting at most `patience` - so a list shown now is not the one before the
+    /// change (RB-100-69). The look at the folder, its files and the trust store runs on the
+    /// blocking pool (slow on a `\\wsl.localhost` share; the pool's threads carry the runtime, so
+    /// a scan still starts); the caller's worker only awaits the scan's end.
+    pub async fn settled(self: &Arc<Self>, inputs: Inputs, patience: Duration) -> u64 {
+        let catalogue = Arc::clone(self);
+        let Ok(started) = tokio::task::spawn_blocking(move || catalogue.generation(inputs)).await
+        else {
+            return lock(&self.state).generation;
+        };
+        self.after_scan(started, patience).await
+    }
+
+    /// The generation once no scan runs, waiting at most `patience` (`started` when it ran out);
+    /// never looks at the folder.
+    async fn after_scan(&self, started: u64, patience: Duration) -> u64 {
+        let ended = async {
+            loop {
+                let notified = self.ended.notified();
+                tokio::pin!(notified);
+                // Registered before the look, so a scan ending in between still wakes it.
+                notified.as_mut().enable();
+                if !lock(&self.state).scanning {
+                    return;
+                }
+                notified.await;
+            }
+        };
+        if tokio::time::timeout(patience, ended).await.is_err() {
+            return started;
+        }
+        lock(&self.state).generation
+    }
+
     async fn scan(&self, key: Key) {
         let scripts = self.read(&key.inputs).await;
-        let mut state = lock(&self.state);
-        state.scripts = scripts;
-        state.scanned = Some(key);
-        state.generation = state.generation.wrapping_add(1);
-        state.scanning = false;
+        {
+            let mut state = lock(&self.state);
+            state.scripts = scripts;
+            state.scanned = Some(key);
+            state.generation = state.generation.wrapping_add(1);
+            state.scanning = false;
+        }
+        self.ended.notify_waiters();
     }
 
     async fn read(&self, inputs: &Inputs) -> SavedScripts {
@@ -242,6 +287,20 @@ pub fn inputs(core: &Core) -> Inputs {
         trusted: host.shell_state().trusted,
         store: crate::trust::store_path(core),
     }
+}
+
+/// Waits, at most [`SETTLE`], for the scan a change of `core`'s saved scripts started, so
+/// [`Catalogue::scripts`] read after it is not the list before the change (`script_tools({
+/// saved: true })`, RB-100-69): the inputs looked up and the folder looked at on the blocking
+/// pool, only the wait on the caller's worker.
+pub async fn settle(core: Option<Arc<Core>>) {
+    let Some(core) = core else {
+        return;
+    };
+    let Ok(now) = tokio::task::spawn_blocking(move || inputs(&core)).await else {
+        return;
+    };
+    catalogue().settled(now, SETTLE).await;
 }
 
 /// The saved script `name` of `core`'s project to run now, read and checked off the async

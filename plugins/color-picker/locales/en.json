@@ -77,9 +77,9 @@
         "picking": "Click a pixel in a view to pick it, Esc to stop.",
         "picked": "Picked {value}.",
         "stopped": "Stopped picking.",
-        "unreadable": "Cannot read {view} without flicker: its window image does not show where the page lies. Pipette reads: Clip in the settings (Colour picker & measuring) reads it; the view then flickers.",
-        "unreadable_size": "Cannot read {view} without flicker: its image has more than 8 megapixels. Make the view smaller, or choose Pipette reads: Clip in the settings (Colour picker & measuring); the view then flickers.",
-        "unreadable_image": "Cannot read {view} without flicker: the browser gave no image of its window. Pipette reads: Clip in the settings (Colour picker & measuring) reads it; the view then flickers."
+        "unreadable": "Cannot read {view} without flicker: its window image does not show where the page lies. Set Settings › DevTools & Debugging › Colour picker & measuring › Pipette reads to Clip to read it; the view then flickers.",
+        "unreadable_size": "Cannot read {view} without flicker: its image has more than 8 megapixels. Make the view smaller, or set Settings › DevTools & Debugging › Colour picker & measuring › Pipette reads to Clip; the view then flickers.",
+        "unreadable_image": "Cannot read {view} without flicker: the browser gave no image of its window. Set Settings › DevTools & Debugging › Colour picker & measuring › Pipette reads to Clip to read it; the view then flickers."
       },
       "panel": {
         "colors": "Colours and contrast",
@@ -109,6 +109,7 @@
         "fail": "Fail",
         "picked": "Took {value} from the page.",
         "picking": "Picking: click a pixel in a view, Shift+click for the background; Esc or this button stops.",
+        "setting_link": "Open the setting",
         "stopped": "Stopped picking.",
         "palette": "Palette of the active view",
         "palette_read": "Read the palette",
@@ -144,7 +145,7 @@
           "long": "too long"
         },
         "failed": "The colour picker could not finish this.",
-        "picked_managed": "Took {value} as your display shows it; its colour profile can shift it from the page's colour. Pipette reads: Clip in the settings takes the page's own colours (the view flickers)."
+        "picked_managed": "Took {value} as your display shows it; its colour profile can shift it from the page's colour. Pipette reads: Clip (Settings › DevTools & Debugging › Colour picker & measuring) takes the page's own colours (the view flickers)."
       }
     }
   }

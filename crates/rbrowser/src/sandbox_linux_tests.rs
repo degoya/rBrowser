@@ -111,7 +111,10 @@ fn the_message_names_the_helper_and_both_ways_out() {
     assert!(text.contains(&helper.display().to_string()), "{text}");
     assert!(text.contains("chmod 4755"), "{text}");
     assert!(text.contains("--no-sandbox"), "{text}");
-    assert!(text.contains("engines.chromium.sandbox"), "{text}");
+    assert!(
+        text.contains("Settings › Engines › Chromium/CEF › Chromium sandbox"),
+        "{text}"
+    );
 }
 
 #[test]

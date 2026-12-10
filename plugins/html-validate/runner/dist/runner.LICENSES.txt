@@ -128,7 +128,7 @@ The complete list of contributors can be found at:
 
 ----------------------------------------
 
-html-validate 11.27.0 (MIT)
+html-validate 11.28.0 (MIT)
 
 MIT License
 

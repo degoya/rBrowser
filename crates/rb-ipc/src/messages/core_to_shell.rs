@@ -275,6 +275,11 @@ pub enum CoreToShell {
         /// The answer.
         answer: crate::McpSetupAnswer,
     },
+    /// The saved scripts' list (RB-100-69), to a `watch` and at every change.
+    SavedScripts {
+        /// The list.
+        answer: crate::SavedScriptsList,
+    },
     /// The answer to `getBasicAuthStatus`, and pushed after `environment.auth` stored or removed
     /// a credential (RB-094-29): every environment of the project, the user of a stored
     /// credential, never its password.

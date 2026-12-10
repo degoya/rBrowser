@@ -118,13 +118,63 @@ fn the_literal_pieces_leave_the_placeholders_out() {
 #[test]
 fn a_short_text_never_matches_as_a_sentence() {
     // Fewer than MIN_LITERAL_CHARS of its own words: a template like "{a}: {b}".
-    assert!(!holds_text("anything: at all", "{a}: {b}"));
-    assert!(holds_text(
-        "Firefox was not found at C:/ff (Settings > Engines > Firefox > Firefox path)",
-        "Firefox was not found at {path} (Settings > Engines > Firefox > Firefox path)"
-    ));
-    assert!(!holds_text(
-        "Firefox was found at C:/ff",
-        "Firefox was not found at {path} (Settings > Engines > Firefox > Firefox path)"
-    ));
+    assert_eq!(held_text("anything: at all", "{a}: {b}"), None);
+    assert!(
+        held_text(
+            "Firefox was not found at C:/ff (Settings > Engines > Firefox > Firefox path)",
+            "Firefox was not found at {path} (Settings > Engines > Firefox > Firefox path)"
+        )
+        .is_some()
+    );
+    assert_eq!(
+        held_text(
+            "Firefox was found at C:/ff",
+            "Firefox was not found at {path} (Settings > Engines > Firefox > Firefox path)"
+        ),
+        None
+    );
+}
+
+// RB-100-67: a path without "Settings" in front links as well - the notice and its sentence as
+// a failure's reason.
+#[test]
+fn a_path_after_a_category_links_to_its_setting() {
+    assert_eq!(
+        linked(notice("engines.safari.disabled", &[])).as_deref(),
+        Some("engines.safari.enabled")
+    );
+    let reason = format!(
+        "cannot open the view: {}",
+        rb_i18n::t("engines.safari.disabled")
+    );
+    let failure = notice("commands.notice.failed", &[("error", &reason)]);
+    assert_eq!(linked(failure).as_deref(), Some("engines.safari.enabled"));
+}
+
+// RB-100-67: a text that said only "in the settings" names its path now, and links there.
+#[test]
+fn a_sidecar_failure_links_to_the_node_runtime() {
+    let reason = rb_i18n::t_with(
+        "sidecar.error.nodePathInvalid",
+        &[("path", "node/node.exe")],
+    );
+    assert!(
+        reason.contains("Settings \u{203a} Engines \u{203a} Node runtime"),
+        "{reason}"
+    );
+    let failure = notice("commands.notice.failed", &[("error", &reason)]);
+    assert_eq!(linked(failure).as_deref(), Some("engines.nodePath"));
+}
+
+// RB-100-67: the setup wizard's labels ("Automation > MCP") are texts of the table too; inside a
+// longer sentence of the table the sentence decides, not the label it holds.
+#[test]
+fn a_label_inside_a_longer_sentence_never_takes_its_place() {
+    let reason = rb_i18n::t("firstrun.mcp.enable_failed");
+    assert!(
+        reason.contains(&rb_i18n::t("firstrun.done.where.mcp")),
+        "{reason}"
+    );
+    let failure = notice("commands.notice.failed", &[("error", &reason)]);
+    assert_eq!(linked(failure).as_deref(), Some("mcp.enabled"));
 }

@@ -185,3 +185,40 @@ fn every_common_tool_is_a_core_tool() {
         assert!(core.iter().any(|tool| tool == name), "{name}");
     }
 }
+
+#[test]
+fn without_saved_the_answer_has_no_saved_field_and_with_it_the_list_of_the_page() {
+    let plain = search(&session(), "screenshot", &[]);
+    assert!(plain.saved.is_none());
+    let wire = serde_json::to_value(&plain).expect("serialises");
+    assert!(wire.get("saved").is_none(), "{wire}");
+
+    let saved = crate::scripts::saved::SavedScripts {
+        enabled: true,
+        trusted: false,
+        entries: vec![crate::scripts::saved::SavedEntry {
+            name: "overflow_check".to_owned(),
+            path: ".rbrowser/scripts/overflow_check.js".to_owned(),
+            head: Ok(crate::scripts::saved::Head {
+                description: "Not for an untrusted reader.".to_owned(),
+                params: json!({ "type": "object" }),
+                read_only: false,
+            }),
+        }],
+    };
+    let with = plain.with_saved(&saved, &[]);
+    let wire = serde_json::to_value(&with).expect("serialises");
+    assert_eq!(
+        wire["saved"],
+        json!({ "enabled": true, "trusted": false, "scripts": [
+            { "name": "overflow_check", "path": ".rbrowser/scripts/overflow_check.js",
+              "state": "untrusted" }
+        ] })
+    );
+    assert_eq!(
+        wire["saved"]["scripts"],
+        serde_json::to_value(crate::scripts::saved_list::list(&saved, &[])).expect("serialises"),
+        "the same entries as the shell's list"
+    );
+    assert!(!wire.to_string().contains("untrusted reader"));
+}

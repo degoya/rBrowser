@@ -51,7 +51,7 @@ import type { SitemapGalleryEvent, SitemapGalleryRequest } from './sitemapGaller
 export type * from './bugReport';
 import type { BugReportCoreMessage, BugReportShellMessage } from './bugReport';
 export type * from './mcpSetup';
-import type { McpSetupCoreMessage, McpSetupShellMessage } from './mcpSetup';
+import type { McpSetupCoreMessage, McpSetupShellMessage, SavedScriptsCoreMessage, SavedScriptsShellMessage } from './mcpSetup';
 export type * from './basicAuth';
 export type * from './authPrompt';
 import type { AuthPromptEvent, AuthPromptShellMessage } from './authPrompt';
@@ -300,7 +300,7 @@ export type ShellToCore =
   | SitemapGalleryRequest // `./sitemapGallery.ts` (RB-090-86)
   | SetupShellMessage // `./setup.ts` (RB-091-05)
   | BugReportShellMessage // `./bugReport.ts` (RB-093-04)
-  | McpSetupShellMessage // `./mcpSetup.ts` (RB-091-09)
+  | McpSetupShellMessage | SavedScriptsShellMessage // `./mcpSetup.ts` (RB-091-09), `./savedScripts.ts` (RB-100-69)
   | BasicAuthShellMessage // `./basicAuth.ts` (RB-094-29)
   | SitemapStartShellMessage // `./sitemapDiscovery.ts` (RB-099-09)
   | AuthPromptShellMessage // `./authPrompt.ts` (RB-099-04)
@@ -493,7 +493,7 @@ export type CoreToShell =
   | SitemapGalleryEvent // `./sitemapGallery.ts` (RB-090-86)
   | SetupCoreMessage // `./setup.ts` (RB-091-05)
   | BugReportCoreMessage // `./bugReport.ts` (RB-093-04)
-  | McpSetupCoreMessage // `./mcpSetup.ts` (RB-091-09)
+  | McpSetupCoreMessage | SavedScriptsCoreMessage // `./mcpSetup.ts` (RB-091-09), `./savedScripts.ts` (RB-100-69)
   | BasicAuthCoreMessage // `./basicAuth.ts` (RB-094-29)
   | SitemapStartCoreMessage // `./sitemapDiscovery.ts` (RB-099-09)
   | AuthPromptEvent // `./authPrompt.ts` (RB-099-04)

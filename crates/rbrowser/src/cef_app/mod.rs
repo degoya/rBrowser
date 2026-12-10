@@ -38,6 +38,7 @@ mod cell_info;
 mod cell_labels;
 mod console;
 mod context_menu;
+mod core_workers;
 mod devtools;
 mod dialogs;
 mod embed;
@@ -289,7 +290,7 @@ fn prepare(
         return None;
     }
     let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
+        .worker_threads(core_workers::here())
         .thread_name("rb-core")
         .enable_all()
         .build()

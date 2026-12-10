@@ -51,7 +51,7 @@
         "pinned": "pinned",
         "pins": "Pinned values",
         "pinsEmpty": "Nothing pinned. Pin a value to have it set again after every navigation.",
-        "pinsOff": "Pinned values are switched off in the settings.",
+        "pinsOff": "Pinned values are switched off in Settings › DevTools & Debugging › Storage › Apply pinned values.",
         "pinsUntrusted": "Pinned values apply only in a trusted workspace; trust the workspace to use them.",
         "plainLarge": "Shown in one colour: larger than 200 KiB.",
         "remove_of": "Remove pin: {key}",
@@ -64,6 +64,7 @@
         "session": "Session {name}",
         "sessionCookie": "session",
         "sessionOnly": "Only in this session",
+        "setting_link": "Open the setting",
         "state": {
           "differs": "differs",
           "missing": "missing",

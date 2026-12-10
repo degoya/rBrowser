@@ -289,6 +289,16 @@ describe('the storage panel', () => {
     expect(posted.filter((m) => m.args?.op === 'unpin').pop()?.args).toEqual({ op: 'unpin', id: PIN.id });
   });
 
+  // RB-100-67: "switched off in Settings > DevTools & Debugging > Storage > Apply pinned values"
+  // links there.
+  it('links the switched-off pins to their setting', async () => {
+    host({ type: 'settings', strings: STRINGS, settings: { 'storage-panel.pollMs': 1000, 'storage-panel.pinsEnabled': false } });
+    await settle();
+    expect($('#pins-note').textContent).toContain(STRINGS['plugin.storage-panel.panel.pinsOff']);
+    ($('#pins-note').querySelector('[data-testid="setting-link-storage-panel.pinsEnabled"]') as HTMLElement).click();
+    expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'storage-panel.pinsEnabled' });
+  });
+
   it('says why no pin applies in an untrusted workspace', async () => {
     cells()[0]?.click();
     await settle();

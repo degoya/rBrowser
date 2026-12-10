@@ -3,13 +3,17 @@
 //! tool with its duration and outcome - so the masked app log shows a run as one entry, not as
 //! scattered calls. Only names, durations and codes: never arguments, answers or messages, which
 //! may hold page text or secrets. The inner calls still count one by one as requests of the
-//! server ([`crate::activity`]).
+//! server ([`crate::activity`]); the run itself is kept there too, as one entry the MCP setup's
+//! "Check connection" shows with its inner calls (RB-100-69); a run refused before the engine
+//! started is an entry too ([`refused_run`]).
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use rmcp::model::CallToolResult;
 use serde_json::Value;
+
+use crate::activity::{Activity, ScriptRun};
 
 /// The most inner calls one entry names; the rest are counted.
 pub const MAX_LOGGED: usize = 50;
@@ -104,17 +108,59 @@ pub fn inner_line(calls: &[InnerCall], more: usize) -> String {
     parts.join(", ")
 }
 
-/// Writes the run's entry: `tool`, its `duration`, its answer's outcome, its inner calls.
+/// Writes the run's entry: `tool`, its `duration`, its answer's outcome, its inner calls - into
+/// the log and into the server's activity record ([`crate::activity::SERVER`]).
 pub fn record(tool: &str, duration: Duration, result: &CallToolResult, inner: &InnerCalls) {
+    record_in(&crate::activity::SERVER, tool, duration, result, inner);
+}
+
+/// [`record`] into `activity`.
+pub fn record_in(
+    activity: &Activity,
+    tool: &str,
+    duration: Duration,
+    result: &CallToolResult,
+    inner: &InnerCalls,
+) {
     let (calls, more) = inner.taken();
+    let outcome = outcome(result);
     tracing::info!(
         tool,
         duration_ms = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
-        outcome = %outcome(result),
+        outcome = %outcome,
         calls = calls.len().saturating_add(more),
         inner = %inner_line(&calls, more),
         "an MCP script ran"
     );
+    activity.record_run(ScriptRun {
+        tool: tool.to_owned(),
+        at: SystemTime::now(),
+        duration,
+        outcome,
+        calls,
+        more,
+    });
+}
+
+/// A run of `tool` refused before the engine started - code mode off, arguments refused, no
+/// engine, a saved script untrusted or unknown: one entry with the refusal's code as its outcome
+/// and no inner calls, as any run ([`record`]). Hands `refusal` back.
+#[must_use]
+pub fn refused_run(tool: &str, refusal: CallToolResult) -> CallToolResult {
+    refused_run_in(&crate::activity::SERVER, tool, refusal)
+}
+
+/// [`refused_run`] into `activity`.
+#[must_use]
+pub fn refused_run_in(activity: &Activity, tool: &str, refusal: CallToolResult) -> CallToolResult {
+    record_in(
+        activity,
+        tool,
+        Duration::ZERO,
+        &refusal,
+        &InnerCalls::default(),
+    );
+    refusal
 }
 
 #[cfg(test)]

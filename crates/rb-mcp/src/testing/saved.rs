@@ -1,5 +1,6 @@
 //! The fake's saved scripts (RB-110-21): a catalogue set by the test, its generation one more
-//! with each change, and the code each script runs (the JSON program of [`super::FakeScripts`]).
+//! with each change, and the code each script runs (the JSON program of [`super::FakeScripts`]);
+//! a scan still running, whose catalogue is there only once a reader waited for it (RB-100-69).
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -16,6 +17,8 @@ pub struct SavedSlot {
     scripts: Mutex<SavedScripts>,
     code: Mutex<BTreeMap<String, String>>,
     generation: AtomicU64,
+    /// What the scan still running will find.
+    scanning: Mutex<Option<SavedScripts>>,
 }
 
 impl SavedSlot {
@@ -27,6 +30,20 @@ impl SavedSlot {
             .map(|(name, code)| ((*name).to_owned(), (*code).to_owned()))
             .collect();
         self.generation.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// A scan runs that will find `scripts`: [`SavedSlot::scripts`] answers them only after
+    /// [`SavedSlot::settle`].
+    pub fn scanning(&self, scripts: SavedScripts) {
+        *lock(&self.scanning) = Some(scripts);
+    }
+
+    /// The running scan ends: its catalogue is the one now.
+    pub fn settle(&self) {
+        if let Some(scripts) = lock(&self.scanning).take() {
+            *lock(&self.scripts) = scripts;
+            self.generation.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     /// The catalogue now.

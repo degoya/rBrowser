@@ -127,6 +127,17 @@ async fn script_run_over_http_bundles_calls_behind_every_guard() {
     assert!(error);
     assert_eq!(off["code"], "script.disabled");
     assert_eq!(off["settingsKey"], "mcp.scripts.enabled");
+    // RB-100-69: a refused run is a run of "Check connection"'s list too, with no inner calls.
+    assert!(
+        rb_mcp::activity::SERVER
+            .runs()
+            .iter()
+            .any(|run| run.tool == "script_run"
+                && run.outcome == "script.disabled"
+                && run.calls.is_empty()),
+        "{:?}",
+        rb_mcp::activity::SERVER.runs()
+    );
 
     // Navigate every view and read each page's width: one answer for all of them.
     scripts(fake, on(), true);

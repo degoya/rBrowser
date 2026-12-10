@@ -216,7 +216,10 @@ fn the_manifest_grants_what_the_plugin_reaches_and_nothing_else() {
     // The window image without a clip is a permission of its own (review S2 of RB-080-64).
     assert!(MANIFEST.contains(r#"cdp = { domains = ["Page"], window_image = true }"#));
     assert!(MANIFEST.contains("mcp_prefix = \"color\""));
-    for capability in ["http", "project-read", "out-write", "findings", "sidecar"] {
+    // Its own record of what the views show (RB-100-68): no glob, so `.rbrowser/` alone.
+    assert!(MANIFEST.contains("\nproject-read = true\n"));
+    assert!(MANIFEST.contains("\nout-write = true\n"));
+    for capability in ["http", "project-write", "findings", "sidecar"] {
         assert!(
             !MANIFEST.contains(&format!("\n{capability} =")),
             "{capability}"

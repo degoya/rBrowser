@@ -36,6 +36,7 @@ mod payloads;
 mod plugin_progress;
 mod portal;
 mod recordings;
+mod saved_scripts;
 mod setup;
 mod sitemap;
 mod sitemap_discovery;
@@ -62,8 +63,8 @@ pub use layout_modes::{
 };
 pub use lists::{FlowList, FlowSummary, ProjectShortcut, ProjectShortcutList};
 pub use mcp_setup::{
-    McpClient, McpClientPlan, McpCommandLine, McpFilePlan, McpFileStatus, McpSetupAnswer,
-    McpSetupRequest, McpShell, McpWrittenFile,
+    McpClient, McpClientPlan, McpCommandLine, McpFilePlan, McpFileStatus, McpScriptCall,
+    McpScriptRun, McpSetupAnswer, McpSetupRequest, McpShell, McpWrittenFile,
 };
 pub use messages::{
     ConvertVideoRequest, CoreToShell, HighlightFindingRequest, LayoutState, ProjectInfo,
@@ -93,6 +94,9 @@ pub use recordings::{
     FlowRunState, FlowRunning, FlowStep, FlowStepAt, FlowViewStatus, LiveState, PickedElement,
     RecordingEntry, RecordingExport, RecordingExportFile, RecordingExportFormat, RecordingList,
     RecordingSteps, StepPause,
+};
+pub use saved_scripts::{
+    SavedScriptEntry, SavedScriptState, SavedScriptsList, SavedScriptsRequest,
 };
 pub use setup::{
     SetupAnswer, SetupLayout, SetupProject, SetupReason, SetupReasonCode, SetupRequest,

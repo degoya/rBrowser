@@ -5,14 +5,19 @@
 //! A tool matches a word by its name (the whole name, a part between `_`, or anywhere in it)
 //! and, weaker, by its description; the best [`MAX_RESULTS`] come back, best first, then by
 //! name. Left out are `script_run` and the saved scripts, which a script cannot call
-//! (`script.recursion`).
+//! (`script.recursion`). With `saved: true` the answer also names the project's saved scripts
+//! with their state ([`super::saved_list`], RB-100-69), so an agent learns why its
+//! `script_<name>` is missing.
 
 use rmcp::model::Tool;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::TOOL;
+use super::saved::SavedScripts;
+use super::saved_list::{self, SavedList};
 use super::saved_route::is_core;
+use crate::tools::plugins::PluginToolInfo;
 
 /// The tool.
 pub const SEARCH_TOOL: &str = "script_tools";
@@ -62,6 +67,19 @@ pub struct Answer {
     /// The `names` asked for that are no tool a script can call.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unknown: Vec<String>,
+    /// The project's saved scripts with their state, asked for with `saved: true` (RB-100-69).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved: Option<SavedList>,
+}
+
+impl Answer {
+    /// This answer with the saved scripts of `saved` and their state beside it, a name of
+    /// `plugins` or of a core tool a conflict ([`saved_list::answer`]).
+    #[must_use]
+    pub fn with_saved(mut self, saved: &SavedScripts, plugins: &[PluginToolInfo]) -> Self {
+        self.saved = Some(saved_list::answer(saved, plugins));
+        self
+    }
 }
 
 /// Whether a script may call `tool`: not `script_run`, not a saved script.
@@ -99,6 +117,7 @@ pub fn search(tools: &[Tool], query: &str, names: &[String]) -> Answer {
         tools: picked.into_iter().map(found).collect(),
         more,
         unknown,
+        saved: None,
     }
 }
 

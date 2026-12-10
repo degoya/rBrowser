@@ -4,7 +4,8 @@
 // with the `rbrowser` entry as it is written and what a write does; ticked when it can be
 // written) and "In every project" (the line to copy, or the client's user file, ticked only by
 // the person - that tick is the confirmation, and the old file is kept as a copy). A client
-// without a project file says why. "Check connection" says whether a client reached rBrowser.
+// without a project file says why. "Check connection" says whether a client reached rBrowser,
+// and lists the last script runs of MCP code mode with their inner calls (`ScriptRuns`).
 // The page that shows the panel carries out the ticks. Loading and a failed plan are the page's.
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -13,11 +14,12 @@ import UButton from '@nuxt/ui/components/Button.vue';
 import UCard from '@nuxt/ui/components/Card.vue';
 import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
 import { useCopy } from '../clipboard/useCopy';
-import type { McpClientPlan, McpFilePlan, McpFileStatus } from '../ipc/protocol';
+import type { McpClientPlan, McpFilePlan, McpFileStatus, McpScriptRun } from '../ipc/protocol';
 import { SETTINGS_ICONS } from '../settings/icons';
 import type { McpSetupApi } from './api';
 import { canWrite, checkLine, type Line } from './clients';
 import EntryCode from './EntryCode.vue';
+import ScriptRuns from './ScriptRuns.vue';
 
 const props = defineProps<{ api: McpSetupApi; plan: McpClientPlan; busy?: boolean }>();
 /** The project file and the user file are ticked. */
@@ -43,14 +45,18 @@ const { copy, copied } = useCopy();
 
 const checking = ref(false);
 const check = ref<Line | null>(null);
+/** The last script runs the check named (RB-100-69). */
+const runs = ref<McpScriptRun[]>([]);
 
 async function runCheck(): Promise<void> {
   checking.value = true;
   try {
     const answer = await props.api.check();
     check.value = answer.op === 'check' ? checkLine(answer) : { key: 'mcp.setup.failed' };
+    runs.value = answer.op === 'check' ? (answer.runs ?? []) : [];
   } catch {
     check.value = { key: 'mcp.setup.failed' };
+    runs.value = [];
   } finally {
     checking.value = false;
   }
@@ -129,5 +135,6 @@ async function runCheck(): Promise<void> {
       />
       <span v-if="check" class="text-sm" role="status" data-testid="mcp-check-result">{{ t(check.key, check.args ?? {}) }}</span>
     </div>
+    <ScriptRuns v-if="runs.length > 0" :runs="runs" />
   </div>
 </template>

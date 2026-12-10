@@ -6,7 +6,8 @@
 //! `plan` names, per client, the project file and the connection for every project - nothing
 //! is written; `write` writes what the person ticked (a user file only with `user: true`, the
 //! person's confirmation); `check` says whether the server runs and when a client last reached
-//! it. No answer ever carries a token, and no file plan shows another server's entry.
+//! it, with the last script runs of MCP code mode (RB-100-69). No answer ever carries a token,
+//! and no file plan shows another server's entry.
 
 use std::collections::BTreeMap;
 
@@ -148,6 +149,45 @@ pub struct McpWrittenFile {
     pub backup: Option<String>,
 }
 
+/// One script run of MCP code mode (RB-110-21 criterion 8, RB-100-69): `script_run` or a saved
+/// `script_<name>` with its inner calls - tool names, durations and codes only, never
+/// arguments, answers or messages.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpScriptRun {
+    /// `script_run` or `script_<name>`.
+    pub tool: String,
+    /// Seconds since it ended.
+    pub ago_secs: u64,
+    /// How long it ran.
+    pub duration_ms: u64,
+    /// `ok` or the code of its failure.
+    pub outcome: String,
+    /// Its inner calls, in the order they ended.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<McpScriptCall>,
+    /// How many more inner calls it made than `calls` names.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more: u32,
+}
+
+/// One inner call of a script run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpScriptCall {
+    /// The tool the script called.
+    pub tool: String,
+    /// How long the call took.
+    pub duration_ms: u64,
+    /// `ok` or the code of its refusal.
+    pub outcome: String,
+}
+
+/// Whether `value` is zero: serde's `skip_serializing_if` passes a reference.
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
 /// An answer of the MCP setup, as a `mcpSetup` event.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -187,6 +227,9 @@ pub enum McpSetupAnswer {
         last_call_secs: Option<u64>,
         /// How many requests clients sent since it started.
         calls: u64,
+        /// The last script runs, the newest first (RB-100-69); absent before the first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        runs: Vec<McpScriptRun>,
     },
     /// A request failed: the i18n key of the reason and its values.
     Failed {

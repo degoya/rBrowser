@@ -7,6 +7,7 @@
 //! * `cef_do_close` - every browser inside the main window answers `do_close`.
 //! * `cef_release` - every UI-thread holder of a CEF object is released before CEF shuts down.
 //! * `no_wall_clock_upper_bound` - no test asserts an upper bound on the wall clock.
+//! * `no_blocking_cdp_write` - no CDP transport writes the pipe on its caller's tokio worker.
 //!
 //! `scan` is what they read of a source: the code without comments and texts, calls and the
 //! statements they stand in.
@@ -17,6 +18,7 @@ mod cef_do_close;
 mod cef_release;
 mod cef_window_frame;
 mod file_length;
+mod no_blocking_cdp_write;
 mod no_console_window;
 mod no_german;
 mod no_wall_clock_upper_bound;

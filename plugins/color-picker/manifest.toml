@@ -6,7 +6,7 @@
 manifest_version = 1
 id = "color-picker"
 name = "Colour picker"
-version = "0.2.0"
+version = "0.3.0"
 api_version = "0.1.0"
 kinds = ["feature-plugin"]
 mcp_prefix = "color"
@@ -31,12 +31,16 @@ en = "locales/en.json"
 # Page: `Page.captureScreenshot`, its only method - `window_image` the view as its window shows
 # it, without a clip, which would make the view draw another picture for a frame (RB-080-64), a
 # small clip of the document where that does not serve; the component keeps only the pixels
-# around the cursor. status: its start, colour and end in the status bar. Nothing is written,
+# around the cursor. status: its start, colour and end in the status bar. project-read and
+# out-write: only its own record of what the views show (`.rbrowser/out/color-picker/pages.json`,
+# src/demand.rs), so its page scripts run only while needed (RB-100-68). Nothing else is written,
 # nothing leaves the machine.
 [capabilities]
 views = true
 evaluate = true
 cdp = { domains = ["Page"], window_image = true }
+project-read = true
+out-write = true
 status = true
 
 # Review C2 of RB-080-64: decoding a window image of up to 8 megapixels (src/pixels.rs

@@ -17,6 +17,7 @@ use rmcp::{ErrorData, RoleServer};
 use serde_json::{Map, Value};
 
 use super::answer::refused;
+use super::run_log;
 use super::saved::{self, SavedScripts};
 use super::{ENABLED_KEY, codes};
 use crate::RbMcpServer;
@@ -99,63 +100,79 @@ fn untrusted() -> CallToolResult {
 
 impl RbMcpServer {
     /// Runs the saved script of the tool `tool` with the tool's arguments: `target` taken out
-    /// as the script's `target`, the rest its `args`.
+    /// as the script's `target`, the rest its `args`. A refusal before the run is a run of the
+    /// activity record too ([`run_log::refused_run`]).
     pub(crate) async fn run_saved(
         &self,
         tool: &str,
-        mut args: Map<String, Value>,
+        args: Map<String, Value>,
         context: RequestContext<RoleServer>,
     ) -> CallToolResult {
+        match self.saved_call(tool, args).await {
+            Ok((code, args, target)) => {
+                self.run_code(tool, code, Value::Object(args), target, context)
+                    .await
+            }
+            Err(refusal) => run_log::refused_run(tool, *refusal),
+        }
+    }
+
+    /// The code, the arguments and the target of a run of the saved script of `tool`, or why
+    /// it cannot run (boxed: an answer is large beside the code).
+    async fn saved_call(
+        &self,
+        tool: &str,
+        mut args: Map<String, Value>,
+    ) -> Result<(String, Map<String, Value>, TargetArg), Box<CallToolResult>> {
         if !self.backend.options().scripts.enabled {
-            return disabled();
+            return Err(Box::new(disabled()));
         }
         let Some(name) = saved::name_of_tool(tool) else {
-            return refused("tool.not_found", &format!("no saved script {tool}"), None);
+            return Err(Box::new(refused(
+                "tool.not_found",
+                &format!("no saved script {tool}"),
+                None,
+            )));
         };
-        let script = match self.backend.saved_script(name).await {
-            Ok(script) => script,
-            Err(failure) => {
-                return refused(
-                    &failure.code,
-                    &failure.message,
-                    failure.settings_key.as_deref(),
-                );
-            }
-        };
+        let script = self.backend.saved_script(name).await.map_err(|failure| {
+            Box::new(refused(
+                &failure.code,
+                &failure.message,
+                failure.settings_key.as_deref(),
+            ))
+        })?;
         let target = match args.remove("target") {
             None | Some(Value::Null) => TargetArg::all(),
-            Some(value) => match serde_json::from_value::<TargetArg>(value) {
-                Ok(target) => target,
-                Err(_) => {
-                    return refused(
-                        "args.invalid",
-                        "target is \"all\", a view id or a breakpoint id",
-                        None,
-                    );
-                }
-            },
+            Some(value) => serde_json::from_value::<TargetArg>(value).map_err(|_| {
+                Box::new(refused(
+                    "args.invalid",
+                    "target is \"all\", a view id or a breakpoint id",
+                    None,
+                ))
+            })?,
         };
         if let Err(reason) = saved::check_args(&script.head.params, &args) {
-            return refused("args.invalid", &reason, None);
+            return Err(Box::new(refused("args.invalid", &reason, None)));
         }
-        self.run_code(tool, script.code, Value::Object(args), target, context)
-            .await
+        Ok((script.code, args, target))
     }
 
     /// Why the tool `tool`, which the session does not list, cannot run: code mode off
     /// (`script.disabled`) or the workspace untrusted (`scripts.untrusted`) while the project
-    /// has a saved script of that name; `None` otherwise (the router answers it is unknown).
+    /// has a saved script of that name, recorded as a refused run; `None` otherwise (the router
+    /// answers it is unknown).
     pub(crate) async fn saved_refusal(&self, tool: &str) -> Option<CallToolResult> {
         let name = saved::name_of_tool(tool)?.to_owned();
         let saved = self.read(|backend| backend.saved_scripts()).await.ok()?;
         saved.entries.iter().find(|entry| entry.name == name)?;
-        if !self.backend.options().scripts.enabled {
-            Some(disabled())
+        let refusal = if !self.backend.options().scripts.enabled {
+            disabled()
         } else if !saved.trusted {
-            Some(untrusted())
+            untrusted()
         } else {
-            None
-        }
+            return None;
+        };
+        Some(run_log::refused_run(tool, refusal))
     }
 }
 

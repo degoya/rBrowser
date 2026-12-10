@@ -133,7 +133,10 @@ describe('the profile choice', () => {
     input.value = 'testuser';
     input.dispatchEvent(new Event('input'));
     await settle();
-    expect($('#rename-in-settings')?.textContent).toContain('testuser is a profile in the settings');
+    expect($('#rename-in-settings')?.textContent).toContain('testuser is a profile in Settings › DevTools & Debugging › Form autofill › Profiles');
+    // RB-100-67: the path it names is a link.
+    ($('#rename-in-settings')?.querySelector('[data-testid="setting-link-form-autofill.profiles"]') as HTMLElement).click();
+    expect(posted).toContainEqual({ target: 'host', action: 'open_settings', key: 'form-autofill.profiles' });
     input.value = ' Sign in ';
     input.dispatchEvent(new Event('input'));
     await settle();

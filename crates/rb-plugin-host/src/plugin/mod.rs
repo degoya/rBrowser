@@ -396,8 +396,8 @@ impl LoadedPlugin {
         self.shared.sandbox.timeout() * WALL_CLOCK_FACTOR
     }
 
-    /// Runs one call unless the plugin is suspended, within its concurrency, and counts a
-    /// malfunction towards suspension.
+    /// Runs one call unless the plugin is suspended, within its concurrency, on the plugin call
+    /// pool (RB-090-35, [`crate::call_pool`]), and counts a malfunction towards suspension.
     async fn call<P, R>(
         &self,
         operation: &'static str,
@@ -411,9 +411,17 @@ impl LoadedPlugin {
         let shared = &self.shared;
         shared.health.check()?;
         let waiting = std::time::Instant::now();
-        let _running = shared.health.enter(shared.sandbox.max_concurrent()).await;
-        let _span = CallSpan::after_wait(&shared.context.services, &shared.manifest.id, waiting);
-        let result = self.call_once(operation, index, params).await;
+        let running = shared.health.enter(shared.sandbox.max_concurrent()).await;
+        let span = CallSpan::after_wait(&shared.context.services, &shared.manifest.id, waiting);
+        // The span and the slot go with the call: both end when it does, also when its caller
+        // gives up and the call is cancelled.
+        let plugin = self.clone();
+        let result = crate::call_pool::run(async move {
+            let _held = (span, running);
+            plugin.call_once(operation, index, params).await
+        })
+        .await
+        .unwrap_or_else(Err);
         if let Err(failure) = &result
             && counts_as_failure(failure)
             && shared.health.record_failure()

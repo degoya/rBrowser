@@ -146,8 +146,11 @@ const stopEvents = onPanelEvent((message) => {
     const hex = String(event.color.hex);
     setPicking(false);
     void setColor(event.slot, hex);
-    // Taken from a window image in the display's colours (RB-080-77): the panel says so.
-    say(t(event.managed === true ? 'panel.picked_managed' : 'panel.picked', { value: hex }), event.managed === true ? 'warn' : 'ok');
+    // Taken from a window image in the display's colours (RB-080-77): the panel says so and links
+    // to Pipette reads, which the note names (RB-100-67).
+    if (event.managed === true) {
+      status.value = { tone: 'warn', text: t('panel.picked_managed', { value: hex }), setting: { key: 'color-picker.capture', label: t('panel.setting_link') } };
+    } else say(t('panel.picked', { value: hex }), 'ok');
   } else if (event.type === 'picking') {
     setPicking(true, 'panel.picking');
   } else if (event.type === 'stopped') {

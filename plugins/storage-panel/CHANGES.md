@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-67): "pinned values are switched off" names its setting (Settings › DevTools &
+  Debugging › Storage › Apply pinned values) and links there (*Open the setting*).
 
 ## 0.2.0
 

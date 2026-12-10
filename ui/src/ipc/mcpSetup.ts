@@ -1,7 +1,10 @@
 // The MCP setup's messages (RB-091-09), part of the shell UI <-> core protocol (`protocol.ts`
 // re-exports them; rb-ipc `mcp_setup.rs`). From the pages window only: the setup wizard's step
 // "Connect an AI agent" and Settings > Automation > MCP. Every request is answered with `ack`;
-// its result follows as a `mcpSetup` event carrying the request's `requestId`.
+// its result follows as a `mcpSetup` event carrying the request's `requestId`. The saved
+// scripts' list of MCP code mode (`./savedScripts.ts`, RB-100-69) is re-exported from here.
+
+export type * from './savedScripts';
 
 /** The clients the setup knows, as `mcp.client` names them. */
 export type McpClient = 'claudeCode' | 'vscode' | 'claudeDesktop' | 'cursor' | 'codex' | 'pi';
@@ -47,6 +50,26 @@ export interface McpWrittenFile {
   backup?: string;
 }
 
+/** One inner call of a script run: tool, duration, `ok` or the refusal's code - nothing else. */
+export interface McpScriptCall {
+  tool: string;
+  durationMs: number;
+  outcome: string;
+}
+
+/** One run of MCP code mode (RB-110-21, RB-100-69): `script_run` or a saved `script_<name>`. */
+export interface McpScriptRun {
+  tool: string;
+  /** Seconds since it ended. */
+  agoSecs: number;
+  durationMs: number;
+  /** `ok` or the code of its failure. */
+  outcome: string;
+  calls?: McpScriptCall[];
+  /** How many more inner calls it made than `calls` names. */
+  more?: number;
+}
+
 export type McpSetupAnswer =
   | { op: 'plan'; requestId: number; enabled: boolean; root?: string; clients: McpClientPlan[] }
   | { op: 'written'; requestId: number; files: McpWrittenFile[] }
@@ -58,6 +81,8 @@ export type McpSetupAnswer =
       port?: number;
       lastCallSecs?: number;
       calls: number;
+      /** The last script runs, the newest first (RB-100-69). */
+      runs?: McpScriptRun[];
     }
   | { op: 'failed'; requestId: number; messageKey: string; args?: Record<string, string> };
 

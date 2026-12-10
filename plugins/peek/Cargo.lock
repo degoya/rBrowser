@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-api"
-version = "0.9.24"
+version = "0.9.25"
 dependencies = [
  "rb-plugin-types",
  "rb-util",
@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-types"
-version = "0.9.24"
+version = "0.9.25"
 dependencies = [
  "rb-util",
  "serde",
@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "rb-util"
-version = "0.9.24"
+version = "0.9.25"
 
 [[package]]
 name = "semver"

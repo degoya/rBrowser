@@ -385,3 +385,87 @@ async fn script_tools_finds_a_signature_directly_and_inside_a_script() {
     assert_eq!(inner["result"][0]["tools"][0]["name"], "navigate");
     running.handle.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn script_tools_with_saved_names_each_script_and_why_it_is_missing() {
+    let running = start().await;
+    running.fake.saved().set(overflow_check(true), &[]);
+    let (error, found) = running.tool("script_tools", json!({ "saved": true })).await;
+    assert!(!error, "{found}");
+    assert_eq!(found["tools"], json!([]));
+    assert_eq!(
+        found["saved"],
+        json!({ "enabled": true, "trusted": true, "scripts": [
+            { "name": "overflow_check", "path": ".rbrowser/scripts/overflow_check.js",
+              "state": "offered" },
+            { "name": "navigate", "path": ".rbrowser/scripts/navigate.js",
+              "state": "conflict", "tool": "navigate" },
+            { "name": "broken", "path": ".rbrowser/scripts/broken.js", "state": "invalid",
+              "reason": "script.syntax: unexpected token at line 3" }
+        ] })
+    );
+
+    // Untrusted: names and states only - no description, schema or reason leaves.
+    running.fake.saved().set(overflow_check(false), &[]);
+    let (_, untrusted) = running
+        .tool(
+            "script_tools",
+            json!({ "query": "screenshot", "saved": true }),
+        )
+        .await;
+    assert_eq!(untrusted["tools"][0]["name"], "screenshot");
+    assert_eq!(untrusted["saved"]["scripts"][0]["state"], "untrusted");
+    let text = untrusted["saved"].to_string();
+    assert!(!text.contains("horizontal overflow"), "{text}");
+    assert!(!text.contains("unexpected token"), "{text}");
+
+    // Without saved the answer is RB-110-21's.
+    let (_, plain) = running
+        .tool("script_tools", json!({ "query": "screenshot" }))
+        .await;
+    assert!(plain.get("saved").is_none(), "{plain}");
+    running.handle.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn script_tools_with_saved_waits_for_the_scan_a_change_started() {
+    let running = start().await;
+    // Just after the start the first scan still runs: the list is the scan's, not the empty one
+    // before it.
+    running.fake.saved().scanning(overflow_check(false));
+    let (error, found) = running.tool("script_tools", json!({ "saved": true })).await;
+    assert!(!error, "{found}");
+    assert_eq!(found["saved"]["enabled"], true);
+    assert_eq!(found["saved"]["scripts"][0]["name"], "overflow_check");
+    assert_eq!(found["saved"]["scripts"][0]["state"], "untrusted");
+    assert!(
+        !found["saved"].to_string().contains("horizontal overflow"),
+        "{found}"
+    );
+    running.handle.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_saved_script_refused_before_it_ran_is_a_run_with_its_code() {
+    let running = start().await;
+    options(&running.fake, on());
+    running.fake.saved().set(
+        overflow_check(true),
+        &[("overflow_check", OVERFLOW_PROGRAM)],
+    );
+    // `url` is required: refused before the engine, recorded without the arguments.
+    let (error, answer) = running
+        .tool("script_overflow_check", json!({ "secret": "s3cr3t" }))
+        .await;
+    assert!(error);
+    assert_eq!(answer["code"], "args.invalid");
+    let runs = rb_mcp::activity::SERVER.runs();
+    let run = runs
+        .iter()
+        .find(|run| run.tool == "script_overflow_check")
+        .expect("the refusal is a run");
+    assert_eq!(run.outcome, "args.invalid");
+    assert!(run.calls.is_empty());
+    assert!(!format!("{runs:?}").contains("s3cr3t"));
+    running.handle.shutdown().await;
+}

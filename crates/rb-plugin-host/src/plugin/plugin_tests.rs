@@ -1,11 +1,13 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use rb_plugin_types::codes;
 
 use super::{LoadedPlugin, PluginOptions};
 use crate::test_support::{KEY_ID, ManifestBuilder, ScriptedServices, signing_key};
 use crate::testbed::Bed;
-use crate::{PluginHealth, PluginVerifier, VerifiedPackage};
+use crate::{HostServices, PluginHealth, PluginVerifier, VerifiedPackage};
 
 fn verified(builder: &ManifestBuilder, bed: &Bed) -> VerifiedPackage {
     let key = signing_key(1);
@@ -79,6 +81,68 @@ async fn an_endless_plugin_is_stopped_by_its_limit_and_the_host_stays_healthy() 
     .expect("loads");
     assert_eq!(healthy.run_command("run", "{}").await.expect("runs"), "{}");
     assert!(!health.is_suspended(), "one failure does not suspend");
+}
+
+/// Counts the calls its plugin starts and ends ([`HostServices::call_started`], `call_ended`).
+#[derive(Default)]
+struct Spans {
+    started: AtomicU32,
+    ended: AtomicU32,
+}
+
+impl HostServices for Spans {
+    fn call_started(&self, _plugin_id: &str) {
+        self.started.fetch_add(1, Ordering::SeqCst);
+    }
+
+    fn call_ended(&self, _plugin_id: &str) {
+        self.ended.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// RB-090-35: a plugin's call runs on the plugin call pool, not on its caller's runtime. With
+/// the caller's one worker blocked - as a long synchronous stretch would block a core worker -
+/// a call that spins until its 1 s limit still runs to its end.
+#[tokio::test]
+async fn a_plugin_call_runs_to_its_end_while_its_callers_worker_is_blocked() {
+    let builder =
+        with_command(ManifestBuilder::default().limit(&format!("fuel = {}", crate::MAX_FUEL)));
+    let spans = Arc::new(Spans::default());
+    let services: Arc<dyn HostServices> = Arc::<Spans>::clone(&spans);
+    let plugin = LoadedPlugin::load(
+        &verified(&builder, &Bed::feature().endless("run-command")),
+        PluginOptions {
+            services,
+            ..PluginOptions::default()
+        },
+    )
+    .expect("loads");
+    let caller = plugin.clone();
+    let call = tokio::spawn(async move { caller.run_command("run", "{}").await });
+    for _ in 0..1000 {
+        if spans.started.load(Ordering::SeqCst) == 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(spans.started.load(Ordering::SeqCst), 1, "the call started");
+    // This test's runtime has one thread, and it blocks here: the call must end without it.
+    let ended = (0..3000).any(|_| {
+        let ended = spans.ended.load(Ordering::SeqCst) == 1;
+        if !ended {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        ended
+    });
+    assert!(
+        ended,
+        "the call ended while its caller's worker was blocked"
+    );
+    let stopped = call
+        .await
+        .expect("joins")
+        .expect_err("never ends by itself");
+    assert_eq!(stopped.code(), Some(codes::TIMED_OUT));
 }
 
 #[tokio::test]

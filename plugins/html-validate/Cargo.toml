@@ -2,7 +2,7 @@
 name = "html-validate-plugin"
 description = "rBrowser's first-party HTML validation check: the served source of every view validated by html-validate, or by a Nu HTML Checker the person set, its messages as findings (RB-090-97)"
 # The plugin's own version (manifest.toml, CHANGES.md), not the workspace's.
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "GPL-3.0-or-later"

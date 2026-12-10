@@ -4,7 +4,7 @@
 // within the shell's time - joining the views' results into one list. The host's events reload
 // the list (`changed`) and show a run the command `run_last` made (`ran`). It takes no focus by
 // itself: the sandboxed frame refuses focus without a user's action. The texts that name
-// Settings > DevTools & Debugging > Snippets link there (RB-094-21).
+// Settings > DevTools & Debugging > Snippets link there (RB-094-21, RB-100-67).
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
@@ -50,7 +50,11 @@ const line = computed<StatusLine | null>(() => {
   if (project === 'untrusted') notes.push(t('panel.projectUntrusted'));
   if (project === 'disabled') notes.push(t('panel.projectDisabled'));
   if (project === 'noProject') notes.push(t('panel.noProject'));
-  return notes.length ? { tone: 'info', text: notes.join(' ') } : null;
+  if (!notes.length) return null;
+  // "Switched off in Settings > ... > Project snippets" links there (RB-100-67).
+  return project === 'disabled'
+    ? { tone: 'info', text: notes.join(' '), setting: { key: 'snippets.projectEnabled', label: t('panel.setting_link') } }
+    : { tone: 'info', text: notes.join(' ') };
 });
 
 async function refresh(): Promise<void> {

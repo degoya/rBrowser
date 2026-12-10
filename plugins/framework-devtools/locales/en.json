@@ -21,7 +21,6 @@
         "noHook": "rBrowser's {framework} DevTools hook is not in this document yet. Reload the view once; the hook is registered for its next document.",
         "late": "The page loaded {framework} before rBrowser's hook was in place. Reload the view once.",
         "vueProd": "This Vue build exposes no components: a production build talks to DevTools only when it is built with __VUE_PROD_DEVTOOLS__.",
-        "off": "{framework} DevTools are off in Settings › DevTools & Debugging › Framework DevTools.",
         "connected": "Connected to {framework} {version} in view {view}.",
         "filter": "Filter components",
         "components": "Components",

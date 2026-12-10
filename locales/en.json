@@ -206,7 +206,7 @@
       "start_failed": "Your own CEF runtime did not start: its copy did not run ({error}). rBrowser runs with its bundled CEF {expected}.",
       "stray": "This rBrowser runs from a copy folder without its marker, so it makes and starts no copy. Start rBrowser from its installation.",
       "unavailable": "Your own CEF runtime did not start: this program cannot run one (on Windows only rbrowser.exe can, not rbrowser-nosandbox.exe). rBrowser runs with its bundled CEF {expected}.",
-      "unconfirmed": "Your own CEF runtime at {path} is not confirmed, or a file of its runtime changed: confirm it in the settings under Own CEF runtime. rBrowser runs with its bundled CEF {expected}.",
+      "unconfirmed": "Your own CEF runtime at {path} is not confirmed, or a file of its runtime changed: confirm it in Settings › Engines › Chromium/CEF › Own CEF runtime. rBrowser runs with its bundled CEF {expected}.",
       "unreadable": "Your own CEF runtime did not start: its CEF library cannot be read ({error}). rBrowser runs with its bundled CEF {expected}.",
       "version": "Your own CEF runtime did not start: {path} is CEF {found}, this rBrowser needs CEF {expected}. Build the new version after an update. rBrowser runs with its bundled CEF.",
       "writable": "Your own CEF runtime did not start: another user can change {folder}, a folder of the build. Build where only you can write, below your home folder. rBrowser runs with its bundled CEF {expected}."
@@ -963,7 +963,7 @@
     "error": {
       "alreadyInstalled": "Logging was started twice; the second start was ignored.",
       "bundleNotWritable": "The diagnostics ZIP could not be written to {path}. Choose another folder.",
-      "levelNotChanged": "The log level could not be changed. Pick another level in the settings.",
+      "levelNotChanged": "The log level could not be changed. Pick another level in Settings › Advanced › Log level.",
       "logNotWritable": "rBrowser cannot write its log in {path}. Check that the folder exists and is writable.",
       "noLogDir": "rBrowser cannot find a folder for its logs: LOCALAPPDATA is not set."
     },
@@ -1881,6 +1881,17 @@
         "no_project": "No project is open: set one up first, or connect the client for every project.",
         "no_project_file": "Claude Desktop has no project configuration: connect it for every project."
       },
+      "runs": {
+        "ago": "{seconds} s ago",
+        "calls": "{count, plural, =0 {no inner calls} one {# inner call} other {# inner calls}}",
+        "duration": "{ms} ms",
+        "failed": "Failed",
+        "label": "The last script runs of MCP code mode",
+        "more": "{count, plural, one {and # more call} other {and # more calls}}",
+        "none": "The script called no tool.",
+        "ok": "OK",
+        "title": "Recent script runs"
+      },
       "shell": {
         "any": "Terminal",
         "windows": "Windows terminal",
@@ -2200,7 +2211,7 @@
     },
     "page": {
       "expired": "This pairing code has expired. Show a new QR code in rBrowser and scan it again.",
-      "full": "The portal already has as many devices as allowed. Disconnect a device in rBrowser or raise the limit in the settings.",
+      "full": "The portal already has as many devices as allowed. Disconnect a device in rBrowser or raise the limit in its Settings › Security & Privacy › Portal and pairing › Most devices.",
       "https": "The active view shows an https environment. The portal forwards only http environments, such as a local dev server.",
       "invalid": "This pairing code is not valid. It may have been used already or replaced by a newer one. Show a new QR code in rBrowser and scan it again.",
       "no_page": "The active view in rBrowser shows no page yet.",
@@ -5578,6 +5589,26 @@
       "notice": "Applies after a restart of rBrowser.",
       "now": "Restart now"
     },
+    "saved_scripts": {
+      "bad_dir": "{dir} is not .rbrowser/scripts or a folder inside it, so no saved script is read. Workspace trust covers only that folder.",
+      "conflict": "The tool {tool} has this name already; rename the file.",
+      "empty": "There are no saved scripts in {dir} yet.",
+      "failed": "The saved scripts could not be listed; the log has the details.",
+      "hint": "Each .js file in {dir} is offered over MCP as a tool of its own, script_ and the file's name.",
+      "list_label": "Saved scripts and their state",
+      "loading": "Reading the saved scripts…",
+      "off": "MCP code mode is off, so no saved script is offered.",
+      "reason_hidden": "Trust this workspace to see why.",
+      "state": {
+        "conflict": "Name taken",
+        "disabled": "Off",
+        "invalid": "Invalid",
+        "offered": "Offered",
+        "untrusted": "Not trusted"
+      },
+      "title": "Saved scripts",
+      "untrusted": "This workspace is not trusted, so no saved script is offered or checked."
+    },
     "scope": {
       "legend": "Where {label} is saved",
       "local": "This machine only (config.local.json)",
@@ -5964,7 +5995,7 @@
     },
     "devices": {
       "android_add": "Add Android device",
-      "android_off": "Android devices are off - switch them on in Settings…",
+      "android_off": "Android devices are off - switch them on in Settings › Engines › Android devices…",
       "android_row": "{name} - {state}",
       "download_adb": "Download adb",
       "ios": "iOS simulators and devices…",
@@ -6438,19 +6469,19 @@
   },
   "sidecar": {
     "error": {
-      "browsersPath": "rBrowser has no folder for the Playwright browsers. Set one in the settings.",
+      "browsersPath": "rBrowser has no folder for the Playwright browsers. Set one in Settings › Engines › WebKit/Playwright › Playwright browsers folder.",
       "crashLoop": "The Node sidecar crashed or failed to start {crashes, plural, one {once} other {# times}} in a row and is not restarted automatically. Restart it with \"Restart the Node sidecar\".",
       "exited": "The Node sidecar exited while it was working. It starts again with the next request.",
-      "nodeNotFound": "rBrowser cannot find its Node runtime at {path}. Reinstall rBrowser or choose a Node runtime in the settings.",
-      "nodePathInvalid": "The Node runtime {path} is not an absolute path to a file. Choose another one in the settings.",
-      "nodeVersionMismatch": "Node {expected} expected, {found} found. Choose a Node {expected} runtime in the settings or clear the setting to use the bundled one.",
-      "nodeVersionUnknown": "The version of the Node runtime {path} cannot be read. Choose another one in the settings.",
+      "nodeNotFound": "rBrowser cannot find its Node runtime at {path}. Reinstall rBrowser or choose a Node runtime in Settings › Engines › Node runtime.",
+      "nodePathInvalid": "The Node runtime {path} is not an absolute path to a file. Choose another one in Settings › Engines › Node runtime.",
+      "nodeVersionMismatch": "Node {expected} expected, {found} found. Choose a Node {expected} runtime in Settings › Engines › Node runtime or clear the setting to use the bundled one.",
+      "nodeVersionUnknown": "The version of the Node runtime {path} cannot be read. Choose another one in Settings › Engines › Node runtime.",
       "protocol": "The Node sidecar sent a message rBrowser cannot read. Details are in the log.",
       "remote": "The Node sidecar could not run {method}: {message}",
       "scriptNotFound": "The sidecar files are missing at {path}. Reinstall rBrowser.",
       "shutDown": "rBrowser is closing; the Node sidecar no longer starts.",
       "spawn": "The Node sidecar cannot be started. Details are in the log.",
-      "timeout": "The Node sidecar did not answer {method} within {ms} ms. The timeout can be raised in the settings.",
+      "timeout": "The Node sidecar did not answer {method} within {ms} ms. The timeout can be raised in Settings › Engines › Node runtime › Node request timeout.",
       "unhealthy": "The Node sidecar started but did not answer. Details are in the log."
     },
     "install": {
@@ -6611,11 +6642,11 @@
       "elevated": "rBrowser does not run as administrator: Chromium refuses an elevated start. Start rBrowser from a normal (not elevated) prompt or from Explorer.",
       "other": "Chromium did not start (code {code}). The usual causes: another rBrowser for this project is still closing, or rBrowser was started as administrator. Wait a moment and start it again from a normal prompt.",
       "profileInUse": "Another rBrowser still uses the profile {profile}. If one is closing, wait a moment and start again.",
-      "sandbox": "The Chromium sandbox could not start. Run rbrowser.exe from a local folder, or switch engines.chromium.sandbox off in the settings.",
+      "sandbox": "The Chromium sandbox could not start. Run rbrowser.exe from a local folder, or switch off Settings › Engines › Chromium/CEF › Chromium sandbox.",
       "title": "rBrowser could not start"
     },
     "linuxSandbox": {
-      "unavailable": "No Chromium sandbox can start: this system allows no unprivileged user namespaces, and {helper} is not owned by root with the setuid bit. Install the deb or rpm package, which sets it up, or run `sudo chown root:root {helper} && sudo chmod 4755 {helper}`. To start without the sandbox, at your own risk, use `rbrowser --no-sandbox` or switch engines.chromium.sandbox off in the settings."
+      "unavailable": "No Chromium sandbox can start: this system allows no unprivileged user namespaces, and {helper} is not owned by root with the setuid bit. Install the deb or rpm package, which sets it up, or run `sudo chown root:root {helper} && sudo chmod 4755 {helper}`. To start without the sandbox, at your own risk, use `rbrowser --no-sandbox` or switch off Settings › Engines › Chromium/CEF › Chromium sandbox."
     }
   },
   "status": {

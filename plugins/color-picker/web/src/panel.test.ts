@@ -31,6 +31,7 @@ const STRINGS: Record<string, string> = {
   'plugin.color-picker.panel.stopped': 'Stopped picking.',
   'plugin.color-picker.panel.picked': 'Took {value}.',
   'plugin.color-picker.panel.picked_managed': 'Took {value} as your display shows it.',
+  'plugin.color-picker.panel.setting_link': 'Open the setting',
   'plugin.color-picker.panel.mark_uses': 'Mark the elements using {value}',
   'plugin.color-picker.panel.format.hex': 'HEX',
   'plugin.color-picker.panel.format.rgb': 'RGB',
@@ -197,7 +198,15 @@ describe('the pick button while picking', () => {
   it("says a colour taken in the display's colours is no exact page colour", async () => {
     // RB-080-77: the window image of a display with a colour profile.
     await host({ type: 'event', message: { type: 'picked', slot: 'foreground', view: 1, managed: true, color: formats('#e746fb', 'rgb(231, 70, 251)') } });
-    expect(status().textContent).toBe('Took #e746fb as your display shows it.');
+    expect(status().textContent).toContain('Took #e746fb as your display shows it.');
+    expect(status().dataset.tone).toBe('warn');
+    // RB-100-67: the note names Pipette reads; the line links to that setting.
+    expect(status().querySelector('[data-testid="setting-link-color-picker.capture"]')?.textContent?.trim()).toBe('Open the setting');
+  });
+
+  it('links no setting for a colour taken as the page has it', async () => {
+    await host({ type: 'event', message: { type: 'picked', slot: 'foreground', view: 1, color: formats('#1e88e5', 'rgb(30, 136, 229)') } });
+    expect(status().querySelector('[data-testid^="setting-link-"]')).toBeNull();
   });
 
   it('is released when the command fails', async () => {

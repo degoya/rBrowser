@@ -1,5 +1,6 @@
 //! Every settings mention is a link (RB-094-21): a notice whose text names a settings path
-//! ("Settings > Engines > Android") links to that setting in the status bar, its history, the
+//! ("Settings > Engines > Android", or "Engines > Safari" without "Settings" in front,
+//! RB-100-67) links to that setting in the status bar, its history, the
 //! error toast and MCP's `status_messages` - also when the code that raised it named none, and
 //! when the text arrives as a failure's reason (`commands.notice.failed`, `{error}`).
 //!
@@ -8,6 +9,7 @@
 //! The settings lint (`scripts/lib/settings_links.py`) holds it to every text of the
 //! catalogues, the plugins' included, and checks that each place opens.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -45,8 +47,11 @@ pub fn link_settings(notification: &mut Notification) {
 }
 
 /// The place a notice of `message_key` with the argument values `args` names: its own text's,
-/// else the place of the first text of the table an argument holds - as its code or as its
-/// sentence; `None` for none.
+/// else the place of a text of the table the first argument that holds one holds - as its code
+/// or as its sentence; `None` for none. Of several texts one argument holds, a code wins, then
+/// the text with the most characters of its own: a short label ("Plugins > Catalog",
+/// `firstrun.done.where.plugins`) inside a longer sentence never takes that sentence's place
+/// (RB-100-67).
 pub fn target_of<'a>(
     message_key: &str,
     args: impl IntoIterator<Item = &'a String>,
@@ -58,32 +63,37 @@ pub fn target_of<'a>(
     args.into_iter().find_map(|value| {
         links
             .iter()
-            .find(|(key, _)| holds(value, key))
+            .filter_map(|(key, target)| held(value, key).map(|weight| (weight, target)))
+            // The first of the heaviest: `min_by_key` keeps the first of equals.
+            .min_by_key(|(weight, _)| Reverse(*weight))
             .map(|(_, target)| target.as_str())
     })
 }
 
-/// Whether `value` holds the text of `key`: the key itself as a code, or its sentence.
-fn holds(value: &str, key: &str) -> bool {
-    holds_code(value, key) || holds_text(value, &rb_i18n::t(key))
+/// How surely `value` holds the text of `key`: the key itself as a code above all, else the
+/// number of its sentence's own characters; `None` when it holds neither.
+fn held(value: &str, key: &str) -> Option<usize> {
+    if holds_code(value, key) {
+        return Some(usize::MAX);
+    }
+    held_text(value, &rb_i18n::t(key))
 }
 
 /// Whether `value` holds every literal piece of `text` in order, its placeholders filled with
-/// anything; never for a text of fewer than [`MIN_LITERAL_CHARS`] own characters.
-fn holds_text(value: &str, text: &str) -> bool {
+/// anything: the number of `text`'s own characters; never for a text of fewer than
+/// [`MIN_LITERAL_CHARS`] of them.
+fn held_text(value: &str, text: &str) -> Option<usize> {
     let pieces = literal_pieces(text);
     let literal: usize = pieces.iter().map(|piece| piece.chars().count()).sum();
     if literal < MIN_LITERAL_CHARS {
-        return false;
+        return None;
     }
     let mut rest = value;
     for piece in pieces {
-        match rest.find(piece) {
-            Some(at) => rest = &rest[at + piece.len()..],
-            None => return false,
-        }
+        let at = rest.find(piece)?;
+        rest = &rest[at + piece.len()..];
     }
-    true
+    Some(literal)
 }
 
 /// Whether `value` names the code `key` as a word of its own (`firstrun.error.off`, not

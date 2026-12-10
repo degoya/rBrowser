@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Removed (RB-100-67): the text `panel.off`, which no source of the plugin showed.
 
 ## 0.2.0
 

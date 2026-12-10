@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0
+
+- Fixed (RB-100-67): a name a profile of the settings holds names their path (Settings ›
+  DevTools & Debugging › Form autofill › Profiles) and links there, in the capture dialog, the
+  rename and the status line of a refused save.
+
 ## 0.3.0
 
 - Added (RB-094-21): a fill that fails on an unknown profile links from the panel's status line

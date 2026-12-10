@@ -283,6 +283,10 @@ impl Backend for CoreBackend {
         Some(super::saved_scripts::catalogue().generation(inputs))
     }
 
+    async fn saved_scripts_settle(&self) {
+        super::saved_scripts::settle(self.core()).await;
+    }
+
     async fn saved_script(
         &self,
         name: &str,

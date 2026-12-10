@@ -205,6 +205,22 @@ describe('the sitemap start page', () => {
     expect(asked.filter((message) => message.type === 'sitemapStart')).toHaveLength(2);
   });
 
+  // RB-100-67: "Check ... the include and exclude patterns in Capture › Sitemap" links there.
+  it('links a failure that names the sitemap settings to them', async () => {
+    const failure = new IpcError(IpcErrorCode.NotFound, 'sitemap.error.no_pages: the sitemap gave no page to capture');
+    const { wrapper, asked } = await mounted(failure);
+    const failed = wrapper.get('[data-testid="sitemap-start-failed"]');
+    await failed.get('[data-testid="setting-link-sitemap"]').trigger('click');
+    await settle();
+    expect(asked).toContainEqual({ type: 'openSettings', key: 'sitemap' });
+  });
+
+  it('links no failure that names no setting', async () => {
+    const failure = new IpcError(IpcErrorCode.NotFound, 'sitemap.error.no_project: open a project');
+    const { wrapper } = await mounted(failure);
+    expect(wrapper.get('[data-testid="sitemap-start-failed"]').find('[data-testid="setting-link-sitemap"]').exists()).toBe(false);
+  });
+
   it('shows a refused start on the page and lets the person try again', async () => {
     const busy = new IpcError(IpcErrorCode.Internal, 'command failed: sitemap.error.busy: a sitemap capture is already running');
     const { wrapper } = await mounted('found', busy);

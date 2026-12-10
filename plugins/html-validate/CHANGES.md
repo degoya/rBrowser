@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Changed: html-validate 11.28.0 (bundled): its new rule `area-coords` (image map coordinates that match their shape) is on.
 
 ## 0.2.0
 

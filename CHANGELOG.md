@@ -7,6 +7,49 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.25] - 2026-12-10
+
+### Added
+
+- MCP code mode: Settings > Security & Privacy lists the saved scripts under their folder with
+  their state - offered, off, not trusted, invalid with the reason, name taken with the tool -
+  and follows the folder by itself; `script_tools({ saved: true })` answers the same list, names
+  and states only in a workspace nobody trusted. "Check connection" in Settings > Automation >
+  MCP lists the last script runs, each with its inner calls, a run refused before it started
+  with its code (RB-100-69, RB-110-21).
+
+### Changed
+
+- First-party plugins with a new version: color-picker, framework-devtools, html-validate, snippets
+  and storage-panel 0.3.0, form-autofill 0.4.0 (page scripts on demand, RB-100-68; settings
+  paths, RB-100-67; html-validate 11.28.0).
+- Dependencies: html-validate 11.28.0 (its new rule `area-coords`, image map coordinates that
+  match their shape, is on in the HTML validation plugin), Nuxt UI 4.13.2, vue-i18n 11.4.28,
+  @types/node 26.6.12.
+- The core runtime is relieved (RB-090-35): plugin calls run on a pool of threads of their own,
+  so a busy plugin no longer holds a worker that carries the sync replay, CDP and MCP; the CDP
+  pipe on macOS and Linux is written by its own thread as on Windows; the core runtime has half
+  the cores as workers (2 to 4, before always 2).
+- The colour picker's four page scripts run only while a view shows something of it - a
+  pipette, an element choice, long lines or the palette's marks; it records that in its own
+  `.rbrowser/out/color-picker/pages.json` (RB-100-68).
+
+### Fixed
+
+- The MCP resource `rbrowser://screenshots/latest/{index}` opens the screenshot file without
+  following a link swapped in after its check and without waiting on a FIFO in its place
+  (`O_NOFOLLOW | O_NONBLOCK` on Linux and macOS); type and size come from the open file
+  (RB-100-66).
+- Settings mentions without "Settings" in front link too (RB-100-67): a text whose path starts
+  with a category's title ("Engines › Safari", "Capture › Sitemap") and one that only said "in
+  the settings" are held by the settings lint; the latter name their path now (the Node runtime,
+  log level, own CEF runtime, colour picker, form autofill, snippets and storage texts, and the
+  start-up messages name the Chromium sandbox instead of `engines.chromium.sandbox`). The table
+  maps 34 more texts to their setting, so their notices link in the status bar; the sitemap
+  start page and the snippets, storage and form-autofill panels show *Open the setting* beside
+  theirs, and a short label inside a longer sentence never takes that sentence's link. The
+  unused `plugin.framework-devtools.panel.off` is removed.
+
 ## [0.9.24] - 2026-12-10
 
 ### Added

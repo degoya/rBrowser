@@ -225,7 +225,7 @@ fn read_regular(path: &Path, limit: u64) -> Option<String> {
 }
 
 /// Opening a file without following a link in its last component (also the Videos panel's,
-/// `crate::video::library`).
+/// `crate::video::library`, and MCP's last screenshots, `crate::mcp::latest`).
 pub(crate) mod no_follow {
     use std::fs::{File, Metadata, OpenOptions};
     use std::path::Path;
@@ -243,7 +243,18 @@ pub(crate) mod no_follow {
             .open(path)
     }
 
-    #[cfg(not(windows))]
+    /// `O_NOFOLLOW` fails on a link in the last component, `O_NONBLOCK` keeps a FIFO from
+    /// waiting for a writer (RB-100-66); a plain file reads as without it.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub fn open(path: &Path) -> std::io::Result<File> {
+        use std::os::unix::fs::OpenOptionsExt;
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)
+    }
+
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     pub fn open(path: &Path) -> std::io::Result<File> {
         OpenOptions::new().read(true).open(path)
     }

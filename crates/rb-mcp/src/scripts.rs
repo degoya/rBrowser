@@ -10,7 +10,7 @@
 //! limit, a deadline. This module holds the contract, the bridge, the `rb.*` signatures of the
 //! tool's description ([`signatures`]) and the answer ([`answer`]). The project's saved scripts
 //! are tools of their own, `script_<name>`, run the same way ([`saved`], [`saved_route`],
-//! RB-110-21).
+//! RB-110-21); [`saved_list`] names each with its state (RB-100-69).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,6 +22,7 @@ pub mod bridge;
 pub mod parallel;
 pub mod run_log;
 pub mod saved;
+pub mod saved_list;
 pub mod saved_route;
 pub mod search;
 pub mod signatures;

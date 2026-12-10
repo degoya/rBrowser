@@ -1,6 +1,16 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-67): the managed-color note links to Settings › DevTools & Debugging › Colour
+  picker & measuring › Pipette reads.
+
+- Changed (RB-100-68): the page scripts run only while a view shows something of the plugin - a
+  pipette, an element choice, long lines or the palette's marks. Their start request and the
+  answers that end the last of these say `$pages: false`, so rBrowser takes the four scripts out
+  of every view; picking, choosing, measuring or marking brings them back. What is shown is
+  recorded in `.rbrowser/out/color-picker/pages.json` (new grants: `project-read`, `out-write`,
+  for that file alone). Behaviour after the scripts come back is unchanged.
 
 ## 0.2.0
 

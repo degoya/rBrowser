@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-67): "the project's snippets are switched off" names its setting (Settings ›
+  DevTools & Debugging › Snippets › Project snippets) and links there from the status line.
 
 ## 0.2.0
 

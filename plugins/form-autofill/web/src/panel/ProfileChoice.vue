@@ -3,12 +3,14 @@
 // the settings' profiles and the presets taken from forms, each group under its own heading. A
 // preset chosen can be renamed (an inline name box) or deleted (an inline confirmation, a panel
 // opens no modal - docs/design.md section 6) through the tools `rename` and `delete`, which touch
-// only the plugin's own presets file; a refusal stays here as one sentence. "Fill with <name>"
+// only the plugin's own presets file; a refusal stays here as one sentence, a name a profile of
+// the settings holds with a link to them (RB-100-67). "Fill with <name>"
 // beside the choice fills the views with the profile chosen (RB-090-72: a choice alone did nothing
 // in sight); the hint names what Fill valid and Fill invalid take.
 import { computed, nextTick, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
+import SettingLink from '../../../../web-common/panel-ui/src/components/SettingLink.vue';
 import { MAX_NAME } from './capture';
 import { profileGroups, renameState } from './presetChoice';
 
@@ -139,7 +141,7 @@ async function remove(): Promise<void> {
         <UButton id="rename-save" :label="t('panel.choice.renameSave')" :loading="busy" :disabled="!canRename" @click="rename" />
         <UButton id="rename-cancel" color="neutral" variant="outline" :label="t('panel.capture.cancel')" @click="cancel" />
       </UFieldGroup>
-      <p v-if="state === 'inSettings'" id="rename-in-settings" class="text-xs text-error">{{ t('panel.capture.inSettings', { name: name.trim() }) }}</p>
+      <p v-if="state === 'inSettings'" id="rename-in-settings" class="text-xs text-error">{{ t('panel.capture.inSettings', { name: name.trim() }) }}<SettingLink class="ms-1" setting-key="form-autofill.profiles" :label="t('panel.setting_link')" /></p>
       <p v-else-if="state === 'taken'" id="rename-taken" class="text-xs text-error">{{ t('panel.choice.taken', { name: name.trim() }) }}</p>
     </div>
 

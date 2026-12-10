@@ -268,3 +268,59 @@ async fn without_a_store_nothing_is_offered_whatever_the_shell_says() {
     assert!(!catalogue.scripts().trusted);
     assert!(offered(&catalogue.scripts()).is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn settled_answers_the_generation_after_the_scan_it_started() {
+    let project = project();
+    write(project.root(), "a.js", &format!("{HEAD}return 1;"));
+    project.trust();
+    let catalogue = Catalogue::new(Arc::new(Parse::default()), Duration::ZERO);
+    let on = project.inputs(true, true);
+    // The first look starts the first scan: settled waits for its end, so the list is there.
+    let first = catalogue.settled(on.clone(), Duration::from_secs(10)).await;
+    assert!(first > 0);
+    assert_eq!(names(&catalogue.scripts()), ["a"]);
+
+    write(project.root(), "b.js", &format!("{HEAD}return 2;"));
+    let second = catalogue.settled(on.clone(), Duration::from_secs(10)).await;
+    assert!(second > first);
+    assert_eq!(names(&catalogue.scripts()), ["a", "b"]);
+
+    // Nothing changed: no scan, the same generation at once.
+    assert_eq!(catalogue.settled(on, Duration::from_secs(10)).await, second);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn waiting_for_the_scan_never_looks_at_the_folder() {
+    let project = project();
+    write(project.root(), "a.js", &format!("{HEAD}return 1;"));
+    project.trust();
+    let catalogue = Catalogue::new(Arc::new(Parse::default()), Duration::ZERO);
+    let on = project.inputs(true, true);
+    let first = catalogue.settled(on.clone(), Duration::from_secs(10)).await;
+
+    // The async side only waits: a file added is not seen, no scan starts.
+    write(project.root(), "b.js", &format!("{HEAD}return 2;"));
+    assert_eq!(
+        catalogue.after_scan(first, Duration::from_secs(10)).await,
+        first
+    );
+    assert_eq!(names(&catalogue.scripts()), ["a"]);
+    // The look - on the blocking pool - sees it.
+    let second = catalogue.settled(on, Duration::from_secs(10)).await;
+    assert!(second > first);
+    assert_eq!(names(&catalogue.scripts()), ["a", "b"]);
+}
+
+#[tokio::test]
+async fn settled_works_on_a_runtime_of_one_thread() {
+    let project = project();
+    write(project.root(), "a.js", &format!("{HEAD}return 1;"));
+    project.trust();
+    let catalogue = Catalogue::new(Arc::new(Parse::default()), Duration::ZERO);
+    let first = catalogue
+        .settled(project.inputs(true, true), Duration::from_secs(10))
+        .await;
+    assert!(first > 0);
+    assert_eq!(names(&catalogue.scripts()), ["a"]);
+}

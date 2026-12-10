@@ -159,3 +159,60 @@ fn the_server_is_on_by_the_setting_or_an_agent_instances_flag() {
     assert!(super::effective(true, false));
     assert!(super::effective(false, true));
 }
+
+/// RB-100-69 (RB-110-21 criterion 8): the check names each script run once, the newest first,
+/// with its inner calls - tool, duration, `ok` or the code.
+#[test]
+fn the_check_carries_each_script_run_with_its_inner_calls() {
+    use std::time::{Duration, SystemTime};
+
+    use rb_mcp::activity::{Activity, ScriptRun};
+    use rb_mcp::scripts::run_log::InnerCall;
+
+    let activity = Activity::new();
+    let at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000);
+    activity.record_run(ScriptRun {
+        tool: "script_overflow_check".to_owned(),
+        at,
+        duration: Duration::from_millis(1_250),
+        outcome: "script.timeout".to_owned(),
+        calls: vec![
+            InnerCall {
+                tool: "navigate".to_owned(),
+                duration: Duration::from_millis(900),
+                code: None,
+            },
+            InnerCall {
+                tool: "evaluate".to_owned(),
+                duration: Duration::from_millis(3),
+                code: Some("evaluate.disabled".to_owned()),
+            },
+        ],
+        more: 4,
+    });
+    let runs = super::script_runs(&activity, at + Duration::from_secs(42));
+    assert_eq!(runs.len(), 1);
+    let run = &runs[0];
+    assert_eq!(run.tool, "script_overflow_check");
+    assert_eq!(run.ago_secs, 42);
+    assert_eq!(run.duration_ms, 1_250);
+    assert_eq!(run.outcome, "script.timeout");
+    assert_eq!(run.more, 4);
+    let calls: Vec<(&str, u64, &str)> = run
+        .calls
+        .iter()
+        .map(|call| (call.tool.as_str(), call.duration_ms, call.outcome.as_str()))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("navigate", 900, "ok"),
+            ("evaluate", 3, "evaluate.disabled")
+        ]
+    );
+    // A clock that went back reads as just now.
+    assert_eq!(
+        super::script_runs(&activity, at - Duration::from_secs(5))[0].ago_secs,
+        0
+    );
+}

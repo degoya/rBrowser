@@ -8,7 +8,8 @@
 // server's commands stand under their switches (`AutomationActions`, RB-090-63); the MCP setup
 // under the client choice (`McpSettings`, RB-091-09); each environment's Basic auth user and
 // password under the list of environments behind it (`EnvironmentAuth`, RB-094-24); the own CEF
-// runtime's state and confirmation under its folder (`CefRuntime`, RB-100-11).
+// runtime's state and confirmation under its folder (`CefRuntime`, RB-100-11); the saved MCP
+// scripts with their state under their folder (`SavedScripts`, RB-100-69).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UButton from '@nuxt/ui/components/Button.vue';
@@ -22,6 +23,7 @@ import AutomationActions from './AutomationActions.vue';
 import EnvironmentAuth from './EnvironmentAuth.vue';
 import { BASIC_AUTH_KEY, ENVIRONMENTS_KEY } from './environmentAuth';
 import McpSettings from '../mcpsetup/McpSettings.vue';
+import SavedScripts from '../mcpsetup/SavedScripts.vue';
 import { automationActions } from './automationActions';
 import { SETTINGS_ICONS } from './icons';
 import { flagOf, SHOW_KEYS_KEY } from './flags';
@@ -44,6 +46,8 @@ const BREAKPOINTS_KEY = 'breakpoints';
 const RESTART_COMMAND = 'app.restart';
 /** The MCP setup stands under the client choice (RB-091-09). */
 const MCP_CLIENT_KEY = 'mcp.client';
+/** The saved MCP scripts stand under their folder (RB-100-69). */
+const SCRIPTS_DIR_KEY = 'mcp.scripts.dir';
 
 const props = defineProps<{
   client: IpcClient;
@@ -197,6 +201,7 @@ function pickerFor(def: SettingDef): (kind: PathKind) => Promise<string | null> 
             @set="(value) => onSet(def, value, originOf(def) === 'local' ? 'local' : 'project')"
           />
           <McpSettings v-if="def.key === MCP_CLIENT_KEY" class="basis-full px-2 pb-3" :client="client" :selected="valueOf(def)" />
+          <SavedScripts v-if="def.key === SCRIPTS_DIR_KEY && hasProject" class="basis-full px-2 pb-3" :client="client" />
           <!-- The service's commands under its switch: CDP endpoint, script, token; MCP line (RB-090-63). -->
           <AutomationActions
             v-if="automationActions(def.key).length > 0"

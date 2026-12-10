@@ -81,6 +81,7 @@ const OPT_IN = ['no-unknown-attributes'];
 /** The English titles of the rules (the locale's `rules` group). */
 const TITLES = {
   'area-alt': 'Image map areas have alternative text',
+  'area-coords': 'Image map area coordinates match their shape',
   'aria-label-misuse': 'aria-label only where the element can be named',
   'attr-spacing': 'Attributes are separated by whitespace',
   'attribute-allowed-values': 'Attribute values are allowed for the element',

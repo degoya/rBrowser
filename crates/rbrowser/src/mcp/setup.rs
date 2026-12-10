@@ -14,11 +14,11 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use rb_ipc::{
-    CoreToShell, McpClient, McpFileStatus, McpSetupAnswer, McpSetupRequest, McpWrittenFile,
-    ShellToCore, parse_request,
+    CoreToShell, McpClient, McpFileStatus, McpScriptCall, McpScriptRun, McpSetupAnswer,
+    McpSetupRequest, McpWrittenFile, ShellToCore, parse_request,
 };
 
 use super::clients::files::{self, UserFiles};
@@ -141,9 +141,40 @@ pub fn answer(core: &Core, request: &McpSetupRequest) -> McpSetupAnswer {
                 port,
                 last_call_secs: ago.map(|ago| ago.as_secs()),
                 calls,
+                runs: script_runs(&rb_mcp::activity::SERVER, SystemTime::now()),
             }
         }
     }
+}
+
+/// The last script runs of `activity`, the newest first, seen at `now` (RB-100-69, RB-110-21
+/// criterion 8): each with its inner calls - tool, duration, `ok` or the code; nothing else.
+#[must_use]
+pub fn script_runs(activity: &rb_mcp::activity::Activity, now: SystemTime) -> Vec<McpScriptRun> {
+    activity
+        .runs()
+        .into_iter()
+        .map(|run| McpScriptRun {
+            tool: run.tool,
+            ago_secs: now.duration_since(run.at).map_or(0, |ago| ago.as_secs()),
+            duration_ms: millis(run.duration),
+            outcome: run.outcome,
+            calls: run
+                .calls
+                .into_iter()
+                .map(|call| McpScriptCall {
+                    tool: call.tool,
+                    duration_ms: millis(call.duration),
+                    outcome: call.code.unwrap_or_else(|| "ok".to_owned()),
+                })
+                .collect(),
+            more: u32::try_from(run.more).unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
+fn millis(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 fn now_secs() -> u64 {

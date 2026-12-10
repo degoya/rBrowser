@@ -25,6 +25,9 @@ pub struct FakeHost {
     pub settings: BTreeMap<String, String>,
     /// Every log line, as `(level, message)`.
     pub logged: Vec<(String, String)>,
+    /// The plugin's out folder by file name, read back below `.rbrowser/out/color-picker/`;
+    /// `None` (the default) is no project: both refused.
+    pub out: Option<BTreeMap<String, Vec<u8>>>,
 }
 
 impl FakeHost {
@@ -46,6 +49,20 @@ impl FakeHost {
             title: String::new(),
         });
         self
+    }
+}
+
+/// Where `project_read` finds the out folder.
+const OUT_DIR: &str = ".rbrowser/out/color-picker/";
+
+impl FakeHost {
+    /// The host with a project and an empty out folder.
+    #[must_use]
+    pub fn with_project() -> Self {
+        Self {
+            out: Some(BTreeMap::new()),
+            ..Self::default()
+        }
     }
 }
 
@@ -95,16 +112,28 @@ impl PluginHost for FakeHost {
         Err(Capability::Http.denied())
     }
 
-    fn project_read(&mut self, _path: &str) -> Result<Vec<u8>, Failure> {
-        Err(Capability::ProjectRead.denied())
+    fn project_read(&mut self, path: &str) -> Result<Vec<u8>, Failure> {
+        let out = self
+            .out
+            .as_ref()
+            .ok_or_else(|| Capability::ProjectRead.denied())?;
+        path.strip_prefix(OUT_DIR)
+            .and_then(|name| out.get(name))
+            .cloned()
+            .ok_or_else(|| Failure::coded(FailureKind::NotFound, codes::NOT_FOUND))
     }
 
     fn project_list(&mut self, _dir: &str) -> Result<Vec<String>, Failure> {
         Err(Capability::ProjectRead.denied())
     }
 
-    fn out_write(&mut self, _path: &str, _bytes: &[u8]) -> Result<(), Failure> {
-        Err(Capability::OutWrite.denied())
+    fn out_write(&mut self, path: &str, bytes: &[u8]) -> Result<(), Failure> {
+        let out = self
+            .out
+            .as_mut()
+            .ok_or_else(|| Capability::OutWrite.denied())?;
+        out.insert(path.to_owned(), bytes.to_vec());
+        Ok(())
     }
 
     fn report_findings(&mut self, _items: &[Finding]) -> Result<(), Failure> {

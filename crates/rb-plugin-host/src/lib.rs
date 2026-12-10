@@ -20,6 +20,7 @@ mod bindings;
 mod bridge;
 mod bundle;
 mod call_gate;
+mod call_pool;
 mod cdp_policy;
 mod checks;
 mod commands;

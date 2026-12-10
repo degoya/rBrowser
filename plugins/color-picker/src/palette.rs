@@ -149,10 +149,13 @@ pub fn tool(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure> {
         } else {
             json!({ "type": "mark", "values": values })
         };
-        return Ok(json!({
+        // The marks keep the page scripts in until they are taken away (RB-100-68).
+        let needed = crate::demand::update(host, |shown| shown.marks = !values.is_empty());
+        let answer = json!({
             "marked": values.len(),
             "$post": [{ "target": "all", "message": message }],
-        }));
+        });
+        return Ok(crate::demand::with_verdict(answer, needed));
     }
     let views = targets::resolve(host, args, Default::Active)?;
     let script = script();

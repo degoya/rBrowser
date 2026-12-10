@@ -65,7 +65,7 @@
   {
     "id": "html-validate",
     "name": "html-validate (the HTML validation plugin's runner, with the packages it bundles; the plugin's NOTICE)",
-    "version": "11.27.0",
+    "version": "11.28.0",
     "license": "MIT",
     "status": "bundled"
   },

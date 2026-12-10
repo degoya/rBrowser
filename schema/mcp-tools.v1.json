@@ -4525,7 +4525,7 @@
     {
       "name": "script_tools",
       "area": "scripts",
-      "description": "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }",
+      "description": "Find rBrowser tools for an MCP code-mode script: answers the rb.* signatures (name, signature, short description, params with their types, optional ones with ?) of the tools whose name or description match the words of query, best first, at most 20 (more: how many did not fit); names gives tools by exact name first. Every tool of this session, plugins' included, except script_run and saved scripts. saved: true also answers the project's saved scripts (.rbrowser/scripts/<name>.js): name, path and state - offered, disabled (code mode off), untrusted (workspace not trusted), invalid (with reason) or conflict (with the tool that has the name) - never a script's description or schema. Also callable in a script as rb.script_tools({ query }). Example: { \"query\": \"cookies\" }",
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false
@@ -4554,6 +4554,14 @@
             "items": {
               "type": "string"
             },
+            "default": null
+          },
+          "saved": {
+            "description": "Also answer the project's saved scripts with their state (offered, disabled, untrusted,\ninvalid with its reason, conflict with the tool): why a `script_<name>` is missing.",
+            "type": [
+              "boolean",
+              "null"
+            ],
             "default": null
           }
         },

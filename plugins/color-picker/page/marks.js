@@ -1,7 +1,7 @@
 // @ts-check
 // The colour picker's marks (RB-070-10, split from page/picker.js in RB-080-64), in the top
 // frame's isolated world `rbplugin-color-picker`: the lines above `warnAbove` (`lines`) and the
-// elements using a palette colour (`mark`).
+// elements using a palette colour (`mark`). It sends the scripts' start request (RB-100-68).
 //
 // The marks live in the custom element `rbrowser-color-picker-marks` with a closed shadow root:
 // the sync agent ignores `rbrowser-*`. They never take the pointer, and they are hidden while the
@@ -119,4 +119,8 @@
     unsubscribe();
     plugin.layers.remove(host);
   });
+
+  // Once per document, for the four scripts (RB-100-68): the component answers whether they are
+  // needed now (`$pages`, which the host keeps), and this first call brings the posts that woke them.
+  plugin.send({ type: 'start' }).catch(() => {});
 })();

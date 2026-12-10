@@ -199,6 +199,9 @@ describe('the status line', () => {
   it('names the setting a failure points to', () => {
     expect(STRINGS['plugin.form-autofill.errors.profile_unknown']).toContain('Settings ›');
     expect(failureSetting('plugin.form-autofill.errors.profile_unknown')).toBe('form-autofill.profiles');
+    // RB-100-67: a name taken by a profile of the settings names their path too.
+    expect(STRINGS['plugin.form-autofill.errors.preset_in_settings']).toContain('Settings ›');
+    expect(failureSetting('plugin.form-autofill.errors.preset_in_settings')).toBe('form-autofill.profiles');
     expect(failureSetting('plugin.form-autofill.errors.capture_unsupported')).toBeUndefined();
     expect(failureSetting(null)).toBeUndefined();
   });

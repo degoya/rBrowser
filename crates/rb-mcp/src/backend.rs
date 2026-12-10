@@ -263,6 +263,12 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// Waits - a few seconds at most - for the scan of the saved scripts that a change since the
+    /// last one starts, so [`Backend::saved_scripts`] read after it is not the list before the
+    /// change (RB-100-69). Called on an async worker: a backend looks at its files off it. No
+    /// wait by default.
+    async fn saved_scripts_settle(&self) {}
+
     /// The saved script `name` to run now, read again from its file with its head and the
     /// workspace's trust checked again from the files (`scripts.untrusted`), never from what
     /// [`Backend::saved_scripts`] found. Refused by default.

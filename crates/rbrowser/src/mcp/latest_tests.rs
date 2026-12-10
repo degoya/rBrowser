@@ -130,3 +130,112 @@ fn a_linked_screenshot_file_is_refused_and_its_target_never_read() {
         "the target is unchanged"
     );
 }
+
+/// One screenshot file at `root/mobile.png` remembered as the last capture; its path.
+#[cfg(unix)]
+fn remember_one(root: &std::path::Path) -> std::path::PathBuf {
+    let shot_file = root.join("mobile.png");
+    latest::remember(
+        root,
+        &ScreenshotAnswer {
+            shots: vec![shot(1, &shot_file.to_string_lossy())],
+            overview: None,
+            folder: Some(root.to_string_lossy().into_owned()),
+        },
+    );
+    shot_file
+}
+
+/// A plain file when the path is checked, a link to another PNG when it is opened (the swap
+/// between both, RB-100-66): the open does not follow it, 0 bytes of the target come back.
+#[cfg(unix)]
+#[test]
+fn a_link_swapped_in_after_the_check_is_not_followed() {
+    let _turn = rb_util::lock(&RECORD);
+    let dir = tempfile::tempdir().expect("temp dir");
+    let root = dir.path();
+    let shot_file = remember_one(root);
+    let png = [PNG_SIGNATURE.as_slice(), b"IHDR".as_slice()].concat();
+    let target = root.join("elsewhere.png");
+    fs::write(&target, &png).expect("written");
+    fs::write(&shot_file, &png).expect("written");
+    let link_target = target.clone();
+    super::BETWEEN_CHECK_AND_OPEN.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move |path: &std::path::Path| {
+            fs::remove_file(path).expect("the checked file removed");
+            std::os::unix::fs::symlink(&link_target, path).expect("a link in its place");
+        }));
+    });
+    let refused = screenshot_png(Some(root), 0, 1024).expect_err("a link swapped in");
+    assert_eq!(refused.code, "screenshots.none");
+    assert!(
+        refused.message.contains("no longer a plain file"),
+        "{}",
+        refused.message
+    );
+    assert!(
+        fs::symlink_metadata(&shot_file)
+            .expect("the link")
+            .file_type()
+            .is_symlink(),
+        "the hook ran"
+    );
+}
+
+/// A FIFO at the place of the screenshot file - there when the path is checked, or swapped in
+/// between the check and the open - is refused without blocking on a writer that never comes
+/// (RB-100-66). The read runs on a thread; the bounded `recv_timeout` is only the give-up.
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_place_of_the_screenshot_is_refused_without_blocking() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use rb_process::NoConsoleWindow as _;
+
+    let _turn = rb_util::lock(&RECORD);
+    let dir = tempfile::tempdir().expect("temp dir");
+    let root = dir.path().to_path_buf();
+    let shot_file = remember_one(&root);
+    let fifo = root.join("pipe");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .no_console_window()
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "a FIFO made");
+    for swapped in [false, true] {
+        let _ = fs::remove_file(&shot_file);
+        if swapped {
+            fs::write(&shot_file, PNG_SIGNATURE).expect("a plain file first");
+        } else {
+            fs::rename(&fifo, &shot_file).expect("the FIFO in place");
+        }
+        let (sent, received) = mpsc::channel();
+        let thread_root = root.clone();
+        let thread_fifo = fifo.clone();
+        std::thread::spawn(move || {
+            if swapped {
+                super::BETWEEN_CHECK_AND_OPEN.with(|hook| {
+                    *hook.borrow_mut() = Some(Box::new(move |path: &std::path::Path| {
+                        fs::remove_file(path).expect("the checked file removed");
+                        fs::rename(&thread_fifo, path).expect("the FIFO swapped in");
+                    }));
+                });
+            }
+            let _ = sent.send(screenshot_png(Some(&thread_root), 0, 1024));
+        });
+        let refused = received
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the read came back instead of waiting for a writer")
+            .expect_err("a FIFO");
+        assert_eq!(refused.code, "screenshots.none", "swapped: {swapped}");
+        assert!(
+            refused.message.contains("no longer a plain file"),
+            "swapped: {swapped}: {}",
+            refused.message
+        );
+        // The FIFO back to its own name for the next round.
+        fs::rename(&shot_file, &fifo).expect("the FIFO back");
+    }
+}

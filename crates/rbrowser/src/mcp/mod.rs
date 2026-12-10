@@ -27,6 +27,7 @@ pub mod origin;
 pub mod plugin_generation;
 pub mod refusal;
 pub mod saved_files;
+pub mod saved_list;
 pub mod saved_scripts;
 pub mod scripts;
 pub mod settings;

@@ -1,6 +1,9 @@
 //! The page script's requests (`call-tool("@page", {"view", "message"})`, docs/plugins.md "Page
 //! scripts and panels"):
 //!
+//! - `{"type": "start"}`: `page/marks.js` once per document - only the verdict whether the page
+//!   scripts are needed (`$pages`, [`crate::demand`], RB-100-68); being their first call, it also
+//!   brings them the posts that woke them;
 //! - `{"type": "config"}`: the settings, which the page script cannot read itself;
 //! - `{"type": "calibrate", "x", "y", "width", "height", "dpr", "scrollX", "scrollY", "marker",
 //!   "pointed"?}`: where the viewport lies in the view's window image, the page script showing
@@ -24,11 +27,12 @@
 //!   loupe's label - no screenshot;
 //! - `{"type": "take", ..., "slot": "foreground" | "background", "exact"?}`: the person took the
 //!   colour there - posted to the panel (with `managed` where the window image showed the
-//!   display's colours, `exact: false`) and the status bar, and every view's pipette stops;
+//!   display's colours, `exact: false`) and the status bar, and every view's pipette stops (the
+//!   page scripts go unless lines or marks are shown);
 //! - `{"type": "stopped"}`: the person ended the pipette by Esc - every view's pipette stops, the
 //!   panel and the status bar say so (RB-080-64);
 //! - `{"type": "chosen", "selector"}`: the person chose an element to measure; it is measured in
-//!   every view ([`crate::measure`]).
+//!   every view ([`crate::measure`]), and the choice has ended.
 
 use rb_plugin_api::{Failure, FailureKind, PluginHost, ViewId};
 use serde_json::{Value, json};
@@ -39,7 +43,7 @@ use crate::sample::{
 };
 use crate::settings::Settings;
 use crate::shot::{Unmapped, calibrate_view};
-use crate::{color, failure, invalid, measure, notice, stopped, targets};
+use crate::{color, demand, end_pipette, failure, invalid, measure, notice, stopped, targets};
 
 fn number(value: &Value) -> Option<f64> {
     value.as_f64().filter(|number| number.is_finite())
@@ -164,6 +168,7 @@ pub fn handle(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure>
         .ok_or_else(|| invalid("view"))?;
     let message = &args["message"];
     match message["type"].as_str() {
+        Some("start") => Ok(demand::start(host)),
         Some("config") => Ok(Settings::read(host).to_json()),
         Some("calibrate") => {
             chromium(host, view)?;
@@ -234,14 +239,17 @@ pub fn handle(host: &mut dyn PluginHost, args: &Value) -> Result<Value, Failure>
                 { "target": "all", "message": { "type": "stop" } },
                 notice("picked", "success", &json!({ "value": value })),
             ]);
-            Ok(answer)
+            Ok(demand::with_verdict(
+                answer,
+                demand::update(host, end_pipette),
+            ))
         }
-        Some("stopped") => Ok(stopped()),
+        Some("stopped") => Ok(stopped(host)),
         Some("chosen") => {
             let selector = message["selector"]
                 .as_str()
                 .ok_or_else(|| invalid("selector"))?;
-            measure::measure(host, &json!({ "selector": selector, "target": "all" }))
+            measure::chosen(host, &json!({ "selector": selector, "target": "all" }))
         }
         _ => Err(invalid("message")),
     }

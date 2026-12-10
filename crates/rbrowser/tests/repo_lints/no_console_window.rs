@@ -47,7 +47,7 @@ const CREATION_FLAGS_FILES: &[&str] = &[
 /// (`pub(...)`, any path in it) and an ABI after `extern` (`"C"`).
 const QUALIFIERS: &[&str] = &["pub", "async", "const", "unsafe", "extern", "default"];
 
-fn is_test_file(path: &Path) -> bool {
+pub(crate) fn is_test_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| name == "tests.rs" || name.ends_with("_tests.rs"))
@@ -83,7 +83,7 @@ fn item_end(lines: &[&str], start: usize, indent: usize) -> usize {
 
 /// Whether `line` starts a function: `fn` after nothing but [`QUALIFIERS`], a visibility
 /// such as `pub(in crate::platform)` and an ABI string.
-fn is_fn_header(line: &str) -> bool {
+pub(crate) fn is_fn_header(line: &str) -> bool {
     let mut rest = line.trim_start();
     loop {
         if rest.starts_with("fn ") {

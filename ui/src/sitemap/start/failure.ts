@@ -19,6 +19,9 @@ const SENTENCES: Record<string, string> = {
 
 const CODE = /sitemap\.error\.[a-z_]+/;
 
+/** The codes whose sentence names Settings' Capture › Sitemap (RB-100-67). */
+const NAMES_SETTINGS = new Set(['sitemap.error.no_pages', 'sitemap.error.bad_file']);
+
 /** The i18n key of the sentence for the core's failure `message`; `fallback` for an unknown
  * code. */
 export function failureKey(message: string, fallback = 'sitemap.start.error.failed'): string {
@@ -32,4 +35,9 @@ export function failureDetail(message: string): string {
   if (found === null) return message;
   const rest = message.slice(found.index + found[0].length);
   return rest.startsWith(': ') ? rest.slice(2) : rest.trim();
+}
+
+/** Whether the sentence for `message` names the sitemap's settings, so the page links there. */
+export function namesSitemapSettings(message: string): boolean {
+  return NAMES_SETTINGS.has(CODE.exec(message)?.[0] ?? '');
 }

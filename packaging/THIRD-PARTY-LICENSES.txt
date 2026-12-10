@@ -428,10 +428,10 @@ npm packages
   @iconify/vue 5.0.6 (MIT): [251]
   @internationalized/date 3.12.4 (Apache-2.0): [252]
   @internationalized/number 3.6.10 (Apache-2.0): [252]
-  @intlify/core-base 11.4.27 (MIT): [253]
-  @intlify/devtools-types 11.4.27 (MIT): [254]
-  @intlify/message-compiler 11.4.27 (MIT): [253]
-  @intlify/shared 11.4.27 (MIT): [253]
+  @intlify/core-base 11.4.28 (MIT): [253]
+  @intlify/devtools-types 11.4.28 (MIT): [254]
+  @intlify/message-compiler 11.4.28 (MIT): [253]
+  @intlify/shared 11.4.28 (MIT): [253]
   @jridgewell/gen-mapping 0.3.13 (MIT): [255]
   @jridgewell/remapping 2.3.5 (MIT): [255]
   @jridgewell/resolve-uri 3.1.3 (MIT): [256]
@@ -443,7 +443,7 @@ npm packages
   @nuxt/icon 2.6.5 (MIT): [259]
   @nuxt/kit 4.7.1 (MIT): [260]
   @nuxt/schema 4.7.1 (MIT): [260]
-  @nuxt/ui 4.13.1 (MIT): [261]
+  @nuxt/ui 4.13.2 (MIT): [261]
   @nuxtjs/color-mode 4.2.0 (MIT): [258]
   @oxc-project/types 0.161.0 (MIT): [262]
   @paulirish/trace_engine 0.0.71 (BSD-3-Clause): [263]
@@ -499,7 +499,7 @@ npm packages
   @tiptap/vue-3 3.35.1 (MIT): [272]
   @tiptap/y-tiptap 3.3.1 (MIT): [273]
   @types/estree 1.0.11 (MIT): [230]
-  @types/node 26.6.11 (MIT): [230]
+  @types/node 26.6.12 (MIT): [230]
   @types/web-bluetooth 0.0.20 (MIT): [230]
   @types/web-bluetooth 0.0.21 (MIT): [230]
   @unhead/bundler 3.5.5 (MIT): [274]
@@ -729,7 +729,7 @@ npm packages
   vue 3.5.47 (MIT): [275]
   vue-component-type-helpers 3.3.14 (MIT): [399]
   vue-demi 0.14.10 (MIT): [400]
-  vue-i18n 11.4.27 (MIT): [253]
+  vue-i18n 11.4.28 (MIT): [253]
   w3c-keyname 2.2.8 (MIT): [350]
   webdriver-bidi-protocol 1.0.2 (Apache-2.0): [401]
   webpack-virtual-modules 0.6.2 (MIT): [402]
@@ -13763,7 +13763,7 @@ Used by: windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0,
 -------------------------------------------------------------------------------
 [230] license-mit of windows-link 0.101.0
 Used by: windows-link 0.101.0, windows-link 0.2.1, windows-sys 0.101.0,
-  windows-sys 0.61.2, @types/estree 1.0.11, @types/node 26.6.11,
+  windows-sys 0.61.2, @types/estree 1.0.11, @types/node 26.6.12,
   @types/web-bluetooth 0.0.20, @types/web-bluetooth 0.0.21
 -------------------------------------------------------------------------------
 
@@ -14570,9 +14570,9 @@ Used by: @internationalized/date 3.12.4, @internationalized/number 3.6.10
    limitations under the License.
 
 -------------------------------------------------------------------------------
-[253] LICENSE of @intlify/core-base 11.4.27
-Used by: @intlify/core-base 11.4.27, @intlify/message-compiler 11.4.27,
-  @intlify/shared 11.4.27, vue-i18n 11.4.27
+[253] LICENSE of @intlify/core-base 11.4.28
+Used by: @intlify/core-base 11.4.28, @intlify/message-compiler 11.4.28,
+  @intlify/shared 11.4.28, vue-i18n 11.4.28
 -------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -14597,8 +14597,8 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -------------------------------------------------------------------------------
-[254] LICENSE of @intlify/devtools-types 11.4.27
-Used by: @intlify/devtools-types 11.4.27
+[254] LICENSE of @intlify/devtools-types 11.4.28
+Used by: @intlify/devtools-types 11.4.28
 -------------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -14783,8 +14783,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -------------------------------------------------------------------------------
-[261] LICENSE.md of @nuxt/ui 4.13.1
-Used by: @nuxt/ui 4.13.1
+[261] LICENSE.md of @nuxt/ui 4.13.2
+Used by: @nuxt/ui 4.13.2
 -------------------------------------------------------------------------------
 
 MIT License

@@ -449,6 +449,10 @@ impl Backend for FakeBackend {
         Some(self.saved.generation())
     }
 
+    async fn saved_scripts_settle(&self) {
+        self.saved.settle();
+    }
+
     async fn saved_script(
         &self,
         name: &str,

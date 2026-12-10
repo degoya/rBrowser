@@ -316,12 +316,17 @@ fn only_the_pages_window_sends_the_setup_wizards_requests() {
 fn only_the_pages_window_sends_the_mcp_setups_requests() {
     // RB-091-09: the MCP setup writes client files; nothing but the wizard and the settings in
     // the pages window sends its requests.
-    for op in [
-        r#"{"op":"plan","requestId":1}"#,
-        r#"{"op":"write","requestId":2,"client":"cursor","project":true,"user":true}"#,
-        r#"{"op":"check","requestId":3}"#,
+    for (kind, op) in [
+        ("mcpSetup", r#"{"op":"plan","requestId":1}"#),
+        (
+            "mcpSetup",
+            r#"{"op":"write","requestId":2,"client":"cursor","project":true,"user":true}"#,
+        ),
+        ("mcpSetup", r#"{"op":"check","requestId":3}"#),
+        // RB-100-69: the saved scripts' list names the project's files.
+        ("savedScripts", r#"{"op":"watch","requestId":4}"#),
     ] {
-        let request = format!(r#"{{"type":"mcpSetup","request":{op}}}"#);
+        let request = format!(r#"{{"type":"{kind}","request":{op}}}"#);
         assert!(
             sends_from(KNOWN.pages, &request),
             "{op} from the pages window"

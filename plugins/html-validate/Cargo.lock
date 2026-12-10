@@ -43,7 +43,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "html-validate-plugin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "plugin-util",
  "rb-plugin-api",
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-api"
-version = "0.9.24"
+version = "0.9.25"
 dependencies = [
  "rb-plugin-types",
  "rb-util",
@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "rb-plugin-types"
-version = "0.9.24"
+version = "0.9.25"
 dependencies = [
  "rb-util",
  "serde",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "rb-util"
-version = "0.9.24"
+version = "0.9.25"
 
 [[package]]
 name = "semver"

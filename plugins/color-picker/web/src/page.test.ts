@@ -217,6 +217,22 @@ describe('choosing the element to measure', () => {
   });
 });
 
+describe('the start', () => {
+  // RB-100-68: the component answers whether its page scripts are needed (`$pages`, which the
+  // host keeps); the first call also brings the posts that woke them.
+  it('asks the component once, before anything else', () => {
+    expect(plugin.sent[0]).toEqual({ type: 'start' });
+    expect(sent('start')).toHaveLength(1);
+  });
+
+  it('asks again only in a new document, not for a post', async () => {
+    plugin.post({ type: 'pick', config: { loupeSize: 11 } });
+    plugin.post({ type: 'stop' });
+    await idle();
+    expect(sent('start')).toHaveLength(1);
+  });
+});
+
 describe('marks', () => {
   it('draws the long lines with their characters and clears them', () => {
     plugin.post({ type: 'lines', marks: [{ x: 24, y: 100, width: 900, height: 27, chars: 151 }] });

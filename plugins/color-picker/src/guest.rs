@@ -1,8 +1,9 @@
 //! The component: `src/lib.rs` translated into the vocabulary of the contract
 //! (`crates/rb-plugin-api/wit`). Built only for `wasm32`; it holds no logic of its own.
 //!
-//! The host it hands the native trait reaches `host`, `settings`, `views`, `evaluate` and `cdp`
-//! - the capabilities the manifest declares; everything else is refused here already, as the
+//! The host it hands the native trait reaches `host`, `settings`, `views`, `evaluate`, `cdp`,
+//! `project.read` and `out` (the record of what the views show, RB-100-68) - the capabilities the
+//! manifest declares; everything else is refused here already, as the
 //! real host would refuse it, and a component that calls no other interface imports none.
 #![allow(
     unsafe_code,
@@ -22,7 +23,7 @@ use crate::ColorPicker;
 
 rb_plugin_api::guest_host! {
     /// The host as the plugin sees it.
-    struct GuestHost grants [settings, views, evaluate, cdp]
+    struct GuestHost grants [settings, views, evaluate, cdp, project_read, out]
 }
 
 struct Component;

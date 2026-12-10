@@ -8,7 +8,8 @@
 // shots". Start sends `sitemap.capture` with the discovery's id and the chosen URLs - the core
 // takes only pages of that discovery and closes this window once the run has started; Start
 // waits for a choice. Close or Escape closes the window. Loading, nothing found and failed are
-// three states, a failure says what to do. The last views and environment are remembered.
+// three states, a failure says what to do - one that names Capture › Sitemap links there
+// (RB-100-67). The last views and environment are remembered.
 // A failure or a refusal is said at once (`role="alert"`); when the search fails or is cancelled
 // its Cancel goes, so the focus moves to "Find the pages again", never to the body (RB-099-21).
 import { computed, markRaw, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue';
@@ -21,11 +22,13 @@ import UProgress from '@nuxt/ui/components/Progress.vue';
 import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
 import USelect from '@nuxt/ui/components/Select.vue';
 import type { IpcClient } from '../../ipc/client';
+import type { ShellToCore } from '../../ipc/protocol';
+import SettingLink from '../../settings/SettingLink.vue';
 import { useShell } from '../../state/shell';
 import { START_ICONS } from './icons';
 import SitemapTree from './SitemapTree.vue';
 import { createStart, loadChoice, pageStorage, saveChoice } from './start';
-import { failureDetail, failureKey } from './failure';
+import { failureDetail, failureKey, namesSitemapSettings } from './failure';
 import { Selection, captureArgs, flatten, search, type ViewsChoice } from './tree';
 
 defineOptions({ inheritAttrs: false });
@@ -121,6 +124,11 @@ function onEscape(event: KeyboardEvent): void {
 
 const failure = computed(() => (state.value.phase === 'failed' ? state.value.message : ''));
 
+/** Opens Settings where a failure's sentence points (RB-100-67). */
+function openSettings(message: ShellToCore): void {
+  void props.client.request(message).catch(() => undefined);
+}
+
 watch(
   () => state.value.phase,
   (phase) => {
@@ -162,6 +170,7 @@ void nextTick(() => cancelButton.value?.$el?.focus());
 
     <section v-else-if="state.phase === 'failed'" class="flex flex-col items-start gap-2" data-testid="sitemap-start-failed">
       <UAlert color="error" variant="subtle" role="alert" :title="t(failureKey(failure))" :description="failureDetail(failure)" />
+      <SettingLink v-if="namesSitemapSettings(failure)" setting-key="sitemap" @open="openSettings" />
       <UButton ref="againButton" :label="t('sitemap.start.find_again')" data-testid="sitemap-start-again" @click="start.discover()" />
     </section>
 
