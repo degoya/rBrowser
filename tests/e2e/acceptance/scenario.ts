@@ -27,6 +27,8 @@ export interface AcceptanceContext {
   openRequests(): Seen[];
   /** The repository root. */
   root: string;
+  /** The open project, as this runner reads it (tests/fixtures/agent-project). */
+  project: string;
   /** This scenario's evidence folder (emptied before it runs). */
   out: string;
   /** A Windows path the app answered, as this runner reads it (`wslpath -u`). */

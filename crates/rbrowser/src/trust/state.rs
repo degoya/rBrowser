@@ -274,6 +274,9 @@ pub fn decide(core: &Core, prompt_id: u32, decision: TrustDecision) -> Result<()
     if let Some((root, state)) = refresh(core) {
         prompt_if_needed(core, &root, &state);
     }
+    // The dialog is one shell, the banner another: every shell learns the decision, so the
+    // banner's prompt goes with it.
+    core.notify(info(core));
     // The recorded origins may change without the trust (a decision on a trusted project).
     crate::plugins::services::shared().project_changed(core);
     Ok(())

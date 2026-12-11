@@ -171,6 +171,7 @@ async function run(options: AcceptanceOptions): Promise<number> {
       guardedRequests: () => guarded.requests(),
       openRequests: () => open.requests(),
       root: ROOT,
+      project,
       local,
     };
     const logFile = join(install.dir, 'data', 'local', 'logs', 'rbrowser.log');

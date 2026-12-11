@@ -54,8 +54,9 @@ rb_windows_local_appdata() {
         echo "!! wslpath or cmd.exe not found: this needs WSL (or --native on Windows)" >&2
         return 1
     fi
-    # From /mnt/c, so cmd.exe does not warn about a UNC working folder.
-    local_app="$(cd /mnt/c && "$cmd" /d /c 'echo %LOCALAPPDATA%' 2> /dev/null | tr -d '\r')"
+    # From /mnt/c, so cmd.exe does not warn about a UNC working folder; stdin from /dev/null, so
+    # cmd.exe does not swallow the caller's (the MCP client's first message to the bridge).
+    local_app="$(cd /mnt/c && "$cmd" /d /c 'echo %LOCALAPPDATA%' 2> /dev/null < /dev/null | tr -d '\r')"
     if [[ -z "$local_app" || "$local_app" == "%LOCALAPPDATA%" ]]; then
         echo "!! could not read %LOCALAPPDATA% through cmd.exe" >&2
         return 1

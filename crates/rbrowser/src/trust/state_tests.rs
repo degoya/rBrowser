@@ -66,3 +66,34 @@ async fn a_project_with_nothing_protected_is_trusted_only_on_the_persons_request
         "asked again under the same id or a new one"
     );
 }
+
+/// The banner in the main window and the dialog in the pages window are two shells: a decision
+/// taken in the dialog reaches the banner only as a `trust` event to every shell, which clears
+/// its prompt (the badge "Restricted: n blocked" stayed after the grant, owner 2026-12-11).
+#[tokio::test]
+async fn a_decision_tells_every_shell_the_project_is_trusted() {
+    let s = setup();
+    on_start(&s.core);
+    s.decide(TrustDecision::Trust).expect("trusts");
+    let told = s
+        .sent()
+        .into_iter()
+        .filter(|message| message["type"] == "trust")
+        .collect::<Vec<_>>();
+    assert_eq!(told.len(), 1, "one trust event: {told:?}");
+    assert_eq!(told[0]["current"]["trusted"], true, "{told:?}");
+}
+
+/// Restricted changes nothing, so no shell is told anything.
+#[tokio::test]
+async fn restricted_tells_no_shell() {
+    let s = setup();
+    on_start(&s.core);
+    s.decide(TrustDecision::Restricted)
+        .expect("stays restricted");
+    assert!(
+        !s.sent().iter().any(|message| message["type"] == "trust"),
+        "{:?}",
+        s.sent()
+    );
+}

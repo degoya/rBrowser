@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTrust, kindKey } from './trust';
+import { fakeCore } from '../test/fakeCore';
 import { fakeTrustCore, ROOT } from './testCore';
 
 describe('the trust store', () => {
@@ -20,6 +21,21 @@ describe('the trust store', () => {
     expect(trust.info.value?.current?.trusted).toBe(true);
     expect(trust.info.value?.projects).toHaveLength(1);
     trust.stop();
+  });
+
+  it("drops the banner's prompt when the core tells every shell the project is trusted", () => {
+    const core = fakeCore(() => {
+      throw new Error('the banner asks nothing');
+    });
+    const banner = createTrust(core.client);
+    banner.start();
+    const blocked = [{ kind: 'flows' as const, path: '.rbrowser/flows/login.ts' }];
+    core.emit({ type: 'trustPrompt', promptId: 7, projectRoot: ROOT, blocked });
+    expect(banner.prompt.value?.blocked).toHaveLength(1);
+
+    core.emit({ type: 'trust', current: { projectRoot: ROOT, trusted: true, blocked: [] }, projects: [] });
+    expect(banner.prompt.value).toBeNull();
+    banner.stop();
   });
 
   it('revokes and is asked again', async () => {

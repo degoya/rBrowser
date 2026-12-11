@@ -7,6 +7,22 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.26] - 2026-12-11
+
+### Added
+
+- Acceptance over MCP: `scripts/agent-instance.sh --code-mode` seeds code mode into the agent
+  instance's own settings, and the scenario RB-100-69 checks the agent project's saved scripts
+  through `script_tools({ saved: true })` - offered, a conflict, invalid with its reason, gone
+  after a delete (RB-100-69, RB-099-33).
+
+### Fixed
+
+- `scripts/agent-instance.sh mcp` (the `.mcp.json` server `rbrowser-dev`) answers again: reading
+  `%LOCALAPPDATA%` through `cmd.exe` swallowed the MCP client's first message (RB-099-33).
+- The toolbar's "Restricted: n blocked" badge goes away once the project is trusted in the
+  trust dialog of the Settings window; it stayed in the toolbar (RB-010-09).
+
 ## [0.9.25] - 2026-12-10
 
 ### Added

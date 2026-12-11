@@ -106,6 +106,10 @@ async fn a_commands_post_to_the_pages_brings_the_scripts_back_and_the_answer_kee
         .await
         .expect("answers");
     assert!(runtime.pages().plugins().is_empty());
+    // The take-out runs on the pages queue; a command answered before it ran finds the scripts
+    // still in and leaves them (one injection, public CI of 0.9.26). Wait for it, so the post
+    // has something to bring back.
+    until(|| fake.sent("Page.removeScriptToEvaluateOnNewDocument").len() == 1).await;
 
     let value = runtime
         .run_command("hello", "show", &json!({}))

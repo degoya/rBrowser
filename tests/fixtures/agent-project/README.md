@@ -13,4 +13,6 @@ The acceptance runner (`tests/e2e/acceptance/run.ts`) serves it on two origins:
 
 Pages: `index.html` (the start), `invalid.html` (HTML errors for the HTML check, RB-099-25),
 `media/mp4.html` (an H.264 MP4 source the build cannot play, RB-099-29) and `media/webm.html`
-(WebM only: no notice). Screenshots and check runs land in `.rbrowser/out/`, which git ignores.
+(WebM only: no notice). `.rbrowser/scripts/` holds three saved scripts for code mode (RB-100-69):
+`overflow_check.js` valid, `navigate.js` named like a core tool, `broken.js` with a head that is no
+JSON; workspace trust covers them, so a change to that folder needs the trust again. Screenshots and check runs land in `.rbrowser/out/`, which git ignores.

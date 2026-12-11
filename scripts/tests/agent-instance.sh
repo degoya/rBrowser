@@ -40,6 +40,13 @@ EOF
 cat > "$BIN/cmd.exe" << 'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$FAKE/cmd.log"
+# `echo %LOCALAPPDATA%` (the dev copy without RB_AGENT_DEV_DIR): like the real cmd.exe it reads
+# what its stdin holds - the line an MCP client sent the bridge, unless the caller gave it none.
+if [[ "$*" == *"%LOCALAPPDATA%"* ]]; then
+    read -r -t 1 _ || true
+    printf '%s\r\n' "$FAKE_LOCALAPPDATA"
+    exit 0
+fi
 if [[ " $* " == *" start "* && -z "${FAKE_NO_START:-}" ]]; then
     printf '4242\n4243\n' >> "$FAKE/procs"
     mkdir -p "$RB_AGENT_DEV_DIR/data/local/mcp"
@@ -205,6 +212,22 @@ FAKE_NO_START=1 RB_AGENT_START_TIMEOUT=1 run_status "$SCRIPT" run RB-099-28 --ap
 expect_status "a run whose start fails" 1
 expect_true "the runner never ran" '! grep -q "runner: --scenario" <<< "$output"'
 
+# --code-mode (RB-100-69): code mode seeded into the dev copy's own settings, trust still not.
+reset
+run_status "$SCRIPT" start --app "$app" --code-mode
+expect_status "a start with --code-mode" 0
+expect_true "code mode is seeded" \
+    'python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d[\"mcp\"][\"scripts\"][\"enabled\"] is True and d[\"ui\"][\"firstRunWizard\"] is False else 1)" "$RB_AGENT_DEV_DIR/data/settings.json"'
+expect_true "trust is still never seeded" '! grep -qi "trust" "$RB_AGENT_DEV_DIR/data/settings.json"'
+"$SCRIPT" stop > /dev/null
+run_status "$SCRIPT" run RB-100-69 --app "$app" --code-mode
+expect_status "run passes --code-mode to its start" 0
+expect_true "the run's instance has code mode" 'grep -q "\"scripts\": {\"enabled\": true}" "$RB_AGENT_DEV_DIR/data/settings.json"'
+run_status "$SCRIPT" start --app "$app"
+expect_status "a start without it after one with it" 0
+expect_true "code mode is gone again" '! grep -qi "mcp" "$RB_AGENT_DEV_DIR/data/settings.json"'
+"$SCRIPT" stop > /dev/null
+
 # The dev copy runs already - a person's own run-windows.sh instance, say: run refuses to start
 # and stops nothing.
 printf '7000\n7001\n' > "$FAKE/procs"
@@ -220,11 +243,18 @@ reset
 run_status "$SCRIPT" mcp
 expect_status "mcp without a dev copy" 3
 mkdir -p "$RB_AGENT_DEV_DIR"
-printf '#!/usr/bin/env bash\necho "bridge: $*"\n' > "$RB_AGENT_DEV_DIR/rbrowser.com"
+printf '#!/usr/bin/env bash\necho "bridge: $*"\nline=""; read -r -t 1 line || true; echo "stdin: $line"\n' > "$RB_AGENT_DEV_DIR/rbrowser.com"
 chmod +x "$RB_AGENT_DEV_DIR/rbrowser.com"
 run_status "$SCRIPT" mcp
 expect_status "mcp through the dev copy's bridge" 0
 expect_output "on the agent project" "bridge: mcp --project $fixture_win"
+# Reading %LOCALAPPDATA% runs cmd.exe from /mnt/c, which only WSL has.
+if [[ -d /mnt/c ]]; then
+    output="$(printf '%s\n' '{"first":"message"}' | env -u RB_AGENT_DEV_DIR FAKE_LOCALAPPDATA="$SCRATCH/AppData/Local" "$SCRIPT" mcp 2>&1)"
+    expect_output "the client's first message reaches the bridge" 'stdin: {"first":"message"}'
+else
+    ok "no /mnt/c here: the first message through cmd.exe is WSL's to check"
+fi
 
 reset
 other="$ROOT/tests/fixtures/lazy-images"

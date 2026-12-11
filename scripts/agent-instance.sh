@@ -11,7 +11,7 @@
 # it). The procedure: .claude/skills/mcp-acceptance.
 #
 # Usage:
-#   scripts/agent-instance.sh start [--package <zip> | --app <dir> | --build [--release]] [--project <dir>]
+#   scripts/agent-instance.sh start [--package <zip> | --app <dir> | --build [--release]] [--project <dir>] [--code-mode]
 #   scripts/agent-instance.sh run <RB-MMM-NN[,...]> [the start options] [--keep] [--out <dir>]
 #   scripts/agent-instance.sh stop
 #   scripts/agent-instance.sh status
@@ -22,6 +22,8 @@
 #   --app <dir>      an app folder instead (rbrowser.exe and the rest of a package)
 #   --build          the dev build of scripts/run-windows.sh --build-only (no bundled plugins)
 #   --project <dir>  the project, below tests/fixtures/ (default tests/fixtures/agent-project)
+#   --code-mode      also seed mcp.scripts.enabled (MCP code mode and the saved scripts, RB-100-69)
+#                    into the dev copy's own settings; trust stays a person's
 #   run              start, tests/e2e/acceptance/run.ts for the scenarios, stop (--keep: leave it running)
 #   --out <dir>      the evidence folders (default /var/tmp/rbrowser-session/acceptance/<job>/)
 #
@@ -52,8 +54,16 @@ TRUST_FILE=trust.json
 # Set once start has launched the app: only then may a failed run stop the dev copy's processes.
 LAUNCHED=0
 # The dev profile's settings: nothing that reaches out or waits for a person. MCP is the flag's,
-# never a setting; trust is never seeded.
+# never a setting; trust is never seeded. With --code-mode (the owner's word, 2026-12-11, for
+# RB-100-69's acceptance) also code mode - in the dev copy's own data\ only, never a person's.
 SEED='{"version": 1, "updates": {"enabled": false}, "ui": {"firstRunWizard": false}}'
+SEED_CODE_MODE='{"version": 1, "updates": {"enabled": false}, "ui": {"firstRunWizard": false}, "mcp": {"scripts": {"enabled": true}}}'
+# Set by start's --code-mode.
+CODE_MODE=0
+
+seed() {
+    if [[ "$CODE_MODE" == 1 ]]; then printf '%s\n' "$SEED_CODE_MODE"; else printf '%s\n' "$SEED"; fi
+}
 
 usage() {
     sed -n '/^# Usage:/,/^# Exit:/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' >&2
@@ -215,7 +225,7 @@ stage_here() {
     if [[ -n "$kept" ]]; then
         mv "$kept" "$dir/data/$TRUST_FILE"
     fi
-    printf '%s\n' "$SEED" > "$dir/data/settings.json"
+    seed > "$dir/data/settings.json"
     # The marker names the project this instance opened (`mcp` bridges to it).
     printf '%s\n' "$project" > "$dir/$MARKER"
 }
@@ -228,7 +238,7 @@ stage_through_windows() {
     cp -r "$app/." "$stage/"
     : > "$stage/portable"
     mkdir -p "$stage/data"
-    printf '%s\n' "$SEED" > "$stage/data/settings.json"
+    seed > "$stage/data/settings.json"
     printf '%s\n' "$project" > "$stage/$MARKER"
     echo "==> copying $app to $dir through Windows (C: is read-only in WSL)"
     local status=0
@@ -258,6 +268,7 @@ start() {
             --build) kind=build; shift ;;
             --release) profile=release; shift ;;
             --project) rb_needs_value agent-instance.sh "$1" "${2:-}"; project="$(rb_absolute "$2")"; shift 2 ;;
+            --code-mode) CODE_MODE=1; shift ;;
             *) echo "agent-instance.sh: unknown argument $1" >&2; usage ;;
         esac
     done
@@ -315,7 +326,7 @@ run() {
             --out) rb_needs_value agent-instance.sh "$1" "${2:-}"; out="$(rb_absolute "$2")"; shift 2 ;;
             --project) rb_needs_value agent-instance.sh "$1" "${2:-}"; project="$(rb_absolute "$2")"; start_args+=("$1" "$project"); shift 2 ;;
             --package|--app) rb_needs_value agent-instance.sh "$1" "${2:-}"; start_args+=("$1" "$(rb_absolute "$2")"); shift 2 ;;
-            --build|--release) start_args+=("$1"); shift ;;
+            --build|--release|--code-mode) start_args+=("$1"); shift ;;
             *) echo "agent-instance.sh: unknown argument $1" >&2; usage ;;
         esac
     done
