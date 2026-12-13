@@ -69,7 +69,7 @@ regex = "1.13.2"
 # The test components of rb-plugin-host (WebAssembly text made into components, no toolchain): the
 # versions Wasmtime brings (51.0.1: wasmparser and wasm-encoder 0.263), so no second copy enters the
 # lock; they move with Wasmtime, not before it (RB-100-27).
-wat = "~1.263.0"
+wat = "~1.264.0"
 wit-component = "0.263.0"
 wit-parser = "0.263.0"
 # The guest side of the first-party plugins (plugins/, wasm32 only) and of the SDK templates.
