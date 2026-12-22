@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createShellI18n } from '../i18n';
 import { IpcClient } from '../ipc/client';
 import type { CoreToShell, PortalState, ShellToCore } from '../ipc/protocol';
-import type { Transport } from '../ipc/transport';
+import { IpcErrorCode } from '../ipc/protocol';
+import { IpcError, type Transport } from '../ipc/transport';
 import { settle } from '../settings/test/mountPage';
 import PortalPage from './PortalPage.vue';
 
@@ -34,15 +35,15 @@ const RUNNING: PortalState = {
   },
 };
 
-function fakeCore(state: () => PortalState) {
+/** `refuse`: throws for a message the core refuses. */
+function fakeCore(state: () => PortalState, refuse: (message: ShellToCore) => void = () => undefined) {
   const sent: ShellToCore[] = [];
   const listeners: Array<(message: CoreToShell) => void> = [];
   const transport: Transport = {
-    send: (message) => {
+    send: async (message) => {
       sent.push(message);
-      return Promise.resolve(
-        message.type === 'getPortal' ? { type: 'portal', ...state() } : { type: 'ack' },
-      );
+      refuse(message);
+      return message.type === 'getPortal' ? { type: 'portal', ...state() } : { type: 'ack' };
     },
     subscribe: (listener) => {
       listeners.push(listener);
@@ -56,8 +57,8 @@ function fakeCore(state: () => PortalState) {
   };
 }
 
-async function mountPortal(state: () => PortalState) {
-  const core = fakeCore(state);
+async function mountPortal(state: () => PortalState, refuse?: (message: ShellToCore) => void) {
+  const core = fakeCore(state, refuse);
   const wrapper = mount(PortalPage, {
     props: { client: core.client },
     attachTo: document.body,
@@ -112,6 +113,42 @@ describe('the Portal panel', () => {
       args: { device: 7 },
     });
     expect(core.sent.filter((message) => message.type === 'getPortal').length).toBeGreaterThan(1);
+  });
+
+  // RB-100-74: the read after an action took the action's reason away.
+  it('keeps the reason of a refused action until the next action', async () => {
+    let refused = true;
+    const { wrapper, core } = await mountPortal(
+      () => RUNNING,
+      (message) => {
+        if (refused && message.type === 'runCommand') throw new IpcError(IpcErrorCode.Internal, 'port taken');
+      },
+    );
+    await wrapper.get('[data-testid="portal-toggle"]').trigger('click');
+    await settle();
+    expect(wrapper.get('[role="alert"]').text()).toContain('port taken');
+    core.emit({ type: 'portalChanged' });
+    await settle();
+    expect(wrapper.get('[role="alert"]').text()).toContain('port taken');
+    refused = false;
+    await wrapper.get('[data-testid="portal-toggle"]').trigger('click');
+    await settle();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it('takes the reason of a failed read away with the next read that works', async () => {
+    let broken = true;
+    const { wrapper, core } = await mountPortal(
+      () => RUNNING,
+      (message) => {
+        if (broken && message.type === 'getPortal') throw new IpcError(IpcErrorCode.Internal, 'no answer');
+      },
+    );
+    expect(wrapper.get('[role="alert"]').text()).toContain('no answer');
+    broken = false;
+    core.emit({ type: 'portalChanged' });
+    await settle();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it('asks again on portalChanged and hides a spent code', async () => {

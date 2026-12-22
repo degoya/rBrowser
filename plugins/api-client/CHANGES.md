@@ -1,6 +1,12 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-73): opening another request or a new one over unsaved changes asks first; what
+  is typed, and a request opened, while Save runs stay as they are; renaming the open request in
+  the tree keeps its unsaved changes; the panel reports unsaved work, so switching panels no
+  longer empties the editor or the Variables tab. Refresh, saving a request, setting a private
+  value and Allow keep unsaved edits of the Variables tab, and Read again asks before it drops them.
 
 ## 0.2.0
 

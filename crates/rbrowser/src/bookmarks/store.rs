@@ -8,6 +8,9 @@
 //! `super::relative` converts, written where something changed - both or neither
 //! ([`write_all`]) -, read again, and the number said in the status bar.
 //!
+//! Both read, write and read again under the settings window's one-change lock (RB-100-71), so
+//! no other change of the files comes between.
+//!
 //! Both check only what they write. A bookmark in a file that the check refuses (one written
 //! before a rule was tightened, or by hand) is left as it is - the loader drops it - and named
 //! in a warning ([`INVALID_KEY`]); it does not stand in the way of the others.
@@ -22,9 +25,10 @@ use serde_json::{Value, json};
 
 use super::edit::{AddArgs, AddScope, Follow, Page, append, bookmark_of, ids_in};
 use super::relative::{convert, invalid_ids};
+use crate::cdp::lock;
 use crate::control::Core;
 use crate::project::read_or_empty;
-use crate::settings_window::user_file;
+use crate::settings_window::{ONE_CHANGE, user_file};
 
 /// Adds the bookmark `args` describe to the file of `args.scope`; answers its id, scope and URL
 /// in the current environment.
@@ -37,6 +41,7 @@ pub fn add(core: &Core, args: &AddArgs) -> Result<Value, CommandError> {
         AddScope::Project => (ConfigFile::Project, ConfigFile::Local),
         AddScope::Local => (ConfigFile::Local, ConfigFile::Project),
     };
+    let _one_at_a_time = lock(&ONE_CHANGE);
     let path = file.path(&root);
     if !user_file::writable(&path) {
         return Err(CommandError::Failed(format!(
@@ -106,6 +111,7 @@ pub fn make_relative(core: &Core) -> Result<Value, CommandError> {
     let root = host
         .project_root()
         .ok_or_else(|| CommandError::Failed("no project is open".to_owned()))?;
+    let _one_at_a_time = lock(&ONE_CHANGE);
     let mut project = read_or_empty(&ConfigFile::Project.path(&root))
         .map_err(|error| CommandError::Failed(error.to_string()))?;
     let mut local = read_or_empty(&ConfigFile::Local.path(&root))

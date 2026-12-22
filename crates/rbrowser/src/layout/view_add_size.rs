@@ -22,7 +22,7 @@ use serde_json::{Map, Value, json};
 
 use super::store;
 use super::view_edit::{ADD_SIZE, hidden_value, place_on_canvas, point, reload};
-use super::view_selection::{base_grid, has_cell, own_preset_grid, selection};
+use super::view_selection::{base_grid_in, has_cell, own_preset_grid_in, selection_in};
 use crate::breakpoint_keys::FreeSize;
 use crate::breakpoint_keys::sizes_public::size_of;
 use crate::control::Core;
@@ -224,13 +224,16 @@ pub(super) fn add_size(core: &Core, args: AddSizeArgs) -> Result<Value, CommandE
     };
     let at = point(args.x, args.y)?;
     let host = core.host();
-    let config = host.config();
+    let preset = host.shell_state().preset;
+    let devices = crate::emulation::device_list();
+    // From the look at the breakpoints and the selection to the reload one change (RB-100-71).
+    let one = store::one_change();
+    let config = store::config_now(&one, core);
     let id = match &args.name {
         Some(name) => breakpoint_id(name)?,
         None => wanted.id(&config.breakpoints),
     };
-    let hidden = selection(host);
-    let devices = crate::emulation::device_list();
+    let hidden = selection_in(&config, preset.as_deref());
     let existing = config
         .breakpoints
         .iter()
@@ -266,8 +269,8 @@ pub(super) fn add_size(core: &Core, args: AddSizeArgs) -> Result<Value, CommandE
     if changed {
         // An explicit grid shows only its cells: a breakpoint without one gets a column of its
         // own. A preset's own grid is not extended - the view would not show.
-        let grid = base_grid(host);
-        if !has_cell(&grid, &id) && own_preset_grid(host).is_some() {
+        let grid = base_grid_in(&config, preset.as_deref());
+        if !has_cell(&grid, &id) && own_preset_grid_in(&config, preset.as_deref()).is_some() {
             return Err(CommandError::InvalidArgs(format!(
                 "the preset shown has a grid of its own without a cell for `{id}`"
             )));
@@ -275,7 +278,7 @@ pub(super) fn add_size(core: &Core, args: AddSizeArgs) -> Result<Value, CommandE
         let cells = (!has_cell(&config.layout, &id))
             .then(|| crate::host::state::layout_with_extra_column(&config.layout, &id));
         let path: Vec<String> = Vec::new();
-        store::write_into(core, Some(ConfigFile::Local), &path, |document| {
+        store::write_held(&one, core, Some(ConfigFile::Local), &path, |document| {
             if !exists {
                 add_entry(document, &id, wanted.entry(&id));
             }
@@ -288,6 +291,8 @@ pub(super) fn add_size(core: &Core, args: AddSizeArgs) -> Result<Value, CommandE
         })?;
         reload(core)?;
         crate::presets::on_config_changed(core);
+        // Placing the view writes the layout: a change of its own.
+        drop(one);
         if let Some((x, y)) = at {
             place_on_canvas(core, &id, x, y);
         }

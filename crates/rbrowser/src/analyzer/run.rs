@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 use super::plugins::{LoadedPlugins, PluginError};
 use super::project_files::{self, ProjectFile};
 use super::source::Collected;
+use crate::cdp::lock;
+use crate::settings_window::ONE_CHANGE;
 
 /// The plugin's id.
 pub const PLUGIN_ID: &str = "breakpoint-analyzer";
@@ -259,7 +261,9 @@ pub fn with_breakpoints(
     Ok(Some((changed, added)))
 }
 
-/// Writes the chosen views of `proposed` into the project at `root`; the ids added.
+/// Writes the chosen views of `proposed` into the project at `root`; the ids added. The plugin
+/// runs without the settings window's one-change lock; under it the file is read again, and when
+/// another change came meanwhile, the plugin runs over that one (RB-100-71).
 ///
 /// # Errors
 ///
@@ -271,19 +275,39 @@ pub fn write(
     selected: &[String],
     replace: bool,
 ) -> Result<Vec<String>, AnalyzerError> {
+    change(root, |raw| {
+        with_breakpoints(plugins, raw, proposed, selected, replace)
+    })
+}
+
+/// Writes what `edit` makes of the project file at `root`; `edit` runs without the lock and
+/// again when the file is another one by the time it is taken.
+fn change(
+    root: &Path,
+    mut edit: impl FnMut(&Value) -> Result<Option<(Value, Vec<String>)>, AnalyzerError>,
+) -> Result<Vec<String>, AnalyzerError> {
     let path = ConfigFile::Project.path(root);
-    let raw = if path.is_file() {
-        rb_config::read_json(&path).map_err(|error| AnalyzerError::Config(error.to_string()))?
-    } else {
-        json!({ "version": rb_config::CURRENT_VERSION })
+    let read = || {
+        if path.is_file() {
+            rb_config::read_json(&path).map_err(|error| AnalyzerError::Config(error.to_string()))
+        } else {
+            Ok(json!({ "version": rb_config::CURRENT_VERSION }))
+        }
     };
-    let Some((changed, added)) = with_breakpoints(plugins, &raw, proposed, selected, replace)?
-    else {
-        return Ok(Vec::new());
-    };
-    rb_config::write_config_file(root, ConfigFile::Project, &changed)
-        .map_err(|error| AnalyzerError::Config(error.to_string()))?;
-    Ok(added)
+    let mut raw = read()?;
+    loop {
+        let Some((changed, added)) = edit(&raw)? else {
+            return Ok(Vec::new());
+        };
+        let _one_at_a_time = lock(&ONE_CHANGE);
+        let now = read()?;
+        if now == raw {
+            rb_config::write_config_file(root, ConfigFile::Project, &changed)
+                .map_err(|error| AnalyzerError::Config(error.to_string()))?;
+            return Ok(added);
+        }
+        raw = now;
+    }
 }
 
 #[cfg(test)]

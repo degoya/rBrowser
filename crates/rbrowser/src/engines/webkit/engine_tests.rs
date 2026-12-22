@@ -69,7 +69,7 @@ async fn without_the_webkit_build_it_says_so_until_it_is_installed() {
     fake.fail_next(
         rpc::LAUNCH,
         rpc::NOT_INSTALLED,
-        "WebKit 2388 is not installed",
+        "WebKit 2413 is not installed",
     );
     let spec = sample_spec(EngineKind::Webkit, 1);
     let error = webkit

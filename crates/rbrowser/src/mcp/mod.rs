@@ -19,6 +19,7 @@ pub mod bridge;
 pub mod cli;
 pub mod clients;
 pub(crate) mod collect;
+mod config_files;
 pub mod host_tools;
 pub mod installed_keys;
 pub mod latest;

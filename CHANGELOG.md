@@ -7,6 +7,61 @@ All notable changes to rBrowser are documented in this file. The format is based
 
 ## [Unreleased]
 
+## [0.9.27] - 2026-12-22
+
+### Security
+
+- Wasmtime 52.0.0 under the plugins and MCP code mode (RUSTSEC-2026-0691, -0692, -0693); the
+  stack a script runs on has room for a nested entry (RB-100-31).
+
+### Changed
+
+- First-party plugins with a new version: api-client, coverage and load-test 0.3.0, html-validate
+  and snippets 0.4.0 (unsaved work, RB-100-73; html-validate 11.30).
+- Dependencies: Wasmtime 52 with wasm-tools 0.264 and wit-bindgen 0.64 (RB-100-31), cef 158.1.1,
+  rmcp 3.16, tokio 1.55, zip 9.10, Playwright 1.66.1 with its WebKit build 2413, Lighthouse 13.9.1,
+  puppeteer-core 26.3, html-validate 11.30, Nuxt UI 4.13.3, Vue 3.5.48, vue-i18n 11.5.3, Vite
+  8.4.5; TypeScript 7.1.2 outside `ui/`. The installed WebKit build is downloaded anew.
+
+### Fixed
+
+- A Linux build from source starts from `target/<profile>/` again: the `cef` crate copies its
+  runtime beside the program, not into `build/` (Cargo 1.100's folder layout; cef 158.1.1).
+- macOS: the toolbar, the canvas board and the status bar take clicks, hover and the keyboard. In
+  the canvas mode an empty view that CEF adds for every overlay lay over the whole main window
+  and took them (RB-100-20).
+- Node 26.15.1 in the packages and the SDK: up to 26.15.0 a deeply nested, malformed document
+  could corrupt memory in `JSON.parse()` - a crash, possibly code execution (CVE-2026-143945).
+- `scripts/agent-instance.sh start` mirrors the package into the dev copy: a plugin an earlier
+  package shipped no longer stays beside the new one and loads in its place (RB-099-33,
+  found in RB-100-46's acceptance).
+- Two changes of the project config at once both hold: MCP's `config_set` and breakpoint tools,
+  the layout, the bookmarks, the breakpoint analyser and the setup wizard read and write the
+  files under the settings window's lock. A Node sidecar crash always counts, and a slow start
+  goes on when its caller gives up. A trust decision no longer blocks the window while another
+  trust check runs (RB-100-71).
+- CDP proxy: a rotated token ends every connection, also one admitted a moment earlier and one
+  whose client does not read. The tunnel into WSL holds up to 32 MiB for a client that pauses (a
+  large screenshot in Playwright) and logs why it ended one; a failing accept no longer spins
+  (RB-100-72).
+- `rbrowser mcp` and `rbrowser-mcp` forward up to eight requests at once: a long tool call no
+  longer holds up `ping`, a cancellation or other calls, and a line that is no JSON or no UTF-8
+  gets a JSON-RPC error instead of silence or the end of the bridge (RB-100-72).
+- Errors show where they happen and go when they are over: a flow worker that dies before it read
+  its job fails the run instead of ending the sidecar, and a run cancelled while it starts stops;
+  the sitemap gallery goes on reading a running capture after a failed read and says so when
+  reads keep failing; the Portal panel keeps the reason of a refused action, the Flows panel drops
+  a failed read once it reads again. A plugin list that fails or is empty fails
+  `scripts/check.sh` and `scripts/release-plugins.sh` (RB-100-74).
+- Of several versions of a bundled plugin in `plugins/` - a new ZIP unpacked over an older folder -
+  the highest version loads, not the first by file name; when it is refused, the next older one
+  loads (RB-100-70).
+- The API client, load test and snippets panels ask before another or a new request, scenario or
+  snippet replaces unsaved changes, and keep their unsaved work while other panels are shown;
+  typing on or switching while a save runs loses and mixes up nothing. The API client's Variables
+  tab keeps unsaved edits when the variables are read again. The Coverage panel shows the file
+  asked for last, not the one answered last (RB-100-73).
+
 ## [0.9.26] - 2026-12-11
 
 ### Added

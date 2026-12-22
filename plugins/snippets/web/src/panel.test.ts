@@ -7,7 +7,7 @@ import { mountPanel } from '../../../web-common/panel-ui/src/mount';
 import App from './panel/App.vue';
 import type { ListAnswer } from './panel/model';
 
-type Posted = { type: string; id?: number; tool?: string; args?: Record<string, unknown> };
+type Posted = { type: string; id?: number; tool?: string; args?: Record<string, unknown>; dirty?: boolean };
 
 let posted: Posted[] = [];
 let unmount: () => void = () => undefined;
@@ -332,5 +332,76 @@ describe('the snippets panel', () => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'event', message: { changed: true } }, source: null }));
     await settle();
     expect(posted.length).toBe(before);
+  });
+});
+
+// RB-100-73: the panels window keeps the frame while the panel holds unsaved work.
+describe('unsaved work', () => {
+  const dirt = (): (boolean | undefined)[] => posted.filter((m) => m.type === 'dirty').map((m) => m.dirty);
+  const nameField = (): HTMLInputElement => $('name') as HTMLInputElement;
+
+  beforeEach(async () => {
+    await host({ type: 'event', message: { changed: true } });
+    await reply(calls('list').at(-1), { ...LIST, local: 'loaded' });
+  });
+
+  it('is reported while code is typed and taken back when it is emptied, saved or replaced', async () => {
+    await pick(0);
+    expect(dirt()).toEqual([]);
+    await type(code(), 'return 2');
+    expect(dirt()).toEqual([true]);
+    await type(code(), 'return document.title');
+    expect(dirt()).toEqual([true, false]);
+    await type(nameField(), 'Mine');
+    $('save').click();
+    await settle();
+    expect(dirt()).toEqual([true, false, true]);
+    await reply(calls('save')[0], {});
+    expect(dirt()).toEqual([true, false, true, false]);
+  });
+
+  it('stays when typed while the save ran', async () => {
+    await type(nameField(), 'Mine');
+    await type(code(), 'return 1');
+    $('save').click();
+    await settle();
+    await type(code(), 'return 12');
+    await reply(calls('save')[0], {});
+    expect(dirt()).toEqual([true]);
+    expect(code().value).toBe('return 12');
+  });
+
+  it('a save does not select its snippet over one opened meanwhile', async () => {
+    await type(nameField(), 'Mine');
+    await type(code(), 'return 1');
+    $('save').click();
+    await settle();
+    await pick(0);
+    $('draft-replace').click();
+    await settle();
+    await reply(calls('save')[0], {});
+    expect(nameField().value).toBe('Title');
+    expect(rows()[0]?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('is asked about before another or a new snippet replaces it', async () => {
+    await type(code(), 'return 1');
+    await pick(0);
+    expect($('draft-question').textContent).toContain('panel.replace.open');
+    expect(document.activeElement).toBe($('draft-keep'));
+    $('draft-keep').click();
+    await settle();
+    expect(document.getElementById('draft-question')).toBeNull();
+    expect(code().value).toBe('return 1');
+    $('new').click();
+    await settle();
+    expect($('draft-question').textContent).toContain('panel.replace.new');
+    $('draft-keep').click();
+    await settle();
+    await pick(0);
+    $('draft-replace').click();
+    await settle();
+    expect(code().value).toBe('return document.title');
+    expect(document.activeElement).toBe(code());
   });
 });

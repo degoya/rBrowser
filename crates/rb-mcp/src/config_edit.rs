@@ -1,7 +1,7 @@
 //! Edits of a project config file for `config_set` and `breakpoint_add`/`_update`/`_remove`:
 //! a dotted key set or removed, a breakpoint added, merged or removed (with its references in
 //! both project files, `rb_config::breakpoint_refs`) - pure JSON, checked by
-//! the host before anything is written (`Backend::write_config_document`: migrated, merged,
+//! the host before anything is written (`ConfigFiles::write`: migrated, merged,
 //! `rb_config::check`). What workspace trust guards is refused here first: persisted request
 //! headers (`emulation.headers`, `breakpoints[].headers`), the `network` keys, plugins,
 //! extensions, the screenshot folder and the other protected parts are never written to a

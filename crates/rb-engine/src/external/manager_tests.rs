@@ -51,6 +51,29 @@ pub(super) fn status(windows: &ExternalWindows, view: u32) -> Option<ExternalSta
     windows.view(ViewId(view)).map(|known| known.status)
 }
 
+/// How many windows `view` has had so far.
+pub(super) fn windows_of(setup: &Setup, view: u32) -> usize {
+    let views = setup.firefox.views();
+    views
+        .iter()
+        .filter(|fake| fake.id() == ViewId(view))
+        .count()
+}
+
+/// The barrier in front of "nothing started" (RB-099-18): the running `view` crashes and comes
+/// back after the backoff, through the same timer and the same start as every other view. On a
+/// test's one thread (`#[tokio::test]`) a start or restart asked for earlier has run by then.
+pub(super) async fn crash_and_return(setup: &Setup, view: u32) {
+    let before = windows_of(setup, view);
+    let running = setup.firefox.view(ViewId(view)).expect("opened");
+    running.crash();
+    until(|| {
+        windows_of(setup, view) == before + 1
+            && status(&setup.windows, view) == Some(ExternalStatus::Running)
+    })
+    .await;
+}
+
 pub(super) fn screen() -> Screen {
     Screen {
         main: WindowRect {
@@ -164,23 +187,26 @@ async fn a_failed_start_shows_the_engine_s_reason() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn a_view_the_layout_drops_closes() {
     let setup = setup(true);
+    setup.windows.sync(vec![
+        sample_spec(EngineKind::Firefox, 4),
+        sample_spec(EngineKind::Firefox, 6),
+    ]);
+    until(|| {
+        status(&setup.windows, 4) == Some(ExternalStatus::Running)
+            && status(&setup.windows, 6) == Some(ExternalStatus::Running)
+    })
+    .await;
+    let fake = setup.firefox.view(ViewId(4)).expect("opened");
     setup
         .windows
-        .sync(vec![sample_spec(EngineKind::Firefox, 4)]);
-    until(|| status(&setup.windows, 4) == Some(ExternalStatus::Running)).await;
-    let fake = setup.firefox.view(ViewId(4)).expect("opened");
-    setup.windows.sync(Vec::new());
+        .sync(vec![sample_spec(EngineKind::Firefox, 6)]);
     until(|| fake.is_closed()).await;
-    assert!(setup.windows.list().is_empty());
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(
-        setup.firefox.views().len(),
-        1,
-        "no restart of a dropped view"
-    );
+    assert!(setup.windows.view(ViewId(4)).is_none());
+    crash_and_return(&setup, 6).await;
+    assert_eq!(windows_of(&setup, 4), 1, "no restart of a dropped view");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -242,7 +268,7 @@ async fn remember_reopens_a_window_where_it_was() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn shutdown_closes_every_window_and_stops_the_engines() {
     let setup = setup(true);
     setup
@@ -252,8 +278,14 @@ async fn shutdown_closes_every_window_and_stops_the_engines() {
     setup.windows.shutdown().await;
     assert!(setup.firefox.views().iter().all(|fake| fake.is_closed()));
     assert_eq!(setup.firefox.shutdowns(), 1);
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(setup.firefox.views().len(), 1, "no restart after shutdown");
+    // A view opened only now runs, crashes and comes back; the one shut down does not.
+    setup.windows.sync(vec![
+        sample_spec(EngineKind::Firefox, 4),
+        sample_spec(EngineKind::Firefox, 6),
+    ]);
+    until(|| status(&setup.windows, 6) == Some(ExternalStatus::Running)).await;
+    crash_and_return(&setup, 6).await;
+    assert_eq!(windows_of(&setup, 4), 1, "no restart after shutdown");
 }
 
 /// A breakpoint moved to another engine: the old window closes and the view runs on the new

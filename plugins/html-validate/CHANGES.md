@@ -1,5 +1,10 @@
 # Changes
 
+## 0.4.0
+
+- Changed: html-validate 11.30.0 (bundled; RB-100-31): its new rule `valid-table-headers` (`headers`
+  attributes of table cells that refer to header cells) is on.
+
 ## 0.3.0
 
 - Changed: html-validate 11.28.0 (bundled): its new rule `area-coords` (image map coordinates that match their shape) is on.

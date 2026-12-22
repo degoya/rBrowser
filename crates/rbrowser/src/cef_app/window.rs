@@ -66,7 +66,21 @@ wrap_window_delegate! {
                 Some(root)
             });
             if let Some(root) = root {
-                window.add_child_view(Some(&mut View::from(&root)));
+                // A box, not the window's default fill layout: CEF adds an empty view to the
+                // window for every overlay (`placed.rs`). The fill layout stretches it over the
+                // whole window, above everything here, and macOS asks the views where a click
+                // goes - no click or hover reached the toolbar (RB-100-20). In the box it has
+                // no height.
+                let layout = window.set_to_box_layout(Some(&BoxLayoutSettings {
+                    horizontal: 0,
+                    cross_axis_alignment: AxisAlignment::STRETCH,
+                    ..Default::default()
+                }));
+                let mut root = View::from(&root);
+                window.add_child_view(Some(&mut root));
+                if let Some(layout) = layout {
+                    layout.set_flex_for_view(Some(&mut root), 1);
+                }
             } else {
                 tracing::error!("the window's views could not be built");
             }

@@ -413,3 +413,45 @@ fn a_step_that_panics_answers_with_a_failure() {
     };
     assert_eq!(guarded(&basics, || applied.clone()), applied);
 }
+
+/// RB-100-71: the wizard's basics wait for a change of the config in progress and keep it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_basics_wait_for_a_change_in_progress() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let folder = tempfile::tempdir().expect("temp dir");
+    let mut config = crate::cli::init::minimal_config(None);
+    rb_config::write_config_file(folder.path(), ConfigFile::Project, &config).expect("written");
+    let (core, _) = window(Some(folder.path()), None, UserSettings::default());
+    let (tx, rx) = mpsc::channel();
+    let runtime = Handle::current();
+    let one_change = lock(&ONE_CHANGE);
+    let step = std::thread::spawn(move || {
+        let _runtime = runtime.enter();
+        let answered = answer(
+            &core,
+            &SetupRequest::Basics {
+                request_id: 1,
+                layout: Some(SetupLayout::Canvas),
+                sync: None,
+            },
+        );
+        let _ = tx.send(());
+        answered
+    });
+    // A give-up wait, no bound: without the lock the step is done by now.
+    let wrote_beside = rx.recv_timeout(Duration::from_millis(200)).is_ok();
+    config["startUrl"] = json!("https://first.example/");
+    rb_config::write_config_file(folder.path(), ConfigFile::Project, &config).expect("written");
+    drop(one_change);
+    let answered = step.join().expect("joined");
+    assert!(!wrote_beside, "the step wrote beside another change");
+    assert!(
+        matches!(answered, SetupAnswer::Applied { request_id: 1, .. }),
+        "{answered:?}"
+    );
+    let written = rb_config::read_json(&ConfigFile::Project.path(folder.path())).expect("reads");
+    assert_eq!(written["startUrl"], "https://first.example/", "{written}");
+    assert_eq!(written["layouts"]["default"], "canvas", "{written}");
+}

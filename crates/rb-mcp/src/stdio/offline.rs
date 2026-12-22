@@ -18,11 +18,7 @@ pub const NO_INSTANCE: &str = "mcp.no_instance";
 #[must_use]
 pub fn answer(message: &str, why: &str) -> Option<Value> {
     let Ok(request) = serde_json::from_str::<Value>(message) else {
-        return Some(json!({
-            "jsonrpc": "2.0",
-            "id": null,
-            "error": { "code": -32700, "message": "parse error: the line is not JSON" },
-        }));
+        return Some(parse_error());
     };
     let id = request.get("id").filter(|id| !id.is_null())?.clone();
     let method = request["method"].as_str().unwrap_or_default();
@@ -45,6 +41,15 @@ pub fn answer(message: &str, why: &str) -> Option<Value> {
         }
     };
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+}
+
+/// The answer to a line that is no JSON.
+pub(super) fn parse_error() -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": null,
+        "error": { "code": -32700, "message": "parse error: the line is not JSON" },
+    })
 }
 
 /// The `initialize` result: the protocol version ([`negotiate`]), the tools capability - with

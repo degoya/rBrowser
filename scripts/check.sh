@@ -161,16 +161,20 @@ source "$ROOT/scripts/lib/preflight.sh"
 
 # The native tests of every first-party plugin (each its own workspace under plugins/), all in
 # the one target directory scripts/build-plugins.sh builds them in (RB-080-25), so what the
-# plugins share is compiled once.
+# plugins share is compiled once. A plugin list that fails or names nothing is a failure, never a
+# stage without tests (RB-100-74).
 plugin_tests() {
-    local id status=0
+    local id ids libraries status=0
+    ids="$(scripts/build-plugins.sh --list)" || { echo "!! the plugin list failed (scripts/build-plugins.sh --list)"; return 1; }
+    [[ -n "$ids" ]] || { echo "!! the plugin list is empty (scripts/build-plugins.sh --list)"; return 1; }
+    libraries="$(plugin_libraries)" || return 1
     while IFS= read -r id; do
         [[ -n "$id" ]] || continue
         echo "==> plugins/$id"
         CARGO_BUILD_JOBS="$JOBS" CARGO_TARGET_DIR="${RB_PLUGIN_TARGET_DIR:-$ROOT/target/lanes/plugins}" \
             cargo test --locked --manifest-path "plugins/$id/Cargo.toml" \
             -- --test-threads "$TEST_THREADS" || status=1
-    done < <(scripts/build-plugins.sh --list; plugin_libraries)
+    done <<< "$ids"$'\n'"$libraries"
     return "$status"
 }
 

@@ -1,7 +1,7 @@
 Third-party code in the network-panel plugin's panel (panel/dist/panel.js, panel/dist/panel.css), RB-080-83.
 Each package below is bundled unchanged, under its licence.
 
-@iconify-json/lucide 1.2.165 (ISC)
+@iconify-json/lucide 1.2.169 (ISC)
 
 Lucide - ISC License
 

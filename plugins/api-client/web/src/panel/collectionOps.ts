@@ -20,13 +20,15 @@ export interface CollectionDeps {
   fail: (error: unknown) => void;
   /** The id in the editor, or null. */
   opened: () => string | null;
-  open: (id: string) => Promise<void>;
+  open: (id: string) => void;
   /** A new request in the editor, to be saved in `folder`. */
   freshIn: (folder: string) => void;
   /** The export tab, set to `folder`. */
   exportFolder: (folder: string) => void;
-  /** The request in the editor is gone (`null`) or has a new id. */
-  renamed: (id: string | null) => void;
+  /** The saved request `from` is gone (`null`) or has a new id: the editor follows if it holds it. */
+  moved: (from: string, to: string | null) => void;
+  /** The saved request `id` has a new title. */
+  titled: (id: string, name: string) => void;
 }
 
 export function createCollections(deps: CollectionDeps) {
@@ -51,7 +53,7 @@ export function createCollections(deps: CollectionDeps) {
     const requests = deps.state()?.requests ?? [];
     switch (action.kind) {
       case 'open':
-        void deps.open(action.id);
+        deps.open(action.id);
         return;
       case 'duplicate':
         void run(async () => {
@@ -109,7 +111,7 @@ export function createCollections(deps: CollectionDeps) {
       case 'renameFolder':
         void run(async () => {
           const made = await deps.op<{ folder: string }>({ op: 'renameFolder', folder: asked.folder, to: value });
-          if (opened?.startsWith(`${asked.folder}/`)) deps.renamed(made.folder + opened.slice(asked.folder.length));
+          if (opened?.startsWith(`${asked.folder}/`)) deps.moved(opened, made.folder + opened.slice(asked.folder.length));
           return deps.t('panel.folderRenamed', { folder: made.folder });
         });
         return;
@@ -117,28 +119,28 @@ export function createCollections(deps: CollectionDeps) {
         void run(async () => {
           const loaded = await deps.op<{ request: ApiRequest }>({ op: 'load', id: asked.id });
           await deps.op({ op: 'save', id: asked.id, request: { ...loaded.request, name: value } });
-          if (opened === asked.id) await deps.open(asked.id);
+          deps.titled(asked.id, value);
           return deps.t('panel.saved', { id: asked.id });
         });
         return;
       case 'move':
         void run(async () => {
           const moved = await deps.op<{ id: string }>({ op: 'move', id: asked.id, folder: value });
-          if (opened === asked.id) deps.renamed(moved.id);
+          deps.moved(asked.id, moved.id);
           return deps.t('panel.moved', { id: moved.id });
         });
         return;
       case 'delete':
         void run(async () => {
           await deps.op({ op: 'delete', id: asked.id });
-          if (opened === asked.id) deps.renamed(null);
+          deps.moved(asked.id, null);
           return deps.t('panel.deleted', { id: asked.id });
         });
         return;
       case 'deleteFolder':
         void run(async () => {
           const gone = await deps.op<{ count: number }>({ op: 'deleteFolder', folder: asked.folder });
-          if (opened?.startsWith(`${asked.folder}/`)) deps.renamed(null);
+          if (opened?.startsWith(`${asked.folder}/`)) deps.moved(opened, null);
           return deps.t('panel.folderDeleted', { folder: asked.folder, count: gone.count });
         });
         return;

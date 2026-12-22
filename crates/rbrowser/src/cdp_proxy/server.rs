@@ -13,7 +13,7 @@ use rb_cdp::proxy::{
     Base, Decision, Endpoint, Refusal, decide, list_body, new_browser_id, protocol_body,
     version_body,
 };
-use rb_cdp::request::{HeadError, MAX_HEAD, head_end, parse_head};
+use rb_cdp::request::{HeadError, MAX_HEAD, RequestHead, head_end, parse_head};
 use rb_cdp::target_filter::visible_infos;
 use rb_cdp::{ProxyToken, TargetFilter};
 use serde_json::{Value, json};
@@ -29,6 +29,8 @@ use crate::cdp::{CdpRouter, lock};
 
 /// How long a client may take to send its request head.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the listener rests after a failed accept, which may go on failing (no handles left).
+const ACCEPT_PAUSE: Duration = Duration::from_millis(200);
 
 /// A target's scale (CSS px to widget DIP), by target id.
 pub type ScaleOf = Arc<dyn Fn(&str) -> Option<f64> + Send + Sync>;
@@ -116,7 +118,9 @@ impl ProxyServer {
 
     /// Replaces the token and ends every open connection.
     pub fn rotate(&self, token: ProxyToken) {
-        *lock(&self.token) = token;
+        // Counted under the token's lock: [`Self::admit`] sees both or neither.
+        let mut current = lock(&self.token);
+        *current = token;
         self.revoked
             .send_modify(|count| *count = count.wrapping_add(1));
     }
@@ -135,9 +139,13 @@ impl ProxyServer {
         lock(&self.kept).push(value);
     }
 
-    /// A receiver that changes when the token is rotated or the proxy stops.
-    pub(super) fn revocations(&self) -> watch::Receiver<u64> {
-        self.revoked.subscribe()
+    /// Judges `head` by the token of this moment, with a receiver that changes at every rotation
+    /// and stop after it - taken under the token's lock, so a connection admitted with a token
+    /// that is rotated right after still ends (RB-100-72).
+    pub(super) fn admit(&self, head: &RequestHead) -> (Decision, watch::Receiver<u64>) {
+        let token = lock(&self.token);
+        let revoked = self.revoked.subscribe();
+        (decide(head, &token, &self.browser_id), revoked)
     }
 }
 
@@ -153,6 +161,7 @@ async fn accept_loop(
                     Ok((stream, _)) => stream,
                     Err(error) => {
                         tracing::warn!(%error, "a CDP proxy connection was not accepted");
+                        tokio::time::sleep(ACCEPT_PAUSE).await;
                         continue;
                     }
                 };
@@ -194,7 +203,11 @@ async fn serve(mut stream: TcpStream, server: Arc<ProxyServer>) {
             return;
         }
     };
-    let decision = decide(&head, &lock(&server.token), &server.browser_id);
+    let (decision, revoked) = server.admit(&head);
+    // A stop before the receiver was taken is not in it.
+    if server.stopped.load(Ordering::Acquire) {
+        return;
+    }
     match decision {
         Decision::Refuse(refusal) => {
             // Only the status: the path and the headers may carry a token.
@@ -221,7 +234,7 @@ async fn serve(mut stream: TcpStream, server: Arc<ProxyServer>) {
                 return;
             }
             let ws = WebSocketStream::from_raw_socket(stream, Role::Server, None).await;
-            super::connection::run(ws, endpoint, server).await;
+            super::connection::run(ws, endpoint, server, revoked).await;
         }
     }
 }

@@ -118,8 +118,13 @@ reset
 mkdir -p "$RB_AGENT_DEV_DIR/data/local/logs"
 printf '{"workspaces": ["granted once"]}\n' > "$RB_AGENT_DEV_DIR/data/trust.json"
 : > "$RB_AGENT_DEV_DIR/data/local/logs/rbrowser.log"
+# A package of an earlier start left a plugin the new one no longer ships (RB-100-46: the older
+# console-0.1.0 loaded beside console-0.2.0 and the acceptance measured the old plugin).
+mkdir -p "$RB_AGENT_DEV_DIR/plugins"
+: > "$RB_AGENT_DEV_DIR/plugins/console-0.1.0.rbplugin"
 run_status "$SCRIPT" start --app "$app"
 expect_status "a start from an app folder" 0
+expect_true "nothing of an earlier package stays in the dev copy" '[[ ! -e "$RB_AGENT_DEV_DIR/plugins/console-0.1.0.rbplugin" ]]'
 expect "the trust a person granted once stays" '{"workspaces": ["granted once"]}' "$(cat "$RB_AGENT_DEV_DIR/data/trust.json")"
 expect_true "the rest of data is emptied" '[[ ! -e "$RB_AGENT_DEV_DIR/data/local/logs/rbrowser.log" ]]'
 expect "the marker names the project" "$fixture" "$(cat "$RB_AGENT_DEV_DIR/.rbrowser-agent")"

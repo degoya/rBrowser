@@ -215,3 +215,38 @@ async fn without_a_name_the_shell_asks_for_one() {
     )));
     assert!(file(&dir, ConfigFile::Local).is_null());
 }
+
+/// RB-100-71: the layout is written under the settings window's one-change lock: while another
+/// change has read the file and not written it yet, the preset waits, and both are in the file.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_preset_waits_for_a_change_in_progress() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let (dir, setup) = project();
+    let (tx, rx) = mpsc::channel();
+    let runtime = tokio::runtime::Handle::current();
+    let one_change = crate::cdp::lock(&crate::settings_window::ONE_CHANGE);
+    let mut read = file(&dir, ConfigFile::Project);
+    let core = setup.core.clone();
+    let saving = std::thread::spawn(move || {
+        let _runtime = runtime.enter();
+        let answer = run(
+            &core,
+            SAVE_PRESET,
+            &json!({ "id": "board", "file": "project" }),
+        );
+        let _ = tx.send(());
+        answer
+    });
+    // A give-up wait, no bound: without the lock the preset is on disk by now.
+    let wrote_beside = rx.recv_timeout(Duration::from_millis(200)).is_ok();
+    read["startUrl"] = json!("https://first.example/");
+    rb_config::write_config_file(dir.path(), ConfigFile::Project, &read).expect("written");
+    drop(one_change);
+    saving.join().expect("joined").expect("saved");
+    assert!(!wrote_beside, "the preset was written beside");
+    let written = file(&dir, ConfigFile::Project);
+    assert_eq!(written["startUrl"], "https://first.example/", "{written}");
+    assert!(preset(&written, "board").is_object(), "{written}");
+}

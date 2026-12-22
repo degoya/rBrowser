@@ -13,9 +13,10 @@ use rb_commands::CommandError;
 use rb_engine::{Target, ViewId, ViewInfo};
 use serde_json::{Value, json};
 
-use crate::backend::{Backend, ConfigScope, McpOptions, SettingScope, ToolFailure};
+use crate::backend::{Backend, ConfigChange, ConfigScope, McpOptions, SettingScope, ToolFailure};
 use crate::logs::LogStore;
 
+mod config_files;
 mod helpers;
 mod latest;
 mod saved;
@@ -57,6 +58,8 @@ pub struct FakeBackend {
     cdp: Mutex<Vec<(u32, String, Value)>>,
     cdp_answers: Mutex<BTreeMap<String, Value>>,
     documents: Mutex<BTreeMap<String, Value>>,
+    /// Held for a whole [`Backend::change_config`], as the app's one-change lock.
+    config_change: Mutex<()>,
     logs: Arc<LogStore>,
     cdp_endpoint: Mutex<Option<Value>>,
     cdp_endpoint_views: Mutex<Vec<Option<u32>>>,
@@ -112,6 +115,7 @@ impl FakeBackend {
             cdp: Mutex::new(Vec::new()),
             cdp_answers: Mutex::new(BTreeMap::new()),
             documents: Mutex::new(BTreeMap::new()),
+            config_change: Mutex::new(()),
             logs: Arc::new(LogStore::default()),
             cdp_endpoint: Mutex::new(None),
             cdp_endpoint_views: Mutex::new(Vec::new()),
@@ -376,15 +380,9 @@ impl Backend for FakeBackend {
         Arc::clone(&self.logs)
     }
 
-    fn config_document(&self, scope: ConfigScope) -> Result<Value, ToolFailure> {
-        // A `null` document stands for no project open or an unreadable file.
-        match self.document(scope) {
-            Value::Null => Err(ToolFailure::new(
-                "settings.rejected.no_project",
-                "no project",
-            )),
-            document => Ok(document),
-        }
+    fn change_config(&self, change: ConfigChange<'_>) -> Result<Value, ToolFailure> {
+        let _one_at_a_time = lock(&self.config_change);
+        change(self)
     }
 
     fn mcp_protected_keys(&self) -> Vec<String> {
@@ -415,26 +413,6 @@ impl Backend for FakeBackend {
         let answer = lock(&self.flows).clone().ok_or_else(untrusted)?;
         lock(&self.flow_runs).push((name.to_owned(), views, scope, wait));
         Ok(answer)
-    }
-
-    fn write_config_document(
-        &self,
-        scope: ConfigScope,
-        document: &Value,
-    ) -> Result<(), ToolFailure> {
-        // The app runs `rb_config::check`; the fake refuses a negative width the same way.
-        let negative = document["breakpoints"].as_array().is_some_and(|list| {
-            list.iter()
-                .any(|b| b["width"].as_i64().is_some_and(|w| w < 0))
-        });
-        if negative {
-            return Err(ToolFailure::new(
-                "config.error.invalid",
-                "the config does not validate",
-            ));
-        }
-        self.set_document(scope, document.clone());
-        Ok(())
     }
 
     fn script_runner(&self) -> Option<Arc<dyn crate::scripts::ScriptRunner>> {

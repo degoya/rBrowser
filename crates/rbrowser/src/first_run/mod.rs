@@ -45,6 +45,7 @@ use serde_json::{Value, json};
 use crate::cdp::lock;
 use crate::control::Core;
 use crate::ipc::Failure;
+use crate::settings_window::ONE_CHANGE;
 use project::{Preview, Proposals, StepFailure};
 
 /// The command that opens the wizard.
@@ -376,6 +377,8 @@ fn basics(
             (NO_PROJECT_KEY, BTreeMap::new()),
         );
     };
+    // Read, changed and written as one change (RB-100-71); the reload below needs no lock.
+    let one_at_a_time = lock(&ONE_CHANGE);
     let path = ConfigFile::Project.path(&root);
     let mut document = match rb_config::read_json(&path) {
         Ok(document) => document,
@@ -392,6 +395,7 @@ fn basics(
     if let Err(error) = rb_config::write_config_file(&root, ConfigFile::Project, &document) {
         return basics_failed(request_id, &error.to_string());
     }
+    drop(one_at_a_time);
     if is_open_project(core, &root)
         && let Err(error) = crate::commands::reload_config(core.host())
     {

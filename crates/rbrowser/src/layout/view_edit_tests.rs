@@ -7,7 +7,7 @@ use crate::host::ui::recording::UiCall;
 use crate::layout::test_support::{Setup, config, setup_in};
 
 /// The test config on disk as `config.json` and a core over it.
-fn project() -> (tempfile::TempDir, Setup) {
+pub(super) fn project() -> (tempfile::TempDir, Setup) {
     project_with(config())
 }
 
@@ -21,12 +21,12 @@ fn project_with(config: ProjectConfig) -> (tempfile::TempDir, Setup) {
     (dir, setup)
 }
 
-fn ok(core: &Core, id: &str, args: Value) -> Value {
+pub(super) fn ok(core: &Core, id: &str, args: Value) -> Value {
     run(core, id, &args).unwrap_or_else(|error| panic!("{id}: {error}"))
 }
 
 /// The local file's JSON; `null` when there is none.
-fn local(dir: &tempfile::TempDir) -> Value {
+pub(super) fn local(dir: &tempfile::TempDir) -> Value {
     let path = ConfigFile::Local.path(dir.path());
     if path.is_file() {
         rb_config::read_json(&path).expect("reads")
@@ -36,7 +36,7 @@ fn local(dir: &tempfile::TempDir) -> Value {
 }
 
 /// The breakpoints of the open views, in grid order.
-fn open(core: &Core) -> Vec<String> {
+pub(super) fn open(core: &Core) -> Vec<String> {
     core.host()
         .views()
         .into_iter()

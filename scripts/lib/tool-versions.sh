@@ -102,9 +102,9 @@ RB_CEF_ARCHIVE_LINUX_X64="cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_li
 # shellcheck disable=SC2034
 RB_CEF_ARCHIVE_LINUX_X64_SHA256="c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_VERSION="26.15.0"
+RB_NODE_LINUX_X64_VERSION="26.15.1"
 # shellcheck disable=SC2034
-RB_NODE_LINUX_X64_SHA256="8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"
+RB_NODE_LINUX_X64_SHA256="382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae"
 
 # WebKit (RB-040-04, threat model T11): the Windows build of the `webkit` revision that the pinned
 # playwright-core (sidecar/package.json) names in its browsers.json, and our own SHA-256 of its
@@ -116,17 +116,17 @@ RB_NODE_LINUX_X64_SHA256="8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1
 # SHA-256s and move all four values here and into sidecar/src/webkit/pin.ts;
 # scripts/tool-versions.sh --check holds that copy to these.
 # shellcheck disable=SC2034
-RB_WEBKIT_PLAYWRIGHT_VERSION="1.65.2"
+RB_WEBKIT_PLAYWRIGHT_VERSION="1.66.1"
 # shellcheck disable=SC2034
-RB_WEBKIT_REVISION="2388"
+RB_WEBKIT_REVISION="2413"
 # shellcheck disable=SC2034
-RB_WEBKIT_ARCHIVE_SHA256="0b390661995316d8f90fe0f7a0498f3a88c451c097fc8e4047342e1fbd36548b"
+RB_WEBKIT_ARCHIVE_SHA256="f795a2955469a3f21cca805b4e9b891a88621a35a4f7a291527036dc39affa4f"
 # shellcheck disable=SC2034
-RB_WEBKIT_ARCHIVE_BYTES="65443702"
+RB_WEBKIT_ARCHIVE_BYTES="67566648"
 
 # WebKit on macOS (RB-097-02): Playwright builds that WebKit per macOS version and CPU, and
 # `engines.update` takes the archive of the host (sidecar/src/webkit/pin.ts `hostPlatform`): for
-# each host its SHA-256 and size, taken 2026-11-22 (cdn.playwright.dev redirects to the Microsoft
+# each host its SHA-256 and size, taken 2026-12-22 (cdn.playwright.dev redirects to the Microsoft
 # mirror, which served them). The archive is
 # <mirror>/builds/webkit/<revision>/webkit-mac-<version>[-arm64].zip; macOS 14 keeps revision 2251
 # (browsers.json `revisionOverrides`), the others take RB_WEBKIT_REVISION. A new playwright-core
@@ -141,21 +141,21 @@ RB_WEBKIT_MAC14_ARM64_SHA256="2754eca5bab8773a6b1315528e7d8f342977ace799b3a91314
 # shellcheck disable=SC2034
 RB_WEBKIT_MAC14_ARM64_BYTES="82217310"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC15_SHA256="c1220c739a2dbb6450059bfd678d5f5057e807d1d004464ef890ee1e6a9db727"
+RB_WEBKIT_MAC15_SHA256="2fc8ce6c7db5b61c428028486ff1976c68174913d6ab1df33e59fc7a995148b7"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC15_BYTES="93121084"
+RB_WEBKIT_MAC15_BYTES="92474609"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC15_ARM64_SHA256="50b4238e145b8018e48aacefc15e9b3a43fafd18eee42ed4cb29a2e5c5a2e385"
+RB_WEBKIT_MAC15_ARM64_SHA256="2f8f07eee3a47d32d04631d8c1ee6eb45897634541bb374aedc33aff67bd770b"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC15_ARM64_BYTES="85207540"
+RB_WEBKIT_MAC15_ARM64_BYTES="84312705"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC26_SHA256="43603b6130fc1341e02b87dde0d635f02b6d2defb90bc4f4e4b4a2d101900872"
+RB_WEBKIT_MAC26_SHA256="ab42a5d279a4c283edee710c8d0211b6315ed24739e98ce62d14fc4387fc50b5"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC26_BYTES="93747438"
+RB_WEBKIT_MAC26_BYTES="93225312"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC26_ARM64_SHA256="d3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1713c5f631dbcaf"
+RB_WEBKIT_MAC26_ARM64_SHA256="33342756fbc4a5252ba0d0ca3a8d98fd6ede82f4abad7bdef6b3196b3832cecf"
 # shellcheck disable=SC2034
-RB_WEBKIT_MAC26_ARM64_BYTES="85789503"
+RB_WEBKIT_MAC26_ARM64_BYTES="85014822"
 
 # WebKit on Linux x64 (RB-097-05): one archive per distribution Playwright builds for
 # (sidecar/src/webkit/pin.ts `hostPlatform`, `LINUX_PINS`), each SHA-256 and size taken
@@ -163,45 +163,45 @@ RB_WEBKIT_MAC26_ARM64_BYTES="85789503"
 # <mirror>/builds/webkit/<RB_WEBKIT_REVISION>/webkit-<ubuntu-XX.04|debian-NN>.zip;
 # scripts/tool-versions.sh --check holds `LINUX_PINS` to them.
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU22_04_SHA256="1751fe258449b0ce4c8e5418d55d9a7f29fece742a847958f3daebf9717d86d1"
+RB_WEBKIT_UBUNTU22_04_SHA256="8f61cceba0569eae6ccf7f9df6de219c250fbbd736e458ccbc1613804d7153f1"
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU22_04_BYTES="108946417"
+RB_WEBKIT_UBUNTU22_04_BYTES="117956531"
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU24_04_SHA256="4375ca56620d92f4bc8710b6f0cddc8afd2f50c4cca616a50355d63d715c7803"
+RB_WEBKIT_UBUNTU24_04_SHA256="16c5b6a01d0208bb79e554f0d18d43099c98530ad0598f3b594e71e759c801ea"
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU24_04_BYTES="106098367"
+RB_WEBKIT_UBUNTU24_04_BYTES="114968517"
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU26_04_SHA256="cb319df755931b7206411206e297105bf234939c3d7b9772c1156d993b8d0b1f"
+RB_WEBKIT_UBUNTU26_04_SHA256="bc42f3981a751908be69651e9e650471298db79e4c739222f591ed04fc3fcd08"
 # shellcheck disable=SC2034
-RB_WEBKIT_UBUNTU26_04_BYTES="98794276"
+RB_WEBKIT_UBUNTU26_04_BYTES="108442060"
 # shellcheck disable=SC2034
-RB_WEBKIT_DEBIAN12_SHA256="b4bd04ad50de9b41b755e4c25112ac34e7d13a8a7d2fdb5e63fa913aa52c90ba"
+RB_WEBKIT_DEBIAN12_SHA256="e0a35320d1aa151322f0dae2d8b950e0da40d3a73438bd58e5eda299fe677ebd"
 # shellcheck disable=SC2034
-RB_WEBKIT_DEBIAN12_BYTES="106290873"
+RB_WEBKIT_DEBIAN12_BYTES="115229751"
 # shellcheck disable=SC2034
-RB_WEBKIT_DEBIAN13_SHA256="632d78dbf3d42a0575df4b8e2100cb0694c7089a204c6518d72f16fbe8a94d8c"
+RB_WEBKIT_DEBIAN13_SHA256="1a6392f1b0f3196f029d1bdb2459dedfc0604d632e33e014fd5d16676eb27346"
 # shellcheck disable=SC2034
-RB_WEBKIT_DEBIAN13_BYTES="99317201"
+RB_WEBKIT_DEBIAN13_BYTES="108959962"
 
 # The Node runtime of the Windows package (RB-010-15): the official win-x64 ZIP of the .nvmrc
 # version and its SHA-256 from https://nodejs.org/dist/v<version>/SHASUMS256.txt. A new .nvmrc
 # needs both values here; scripts/package-windows.sh and scripts/tool-versions.sh --check refuse a
 # pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_VERSION="26.15.0"
+RB_NODE_WIN_X64_VERSION="26.15.1"
 # shellcheck disable=SC2034
-RB_NODE_WIN_X64_SHA256="879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"
+RB_NODE_WIN_X64_SHA256="d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e"
 # The Node runtime of the macOS app bundle (RB-097-01): the official darwin-arm64 and darwin-x64
 # tar.gz of the .nvmrc version, each with its SHA-256 from the same SHASUMS256.txt (taken
-# 2026-12-01; its win-x64 line is the pin above). scripts/package-macos.sh stages bin/node and
+# 2026-12-17; its win-x64 line is the pin above). scripts/package-macos.sh stages bin/node and
 # LICENSE into rBrowser.app/Contents/Resources/node; a new .nvmrc needs all three values here, and
 # scripts/tool-versions.sh --check refuses a pin for another version.
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_VERSION="26.15.0"
+RB_NODE_DARWIN_VERSION="26.15.1"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_ARM64_SHA256="6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+RB_NODE_DARWIN_ARM64_SHA256="61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515"
 # shellcheck disable=SC2034
-RB_NODE_DARWIN_X64_SHA256="4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"
+RB_NODE_DARWIN_X64_SHA256="e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32"
 # rcedit (electron/rcedit, MIT): writes the icon and the version resource into CEF's
 # bootstrap.exe, which the package ships as rbrowser.exe (ADR 0001). A Windows program: the package
 # runs it natively (Git Bash) or through WSL interop. The SHA-256 of the release asset

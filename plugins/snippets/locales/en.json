@@ -39,6 +39,7 @@
         "invalid": "Cannot run: {reason}",
         "keep": "Keep",
         "list": "Snippets",
+        "meta": "{world}, {timeout} ms",
         "modified": "Changed: runs as written, not saved",
         "name": "Name",
         "new": "New",
@@ -47,11 +48,19 @@
         "plainLarge": "Shown in one colour: larger than 200 KiB.",
         "projectDisabled": "The project's snippets are switched off in Settings › DevTools & Debugging › Snippets › Project snippets.",
         "projectUntrusted": "The project's snippets (.rbrowser/snippets) are not loaded until you trust this workspace.",
+        "replace": {
+          "description": "The editor holds changes that are not saved. Replace drops them; Keep mine leaves the editor as it is.",
+          "new": "Replace your unsaved changes with a new snippet?",
+          "no": "Keep mine",
+          "open": "Replace your unsaved changes with \"{name}\"?",
+          "yes": "Replace"
+        },
         "results": "Recent runs",
         "run": "Run",
         "running": "Running in {count, plural, one {# view} other {# views}}…",
         "save": "Save",
         "saved": "Saved \"{name}\".",
+        "setting_link": "Open the setting",
         "source": {
           "local": "Saved",
           "project": "Project",
@@ -64,9 +73,7 @@
         "world": {
           "isolated": "isolated world",
           "main": "page world"
-        },
-        "setting_link": "Open the setting",
-        "meta": "{world}, {timeout} ms"
+        }
       },
       "panels": {
         "snippets": "Snippets"

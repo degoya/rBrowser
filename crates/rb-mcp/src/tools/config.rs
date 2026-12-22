@@ -1,7 +1,8 @@
 //! Writing the project config: `config_set` and `breakpoint_add`, `breakpoint_update`,
-//! `breakpoint_remove`. Each reads the file, edits it ([`crate::config_edit`]: keys guarded by
+//! `breakpoint_remove`. Each is one change of the project files (`Backend::change_config`, so
+//! two at once both hold): it reads the file, edits it ([`crate::config_edit`]: keys guarded by
 //! workspace trust refused) and hands it to the host, which checks the result as the settings
-//! window does (`rb_config::check`) before it writes; the watcher then reloads the grid.
+//! window does (`rb_config::check`) before it writes; the grid follows.
 //! `breakpoint_remove` edits both project files: the breakpoint leaves each file that defines
 //! it (RB-094-25), its references go too.
 
@@ -86,10 +87,12 @@ impl RbMcpServer {
                 {
                     return Err(refused);
                 }
-                let mut document = backend.config_document(scope)?;
-                config_edit::set(&mut document, &key, value, &protected)?;
-                backend.write_config_document(scope, &document)?;
-                Ok::<_, ToolFailure>(answer)
+                backend.change_config(Box::new(move |files| {
+                    let mut document = files.read(scope)?;
+                    config_edit::set(&mut document, &key, value, &protected)?;
+                    files.write(scope, &document)?;
+                    Ok(answer)
+                }))
             })
             .await;
         respond(result.and_then(|result| result))
@@ -138,28 +141,30 @@ impl RbMcpServer {
         };
         let result = self
             .read(move |backend| {
-                let mut document = backend.config_document(scope)?;
-                let mut other = backend.config_document(other_scope)?;
-                let untouched = other.clone();
-                let defined_here = config_edit::defines_breakpoint(&document, &id);
-                let references = config_edit::remove_breakpoint_everywhere(
-                    &mut document,
-                    &mut other,
-                    scope,
-                    &id,
-                )?;
-                // First the file that is valid beside the other one on disk, which still defines
-                // the breakpoint (RB-090-61): the other file, unless only it defined the
-                // breakpoint - then this one (RB-094-25).
-                let other_changed = other != untouched;
-                if defined_here && other_changed {
-                    backend.write_config_document(other_scope, &other)?;
-                }
-                backend.write_config_document(scope, &document)?;
-                if !defined_here && other_changed {
-                    backend.write_config_document(other_scope, &other)?;
-                }
-                Ok::<_, ToolFailure>(json!({ "removed": id, "references": references }))
+                backend.change_config(Box::new(move |files| {
+                    let mut document = files.read(scope)?;
+                    let mut other = files.read(other_scope)?;
+                    let untouched = other.clone();
+                    let defined_here = config_edit::defines_breakpoint(&document, &id);
+                    let references = config_edit::remove_breakpoint_everywhere(
+                        &mut document,
+                        &mut other,
+                        scope,
+                        &id,
+                    )?;
+                    // First the file that is valid beside the other one on disk, which still
+                    // defines the breakpoint (RB-090-61): the other file, unless only it defined
+                    // the breakpoint - then this one (RB-094-25).
+                    let other_changed = other != untouched;
+                    if defined_here && other_changed {
+                        files.write(other_scope, &other)?;
+                    }
+                    files.write(scope, &document)?;
+                    if !defined_here && other_changed {
+                        files.write(other_scope, &other)?;
+                    }
+                    Ok(json!({ "removed": id, "references": references }))
+                }))
             })
             .await;
         respond(result.and_then(|result| result))
@@ -167,8 +172,8 @@ impl RbMcpServer {
 }
 
 impl RbMcpServer {
-    /// Reads the file `scope`, applies `edit`, has the host check and write it; answers
-    /// `answer`.
+    /// Reads the file `scope`, applies `edit`, has the host check and write it, all as one
+    /// change; answers `answer`.
     async fn edit_config(
         &self,
         scope: ConfigScope,
@@ -177,10 +182,12 @@ impl RbMcpServer {
     ) -> ToolResult {
         let result = self
             .read(move |backend| {
-                let mut document = backend.config_document(scope)?;
-                edit(&mut document)?;
-                backend.write_config_document(scope, &document)?;
-                Ok::<_, ToolFailure>(answer)
+                backend.change_config(Box::new(move |files| {
+                    let mut document = files.read(scope)?;
+                    edit(&mut document)?;
+                    files.write(scope, &document)?;
+                    Ok(answer)
+                }))
             })
             .await;
         respond(result.and_then(|result| result))

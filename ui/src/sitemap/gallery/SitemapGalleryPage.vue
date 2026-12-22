@@ -31,6 +31,8 @@ const props = withDefaults(
   { hash: undefined, refreshMs: 5000 },
 );
 const { t } = useI18n();
+/** This many failed reads of a running capture in a row are said on the page. */
+const QUIET_FAILURES = 3;
 
 const STATE_KEYS: Record<string, string> = {
   running: 'sitemap.galleryPage.state.running',
@@ -78,6 +80,8 @@ let reading = 0;
 /** The route read last: the same one again is no new read. */
 let readHash: string | null = null;
 
+/** The failed reads of a running capture in a row. */
+let failures = 0;
 /** The next read of a running capture. */
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -89,12 +93,14 @@ function stopRefresh(): void {
 /**
  * Reads the run `runId` names (the latest without); `quiet`: a running capture's next read,
  * which keeps what the page shows until the answer comes. While the run is running, it is read
- * again every `refreshMs`.
+ * again every `refreshMs`, also after a read that failed: `QUIET_FAILURES` in a row are said
+ * above the page until a read works, and a run that is gone ends the reading.
  */
 async function read(runId: string | null, quiet: boolean): Promise<void> {
   stopRefresh();
   const mine = ++reading;
   if (!quiet) {
+    failures = 0;
     run.value = null;
     failure.value = null;
     viewing.value = null;
@@ -106,15 +112,21 @@ async function read(runId: string | null, quiet: boolean): Promise<void> {
     );
     if (mine !== reading) return;
     run.value = answer;
+    failures = 0;
+    failure.value = null;
     if (answer.state === 'running') {
       refreshTimer = setTimeout(() => void read(answer.runId, true), props.refreshMs);
     }
   } catch (error) {
-    if (mine !== reading || quiet) return;
-    failure.value =
-      error instanceof IpcError && error.code === IpcErrorCode.NotFound
-        ? t('sitemap.galleryPage.error.not_found')
-        : t('sitemap.galleryPage.error.failed');
+    if (mine !== reading) return;
+    if (error instanceof IpcError && error.code === IpcErrorCode.NotFound) {
+      run.value = null;
+      failure.value = t('sitemap.galleryPage.error.not_found');
+      return;
+    }
+    failures += 1;
+    if (!quiet || failures >= QUIET_FAILURES) failure.value = t('sitemap.galleryPage.error.failed');
+    if (quiet) refreshTimer = setTimeout(() => void read(runId, true), props.refreshMs);
   }
 }
 
@@ -142,7 +154,7 @@ onBeforeUnmount(() => {
   <main class="flex h-screen flex-col gap-4 overflow-y-auto bg-default px-4 py-4 text-default" data-testid="sitemap-gallery">
     <UAlert v-if="failure" color="error" variant="subtle" role="alert" :title="failure" data-testid="gallery-failure" />
     <p v-else-if="run === null" class="text-sm text-muted" data-testid="gallery-loading">{{ t('sitemap.galleryPage.loading') }}</p>
-    <template v-else>
+    <template v-if="run !== null">
       <header class="flex flex-col gap-1">
         <h1 class="text-lg font-semibold text-highlighted">{{ t('sitemap.galleryPage.title') }}</h1>
         <p class="flex flex-wrap items-center gap-2 text-sm text-muted">

@@ -50,12 +50,23 @@ manifest_value() {
     sed -n "s/^$2 = \"\(.*\)\"$/\1/p" "$ROOT/plugins/$1/manifest.toml" | head -n 1
 }
 
+# The plugin ids the command "$@" prints. One that fails or names none is an error, never a
+# release without plugins (RB-100-74); callers take the list into a variable first, because the
+# status of a command behind `< <(...)` is lost.
+plugin_list() {
+    local ids
+    ids="$("$@")" || { echo "!! the plugin list failed ($*)" >&2; return 1; }
+    [[ -n "$ids" ]] || { echo "!! the plugin list is empty ($*)" >&2; return 1; }
+    printf '%s\n' "$ids"
+}
+
 # The first-party plugins a release publishes: every plugin folder but a test-only one.
 published_ids() {
-    local id
+    local id ids
+    ids="$(plugin_list "$ROOT/scripts/build-plugins.sh" --list)" || return 1
     while IFS= read -r id; do
         [[ -n "$id" && ! -f "$ROOT/plugins/$id/TEST-ONLY" ]] && printf '%s\n' "$id"
-    done < <("$ROOT/scripts/build-plugins.sh" --list)
+    done <<< "$ids"
     return 0
 }
 
@@ -68,8 +79,9 @@ check_key() {
 }
 
 sign() {
-    local key="$1" id version component members count=0
+    local key="$1" id ids version component members count=0
     check_key "$key"
+    ids="$(plugin_list "$ROOT/scripts/build-plugins.sh" --list)" || exit 1
     # shellcheck source=lib/plugin-stage.sh
     source "$ROOT/scripts/lib/plugin-stage.sh"
     mkdir -p "$ROOT/artifacts/plugins"
@@ -85,15 +97,16 @@ sign() {
         "$PACK" package "$members" --component "$component" \
             --out "$ROOT/artifacts/plugins/$id-$version.rbplugin" --key "$key" > /dev/null
         count=$((count + 1))
-    done < <("$ROOT/scripts/build-plugins.sh" --list)
+    done <<< "$ids"
     echo "==> $count plugin(s) signed into artifacts/plugins/"
 }
 
 index() {
     local key="$1" tag="$2" stage="$ROOT/target/plugin-index-stage" out="$ROOT/artifacts/plugin-index"
-    local id version package previous=()
+    local id ids version package previous=()
     check_key "$key"
     [[ -n "${GITHUB_REPOSITORY:-}" ]] || { echo "!! GITHUB_REPOSITORY is not set" >&2; exit 1; }
+    ids="$(plugin_list "$ROOT/scripts/catalogue-plugins.sh" "$ROOT")" || exit 1
     rm -rf "$stage"
     mkdir -p "$stage" "$out"
     while IFS= read -r id; do
@@ -102,7 +115,7 @@ index() {
         package="$ROOT/artifacts/plugins/$id-$version.rbplugin"
         [[ -f "$package" ]] || { echo "!! no signed package $package" >&2; exit 1; }
         cp "$package" "$stage/"
-    done < <("$ROOT/scripts/catalogue-plugins.sh" "$ROOT")
+    done <<< "$ids"
     # The published index (fetched by the workflow, RB-091-04): the new one keeps the newest entry
     # of every plugin per contract this release does not build for, as rDownloader's index does.
     if [[ -n "${PREVIOUS_INDEX:-}" ]]; then
@@ -119,7 +132,8 @@ index() {
 }
 
 assets() {
-    local from="$1" out="$2" id package count=0
+    local from="$1" out="$2" id ids package count=0
+    ids="$(plugin_list published_ids)" || exit 1
     rm -rf "$out"
     mkdir -p "$out"
     while IFS= read -r id; do
@@ -127,14 +141,14 @@ assets() {
         [[ -f "$from/$package" ]] || { echo "!! no signed package $from/$package" >&2; exit 1; }
         cp "$from/$package" "$out/"
         count=$((count + 1))
-    done < <(published_ids)
-    [[ "$count" -gt 0 ]] || { echo "!! no first-party plugins to publish" >&2; exit 1; }
+    done <<< "$ids"
     "$ROOT/scripts/release-assets.sh" sums "$out"
     echo "==> $count package(s) in $out"
 }
 
 notes() {
-    local version="$1" id
+    local version="$1" id ids
+    ids="$(plugin_list published_ids)" || exit 1
     cat <<EOF
 The first-party plugins of rBrowser $version, each signed with the plugin release key
 \`rbrowser-plugin-v1\` that rBrowser trusts out of the box. The application itself is the release
@@ -146,7 +160,7 @@ EOF
     while IFS= read -r id; do
         # shellcheck disable=SC2016  # the backticks are Markdown, not a command
         printf '| %s | `%s` | %s |\n' "$(manifest_value "$id" name)" "$id" "$(manifest_value "$id" version)"
-    done < <(published_ids)
+    done <<< "$ids"
     cat <<EOF
 
 - **One plugin**: download its \`.rbplugin\` and install it in Settings > Plugins.

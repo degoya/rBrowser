@@ -104,6 +104,13 @@ export function saveOf(blocks: readonly VarBlock[], answer: VariablesAnswer): Sa
   return { op: 'saveVariables', file, base: answer.file ?? null, private: patch, renamed, deleted };
 }
 
+/** What the core holds once `op`, computed from `blocks` and `answer`, is saved: what edits made
+ * while the save ran are computed from and checked against. */
+export function savedFrom(op: SaveOp, blocks: readonly VarBlock[], answer: VariablesAnswer): VariablesAnswer {
+  const names = (block: VarBlock): string[] => block.rows.filter((row) => row.secret && row.name.trim() !== '').map((row) => row.name.trim());
+  return { ...answer, file: op.file, private: Object.fromEntries(blocks.map((block) => [block.name.trim(), names(block)])) };
+}
+
 /** Why `name` cannot be a new environment's name beside `taken` (RB-096-13), or `null`: `empty`,
  * `taken`, or `bad` - longer than the core's 80 bytes or with a control character. */
 export type NameProblem = 'empty' | 'taken' | 'bad';

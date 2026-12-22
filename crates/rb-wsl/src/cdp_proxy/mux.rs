@@ -3,25 +3,39 @@
 //! connection to its proxy (or `close` when that fails). From then on both ends pump bytes as
 //! `data` frames and end a connection with `close` when their local socket ends. A line reader
 //! task, a line writer task and one reader and one writer task per connection keep the main
-//! loop free of partial reads; per connection at most [`QUEUE`] chunks wait for a slow socket,
-//! more ends that connection rather than the memory.
+//! loop free of partial reads; per connection at most [`MAX_WAITING`] bytes wait for a slow
+//! socket, more ends that connection rather than the memory. There is no back pressure across the
+//! tunnel: one pipe carries every connection, a stalled one would hold up the others. What ends a
+//! connection early is also told to the other end as an `error` frame - the helper has no log of
+//! its own (RB-100-72).
 
 use std::collections::HashMap;
 use std::io;
 use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 
 use super::frame::{CHUNK, Frame, decode, encode, payload};
 use crate::protocol::MAX_LINE;
 
 /// The most connections at once; more are refused.
 pub const MAX_CONNECTIONS: usize = 64;
-/// The chunks that may wait for one slow socket.
-pub const QUEUE: usize = 64;
+/// The bytes that may wait for one slow socket: room for a large screenshot's answer.
+pub const MAX_WAITING: usize = 32 * 1024 * 1024;
+/// What a waiting chunk counts beside its bytes, so many tiny ones are bounded too.
+const CHUNK_COST: usize = 64;
+/// How long the listener rests after a failed accept, which may go on failing (no handles left).
+const ACCEPT_PAUSE: Duration = Duration::from_millis(200);
+/// How long a closed connection's client may take to read what still waits for it. Its bytes no
+/// longer count against [`MAX_CONNECTIONS`], so they must not wait for ever.
+const DRAIN_LIMIT: Duration = Duration::from_secs(30);
 /// The frames that may wait for the stdio writer.
 const OUTBOX: usize = 256;
 
@@ -44,8 +58,39 @@ pub enum Ended {
 }
 
 struct Connection {
-    to_socket: mpsc::Sender<Vec<u8>>,
+    to_socket: mpsc::UnboundedSender<Vec<u8>>,
+    /// The [`cost`] of the chunks the writer has not written yet.
+    waiting: Arc<AtomicUsize>,
     reader: JoinHandle<()>,
+    writer: JoinHandle<()>,
+}
+
+/// What became of a chunk for a connection's socket.
+enum Delivery {
+    /// It waits for the writer.
+    Taken,
+    /// The connection is gone.
+    Gone,
+    /// More than [`MAX_WAITING`] would wait.
+    Behind,
+}
+
+impl Connection {
+    fn deliver(&self, bytes: Vec<u8>) -> Delivery {
+        let cost = cost(&bytes);
+        if self.waiting.fetch_add(cost, Ordering::Relaxed) + cost > MAX_WAITING {
+            return Delivery::Behind;
+        }
+        match self.to_socket.send(bytes) {
+            Ok(()) => Delivery::Taken,
+            Err(_) => Delivery::Gone,
+        }
+    }
+}
+
+/// What `bytes` count while they wait.
+fn cost(bytes: &[u8]) -> usize {
+    bytes.len() + CHUNK_COST
 }
 
 /// Runs the multiplex of `side` with the other end's frames on `input` and ours to `output`,
@@ -70,10 +115,18 @@ where
     };
     let mut connections: HashMap<u32, Connection> = HashMap::new();
     let mut next_id: u32 = 0;
+    let mut accept_after = Instant::now();
     let result = loop {
         tokio::select! {
-            accepted = accept(listener.as_ref()) => {
-                let Ok(stream) = accepted else { continue };
+            accepted = accept(listener.as_ref(), accept_after) => {
+                let stream = match accepted {
+                    Ok(stream) => stream,
+                    Err(error) => {
+                        accept_after = Instant::now() + ACCEPT_PAUSE;
+                        report(&out, format!("a connection was not accepted: {error}")).await;
+                        continue;
+                    }
+                };
                 if connections.len() >= MAX_CONNECTIONS {
                     tracing::warn!("the CDP tunnel refused a connection: too many open");
                     continue;
@@ -114,36 +167,44 @@ where
                         }
                     }
                     Frame::Data { id, data } => {
-                        let delivered = match (connections.get(&id), payload(&data)) {
-                            (Some(connection), Ok(bytes)) => connection.to_socket.try_send(bytes).is_ok(),
-                            _ => false,
+                        let delivery = match (connections.get(&id), payload(&data)) {
+                            (Some(connection), Ok(bytes)) => connection.deliver(bytes),
+                            _ => Delivery::Gone,
                         };
-                        if !delivered {
-                            close_local(&mut connections, id);
-                            let _ = out.send(Frame::Close { id }).await;
+                        match delivery {
+                            Delivery::Taken => continue,
+                            Delivery::Gone => close_local(&mut connections, id, DRAIN_LIMIT),
+                            Delivery::Behind => {
+                                drop_local(&mut connections, id);
+                                report(&out, format!(
+                                    "connection {id} was ended: its client reads too slowly, over {} MiB waited",
+                                    MAX_WAITING / (1024 * 1024)
+                                )).await;
+                            }
                         }
+                        let _ = out.send(Frame::Close { id }).await;
                     }
-                    Frame::Close { id } => close_local(&mut connections, id),
+                    Frame::Close { id } => close_local(&mut connections, id, DRAIN_LIMIT),
                     Frame::Ping => {
                         let _ = out.send(Frame::Pong).await;
                     }
                     Frame::Shutdown => break Ok(Ended::Shutdown),
                     Frame::Pong | Frame::Listening { .. } => {}
                     Frame::Error { message } => {
-                        tracing::warn!(%message, "the other end of the CDP tunnel refused a line");
+                        tracing::warn!(%message, "the other end of the CDP tunnel reported a problem");
                     }
                 }
             }
             Some(id) = ended.recv() => {
                 if connections.contains_key(&id) {
-                    close_local(&mut connections, id);
+                    close_local(&mut connections, id, DRAIN_LIMIT);
                     let _ = out.send(Frame::Close { id }).await;
                 }
             }
         }
     };
     for id in connections.keys().copied().collect::<Vec<_>>() {
-        close_local(&mut connections, id);
+        close_local(&mut connections, id, DRAIN_LIMIT);
     }
     line_reader.abort();
     drop(out);
@@ -151,10 +212,21 @@ where
     result
 }
 
-/// The next connection from `listener`; never for the app, which has none.
-async fn accept(listener: Option<&TcpListener>) -> io::Result<TcpStream> {
+/// Says `message` in this end's log and, as an `error` frame, in the other end's.
+async fn report(out: &mpsc::Sender<Frame>, message: String) {
+    tracing::warn!(%message, "the CDP tunnel");
+    let _ = out.send(Frame::Error { message }).await;
+}
+
+/// The next connection from `listener`, not before `after` (the time the pause after a failure
+/// ends, kept by the caller: this future is dropped whenever a frame arrives); never for the app,
+/// which has no listener.
+async fn accept(listener: Option<&TcpListener>, after: Instant) -> io::Result<TcpStream> {
     match listener {
-        Some(listener) => listener.accept().await.map(|(stream, _)| stream),
+        Some(listener) => {
+            tokio::time::sleep_until(after).await;
+            listener.accept().await.map(|(stream, _)| stream)
+        }
         None => std::future::pending().await,
     }
 }
@@ -168,10 +240,36 @@ fn next_free(connections: &HashMap<u32, Connection>, last: u32) -> u32 {
     id
 }
 
-/// Ends the local side of `id`: its reader stops, its writer sends what waits and closes.
-fn close_local(connections: &mut HashMap<u32, Connection>, id: u32) {
+/// Ends the local side of `id`: its reader stops, its writer sends what waits and closes, within
+/// `limit`; what the client has not read by then is dropped with the socket.
+fn close_local(connections: &mut HashMap<u32, Connection>, id: u32, limit: Duration) {
+    if let Some(connection) = connections.remove(&id) {
+        let Connection {
+            to_socket,
+            reader,
+            mut writer,
+            ..
+        } = connection;
+        reader.abort();
+        // The writer ends once the queue is empty and closed.
+        drop(to_socket);
+        tokio::spawn(async move {
+            if tokio::time::timeout(limit, &mut writer).await.is_err() {
+                tracing::warn!(
+                    id,
+                    "a closed CDP tunnel connection was dropped: its client did not read"
+                );
+                writer.abort();
+            }
+        });
+    }
+}
+
+/// Ends the local side of `id` at once: what waits for its socket is dropped with it.
+fn drop_local(connections: &mut HashMap<u32, Connection>, id: u32) {
     if let Some(connection) = connections.remove(&id) {
         connection.reader.abort();
+        connection.writer.abort();
     }
 }
 
@@ -182,14 +280,18 @@ fn spawn_connection(
     ended: mpsc::UnboundedSender<u32>,
 ) -> Connection {
     let (mut read_half, mut write_half) = stream.into_split();
-    let (to_socket, mut from_tunnel) = mpsc::channel::<Vec<u8>>(QUEUE);
+    // Unbounded in chunks, bounded in bytes by [`Connection::deliver`].
+    let (to_socket, mut from_tunnel) = mpsc::unbounded_channel::<Vec<u8>>();
+    let waiting = Arc::new(AtomicUsize::new(0));
+    let written = waiting.clone();
     let failed = ended.clone();
-    tokio::spawn(async move {
+    let writer = tokio::spawn(async move {
         while let Some(bytes) = from_tunnel.recv().await {
             if write_half.write_all(&bytes).await.is_err() {
                 let _ = failed.send(id);
                 return;
             }
+            written.fetch_sub(cost(&bytes), Ordering::Relaxed);
         }
         let _ = write_half.shutdown().await;
     });
@@ -207,7 +309,12 @@ fn spawn_connection(
         }
         let _ = ended.send(id);
     });
-    Connection { to_socket, reader }
+    Connection {
+        to_socket,
+        waiting,
+        reader,
+        writer,
+    }
 }
 
 /// Reads lines of at most [`MAX_LINE`] bytes into `lines` until the end or an error.

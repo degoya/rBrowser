@@ -16,35 +16,35 @@
   {
     "id": "node",
     "name": "Node.js",
-    "version": "26.15.0",
+    "version": "26.15.1",
     "license": "MIT",
     "status": "bundled"
   },
   {
     "id": "lucide",
     "name": "Lucide icons (@iconify-json/lucide)",
-    "version": "1.2.165",
+    "version": "1.2.169",
     "license": "ISC",
     "status": "bundled"
   },
   {
     "id": "playwright",
     "name": "Playwright (playwright-core)",
-    "version": "1.65.0",
+    "version": "1.66.1",
     "license": "Apache-2.0",
     "status": "bundled"
   },
   {
     "id": "lighthouse",
     "name": "Lighthouse (the sidecar's Lighthouse module, with its dependencies)",
-    "version": "13.8.0",
+    "version": "13.9.1",
     "license": "Apache-2.0",
     "status": "bundled"
   },
   {
     "id": "puppeteer-core",
     "name": "Puppeteer (puppeteer-core)",
-    "version": "26.1.0",
+    "version": "26.3.0",
     "license": "Apache-2.0",
     "status": "bundled"
   },
@@ -65,7 +65,7 @@
   {
     "id": "html-validate",
     "name": "html-validate (the HTML validation plugin's runner, with the packages it bundles; the plugin's NOTICE)",
-    "version": "11.28.0",
+    "version": "11.30.0",
     "license": "MIT",
     "status": "bundled"
   },

@@ -20,8 +20,8 @@ pub(in crate::cdp_proxy) const TOKEN: &str =
 
 pub(in crate::cdp_proxy) struct Setup {
     pub(in crate::cdp_proxy) fake: Arc<FakeBrowser>,
-    server: Arc<ProxyServer>,
-    ended: Arc<Mutex<Vec<Vec<String>>>>,
+    pub(in crate::cdp_proxy) server: Arc<ProxyServer>,
+    pub(in crate::cdp_proxy) ended: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
 impl Setup {
@@ -454,4 +454,27 @@ async fn the_token_is_in_no_log_line() {
     let log = logged();
     assert!(!log.contains(TOKEN), "{log}");
     assert!(!log.contains(&fresh), "{log}");
+}
+
+/// RB-100-72: an accept that goes on failing (a connected socket is no listener) is tried again
+/// only after the pause.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failing_accept_is_retried_only_after_the_pause() {
+    let log = crate::test_support::Log::default();
+    let _guard = tracing::subscriber::set_default(log.subscriber());
+    let real = TcpListener::bind("127.0.0.1:0").await.expect("binds");
+    let peer = TcpStream::connect(real.local_addr().expect("address")).await;
+    let (accepted, _) = real.accept().await.expect("accepts");
+    drop(peer);
+    let socket: std::os::fd::OwnedFd = accepted.into_std().expect("a std socket").into();
+    let listener = TcpListener::from_std(socket.into()).expect("registers");
+    let setup = setup();
+    let (_stop, stopping) = watch::channel(0);
+    let started = std::time::Instant::now();
+    let server = Arc::downgrade(&setup.server);
+    let running = tokio::spawn(accept_loop(listener, server, stopping));
+    until(|| log.text().matches("was not accepted").count() >= 2).await;
+    assert!(started.elapsed() >= ACCEPT_PAUSE);
+    running.abort();
 }

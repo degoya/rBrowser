@@ -12,7 +12,7 @@ use super::*;
 
 /// How one fake sidecar behaves.
 #[derive(Clone, Copy, Debug)]
-enum Mode {
+pub(super) enum Mode {
     /// Answers everything.
     Normal,
     /// Never answers, not even the health ping.
@@ -29,27 +29,26 @@ enum Mode {
     NoNode,
 }
 
-#[derive(Default)]
-struct FakeLauncher {
+pub(super) struct FakeLauncher {
     launches: AtomicUsize,
     /// The modes of the next launches; `Normal` when empty.
     modes: Mutex<VecDeque<Mode>>,
 }
 
 impl FakeLauncher {
-    fn with(modes: &[Mode]) -> Self {
-        Self {
+    pub(super) fn with(modes: &[Mode]) -> Arc<Self> {
+        Arc::new(Self {
             launches: AtomicUsize::new(0),
             modes: Mutex::new(modes.iter().copied().collect()),
-        }
+        })
     }
 
-    fn launches(&self) -> usize {
+    pub(super) fn launches(&self) -> usize {
         self.launches.load(Ordering::SeqCst)
     }
 }
 
-impl Launcher for &FakeLauncher {
+impl Launcher for Arc<FakeLauncher> {
     async fn launch(&self) -> Result<Launched, SidecarError> {
         self.launches.fetch_add(1, Ordering::SeqCst);
         let mode = self
@@ -125,7 +124,7 @@ async fn fake_sidecar(mode: Mode, input: DuplexStream, mut output: DuplexStream)
     }
 }
 
-fn policy() -> RestartPolicy {
+pub(super) fn policy() -> RestartPolicy {
     RestartPolicy {
         first_delay: Duration::from_millis(100),
         max_delay: Duration::from_secs(1),
@@ -134,13 +133,13 @@ fn policy() -> RestartPolicy {
     }
 }
 
-fn sidecar(launcher: &FakeLauncher) -> Sidecar<&FakeLauncher> {
-    Sidecar::new(launcher, Duration::from_secs(5)).with_policy(policy())
+pub(super) fn sidecar(launcher: &Arc<FakeLauncher>) -> Sidecar<Arc<FakeLauncher>> {
+    Sidecar::with_policy(Arc::clone(launcher), Duration::from_secs(5), policy())
 }
 
 #[tokio::test]
 async fn nothing_starts_before_the_first_request() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     assert!(!sidecar.is_running().await);
     assert_eq!(sidecar.versions_if_running().await, None);
@@ -161,7 +160,7 @@ async fn nothing_starts_before_the_first_request() {
 
 #[tokio::test(start_paused = true)]
 async fn a_crash_ends_the_running_request_and_the_next_one_restarts() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     let error = sidecar
         .request("crash", Value::Null)
@@ -227,7 +226,7 @@ async fn a_sidecar_without_a_ping_answer_is_unhealthy() {
 
 #[tokio::test]
 async fn shutdown_stops_and_nothing_starts_afterwards() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     sidecar.request("a", Value::Null).await.expect("answer");
     sidecar.shutdown().await;
@@ -244,12 +243,13 @@ async fn shutdown_stops_and_nothing_starts_afterwards() {
 
 #[tokio::test(start_paused = true)]
 async fn shutdown_does_not_wait_for_the_backoff_of_a_restart() {
-    let launcher = FakeLauncher::default();
-    let sidecar = Sidecar::new(&launcher, Duration::from_secs(5)).with_policy(RestartPolicy {
+    let launcher = FakeLauncher::with(&[]);
+    let policy = RestartPolicy {
         first_delay: Duration::from_secs(10),
         max_delay: Duration::from_secs(30),
         ..policy()
-    });
+    };
+    let sidecar = Sidecar::with_policy(Arc::clone(&launcher), Duration::from_secs(5), policy);
     let error = sidecar
         .request("crash", Value::Null)
         .await
@@ -396,7 +396,7 @@ async fn failed_starts_back_off_and_count_toward_the_limit() {
 
 #[tokio::test(start_paused = true)]
 async fn a_changed_timeout_applies_to_the_next_request() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     sidecar.set_rpc_timeout(Duration::from_secs(2));
     let error = sidecar
@@ -411,7 +411,7 @@ async fn a_changed_timeout_applies_to_the_next_request() {
 
 #[tokio::test]
 async fn request_if_running_never_starts_a_sidecar() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     assert!(sidecar.request_if_running("a", Value::Null).await.is_none());
     assert_eq!(launcher.launches(), 0);
@@ -425,7 +425,7 @@ async fn request_if_running_never_starts_a_sidecar() {
 
 #[tokio::test]
 async fn subscribe_starts_the_sidecar_and_hands_out_its_notifications() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     let mut notifications = sidecar.subscribe().await.expect("started");
     assert_eq!(launcher.launches(), 1);
@@ -448,7 +448,7 @@ async fn subscribe_starts_the_sidecar_and_hands_out_its_notifications() {
 /// ends on its own and the request ends with it, instead of waiting for its timeout.
 #[tokio::test(start_paused = true)]
 async fn shutdown_closes_stdin_while_a_request_runs() {
-    let launcher = FakeLauncher::default();
+    let launcher = FakeLauncher::with(&[]);
     let sidecar = sidecar(&launcher);
     sidecar.request("a", Value::Null).await.expect("answer");
     let (hanging, ()) = tokio::join!(sidecar.request("hang", Value::Null), async {

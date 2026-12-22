@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-73): a late answer no longer shows the file asked for before, nor opens the
+  detail again after it was closed.
 
 ## 0.2.0
 

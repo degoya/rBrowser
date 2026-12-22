@@ -352,6 +352,11 @@
         },
         "problem": "Does not read: {problem}",
         "refresh": "Read the collections again",
+        "replace": {
+          "description": "The editor holds changes that are not saved. Replace drops them; Keep mine leaves the editor as it is.",
+          "new": "Replace your unsaved changes with a new request?",
+          "open": "Replace your unsaved changes with {name}?"
+        },
         "response": {
           "asTree": "As a tree",
           "binary": "{size} of binary data.",
@@ -450,6 +455,7 @@
           "newName": "Name of the new environment",
           "private": "Private",
           "reload": "Read again",
+          "reloadQuestion": "Replace your unsaved variables with what the file holds now?",
           "removeEnvironment": "Remove the environment {name}",
           "rename": "Rename the environment {name}",
           "renameTo": "New name for the environment {name}",

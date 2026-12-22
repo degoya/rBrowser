@@ -119,7 +119,7 @@ self-update = ["dep:rb-update"]
 # The one crate that uses CEF, so the version lives here, once per platform table and the same
 # in each (`scripts/update-deps.sh` reads it from Cargo.lock); no default features (build-util,
 # resources): the app needs neither.
-cef = { version = "158.1.0", default-features = false, features = ["sandbox"] }
+cef = { version = "158.1.1", default-features = false, features = ["sandbox"] }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -152,9 +152,9 @@ windows-sys = { workspace = true, features = [
 # The macOS test build (RB-090-15): the app bundle `scripts/package-macos.sh` makes.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Without the sandbox feature: the helpers run unsandboxed until the signed build (RB-110-06).
-cef = { version = "158.1.0", default-features = false }
+cef = { version = "158.1.1", default-features = false }
 # `dup2` and `fcntl` for the CDP pipe on descriptors 3 and 4 (`cef_app/macos/pipe.rs`).
-libc = "0.2.191"
+libc = "0.2.192"
 # The shared application Chromium's message pump needs (`CrAppProtocol`), the menu bar and the
 # system's appearance (`cef_app/macos/application.rs`, `theme_dwm.rs`); the windows, views and
 # key-window notifications of the input diagnosis (`cef_app/macos/input_diag.rs`, RB-100-20).
@@ -186,15 +186,15 @@ security-framework = { version = "3.7.0", default-features = false }
 # (build.rs). No crate feature: the Linux sandbox is the kernel's user namespaces or the setuid
 # `chrome-sandbox` of the distribution, neither linked.
 [target.'cfg(target_os = "linux")'.dependencies]
-cef = { version = "158.1.0", default-features = false }
+cef = { version = "158.1.1", default-features = false }
 # `dup2` and `fcntl` for the CDP pipe on descriptors 3 and 4 (`cef_app/macos/pipe.rs`).
-libc = "0.2.191"
+libc = "0.2.192"
 # The Secret Service that keeps the Basic auth credentials (RB-099-05, `basic_auth/store_linux.rs`):
 # a blocking client over the system's libdbus (`libdbus-1-3`, which CEF loads anyway; building
 # needs `libdbus-1-dev` and pkg-config), the session encrypted with Diffie-Hellman in Rust crypto
 # (no OpenSSL). 4.2 for `connect_with_connection_timeout`: a bus that never answers cannot hang a
 # call.
-dbus-secret-service = { version = "4.2.0", features = ["crypto-rust"] }
+dbus-secret-service = { version = "4.2.1", features = ["crypto-rust"] }
 
 [build-dependencies]
 # The version resource, the icon and the long-path manifest of rbrowser-nosandbox.exe.

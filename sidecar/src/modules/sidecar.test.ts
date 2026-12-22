@@ -14,7 +14,7 @@ describe('sidecar module', () => {
 
   it('reports Node, Playwright, the browsers and the methods', async () => {
     const router = new Router();
-    const browsers = [{ name: 'webkit', revision: '2388', version: '27.2', installed: false, path: null }];
+    const browsers = [{ name: 'webkit', revision: '2413', version: '27.2', installed: false, path: null }];
     registerSidecar(router, { playwrightVersion: () => '1.65.0', browsers: () => browsers });
     expect(await router.call('sidecar.versions', {}, ctx)).toEqual({
       node: process.versions.node,

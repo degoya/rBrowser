@@ -1,7 +1,7 @@
 use rb_config::ProjectConfig;
 use rb_plugin_host::{LoadReport, Registry};
 
-use super::{AnalyzerError, detect, pages, resolved_widths, static_files, write};
+use super::{AnalyzerError, change, detect, pages, resolved_widths, static_files, write};
 use crate::analyzer::plugins::LoadedPlugins;
 use crate::analyzer::source::{Collected, Sheet};
 
@@ -136,4 +136,34 @@ fn a_project_file_alone_is_enough_to_ask_the_plugin() {
     )
     .expect_err("no plugin");
     assert_eq!(error.message().0, "plugins.error.not_available");
+}
+
+/// RB-100-71: another change is written while the plugin works on the file it read: the plugin
+/// runs once more, over that one, and both are in the file.
+#[test]
+fn a_change_beside_the_plugin_is_kept() {
+    use rb_config::ConfigFile;
+    use serde_json::json;
+
+    let root = tempfile::tempdir().expect("temp dir");
+    let write_file = |value: &serde_json::Value| {
+        rb_config::write_config_file(root.path(), ConfigFile::Project, value).expect("written");
+    };
+    write_file(&json!({ "version": 1 }));
+    let mut runs = 0;
+    let added = change(root.path(), |raw| {
+        runs += 1;
+        if runs == 1 {
+            write_file(&json!({ "version": 1, "startUrl": "https://first.example/" }));
+        }
+        let mut changed = raw.clone();
+        changed["breakpoints"] = json!([{ "id": "md", "width": 768, "height": 1024 }]);
+        Ok(Some((changed, vec!["md".to_owned()])))
+    })
+    .expect("written");
+    assert_eq!(added, ["md"]);
+    assert_eq!(runs, 2);
+    let written = rb_config::read_json(&ConfigFile::Project.path(root.path())).expect("reads");
+    assert_eq!(written["startUrl"], "https://first.example/", "{written}");
+    assert_eq!(written["breakpoints"][0]["id"], "md", "{written}");
 }

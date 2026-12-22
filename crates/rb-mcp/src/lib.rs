@@ -50,7 +50,9 @@ pub mod token;
 pub mod tool_defs;
 pub mod tools;
 
-pub use backend::{Backend, ConfigScope, McpOptions, SettingScope, ToolFailure};
+pub use backend::{
+    Backend, ConfigChange, ConfigFiles, ConfigScope, McpOptions, SettingScope, ToolFailure,
+};
 pub use http::{HttpHandle, McpHttpConfig, serve_http};
 pub use logs::{IssueEntry, LogKind, LogLimits, LogStore};
 pub use scripts::{ScriptOptions, ScriptRequest, ScriptRunner, ScriptStop, ScriptTools};

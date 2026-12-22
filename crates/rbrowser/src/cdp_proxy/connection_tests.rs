@@ -3,13 +3,22 @@
 
 use std::time::Duration;
 
-use futures_util::StreamExt as _;
+use futures_util::{SinkExt as _, StreamExt as _};
+use rb_cdp::ProxyToken;
+use rb_cdp::proxy::{Decision, Endpoint};
+use rb_cdp::request::parse_head;
 use rb_cdp::{ClientSession, FromClient};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt as _, DuplexStream};
+use tokio::sync::watch;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::client::generate_key;
+use tokio_tungstenite::tungstenite::protocol::Role;
 
-use super::recheck;
+use super::{recheck, run};
 use crate::cdp::fake::FakeBrowser;
-use crate::cdp_proxy::server::tests::{TOKEN, Ws, ask, browser_url, connect, setup};
+use crate::cdp_proxy::server::tests::{Setup, TOKEN, Ws, ask, browser_url, connect, setup};
 use crate::test_support::until_2s as until;
 
 const EXTENSION_PAGE: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html";
@@ -129,4 +138,82 @@ async fn after_dropped_events_the_held_targets_are_judged_again() {
         recheck(&router, &mut page, filter, &mut outbox).await,
         "the page connection ends"
     );
+}
+
+/// A give-up deadline for a connection that should end.
+const ENDS: Duration = Duration::from_secs(30);
+
+/// A browser socket's request with [`TOKEN`], judged by the proxy as `serve` does.
+fn admitted(setup: &Setup) -> (Endpoint, watch::Receiver<u64>) {
+    let head = format!(
+        "GET /devtools/browser/{} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {TOKEN}\r\n\r\n",
+        setup.server.browser_id(),
+        setup.port(),
+        generate_key()
+    );
+    let head = parse_head(head.as_bytes()).expect("a request head");
+    match setup.server.admit(&head) {
+        (Decision::Upgrade(endpoint, _), revoked) => (endpoint, revoked),
+        (other, _) => panic!("an upgrade expected: {other:?}"),
+    }
+}
+
+/// Both ends of a WebSocket over `size` bytes of buffer: the client's and the proxy's.
+async fn sockets(size: usize) -> (WebSocketStream<DuplexStream>, WebSocketStream<DuplexStream>) {
+    let (ours, theirs) = tokio::io::duplex(size);
+    (
+        WebSocketStream::from_raw_socket(ours, Role::Client, None).await,
+        WebSocketStream::from_raw_socket(theirs, Role::Server, None).await,
+    )
+}
+
+/// RB-100-72: the token is rotated after the request was judged and before the connection runs:
+/// it ends, and nothing the client sent reaches the browser.
+#[tokio::test]
+async fn a_token_rotated_between_the_check_and_the_upgrade_ends_the_connection() {
+    let setup = setup();
+    let (endpoint, revoked) = admitted(&setup);
+    setup.server.rotate(ProxyToken::from_text("e".repeat(64)));
+    let (mut client, ws) = sockets(1 << 16).await;
+    client
+        .send(Message::text(
+            json!({"id": 1, "method": "Browser.getVersion"}).to_string(),
+        ))
+        .await
+        .expect("sends");
+    tokio::time::timeout(ENDS, run(ws, endpoint, setup.server.clone(), revoked))
+        .await
+        .expect("the connection ends");
+    assert!(setup.fake.sent("Browser.getVersion").is_empty());
+}
+
+/// RB-100-72: an answer waits for a client that does not read; the rotation still ends it.
+#[tokio::test]
+async fn a_token_rotated_while_a_client_does_not_read_ends_the_connection() {
+    let setup = setup();
+    setup.fake.answer_with(
+        "Browser.getVersion",
+        json!({ "product": "x".repeat(1 << 20) }),
+    );
+    let (endpoint, revoked) = admitted(&setup);
+    let (mut client, ws) = sockets(64).await;
+    let running = tokio::spawn(run(ws, endpoint, setup.server.clone(), revoked));
+    client
+        .send(Message::text(
+            json!({"id": 1, "method": "Browser.getVersion"}).to_string(),
+        ))
+        .await
+        .expect("sends");
+    // The answer's first byte: the flush runs and waits for the rest to be read.
+    let mut first = [0u8; 1];
+    tokio::time::timeout(ENDS, client.get_mut().read_exact(&mut first))
+        .await
+        .expect("in time")
+        .expect("reads");
+    setup.server.rotate(ProxyToken::from_text("e".repeat(64)));
+    tokio::time::timeout(ENDS, running)
+        .await
+        .expect("the connection ends")
+        .expect("joins");
+    assert_eq!(crate::cdp::lock(&setup.ended).len(), 1, "the app is told");
 }

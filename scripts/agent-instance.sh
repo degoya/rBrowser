@@ -207,20 +207,22 @@ source_app() {
     esac
 }
 
-# The dev copy written from WSL: the app, the portable mode, data\ emptied but its trust store kept
-# (the workspace trust a person granted the fixture project once - the plugins' requests to the
-# project's own local origins need it; --dev-mcp grants none), the seeded settings and the marker.
+# The dev copy written from WSL: the app alone - nothing of an earlier package stays, so a plugin
+# it no longer ships cannot load beside the new one -, the portable mode, data\ emptied but its
+# trust store kept (the workspace trust a person granted the fixture project once - the plugins'
+# requests to the project's own local origins need it; --dev-mcp grants none), the seeded
+# settings and the marker.
 stage_here() {
     local app="$1" dir="$2" project="$3"
-    echo "==> copying $app to $dir"
-    cp -r "$app/." "$dir/"
-    : > "$dir/portable"
     local kept=""
     if [[ -f "$dir/data/$TRUST_FILE" ]]; then
         kept="$(mktemp)"
         cp "$dir/data/$TRUST_FILE" "$kept"
     fi
-    rm -rf "$dir/data"
+    find "${dir:?}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    echo "==> copying $app to $dir"
+    cp -r "$app/." "$dir/"
+    : > "$dir/portable"
     mkdir -p "$dir/data"
     if [[ -n "$kept" ]]; then
         mv "$kept" "$dir/data/$TRUST_FILE"
@@ -231,7 +233,8 @@ stage_here() {
 }
 
 # The same when C: is read-only in WSL: the copy is staged on the Linux side and robocopy, a
-# Windows program, writes it into the dev copy; data\ is emptied there but its trust store kept.
+# Windows program, mirrors it into the dev copy (what the package does not ship goes); data\ is
+# emptied there but its trust store kept.
 stage_through_windows() {
     local app="$1" dir="$2" project="$3" stage
     stage="$(mktemp -d /var/tmp/rbrowser-agent-stage.XXXXXX)"
@@ -251,7 +254,7 @@ stage_through_windows() {
          if (Test-Path -LiteralPath $t) { $keep = [IO.File]::ReadAllBytes($t) }
          if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
          New-Item -ItemType Directory -Force -Path $d | Out-Null
-         robocopy $s $d /E /NFL /NDL /NJH /NJS /NP | Out-Null
+         robocopy $s $d /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
          if ($LASTEXITCODE -ge 8) { exit 1 }
          if ($keep) { [IO.File]::WriteAllBytes($t, $keep) }
          exit 0') || status=$?

@@ -164,7 +164,7 @@ fn sidecar_errors_map_to_engine_errors() {
     assert!(matches!(
         engine_error(
             CREATE,
-            remote(NOT_INSTALLED, "WebKit 2388 is not installed")
+            remote(NOT_INSTALLED, "WebKit 2413 is not installed")
         ),
         EngineError::Unavailable {
             engine: rb_config::EngineKind::Webkit,

@@ -6,11 +6,13 @@
 //! when the target is hidden or unknown; a call after it does not wait for that check and may
 //! reach the pipe first (the client matches answers by id). When
 //! the client leaves, its sessions are detached and the app re-applies the emulation of every
-//! view it attached; a rotated token ends the connection at once. Beside the client's session the
+//! view it attached; a rotated token ends the connection at once, also while an answer waits for
+//! a client that does not read (RB-100-72). Beside the client's session the
 //! connection keeps a browser session of its own that discovers the targets ([`watch`]), so a
 //! target the client holds that navigates to a hidden URL is taken from it (RB-090-06).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use rb_cdp::proxy::Endpoint;
@@ -21,7 +23,7 @@ use rb_engine::EngineError;
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, watch as watched};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -33,15 +35,22 @@ use crate::devtools::endpoint::{flush, send_ordered};
 
 type Reply = (Call, Result<Value, EngineError>);
 
-/// Serves `ws` for `endpoint` until either side ends or the token is rotated.
-pub async fn run<S>(ws: WebSocketStream<S>, endpoint: Endpoint, server: Arc<ProxyServer>)
-where
+/// How long the close handshake may take with a client that does not read.
+const CLOSE_LIMIT: Duration = Duration::from_secs(2);
+
+/// Serves `ws` for `endpoint` until either side ends or `revoked` changes: the token was rotated
+/// or the proxy stopped since [`ProxyServer::admit`] judged the request.
+pub async fn run<S>(
+    ws: WebSocketStream<S>,
+    endpoint: Endpoint,
+    server: Arc<ProxyServer>,
+    mut revoked: watched::Receiver<u64>,
+) where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let router = server.router.clone();
     let filter = server.hooks.filter;
     let mut events = router.subscribe_raw();
-    let mut revoked = server.revocations();
     let (mut sink, mut stream) = ws.split();
     let (mut client, watching) = match open(&router, filter, &endpoint).await {
         Ok(opened) => opened,
@@ -61,12 +70,13 @@ where
     // Events were dropped since the last look at the held targets (RB-090-06).
     let mut lagged = false;
     loop {
+        // Before anything the client sent is read: its proof may be void already.
+        if revoked.has_changed().unwrap_or(true) {
+            break;
+        }
         tokio::select! {
-            changed = revoked.changed() => {
-                // A rotated token or a stopped proxy: this connection's proof is void.
-                let _ = changed;
-                break;
-            }
+            // A rotated token or a stopped proxy: this connection's proof is void.
+            _ = revoked.changed() => break,
             frame = stream.next() => match frame {
                 Some(Ok(Message::Text(text))) => {
                     match client.read_message(text.as_str(), scale.as_ref()) {
@@ -100,11 +110,17 @@ where
         if std::mem::take(&mut lagged) {
             gone |= recheck(&router, &mut client, filter, &mut outbox).await;
         }
-        if flush(&mut sink, &mut outbox).await.is_err() || gone {
+        let flushed = tokio::select! {
+            _ = revoked.changed() => break,
+            flushed = flush(&mut sink, &mut outbox) => flushed,
+        };
+        if flushed.is_err() || gone {
             break;
         }
     }
-    let _ = sink.close().await;
+    let _ = tokio::time::timeout(CLOSE_LIMIT, sink.close()).await;
+    // The socket goes now, not after the browser answered the detaches.
+    drop((sink, stream));
     close(&router, &client, &watching).await;
     (server.hooks.on_end)(client.touched());
 }

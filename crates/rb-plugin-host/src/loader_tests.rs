@@ -435,3 +435,6 @@ async fn an_unsigned_development_copy_is_never_first_party() {
         (PluginSource::User, "2.0.0".to_owned())
     );
 }
+
+#[path = "loader_bundle_tests.rs"]
+mod bundled;

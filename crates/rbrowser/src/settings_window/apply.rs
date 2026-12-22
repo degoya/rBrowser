@@ -31,8 +31,13 @@ static LOG: OnceLock<rb_diag::LogHandle> = OnceLock::new();
 
 /// One change at a time, process-wide: [`set_setting`] reads the files, plans over what it read
 /// and writes them back, and its callers come on any thread (the shell's lane, MCP, a command
-/// handler, `project_edit`, the shortcut editor's `control::bindings`, RB-099-19). Two at once
-/// would each write over the other's key.
+/// handler). Two at once would each write over the other's key. Every other change that reads a
+/// config file and writes it back takes it too: `project_edit`, the shortcut editor's
+/// `control::bindings` (RB-099-19), and since RB-100-71 MCP's `config_files`, `layout::store`,
+/// `bookmarks::store`, `analyzer::run` and the setup wizard. It is not reentrant and is held over
+/// `project_reload::after_write`: nothing that follows a config change writes the config, and
+/// nothing holds it across an `await`. It is taken before the trust check's lock
+/// (`trust::state`), never after it.
 pub(crate) static ONE_CHANGE: Mutex<()> = Mutex::new(());
 
 /// Keeps the logger's handle, so a change of `logs.level` or the rotation applies at once. Called once at start.

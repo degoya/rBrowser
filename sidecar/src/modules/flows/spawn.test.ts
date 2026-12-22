@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
@@ -287,6 +288,29 @@ describe('flows.run', () => {
     const { call, children, controller } = setup(() => controller.abort());
     await expect(call(params())).rejects.toMatchObject({ code: ErrorCode.RequestCancelled });
     expect(children[0]?.child.killed).toBe(true);
+  });
+
+  // RB-100-74: a cancel while the run's folder is made comes before anybody listens for it.
+  it('starts no worker for a run cancelled before its start', async () => {
+    let cancel = (): void => undefined;
+    const { call, children, copied, removed, controller } = setup(() => {}, { makeDir: async () => cancel() });
+    cancel = () => controller.abort();
+    await expect(call(params())).rejects.toMatchObject({ code: ErrorCode.RequestCancelled });
+    expect(children).toEqual([]);
+    expect(copied).toEqual([]);
+    expect(removed).toEqual([TMP]);
+  });
+
+  // RB-100-74: the write into the dead worker's stdin fails with EPIPE; unheard, that error ended
+  // the whole sidecar (here: the test run).
+  it('fails the views when the worker dies before it read a large job', async () => {
+    const { call } = setup(() => {}, {
+      spawn: () => spawn(process.execPath, ['-e', 'process.exit(3)'], { stdio: ['pipe', 'pipe', 'pipe'] }),
+    });
+    const flow = { name: 'smoke', source: `// ${'x'.repeat(1_000_000)}\n`, file: '/site/.rbrowser/flows/smoke.ts' };
+    const answer = (await call(params({ flow, timeoutMs: 30_000 }))) as { views: { status: string; error: { message: string } }[] };
+    expect(answer.views.map((v) => v.status)).toEqual(['failed', 'failed']);
+    expect(answer.views[0]?.error.message).toContain('the flow worker ended with 3 before it reported');
   });
 
   it('refuses bad parameters', async () => {

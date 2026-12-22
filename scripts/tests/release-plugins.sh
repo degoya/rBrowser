@@ -141,6 +141,35 @@ expect_output "the catalogue-only one too" "| Outline | \`outline\` | 1.2.0 |"
 expect "but not the test-only one" "0" "$(grep -c 'Hello panel' <<< "$output" || true)"
 expect "no offline bundle is offered" "0" "$(grep -c 'rbrowser-plugins-' <<< "$output" || true)"
 
+# --- a plugin list that fails or names nothing publishes nothing (RB-100-74) ---
+expect_no_list() {
+    local what="$1"
+    run_status "${PACK_ENV[@]}" "$SCRIPT" sign "$KEY"
+    expect_status "sign fails with $what" 1
+    expect_output "and says so ($what)" "the plugin list"
+    run_status "${PACK_ENV[@]}" GITHUB_REPOSITORY=degoya/rBrowser "$SCRIPT" index "$KEY" v1.4.0
+    expect_status "index fails with $what" 1
+    run_status "$SCRIPT" assets "$TREE/artifacts/plugins" "$SCRATCH/assets-none"
+    expect_status "assets fails with $what" 1
+    run_status "$SCRIPT" notes 1.4.0
+    expect_status "notes fails with $what" 1
+    expect "and prints no release text ($what)" "0" "$(grep -c '| Plugin |' <<< "$output" || true)"
+}
+for lister in build-plugins catalogue-plugins; do
+    mv "$TREE/scripts/$lister.sh" "$SCRATCH/$lister.sh"
+    # Fails half-way: what it printed so far is no list.
+    printf '%s\n' '#!/usr/bin/env bash' 'echo seo' 'exit 3' > "$TREE/scripts/$lister.sh"
+    chmod +x "$TREE/scripts/$lister.sh"
+done
+expect_no_list "a list that fails"
+for lister in build-plugins catalogue-plugins; do
+    printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$TREE/scripts/$lister.sh"
+done
+expect_no_list "an empty list"
+for lister in build-plugins catalogue-plugins; do
+    mv "$SCRATCH/$lister.sh" "$TREE/scripts/$lister.sh"
+done
+
 # --- gate: an origin with release tags, and a checkout of it whose scripts/ are the tree's ---
 git init --quiet --bare "$SCRATCH/origin.git"
 work="$SCRATCH/work"

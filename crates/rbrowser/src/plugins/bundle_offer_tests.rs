@@ -6,8 +6,12 @@ use rb_plugin_host::{PluginManifest, parse_manifest};
 use super::{Row, row, with_choice};
 
 fn manifest(id: &str) -> PluginManifest {
+    versioned(id, "1.2.3")
+}
+
+fn versioned(id: &str, version: &str) -> PluginManifest {
     let text = format!(
-        "manifest_version = 1\nid = \"{id}\"\nname = \"{id}\"\nversion = \"1.2.3\"\n\
+        "manifest_version = 1\nid = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\n\
          api_version = \"0.1.0\"\nkinds = [\"feature-plugin\"]\nmcp_prefix = \"{id}\"\n\
          key_id = \"test-v1\"\npublic_key = \"AAAA\"\ndescription = \"{id}\"\n\n\
          [locales]\nen = \"locales/en.json\"\n"
@@ -65,5 +69,38 @@ fn the_bundle_without_the_load_says_what_the_choice_holds() {
         with_choice(manifests, &BTreeSet::new())
             .values()
             .all(|plugin| !plugin.installed)
+    );
+}
+
+/// RB-100-70: the wizard offers the version the load takes, not the first by file name.
+#[test]
+fn of_two_versions_of_a_plugin_the_highest_is_offered() {
+    let manifests: BTreeMap<PathBuf, PluginManifest> = [
+        (
+            PathBuf::from("plugins/seo-0.10.0.rbplugin"),
+            versioned("seo", "0.10.0"),
+        ),
+        (
+            PathBuf::from("plugins/seo-0.9.0.rbplugin"),
+            versioned("seo", "0.9.0"),
+        ),
+        (
+            PathBuf::from("plugins/axe-0.1.0.rbplugin"),
+            versioned("axe", "0.1.0"),
+        ),
+        (
+            PathBuf::from("plugins/axe-0.2.0.rbplugin"),
+            versioned("axe", "0.2.0"),
+        ),
+    ]
+    .into();
+    let found = with_choice(manifests, &BTreeSet::new());
+    assert_eq!(
+        found["seo"].path,
+        PathBuf::from("plugins/seo-0.10.0.rbplugin")
+    );
+    assert_eq!(
+        found["axe"].path,
+        PathBuf::from("plugins/axe-0.2.0.rbplugin")
     );
 }

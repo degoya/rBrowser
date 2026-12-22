@@ -34,7 +34,7 @@ describe('findBrowser', () => {
     const root = 'C:\\pw';
     const shell = win32.join(root, 'chromium_headless_shell-1254', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
     const chromium = win32.join(root, 'chromium-1254', 'chrome-win64', 'chrome.exe');
-    const dirs = { [root]: ['webkit-2388', 'chromium_headless_shell-1248', 'chromium_headless_shell-1254', 'chromium-1254'] };
+    const dirs = { [root]: ['webkit-2413', 'chromium_headless_shell-1248', 'chromium_headless_shell-1254', 'chromium-1254'] };
     const env = { PLAYWRIGHT_BROWSERS_PATH: root, ProgramFiles: 'C:\\Program Files' };
     expect(findBrowser(deps([shell, chromium], env, 'win32', dirs))).toEqual({
       path: shell,
@@ -147,7 +147,7 @@ describe('findBrowser on macOS', () => {
 
   it("finds Playwright's Chrome for Testing build (Playwright 1.5x and newer)", () => {
     const chromium = `${root}/chromium-1200/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
-    const d = mac([chromium], { PLAYWRIGHT_BROWSERS_PATH: root }, { [root]: ['webkit-2388', 'chromium-1200'] });
+    const d = mac([chromium], { PLAYWRIGHT_BROWSERS_PATH: root }, { [root]: ['webkit-2413', 'chromium-1200'] });
     expect(findBrowser(d)).toEqual({ path: chromium, headless: true, source: 'playwright' });
     const x64 = `${root}/chromium-1200/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
     expect(findBrowser(mac([x64], { PLAYWRIGHT_BROWSERS_PATH: root }, { [root]: ['chromium-1200'] }))?.path).toBe(x64);

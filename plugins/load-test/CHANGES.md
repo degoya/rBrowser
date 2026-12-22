@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.3.0
+
+- Fixed (RB-100-73): the panel reports an unsaved scenario, so switching panels no longer empties
+  the editor; opening another scenario or a new one over unsaved changes asks first; what is typed,
+  and a scenario opened, while Save runs stay as they are.
 
 ## 0.2.0
 

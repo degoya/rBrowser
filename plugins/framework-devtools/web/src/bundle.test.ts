@@ -24,7 +24,7 @@ describe('the committed bundles', () => {
   it('ship the licence texts of the code they bundle (RB-099-12)', async () => {
     const fresh = await thirdPartyLicences();
     expect(licences === fresh, 'panel/dist/THIRD-PARTY-LICENSES.txt is stale').toBe(true);
-    for (const name of ['react-devtools-inline 8.0.0 (MIT)', 'react 19.3.1 (MIT)', '@vue/devtools-kit 8.2.1 (MIT)']) {
+    for (const name of ['react-devtools-inline 8.0.1 (MIT)', 'react 19.3.1 (MIT)', '@vue/devtools-kit 8.2.1 (MIT)']) {
       expect(fresh, name).toContain(name);
     }
     expect(fresh).toMatch(/^birpc \d+\.\d+\.\d+ \(MIT\)$/m);

@@ -63,7 +63,7 @@ pub fn main_code() -> i32 {
         &surroundings,
         &located,
         stdin.lock(),
-        std::io::stdout().lock(),
+        std::io::stdout(),
     )
 }
 
@@ -88,7 +88,7 @@ pub fn bridge(
     surroundings: &Surroundings,
     located: &Located,
     input: impl BufRead,
-    output: impl Write,
+    output: impl Write + Send,
 ) -> i32 {
     let root = match project::root(given, surroundings) {
         Ok(root) => root,

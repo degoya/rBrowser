@@ -82,19 +82,29 @@ fn from_manifests() -> BTreeMap<String, BundledPlugin> {
     with_choice(rb_plugin_host::bundle_manifests(&dir), &chosen)
 }
 
-/// `manifests` by id, the first package of an id kept, each installed when `chosen` holds it.
+/// `manifests` by id, the highest version of an id kept as the load keeps it (RB-100-70), each
+/// installed when `chosen` holds it.
 pub(crate) fn with_choice(
     manifests: BTreeMap<PathBuf, PluginManifest>,
     chosen: &BTreeSet<String>,
 ) -> BTreeMap<String, BundledPlugin> {
-    let mut found = BTreeMap::new();
+    let mut found: BTreeMap<String, BundledPlugin> = BTreeMap::new();
     for (path, manifest) in manifests {
+        if found
+            .get(&manifest.id)
+            .is_some_and(|kept| kept.manifest.version >= manifest.version)
+        {
+            continue;
+        }
         let installed = chosen.contains(&manifest.id);
-        found.entry(manifest.id.clone()).or_insert(BundledPlugin {
-            manifest,
-            path,
-            installed,
-        });
+        found.insert(
+            manifest.id.clone(),
+            BundledPlugin {
+                manifest,
+                path,
+                installed,
+            },
+        );
     }
     found
 }

@@ -157,7 +157,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-react-devtools-inline 8.0.0 (MIT)
+react-devtools-inline 8.0.1 (MIT)
 
 Licence: MIT
 

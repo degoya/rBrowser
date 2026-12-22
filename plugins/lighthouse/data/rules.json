@@ -1,5 +1,5 @@
 {
-  "lighthouseVersion": "13.8.0",
+  "lighthouseVersion": "13.9.1",
   "audits": [
     {
       "id": "accesskeys",

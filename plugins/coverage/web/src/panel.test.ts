@@ -184,6 +184,35 @@ describe('the Coverage panel', () => {
     expect($('#detail')).toBeNull();
   });
 
+  // RB-100-73: the answers come in the order the core gives them, not the order they were asked.
+  it('shows the file asked for last, and none after it was closed', async () => {
+    const files = (): Posted[] => posted.filter((m) => m.type === 'call' && m.tool === 'file');
+    const reply = (call: Posted | undefined, value: unknown): Promise<void> => fromHost({ type: 'result', id: call?.id, ok: true, value });
+    const ask = async (row: number): Promise<void> => {
+      fileRows()[row]?.click();
+      await settle();
+      ($('[data-views] [data-open]') as HTMLButtonElement).click();
+      await settle();
+    };
+    await answer('get', SUMMARY);
+    await ask(0);
+    await ask(1);
+    const [first, second] = files();
+    expect(first?.args?.url).not.toBe(second?.args?.url);
+    await reply(second, DETAIL);
+    expect($('#source')?.textContent).toBe(TEXT);
+    await reply(first, { ...DETAIL, url: 'http://localhost:8080/coverage/app.js', text: 'late' });
+    expect($('#source')?.textContent).toBe(TEXT);
+
+    // Closed with an answer still on its way: the detail stays closed.
+    ($('[data-views] [data-open]') as HTMLButtonElement).click();
+    ($('#close') as HTMLButtonElement).click();
+    await settle();
+    await reply(files().at(-1), DETAIL);
+    expect(files()).toHaveLength(3);
+    expect($('#detail')).toBeNull();
+  });
+
   it('moves between the rows with the arrow keys', async () => {
     await answer('get', SUMMARY);
     const [first, second] = fileRows();

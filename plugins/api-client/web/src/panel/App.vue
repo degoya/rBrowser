@@ -12,7 +12,9 @@
 // `{{$secret name}}` without a value is said before the send, with "Set value". The command
 // `send` posts `{send: true}`, `run_collection` `{runCollection: true}`, a `tree_*` command
 // `{tree: <name>}` (the tree's action on its current row, `menus.ts`); a request the network
-// panel opened (RB-096-08) comes as the state's `draft` and waits over unsaved edits. A link to
+// panel opened (RB-096-08) comes as the state's `draft`. What the editor holds, and the question
+// before anything replaces unsaved edits, is `editing.ts` (RB-100-73); while it or the Variables
+// tab holds unsaved work the panel says so (`dirty`), and the window keeps its frame. A link to
 // the private values from outside (RB-094-27) comes as the state's `tab`, the event `{tab: true}`
 // asking an open panel for its state; a link inside the panel shows the tab itself.
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue';
@@ -22,12 +24,14 @@ import type { StatusLine, Tone } from '../../../../web-common/panel-ui/src/statu
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
 import PanelTabs from '../../../../web-common/panel-ui/src/components/PanelTabs.vue';
+import ReplaceQuestion from '../../../../web-common/replace/ReplaceQuestion.vue';
 import BenchView from './BenchView.vue';
-import { type CapturedDraft, draftNote, draftOf, editedSince, snapshotOf } from './captured';
+import { draftNote, draftOf } from './captured';
 import { ALL } from './code';
 import CodeResult from './CodeResult.vue';
 import { createCollections } from './collectionOps';
 import { foldersWith } from './collections';
+import { createEditing } from './editing';
 import ExportBar from './ExportBar.vue';
 import ImportView from './ImportView.vue';
 import type { ImportAnswer } from './importing';
@@ -42,7 +46,7 @@ import SecretsAlert from './SecretsAlert.vue';
 import SettingsText from './SettingsText.vue';
 import TreeDialog from './TreeDialog.vue';
 import type { Report } from './checks';
-import { type Answer, type ApiRequest, type HistoryEntry, type State, blockedHost, emptyRequest, folderOf, linkOf } from './model';
+import { type Answer, type HistoryEntry, type State, blockedHost, linkOf } from './model';
 import { treeCommandOf } from './menus';
 import { SHOW_SIDE_TAB, SIDE_TABS, isSideTab } from './sideTabs';
 import VariableHints from './VariableHints.vue';
@@ -54,9 +58,6 @@ const t = panel.t;
 const fmt = useLocaleFormat();
 
 const state = ref<State | null>(null);
-const request = ref<ApiRequest>(emptyRequest());
-const id = ref<string | null>(null);
-const folder = ref('');
 const environment = ref<string | undefined>(undefined);
 const answer = ref<Answer | null>(null);
 const history = ref<HistoryEntry[]>([]);
@@ -74,13 +75,28 @@ const variablesProblem = ref<string | null>(null);
 const missingSecrets = ref<string[]>([]);
 const code = createCodeRun(panel);
 const bench = createBenchRun(panel, (failure, again) => askFor(failure, 'run', again));
-/** The editor content as last loaded, saved or emptied: what unsaved edits are measured against. */
-const baseline = ref(snapshotOf(request.value));
-const waitingDraft = ref<CapturedDraft | null>(null);
-const waitingName = computed(() => {
-  const draft = waitingDraft.value?.request;
-  return draft ? draft.name || `${draft.method} ${draft.url}` : '';
+/** The Variables tab holds edits not saved. */
+const variablesDirty = ref(false);
+const editing = createEditing({
+  op,
+  t,
+  fail,
+  nameOf: (which) => state.value?.requests.find((one) => one.id === which)?.name || which,
+  opened: () => (note.value = null),
+  emptied: () => {
+    answer.value = null;
+    note.value = null;
+  },
+  taken: (draft) => {
+    side.value = 'requests';
+    note.value = draftNote(draft, t, fmt.locale.value);
+  },
+  saved: async (which) => {
+    say('ok', t('panel.saved', { id: which }));
+    await refresh();
+  },
 });
+const { request, id, folder, question, open, fresh, fromHistory, save } = editing;
 const importEnvironments = computed(() => panel.settings.value['api-client.importEnvironments'] !== false);
 
 const line = computed<StatusLine | null>(() => {
@@ -140,7 +156,7 @@ async function readState(): Promise<void> {
   state.value = next;
   if (environment.value === undefined) environment.value = next.environment ?? undefined;
   const draft = draftOf(next);
-  if (draft) offerDraft(draft);
+  if (draft) editing.offerDraft(draft);
   if (isSideTab(next.tab)) side.value = next.tab;
 }
 
@@ -153,9 +169,13 @@ async function takeTab(): Promise<void> {
   }
 }
 
-async function loadVariables(): Promise<void> {
+/** The variables again. Unsaved edits of the Variables tab stay, on the file they were made from,
+ * unless the person drops them (`discard`, called once the file is read). */
+async function loadVariables(discard?: () => void): Promise<void> {
   try {
-    variables.value = await op<VariablesAnswer>({ op: 'variables' });
+    const next = await op<VariablesAnswer>({ op: 'variables' });
+    discard?.();
+    variables.value = next;
     variablesProblem.value = null;
   } catch (error) {
     variablesProblem.value = panel.error(error);
@@ -189,63 +209,15 @@ async function setSecret(name: string, value: string, scope: string | null): Pro
   }
 }
 
-async function saveVariables(save: SaveOp): Promise<void> {
+async function saveVariables(save: SaveOp, saved: () => void): Promise<void> {
   try {
     await op({ ...save });
+    saved();
     say('ok', t('panel.variables.saved'));
     await refresh();
   } catch (error) {
     variablesProblem.value = panel.error(error);
   }
-}
-
-async function open(which: string): Promise<void> {
-  try {
-    const loaded = await op<{ id: string; request: ApiRequest }>({ op: 'load', id: which });
-    request.value = loaded.request;
-    id.value = loaded.id;
-    folder.value = folderOf(loaded.id);
-    settled();
-    note.value = null;
-  } catch (error) {
-    fail(error);
-  }
-}
-
-/** The editor content counts as unchanged from now on. */
-function settled(): void {
-  baseline.value = snapshotOf(request.value);
-}
-
-/** A request from the network panel: into the editor at once, or over unsaved edits once asked. */
-function offerDraft(draft: CapturedDraft): void {
-  if (editedSince(request.value, baseline.value)) waitingDraft.value = draft;
-  else takeDraft(draft);
-}
-
-function replaceWithDraft(): void {
-  const draft = waitingDraft.value;
-  waitingDraft.value = null;
-  if (draft) takeDraft(draft);
-}
-
-/** A request taken from the network panel: in the editor, not saved, in its host's folder. */
-function takeDraft(draft: CapturedDraft): void {
-  fresh();
-  side.value = 'requests';
-  request.value = draft.request;
-  folder.value = draft.folder;
-  settled();
-  note.value = draftNote(draft, t, fmt.locale.value);
-}
-
-function fresh(inFolder = ''): void {
-  request.value = emptyRequest();
-  settled();
-  id.value = null;
-  folder.value = inFolder;
-  answer.value = null;
-  note.value = null;
 }
 
 async function send(): Promise<void> {
@@ -286,29 +258,12 @@ async function allow(): Promise<void> {
   }
 }
 
-async function save(asNew: boolean): Promise<void> {
-  try {
-    const saved = await op<{ id: string }>({
-      op: 'save',
-      id: asNew ? null : id.value,
-      folder: asNew && id.value ? folderOf(id.value) || null : folder.value.trim() || null,
-      request: request.value,
-    });
-    id.value = saved.id;
-    settled();
-    note.value = { tone: 'ok', text: t('panel.saved', { id: saved.id }) };
-    await refresh();
-  } catch (error) {
-    fail(error);
-  }
-}
-
 async function remove(): Promise<void> {
   const which = id.value;
   if (!which) return;
   try {
     await op({ op: 'delete', id: which });
-    fresh();
+    editing.moved(which, null);
     note.value = { tone: 'ok', text: t('panel.deleted', { id: which }) };
     await refresh();
   } catch (error) {
@@ -325,18 +280,13 @@ const collections = createCollections({
   fail,
   opened: () => id.value,
   open,
-  freshIn: (inFolder) => fresh(inFolder),
+  freshIn: fresh,
   exportFolder: (which) => {
     exportFolder.value = which;
     side.value = 'export';
   },
-  renamed: (next) => {
-    if (next === null) fresh();
-    else {
-      id.value = next;
-      folder.value = folderOf(next);
-    }
-  },
+  moved: editing.moved,
+  titled: editing.titled,
 });
 
 /** Every saved request sent and judged by its checks; the failures also go to the findings panel. */
@@ -355,22 +305,16 @@ async function runCollection(): Promise<void> {
   }
 }
 
-function fromHistory(entry: HistoryEntry): void {
-  if (entry.id) {
-    void open(entry.id);
-    return;
-  }
-  fresh();
-  request.value = { ...request.value, method: entry.method, url: entry.url };
-  settled();
-}
-
 /** An import was written: the collections again, the count in the status line. */
 async function imported(result: ImportAnswer): Promise<void> {
   await refresh();
   note.value = { tone: 'ok', text: t('panel.import.done', { count: result.requests.length - result.failed.length, folder: result.folder }) };
 }
 
+watch(
+  () => editing.dirty.value || variablesDirty.value,
+  (dirty) => panel.post({ type: 'dirty', dirty }),
+);
 watch([id, environment], () => bench.reset(environment.value));
 
 const stopEvents = onPanelEvent((message) => {
@@ -397,22 +341,16 @@ onBeforeUnmount(stopEvents);
       <IconAction id="run-collection" icon="i-lucide-list-checks" :label="t('panel.run.start')" :disabled="running" @click="runCollection" />
     </template>
 
-    <UAlert
-      v-if="waitingDraft"
-      id="draft-question"
-      role="alertdialog"
-      color="warning"
-      variant="subtle"
-      icon="i-lucide-triangle-alert"
+    <ReplaceQuestion
+      v-if="question"
       class="mb-3"
-      :title="t('panel.capture.replace.title', { name: waitingName })"
-      :description="t('panel.capture.replace.description')"
-    >
-      <template #actions>
-        <UButton id="draft-replace" size="xs" :label="t('panel.capture.replace.yes')" @click="replaceWithDraft" />
-        <UButton id="draft-keep" size="xs" color="neutral" variant="outline" :label="t('panel.capture.replace.no')" @click="waitingDraft = null" />
-      </template>
-    </UAlert>
+      :title="question.title"
+      :description="question.description"
+      :replace="t('panel.capture.replace.yes')"
+      :keep="t('panel.capture.replace.no')"
+      :take-focus="question.kind !== 'capture'"
+      @answer="editing.answer"
+    />
 
     <div class="grid gap-3" :class="side === 'requests' ? 'md:grid-cols-[minmax(180px,1fr)_3fr]' : 'md:grid-cols-[minmax(280px,1fr)_1fr]'">
       <aside class="flex min-w-0 flex-col gap-2">
@@ -443,7 +381,7 @@ onBeforeUnmount(stopEvents);
             </div>
           </template>
           <template #variables>
-            <VariablesView class="pt-2" :answer="variables" :problem="variablesProblem" :known="state?.environments ?? []" @save="saveVariables" @reload="loadVariables" />
+            <VariablesView v-model:dirty="variablesDirty" class="pt-2" :answer="variables" :problem="variablesProblem" :known="state?.environments ?? []" @save="saveVariables" @reload="loadVariables" />
           </template>
           <template #import>
             <ImportView :environments="importEnvironments" class="min-w-0 pt-2" @imported="imported" />

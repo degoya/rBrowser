@@ -36,6 +36,8 @@ const note = ref<{ tone: Tone; text: string } | null>(null);
 let waitingSince: { since: number | null } | null = null;
 const detail = ref<CoverageDetail | null>(null);
 const open = ref<{ url: string; kind: Kind; offset: number } | null>(null);
+/** Counts what the person asked to see; closing counts too: only the latest answer shows. */
+let asked = 0;
 const kind = ref<Kind | 'all'>('all');
 const query = ref('');
 const expanded = ref<Record<string, boolean>>({});
@@ -124,12 +126,13 @@ function toggle(row: FileRow): void {
 
 function showFile(url: string, which: Kind, offset: number): void {
   open.value = { url, kind: which, offset };
+  const mine = ++asked;
   panel.call({ tool: 'file' }, { url, kind: which, offset }).then(
     (value) => {
-      detail.value = value as CoverageDetail;
+      if (mine === asked) detail.value = value as CoverageDetail;
     },
     (error: unknown) => {
-      note.value = { tone: 'error', text: panel.error(error) };
+      if (mine === asked) note.value = { tone: 'error', text: panel.error(error) };
     },
   );
 }
@@ -139,6 +142,7 @@ function step(by: number): void {
 }
 
 function close(): void {
+  asked += 1;
   open.value = null;
   detail.value = null;
 }

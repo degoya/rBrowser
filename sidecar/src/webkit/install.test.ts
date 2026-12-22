@@ -20,7 +20,7 @@ const TAMPERED = makeZip([{ name: 'Playwright.exe', data: 'MZ evil' }]);
 function pinOf(archive: Buffer): Pin {
   return {
     playwright: '1.65.0',
-    revision: '2388',
+    revision: '2413',
     archive: 'webkit-win64.zip',
     sha256: createHash('sha256').update(archive).digest('hex'),
     bytes: archive.length,
@@ -71,19 +71,19 @@ describe('installWebkit', () => {
   it('downloads the pinned archive, verifies it, unpacks it and writes the marker', async () => {
     const { d, asked } = deps([ARCHIVE]);
     const lines: string[] = [];
-    await installWebkit(d, root, '2388', signal(), (line) => lines.push(line));
-    expect(asked).toEqual([`${MIRRORS[0]}/builds/webkit/2388/webkit-win64.zip`]);
-    const build = join(root, 'webkit-2388');
+    await installWebkit(d, root, '2413', signal(), (line) => lines.push(line));
+    expect(asked).toEqual([`${MIRRORS[0]}/builds/webkit/2413/webkit-win64.zip`]);
+    const build = join(root, 'webkit-2413');
     expect((await readdir(build)).sort()).toEqual(['INSTALLATION_COMPLETE', 'Playwright.exe', PIN_MARKER, 'WebKit2.dll']);
     expect(await readFile(join(build, PIN_MARKER), 'utf8')).toBe(d.pin.sha256);
     expect(await readFile(join(build, 'Playwright.exe'), 'utf8')).toBe('MZ');
     expect(lines.map(parseProgress).at(-1)).toBe(100);
-    expect(await readdir(root)).toEqual(['webkit-2388']);
+    expect(await readdir(root)).toEqual(['webkit-2413']);
   });
 
   it('refuses an archive whose SHA-256 differs and installs nothing', async () => {
     const { d, asked } = deps([TAMPERED, TAMPERED]);
-    await expect(installWebkit(d, root, '2388', signal(), () => {})).rejects.toMatchObject({
+    await expect(installWebkit(d, root, '2413', signal(), () => {})).rejects.toMatchObject({
       code: ErrorCode.ChecksumMismatch,
     });
     expect(asked).toHaveLength(2);
@@ -92,12 +92,12 @@ describe('installWebkit', () => {
 
   it('takes the next mirror after a tampered or failed one', async () => {
     const { d, asked } = deps([new Error('ECONNRESET'), ARCHIVE]);
-    await installWebkit(d, root, '2388', signal(), () => {});
-    expect(asked[1]).toBe(`${MIRRORS[1]}/builds/webkit/2388/webkit-win64.zip`);
+    await installWebkit(d, root, '2413', signal(), () => {});
+    expect(asked[1]).toBe(`${MIRRORS[1]}/builds/webkit/2413/webkit-win64.zip`);
     const { d: d2 } = deps([TAMPERED, ARCHIVE]);
-    await rm(join(root, 'webkit-2388'), { recursive: true });
-    await installWebkit(d2, root, '2388', signal(), () => {});
-    expect(await readFile(join(root, 'webkit-2388', 'INSTALLATION_COMPLETE'), 'utf8')).toBe('');
+    await rm(join(root, 'webkit-2413'), { recursive: true });
+    await installWebkit(d2, root, '2413', signal(), () => {});
+    expect(await readFile(join(root, 'webkit-2413', 'INSTALLATION_COMPLETE'), 'utf8')).toBe('');
   });
 
   it('refuses a download redirected away from HTTPS', async () => {
@@ -105,19 +105,19 @@ describe('installWebkit', () => {
       { body: ARCHIVE, url: 'http://mirror.test/webkit-win64.zip' },
       { body: ARCHIVE, url: 'http://mirror.test/webkit-win64.zip' },
     ]);
-    await expect(installWebkit(d, root, '2388', signal(), () => {})).rejects.toMatchObject({ code: ErrorCode.InstallFailed });
+    await expect(installWebkit(d, root, '2413', signal(), () => {})).rejects.toMatchObject({ code: ErrorCode.InstallFailed });
   });
 
   it('refuses an archive larger than the pin', async () => {
     const big = Buffer.concat([ARCHIVE, Buffer.alloc(10)]);
     const { d } = deps([big, big]);
-    await expect(installWebkit(d, root, '2388', signal(), () => {})).rejects.toMatchObject({ code: ErrorCode.InstallFailed });
+    await expect(installWebkit(d, root, '2413', signal(), () => {})).rejects.toMatchObject({ code: ErrorCode.InstallFailed });
   });
 
   it('refuses a revision the pin is not for, and another platform', async () => {
     const { d } = deps([ARCHIVE]);
     await expect(installWebkit(d, root, '2400', signal(), () => {})).rejects.toThrow('pin the new archive');
-    await expect(installWebkit({ ...d, platform: 'linux', pin: null }, root, '2388', signal(), () => {})).rejects.toThrow(
+    await expect(installWebkit({ ...d, platform: 'linux', pin: null }, root, '2413', signal(), () => {})).rejects.toThrow(
       'Linux x64 (Ubuntu 22.04 or newer, Debian 12 or 13) only',
     );
   });
@@ -143,10 +143,10 @@ describe('installWebkit', () => {
   it('replaces a half-written build folder', async () => {
     const { d } = deps([ARCHIVE]);
     const { mkdir, writeFile } = await import('node:fs/promises');
-    await mkdir(join(root, 'webkit-2388'));
-    await writeFile(join(root, 'webkit-2388', 'stale.dll'), 'old');
-    await installWebkit(d, root, '2388', signal(), () => {});
-    expect(await readdir(join(root, 'webkit-2388'))).not.toContain('stale.dll');
+    await mkdir(join(root, 'webkit-2413'));
+    await writeFile(join(root, 'webkit-2413', 'stale.dll'), 'old');
+    await installWebkit(d, root, '2413', signal(), () => {});
+    expect(await readdir(join(root, 'webkit-2413'))).not.toContain('stale.dll');
   });
 });
 

@@ -34,7 +34,11 @@ const { t } = useI18n();
 const format = useLocaleFormat();
 const TIME_OF_DAY = { timeStyle: 'medium' } as const;
 const state = ref<PortalState | null>(null);
-const error = ref<string | null>(null);
+/** Why the last read failed; gone with the next one that works. */
+const loadError = ref<string | null>(null);
+/** Why the last action failed; gone with the next action, not with the read after it. */
+const actionError = ref<string | null>(null);
+const errors = computed(() => new Set([actionError.value, loadError.value].filter((text) => text !== null)));
 /** A caught failure in the person's language (RB-110-19). */
 const { errorText } = useErrorText();
 const now = ref(Date.now());
@@ -68,17 +72,18 @@ function deviceStatus(device: Device): string {
 async function reload(): Promise<void> {
   try {
     state.value = await loadPortal(props.client);
-    error.value = null;
+    loadError.value = null;
   } catch (failure) {
-    error.value = errorText(failure);
+    loadError.value = errorText(failure);
   }
 }
 
 async function run(message: Parameters<IpcClient['request']>[0]): Promise<void> {
+  actionError.value = null;
   try {
     await props.client.request(message);
   } catch (failure) {
-    error.value = errorText(failure);
+    actionError.value = errorText(failure);
   }
   await reload();
 }
@@ -105,7 +110,7 @@ onUnmounted(() => {
 <template>
   <section class="flex flex-col gap-4 p-4" data-testid="portal-page">
     <h1 class="text-lg font-semibold">{{ t('portal.panel.title') }}</h1>
-    <p v-if="error" class="text-sm text-error" role="alert">{{ error }}</p>
+    <p v-for="error in errors" :key="error" class="text-sm text-error" role="alert">{{ error }}</p>
     <template v-if="state">
       <div v-if="!state.enabled" class="flex flex-col items-start gap-1">
         <p class="text-sm" data-testid="portal-disabled">

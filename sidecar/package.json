@@ -1,27 +1,27 @@
 {
   "name": "rbrowser-sidecar",
   "private": true,
-  "version": "0.9.26",
+  "version": "0.9.27",
   "description": "The rBrowser Node sidecar: JSON-RPC 2.0 over stdio for WebKit, flows and Lighthouse (RB-040-03).",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {
-    "node": "26.15.0"
+    "node": "26.15.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/bundle.ts",
     "test": "vitest run"
   },
   "dependencies": {
-    "@playwright/test": "1.65.2",
-    "lighthouse": "13.8.0",
-    "playwright-core": "1.65.2",
-    "puppeteer-core": "26.1.0"
+    "@playwright/test": "1.66.1",
+    "lighthouse": "13.9.1",
+    "playwright-core": "1.66.1",
+    "puppeteer-core": "26.3.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

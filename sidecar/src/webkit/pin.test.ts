@@ -24,7 +24,7 @@ describe('WEBKIT_PIN', () => {
 
   it('is a SHA-256 and HTTPS mirrors only', () => {
     expect(WEBKIT_PIN.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(archiveUrls().every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2388/webkit-win64.zip'))).toBe(
+    expect(archiveUrls().every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2413/webkit-win64.zip'))).toBe(
       true,
     );
   });
@@ -47,7 +47,7 @@ describe('MAC_PINS (RB-097-02)', () => {
   });
 
   it('downloads each from the HTTPS mirrors under its own revision and name', () => {
-    expect(archiveUrls(MAC_PINS['mac15-arm64']).every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2388/webkit-mac-15-arm64.zip'))).toBe(true);
+    expect(archiveUrls(MAC_PINS['mac15-arm64']).every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2413/webkit-mac-15-arm64.zip'))).toBe(true);
     expect(archiveUrls(MAC_PINS.mac14)[0]).toMatch(/\/builds\/webkit\/2251\/webkit-mac-14\.zip$/);
   });
 });
@@ -65,7 +65,7 @@ describe('LINUX_PINS (RB-097-05)', () => {
       expect(pin.sha256, host).toMatch(/^[0-9a-f]{64}$/);
       expect(pin.bytes, host).toBeGreaterThan(0);
     }
-    expect(archiveUrls(LINUX_PINS['ubuntu24.04-x64']).every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2388/webkit-ubuntu-24.04.zip'))).toBe(true);
+    expect(archiveUrls(LINUX_PINS['ubuntu24.04-x64']).every((url) => url.startsWith('https://') && url.endsWith('/builds/webkit/2413/webkit-ubuntu-24.04.zip'))).toBe(true);
   });
 });
 
@@ -135,14 +135,14 @@ describe('pinFor', () => {
 });
 
 describe('installedExecutable', () => {
-  const entries = [{ name: 'webkit', revision: '2388', version: '27.2' }];
+  const entries = [{ name: 'webkit', revision: '2413', version: '27.2' }];
 
-  const marker = join('/pw', 'webkit-2388', PIN_MARKER);
+  const marker = join('/pw', 'webkit-2413', PIN_MARKER);
   const reading = (files: Record<string, string>) => (path: string) => files[path] ?? null;
 
   it('names Playwright.exe of a build rBrowser installed from the pinned archive', () => {
     expect(installedExecutable('/pw', entries, 'win32', reading({ [marker]: WEBKIT_PIN.sha256 }))).toBe(
-      join('/pw', 'webkit-2388', executableName('win32')),
+      join('/pw', 'webkit-2413', executableName('win32')),
     );
   });
 
@@ -171,7 +171,7 @@ describe('installedExecutable', () => {
   });
 
   it('trusts neither Playwright\'s own marker nor one naming another archive', () => {
-    const playwrights = join('/pw', 'webkit-2388', 'INSTALLATION_COMPLETE');
+    const playwrights = join('/pw', 'webkit-2413', 'INSTALLATION_COMPLETE');
     for (const files of [{ [playwrights]: '' }, { [marker]: '0'.repeat(64) }]) {
       expect(() => installedExecutable('/pw', entries, 'win32', reading(files))).toThrow(
         expect.objectContaining({ code: ErrorCode.WebkitNotInstalled }),

@@ -204,6 +204,7 @@ async fn dismissing_the_palette_hides_its_popup() {
 /// RB-090-36: the queries that read files - the settings (with and without the schema), the
 /// palette's flows - are answered off the calling thread, which is CEF's UI thread in the app.
 /// RB-099-19: so are the shortcut editor's changes, which write the user settings file.
+/// RB-100-71: and the trust, which hashes the protected folders.
 #[tokio::test]
 async fn file_reads_are_answered_off_the_calling_thread() {
     let (_ui, core) = host();
@@ -212,6 +213,7 @@ async fn file_reads_are_answered_off_the_calling_thread() {
         r#"{"type":"getSettings"}"#,
         r#"{"type":"getSettings","includeSchema":true}"#,
         r#"{"type":"listFlows"}"#,
+        r#"{"type":"getTrust"}"#,
         r#"{"type":"setBindings","id":"view.back","bindings":[]}"#,
         r#"{"type":"resetBinding","id":"view.back"}"#,
         r#"{"type":"resetBinding"}"#,

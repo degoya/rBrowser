@@ -14,9 +14,10 @@ use rb_commands::CommandError;
 use rb_config::{ConfigFile, LayoutMode, ModeFields, ProjectConfig};
 use serde_json::{Map, Value, json};
 
+use crate::cdp::lock;
 use crate::control::Core;
 use crate::project::read_or_empty;
-use crate::settings_window::{user_file, write};
+use crate::settings_window::{ONE_CHANGE, user_file, write};
 
 /// The config key the preset lives under.
 const PRESETS: [&str; 2] = ["layouts", "presets"];
@@ -124,11 +125,46 @@ pub fn save_preset(
     .map(|_| ())
 }
 
+/// One change of the project files in progress: the settings window's one-change lock, held
+/// (RB-100-71). It is not reentrant: while one is held, only [`write_held`] writes.
+pub(crate) type OneChange = std::sync::MutexGuard<'static, ()>;
+
+/// Begins a change that decides from the config what it writes ([`config_now`], then
+/// [`write_held`]): no other change comes between until it is dropped.
+pub(crate) fn one_change() -> OneChange {
+    lock(&ONE_CHANGE)
+}
+
+/// The project's config as its files are now, for a decision inside `_one`: another change may
+/// have written it and not put it in effect yet. The config in effect without a project, or when
+/// the files do not load.
+pub(crate) fn config_now(_one: &OneChange, core: &Core) -> ProjectConfig {
+    let host = core.host();
+    let trusted = host.shell_state().trusted;
+    host.project_root()
+        .and_then(|root| rb_config::trust::load_project_with_trust(&root, trusted).ok())
+        .map_or_else(|| host.config(), |loaded| loaded.config)
+}
+
 /// Applies `edit` to the config file `file` - else to the one that has `path` (`config.json`
 /// when it is there, else `config.local.json`) - checks the merged result as the settings window
 /// does and writes it; answers the file written. `view.set_engine` writes a breakpoint's engine
-/// through it too (RB-080-33).
+/// through it too (RB-080-33). The files are read, edited and written under the settings
+/// window's one-change lock (RB-100-71): `edit` changes no config itself, and the caller reads
+/// the config again after it.
 pub(crate) fn write_into(
+    core: &Core,
+    file: Option<ConfigFile>,
+    path: &[String],
+    edit: impl FnOnce(&mut Value),
+) -> Result<ConfigFile, CommandError> {
+    write_held(&one_change(), core, file, path, edit)
+}
+
+/// [`write_into`] inside the change `_one`, which the caller began before it read what it
+/// decides from.
+pub(crate) fn write_held(
+    _one: &OneChange,
     core: &Core,
     file: Option<ConfigFile>,
     path: &[String],

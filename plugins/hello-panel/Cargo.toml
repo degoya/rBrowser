@@ -18,7 +18,7 @@ serde_json = "1.0.157"
 # The guest binding (src/guest.rs) needs wit-bindgen on wasm32 only, against
 # `crates/rb-plugin-api/wit`, so the native build neither builds nor links it.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wit-bindgen = "0.63.0"
+wit-bindgen = "0.64.1"
 
 [lib]
 # `cdylib` is the core module `wasm-tools component new` turns into the component; `rlib` lets

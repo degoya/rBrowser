@@ -193,6 +193,8 @@ fn check(config: &Value) -> Result<(), StepFailure> {
 ///
 /// A config exists by now, or the file cannot be written.
 pub fn write(root: &Path, config: &Value) -> Result<PathBuf, StepFailure> {
+    // No other change of the files writes one between the look and the write (RB-100-71).
+    let _one_at_a_time = crate::cdp::lock(&crate::settings_window::ONE_CHANGE);
     let path = ConfigFile::Project.path(root);
     if path.exists() {
         return Err(failure(EXISTS_KEY, &[("path", path.display().to_string())]));

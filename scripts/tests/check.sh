@@ -7,6 +7,9 @@
 # it with `REAL EXIT: 1`, each named in `failures`, and the stages after it still run. The script
 # tests run RB_JOBS at a time, their output in the order of the files, the red one named last.
 #
+# --rust, its other stages stood in: `plugin-tests` runs every plugin and shared library, and a
+# plugin list that fails or names nothing fails the gate (RB-100-74).
+#
 # No npm stage (no package.json), no build: a few seconds.
 #
 #   scripts/tests/check.sh
@@ -105,5 +108,34 @@ expect_true "each with its own output under it" \
     'grep -A1 -x "==> scripts/tests/red.sh" "$log" | grep -qx "red: broken"'
 expect "the red one named at the end" "!! 1 of 4 script tests failed: scripts/tests/red.sh" \
     "$(tail -n 1 "$log")"
+
+# --- rust: the plugin list ---
+# The build lock, CEF and the WSL helper are not this test's: the lock may be held by the very
+# --full that runs it.
+printf '%s\n' 'rb_take_lock() { :; }' > "$TREE/scripts/lib/lock.sh"
+printf '%s\n' 'rb_linux_app_cef() { :; }' 'rb_linux_app_check() { :; }' > "$TREE/scripts/lib/linux-app.sh"
+printf '%s\n' 'rb_wsl_helper_build() { :; }' 'rb_wsl_helper_check() { :; }' \
+    > "$TREE/scripts/lib/wsl-helper.sh"
+mkdir -p "$TREE/plugins/schema-org"
+touch "$TREE/plugins/schema-org/Cargo.toml"
+# Runs --rust with a scripts/build-plugins.sh of the lines $2..., its logs under $SCRATCH/logs-$1.
+rust() {
+    printf '%s\n' '#!/usr/bin/env bash' "${@:2}" > "$TREE/scripts/build-plugins.sh"
+    chmod +x "$TREE/scripts/build-plugins.sh"
+    run_status env RB_CHECK_LOGS="$SCRATCH/logs-$1" PATH="$BIN:$PATH" RB_JOBS=2 \
+        bash "$TREE/scripts/check.sh" --rust
+    LOGS="$(find "$SCRATCH/logs-$1" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+}
+rust list-green 'echo seo'
+expect_status "--rust with a plugin list" 0
+expect "tests every plugin and shared library" "==> plugins/seo ==> plugins/schema-org " \
+    "$(grep '^==> plugins/' "$LOGS/plugin-tests.log" | tr '\n' ' ')"
+rust list-fails 'echo seo' 'exit 3'
+expect_status "a plugin list that fails fails the gate" 1
+expect_true "in the plugin tests" 'grep -q "^plugin-tests exit 1 " "$LOGS/failures"'
+expect_true "and says so" 'grep -q "the plugin list" "$LOGS/plugin-tests.log"'
+rust list-empty 'exit 0'
+expect_status "an empty plugin list fails the gate" 1
+expect_true "in the plugin tests too" 'grep -q "^plugin-tests exit 1 " "$LOGS/failures"'
 
 finish_tests "check.sh"

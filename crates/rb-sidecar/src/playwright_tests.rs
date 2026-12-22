@@ -137,8 +137,8 @@ async fn serve(present: bool, input: DuplexStream, mut out: DuplexStream) {
             }
         }
         let result = json!({
-            "browser": "webkit", "revision": "2388", "version": "27.2",
-            "path": "/pw/webkit-2388", "alreadyInstalled": present
+            "browser": "webkit", "revision": "2413", "version": "27.2",
+            "path": "/pw/webkit-2413", "alreadyInstalled": present
         });
         send(
             &mut out,
@@ -164,7 +164,7 @@ async fn an_install_reports_its_progress_and_the_result() {
         ]
     );
     assert!(!report.already_installed);
-    assert_eq!(report.revision, "2388");
+    assert_eq!(report.revision, "2413");
     assert_eq!(report.i18n_key(), DONE_KEY);
 }
 

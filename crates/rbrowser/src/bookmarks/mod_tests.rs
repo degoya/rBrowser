@@ -394,3 +394,51 @@ async fn without_a_project_nothing_is_added() {
         Err(CommandError::Failed(_))
     ));
 }
+
+/// RB-100-71: a bookmark is written under the settings window's one-change lock: while another
+/// change has read the file and not written it yet, both commands wait, and nothing is lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bookmark_waits_for_a_change_in_progress() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let setup = setup();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let host = setup.core.host();
+    let config = host.config();
+    let mut document = serde_json::to_value(&config).expect("a document");
+    without_nulls(&mut document);
+    rb_config::write_config_file(dir.path(), ConfigFile::Project, &document).expect("written");
+    host.open_config(config, Some(dir.path().to_path_buf()))
+        .expect("opens");
+    for (id, args) in [
+        (
+            ADD,
+            json!({ "label": "Docs", "url": "https://docs.example.com/" }),
+        ),
+        (MAKE_RELATIVE, Value::Null),
+    ] {
+        let (tx, rx) = mpsc::channel();
+        let runtime = tokio::runtime::Handle::current();
+        let one_change = crate::cdp::lock(&crate::settings_window::ONE_CHANGE);
+        let path = ConfigFile::Project.path(dir.path());
+        let mut read = rb_config::read_json(&path).expect("read");
+        let core = setup.core.clone();
+        let adding = std::thread::spawn(move || {
+            let _runtime = runtime.enter();
+            let answer = run(&core, id, &args);
+            let _ = tx.send(());
+            answer
+        });
+        // A give-up wait, no bound: without the lock the command is done by now.
+        let ran_beside = rx.recv_timeout(Duration::from_millis(200)).is_ok();
+        read["startUrl"] = json!("https://first.example/");
+        rb_config::write_config_file(dir.path(), ConfigFile::Project, &read).expect("written");
+        drop(one_change);
+        adding.join().expect("joined").expect("done");
+        assert!(!ran_beside, "{id} ran beside another change");
+        let written = rb_config::read_json(&path).expect("read");
+        assert_eq!(written["startUrl"], "https://first.example/", "{written}");
+        assert_eq!(written["bookmarks"][0]["label"], "Docs", "{written}");
+    }
+}

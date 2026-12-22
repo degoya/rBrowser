@@ -115,6 +115,7 @@ const TITLES = {
   'valid-autocomplete': 'autocomplete values are valid',
   'valid-for': 'label for attributes are valid ids',
   'valid-id': 'Element ids are valid',
+  'valid-table-headers': 'Table cell headers attributes refer to header cells',
   'void-content': 'Void elements have no content',
   'nu-error': 'Nu HTML Checker: error',
   'nu-warning': 'Nu HTML Checker: warning',

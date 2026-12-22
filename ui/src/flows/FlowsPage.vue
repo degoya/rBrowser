@@ -57,7 +57,11 @@ const WHEN = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
 const flows = ref<FlowSummary[] | null>(null);
 const state = ref<FlowRunState | null>(null);
-const error = ref<string | null>(null);
+/** Why the last read failed; gone once everything was read again. */
+const loadError = ref<string | null>(null);
+/** Why the last command failed; gone with the next command. */
+const commandError = ref<string | null>(null);
+const errors = computed(() => new Set([commandError.value, loadError.value].filter((text) => text !== null)));
 /** One view instead of the scope (a view of a free size too), as the panel always offered. */
 const view = ref<number | null>(null);
 /** Where "Run" and "Run all" run. */
@@ -114,28 +118,29 @@ const reason = useErrorText().errorText;
 
 async function load(): Promise<void> {
   nowMs.value = props.now();
-  try {
-    const [list, now] = await Promise.all([channel.flows(), channel.state()]);
-    flows.value = list;
-    state.value = now;
-  } catch (caught) {
-    error.value = t('flows.panel.error', { reason: reason(caught) });
-  }
+  // A list that cannot be read leaves the state of a run going on readable, and the other way.
+  const [list, now] = await Promise.allSettled([channel.flows(), channel.state()]);
+  if (list.status === 'fulfilled') flows.value = list.value;
+  if (now.status === 'fulfilled') state.value = now.value;
+  const failed = [list, now].find((read) => read.status === 'rejected');
+  loadError.value = failed ? t('flows.panel.error', { reason: reason(failed.reason) }) : null;
 }
 
 async function refresh(): Promise<void> {
+  // After a failed read the list may be missing too: everything is read again.
+  if (loadError.value !== null) return load();
   nowMs.value = props.now();
   try {
     state.value = await channel.state();
   } catch (caught) {
-    error.value = t('flows.panel.error', { reason: reason(caught) });
+    loadError.value = t('flows.panel.error', { reason: reason(caught) });
   }
 }
 
 function run(id: string, args?: JsonValue): void {
-  error.value = null;
+  commandError.value = null;
   channel.run(id, args).catch((caught: unknown) => {
-    error.value = t('flows.panel.error', { reason: reason(caught) });
+    commandError.value = t('flows.panel.error', { reason: reason(caught) });
   });
 }
 
@@ -207,9 +212,9 @@ onBeforeUnmount(() => {
         />
       </span>
     </header>
-    <p v-if="error !== null" class="px-3 py-2 text-sm text-error" role="alert" data-testid="flows-error">{{ error }}</p>
+    <p v-for="error in errors" :key="error" class="px-3 py-2 text-sm text-error" role="alert" data-testid="flows-error">{{ error }}</p>
     <p v-if="busy !== null" class="px-3 py-2 text-xs text-muted" data-testid="flows-busy">{{ busy }}</p>
-    <p v-if="state === null && error === null" class="p-3 text-sm text-muted" data-testid="flows-loading">
+    <p v-if="state === null && errors.size === 0" class="p-3 text-sm text-muted" data-testid="flows-loading">
       {{ t('flows.panel.loading') }}
     </p>
     <p v-else-if="state !== null && !state.project" class="p-3 text-sm text-muted" data-testid="flows-no-project">

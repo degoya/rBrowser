@@ -290,11 +290,14 @@ async fn breakpoints_detect_proposes_without_a_write_and_apply_writes() {
             "breakpoints_apply",
             json!({ "proposalId": 1, "selected": ["md"] }),
         ),
-    ]
-    .join("\n");
+    ];
     let output = tokio::task::spawn_blocking(move || {
         let mut output = Vec::new();
-        stdio::forward(|| locator.find(), input.as_bytes(), &mut output).expect("forwarded");
+        // One after the other: the second builds on the first, and requests sent together run
+        // at once.
+        for line in &input {
+            stdio::forward(|| locator.find(), line.as_bytes(), &mut output).expect("forwarded");
+        }
         output
     })
     .await

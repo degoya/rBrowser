@@ -11,9 +11,11 @@
 //! Every write goes to `config.local.json` (the selection is personal), the config is read again
 //! and the preset or mode in effect comes back with it, as after the watcher's reload. A preset
 //! saved with `hidden` restores the selection when chosen ([`take_preset_selection`]); one
-//! without leaves it alone. The grid in effect ([`base_grid`]: the preset's own grid, else the
+//! without leaves it alone. The grid in effect ([`base_grid_in`]: the preset's own grid, else the
 //! config's) decides which hidden breakpoints have a cell to open ([`addable`]) and what the
-//! last view is. MCP: `view_add`, `view_remove`, `view_add_size`.
+//! last view is. The selection is read, checked and written as one change of the config
+//! (`store::one_change`, RB-100-71), so of two at once the second decides on what the first
+//! left. MCP: `view_add`, `view_remove`, `view_add_size`.
 
 use std::sync::Arc;
 
@@ -26,11 +28,12 @@ use rb_ipc::CoreToShell;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::store;
+use super::store::{self, OneChange};
 pub use super::view_add_size::{
     ADD_SIZE_CUSTOM, MAX_NAME_CHARS, add_breakpoint, add_engine_view, breakpoint_id,
 };
-pub use super::view_selection::{addable, addable_in, base_grid, selection, take_preset_selection};
+pub use super::view_selection::{addable, addable_in, selection, take_preset_selection};
+use super::view_selection::{base_grid_in, selection_in};
 use crate::control::Core;
 
 /// Open a hidden breakpoint's view again.
@@ -127,9 +130,11 @@ fn add(core: &Core, args: AddArgs) -> Result<Value, CommandError> {
     };
     let at = point(args.x, args.y)?;
     let host = core.host();
-    let config = host.config();
-    let hidden = selection(host);
-    let addable = addable(host);
+    let preset = host.shell_state().preset;
+    let one = store::one_change();
+    let config = store::config_now(&one, core);
+    let hidden = selection_in(&config, preset.as_deref());
+    let addable = addable_in(&config, preset.as_deref());
     let added: Vec<String> = if wanted == ALL {
         addable
     } else {
@@ -149,8 +154,10 @@ fn add(core: &Core, args: AddArgs) -> Result<Value, CommandError> {
         .filter(|id| !added.contains(id))
         .cloned()
         .collect();
-    write_hidden(core, &next)?;
+    write_hidden(&one, core, &next)?;
     crate::presets::on_config_changed(core);
+    // Placing the view writes the layout: a change of its own.
+    drop(one);
     if let (Some((x, y)), [one]) = (at, added.as_slice()) {
         place_on_canvas(core, one, x, y);
     }
@@ -199,7 +206,11 @@ fn remove(core: &Core, args: RemoveArgs) -> Result<Value, CommandError> {
             (Some(view), breakpoint)
         }
     };
-    let hidden = selection(host);
+    let preset = host.shell_state().preset;
+    let one = store::one_change();
+    let config = store::config_now(&one, core);
+    known(&config, &breakpoint)?;
+    let hidden = selection_in(&config, preset.as_deref());
     if hidden.contains(&breakpoint) {
         return Ok(
             json!({ "removed": breakpoint, "view": view, "hidden": hidden, "changed": false }),
@@ -207,12 +218,16 @@ fn remove(core: &Core, args: RemoveArgs) -> Result<Value, CommandError> {
     }
     let mut next = hidden;
     next.push(breakpoint.clone());
-    if !rb_config::keeps_a_chromium_view_in(&config, &base_grid(host), &next) {
+    if !rb_config::keeps_a_chromium_view_in(
+        &config,
+        &base_grid_in(&config, preset.as_deref()),
+        &next,
+    ) {
         return Err(CommandError::Failed(
             "the last view cannot be removed".to_owned(),
         ));
     }
-    write_hidden(core, &next)?;
+    write_hidden(&one, core, &next)?;
     crate::presets::on_config_changed(core);
     Ok(json!({ "removed": breakpoint, "view": view, "hidden": next, "changed": true }))
 }
@@ -243,13 +258,17 @@ pub(super) fn point(x: Option<f64>, y: Option<f64>) -> Result<Option<(f64, f64)>
     }
 }
 
-/// Writes `hidden` as `layout.hidden` of `config.local.json` (the key goes when empty), reads
-/// the config again and brings the preset or mode in effect back.
-pub(super) fn write_hidden(core: &Core, hidden: &[String]) -> Result<(), CommandError> {
+/// Writes `hidden` as `layout.hidden` of `config.local.json` (the key goes when empty) and reads
+/// the config again, inside the change `one` in which the caller read the selection.
+pub(super) fn write_hidden(
+    one: &OneChange,
+    core: &Core,
+    hidden: &[String],
+) -> Result<(), CommandError> {
     let path = ["layout".to_owned()];
     let mut fields = Map::new();
     fields.insert("hidden".to_owned(), hidden_value(core, hidden));
-    store::write_into(core, Some(ConfigFile::Local), &path, |document| {
+    store::write_held(one, core, Some(ConfigFile::Local), &path, |document| {
         store::patch(document, &path, None, &fields);
     })?;
     reload(core)
@@ -293,3 +312,7 @@ pub(super) fn place_on_canvas(core: &Core, breakpoint: &str, x: f64, y: f64) {
 #[cfg(test)]
 #[path = "view_edit_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "view_edit_parallel_tests.rs"]
+mod parallel_tests;

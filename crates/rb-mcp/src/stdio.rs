@@ -18,6 +18,11 @@
 //! never sent twice: it is answered with an error. An answer that cannot be read (too large,
 //! cut off) answers its request with an error and the forward goes on.
 //!
+//! Up to eight requests (`calls::MAX_CALLS`) run at once, so a long one holds up neither the others nor
+//! a `ping` (answered here) nor a notification such as `notifications/cancelled` (RB-100-72). The
+//! answers come as they are ready, each a whole line; `initialize` is finished before the next
+//! line is read. A line that is no JSON, or no UTF-8, gets a JSON-RPC parse error.
+//!
 //! The server is stateless and cannot notify, so the bridge sends
 //! `notifications/tools/list_changed` for it: after the first message that reaches rBrowser
 //! once the client was answered offline or the instance was lost (the tools it knows may be
@@ -25,23 +30,30 @@
 //! one of the last `tools/list` (plugin tools came or went). Never after `initialize`, so it
 //! never comes before the client said it is initialized.
 
+mod calls;
 pub mod locate;
 pub mod offline;
+mod send;
 
 use std::io::{BufRead, Write};
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use rb_util::{lock, mutex_into_inner};
 use serde_json::{Value, json};
 
+use self::calls::{Calls, MAX_CALLS};
 pub use self::locate::{Locator, same_root};
-use crate::http::TOOLS_REVISION;
+use self::send::{Sent, error_for, send};
 use crate::instance::{self, Instance};
 
 /// How old the last probe may be before a message goes out.
 pub const ALIVE_EVERY: Duration = Duration::from_secs(3);
 /// How long one request may take (a navigation waits for its loads).
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
+/// How long a notification may take: the next line waits for it.
+const NOTIFY_TIMEOUT: Duration = Duration::from_secs(10);
 /// The most bytes read of one answer.
 const MAX_ANSWER: u64 = 64 * 1024 * 1024;
 
@@ -79,18 +91,57 @@ pub fn find(
 /// The notification the bridge sends when the client's tool list may be out of date.
 const LIST_CHANGED: &str = r#"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#;
 
-/// What sending one message came to.
-enum Sent {
-    /// The answers to write (none for a notification) and the tool revision they came with.
-    Answers(Vec<Value>, Option<String>),
-    /// The instance is gone and the message never ran there: look again and send it again.
-    Lost(String),
+/// One line of the client.
+struct Message {
+    text: String,
+    /// The id of a request; `None` for a notification or a batch.
+    id: Option<Value>,
+    /// Empty for a response or a batch.
+    method: String,
+    /// The request a `notifications/cancelled` names.
+    cancels: Option<Value>,
 }
 
-/// The bridge's state between messages.
-struct Bridge {
+impl Message {
+    /// `line` as a message; `None` when it is no JSON.
+    fn read(line: &str) -> Option<Self> {
+        let value: Value = serde_json::from_str(line).ok()?;
+        let method = value["method"].as_str().unwrap_or_default().to_owned();
+        let cancels = (method == "notifications/cancelled")
+            .then(|| value["params"].get("requestId").cloned())
+            .flatten();
+        Some(Self {
+            id: value.get("id").filter(|id| !id.is_null()).cloned(),
+            text: line.to_owned(),
+            method,
+            cancels,
+        })
+    }
+}
+
+/// The bridge: the reader of stdin and the workers share it.
+struct Bridge<L, W> {
     agent: ureq::Agent,
+    /// For notifications, which are sent between two reads of stdin ([`NOTIFY_TIMEOUT`]).
+    notifier: ureq::Agent,
+    link: Mutex<Link<L>>,
+    calls: Calls,
+    out: Mutex<Out<W>>,
+}
+
+/// Where the answers go.
+struct Out<W> {
+    to: W,
+    /// Why nothing more can be written.
+    failed: Option<std::io::Error>,
+}
+
+/// The connection to rBrowser between messages.
+struct Link<L> {
+    locate: L,
     current: Option<Instance>,
+    /// Counts the instances found: an answer from an older one says nothing about this one.
+    found: u64,
     probed: Instant,
     protocol: Option<String>,
     /// Whether an instance was ever reached.
@@ -106,107 +157,207 @@ struct Bridge {
 }
 
 /// Forwards the JSON-RPC lines of `input` to the instance `locate` finds - asked again whenever
-/// the instance is gone - and its answers to `output`, until `input` ends. Blocking.
+/// the instance is gone - and its answers to `output`, until `input` ends and the running calls
+/// are answered. Blocking.
 ///
 /// # Errors
 ///
 /// stdin or stdout fails; or `input` ended and no instance was ever reached (the last reason
 /// none was found, so `rbrowser mcp` ends with its exit code).
-pub fn forward<L>(
-    mut locate: L,
-    input: impl BufRead,
-    mut output: impl Write,
-) -> Result<(), StdioError>
+pub fn forward<L, W>(locate: L, input: impl BufRead, output: W) -> Result<(), StdioError>
 where
-    L: FnMut() -> Result<Instance, StdioError>,
+    L: FnMut() -> Result<Instance, StdioError> + Send,
+    W: Write + Send,
 {
-    let mut bridge = Bridge {
+    let bridge = Bridge {
         agent: instance::local_agent(Some(REQUEST_TIMEOUT)),
-        current: None,
-        probed: Instant::now(),
-        protocol: None,
-        reached: false,
-        missed: None,
-        offline: false,
-        tools: None,
-        announce: false,
+        notifier: instance::local_agent(Some(NOTIFY_TIMEOUT)),
+        link: Mutex::new(Link {
+            locate,
+            current: None,
+            found: 0,
+            probed: Instant::now(),
+            protocol: None,
+            reached: false,
+            missed: None,
+            offline: false,
+            tools: None,
+            announce: false,
+        }),
+        calls: Calls::default(),
+        out: Mutex::new(Out {
+            to: output,
+            failed: None,
+        }),
     };
-    for line in input.lines() {
-        let line = line?;
-        let message = line.trim();
-        if message.is_empty() {
-            continue;
+    let read = std::thread::scope(|scope| {
+        for _ in 0..MAX_CALLS {
+            scope.spawn(|| {
+                while let Some(call) = bridge.calls.take() {
+                    bridge.run(&call, &bridge.agent);
+                }
+            });
         }
-        let parsed = serde_json::from_str::<Value>(message).ok();
-        let id = parsed
-            .as_ref()
-            .and_then(|value| value.get("id").cloned())
-            .filter(|id| !id.is_null());
-        let method = parsed
-            .as_ref()
-            .and_then(|value| value["method"].as_str())
-            .unwrap_or_default()
-            .to_owned();
-        for answer in bridge.handle(&mut locate, message, id.as_ref(), &method) {
-            if let Some(version) = answer["result"]["protocolVersion"].as_str() {
-                bridge.protocol = Some(version.to_owned());
-            }
-            writeln!(output, "{answer}")?;
-        }
-        if bridge.announce && method != "initialize" {
-            bridge.announce = false;
-            writeln!(output, "{LIST_CHANGED}")?;
-        }
-        output.flush()?;
+        let read = bridge.read(input);
+        bridge.calls.close();
+        read
+    });
+    read?;
+    if let Some(error) = mutex_into_inner(bridge.out).failed {
+        return Err(error.into());
     }
-    match bridge.missed {
-        Some(error) if !bridge.reached => Err(error),
+    let link = mutex_into_inner(bridge.link);
+    match link.missed {
+        Some(error) if !link.reached => Err(error),
         _ => Ok(()),
     }
 }
 
-impl Bridge {
-    /// The answers to `message` (a request of `method`): from the instance, or - without one -
-    /// the bridge's own.
-    fn handle<L>(
-        &mut self,
-        locate: &mut L,
-        message: &str,
-        id: Option<&Value>,
-        method: &str,
-    ) -> Vec<Value>
-    where
-        L: FnMut() -> Result<Instance, StdioError>,
-    {
-        let mut lost = None;
+impl<L, W> Bridge<L, W>
+where
+    L: FnMut() -> Result<Instance, StdioError>,
+    W: Write,
+{
+    /// Reads `input` to its end. A request goes to the workers, so a long one holds up nothing
+    /// after it; `initialize` finishes before the next line is read; a `ping` is answered here
+    /// and a notification is sent here, past the calls that run and wait.
+    fn read(&self, mut input: impl BufRead) -> std::io::Result<()> {
+        let mut line = Vec::new();
+        while !self.broken() {
+            line.clear();
+            if input.read_until(b'\n', &mut line)? == 0 || self.broken() {
+                break;
+            }
+            let text = std::str::from_utf8(&line).map(str::trim);
+            if text == Ok("") {
+                continue;
+            }
+            let Some(message) = text.ok().and_then(Message::read) else {
+                self.write(&[offline::parse_error()], false);
+                continue;
+            };
+            let method = message.method.as_str();
+            if method == "ping"
+                && let Some(id) = &message.id
+            {
+                let pong = json!({ "jsonrpc": "2.0", "id": id, "result": {} });
+                self.write(&[pong], false);
+            } else if method == "initialize" {
+                self.run(&message, &self.agent);
+            } else if method.is_empty() || message.id.is_some() {
+                self.calls.push(message);
+            } else {
+                let waited = message
+                    .cancels
+                    .as_ref()
+                    .is_some_and(|id| self.calls.cancel(id));
+                // A call that never ran is unknown to rBrowser.
+                if !waited {
+                    self.run(&message, &self.notifier);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether stdout failed.
+    fn broken(&self) -> bool {
+        lock(&self.out).failed.is_some()
+    }
+
+    /// Forwards `message` and writes what comes back.
+    fn run(&self, message: &Message, agent: &ureq::Agent) {
+        let answers = self.handle(message, agent);
+        let mut link = lock(&self.link);
+        let mut announce = false;
+        if message.method == "initialize" {
+            for answer in &answers {
+                if let Some(version) = answer["result"]["protocolVersion"].as_str() {
+                    link.protocol = Some(version.to_owned());
+                }
+            }
+        } else {
+            announce = std::mem::take(&mut link.announce);
+        }
+        drop(link);
+        self.write(&answers, announce);
+    }
+
+    /// Writes `answers` as whole lines, then the announcement when it is due. The first failure
+    /// is kept for [`forward`] and nothing is written after it.
+    fn write(&self, answers: &[Value], announce: bool) {
+        let mut text = String::new();
+        for answer in answers {
+            text.push_str(&answer.to_string());
+            text.push('\n');
+        }
+        if announce {
+            text.push_str(LIST_CHANGED);
+            text.push('\n');
+        }
+        let mut out = lock(&self.out);
+        if text.is_empty() || out.failed.is_some() {
+            return;
+        }
+        let mut written = out.to.write_all(text.as_bytes());
+        if written.is_ok() {
+            written = out.to.flush();
+        }
+        if let Err(error) = written {
+            out.failed = Some(error);
+            drop(out);
+            self.calls.abandon();
+        }
+    }
+
+    /// The answers to `message`: from the instance, or - without one - the bridge's own. The
+    /// link is locked to find the instance and to note what came back, never while it runs.
+    fn handle(&self, message: &Message, agent: &ureq::Agent) -> Vec<Value> {
+        let mut lost = String::new();
         for _ in 0..2 {
-            let Some(instance) = self.instance(locate) else {
-                let why = self
+            let mut link = lock(&self.link);
+            let Some(instance) = link.instance() else {
+                let why = link
                     .missed
                     .as_ref()
                     .map_or_else(String::new, ToString::to_string);
-                self.offline = true;
-                return offline::answer(message, &why).into_iter().collect();
+                link.offline = true;
+                return offline::answer(&message.text, &why).into_iter().collect();
             };
-            match self.send(&instance, message, id) {
+            let (protocol, found) = (link.protocol.clone(), link.found);
+            drop(link);
+            match send(agent, &instance, protocol.as_deref(), message) {
                 Sent::Answers(answers, revision) => {
-                    self.tools_seen(method, revision);
+                    lock(&self.link).tools_seen(found, &message.method, revision);
                     return answers;
                 }
                 Sent::Lost(why) => {
                     tracing::info!(port = instance.port, %why, "the running rBrowser is gone; looking for it again");
-                    self.current = None;
-                    lost = Some(why);
+                    lock(&self.link).forget(found);
+                    lost = why;
+                }
+                Sent::Broken(why) => {
+                    lock(&self.link).forget(found);
+                    lost = why;
+                    break;
                 }
             }
         }
-        let why = lost.unwrap_or_default();
-        error_for(id, &format!("the running rBrowser {why}"))
+        error_for(message.id.as_ref(), &format!("the running rBrowser {lost}"))
     }
+}
 
-    /// Takes the tool `revision` an answer to `method` came with: a `tools/list` is the list
-    /// the client knows now; any other answer with a different one makes the announcement due.
-    fn tools_seen(&mut self, method: &str, revision: Option<String>) {
+impl<L> Link<L>
+where
+    L: FnMut() -> Result<Instance, StdioError>,
+{
+    /// Takes the tool `revision` an answer to `method` of the instance number `found` came with:
+    /// a `tools/list` is the list the client knows now; any other answer with a different one
+    /// makes the announcement due.
+    fn tools_seen(&mut self, found: u64, method: &str, revision: Option<String>) {
+        if found != self.found {
+            return;
+        }
         if method == "tools/list" {
             self.announce = false;
             self.tools = revision;
@@ -222,11 +373,15 @@ impl Bridge {
         }
     }
 
+    /// Drops the instance number `found`, unless another message already found a newer one.
+    fn forget(&mut self, found: u64) {
+        if found == self.found {
+            self.current = None;
+        }
+    }
+
     /// The instance to send to: the current one while it answers, else a fresh search.
-    fn instance<L>(&mut self, locate: &mut L) -> Option<Instance>
-    where
-        L: FnMut() -> Result<Instance, StdioError>,
-    {
+    fn instance(&mut self) -> Option<Instance> {
         if let Some(current) = &self.current {
             if self.probed.elapsed() < ALIVE_EVERY || instance::probe(current) {
                 if self.probed.elapsed() >= ALIVE_EVERY {
@@ -240,7 +395,7 @@ impl Bridge {
             );
             self.current = None;
         }
-        match locate() {
+        match (self.locate)() {
             Ok(found) => {
                 tracing::info!(port = found.port, project = %found.project, "rbrowser mcp reached the running rBrowser");
                 // The client knows no tools (answered offline) or another instance's.
@@ -248,6 +403,7 @@ impl Bridge {
                 self.offline = false;
                 self.tools = None;
                 self.current = Some(found.clone());
+                self.found += 1;
                 self.probed = Instant::now();
                 self.reached = true;
                 self.missed = None;
@@ -259,132 +415,6 @@ impl Bridge {
             }
         }
     }
-
-    /// Sends `message` to `instance`.
-    fn send(&mut self, instance: &Instance, message: &str, id: Option<&Value>) -> Sent {
-        let bearer = format!("Bearer {}", instance.token);
-        let mut request = self
-            .agent
-            .post(instance.mcp_url())
-            .header("Authorization", &bearer)
-            .header("Accept", "application/json, text/event-stream")
-            .content_type("application/json");
-        if let Some(version) = &self.protocol {
-            request = request.header("MCP-Protocol-Version", version);
-        }
-        let mut response = match request.send(message) {
-            Ok(response) => response,
-            // Nothing reached a server: safe to send again.
-            Err(ureq::Error::ConnectionFailed) => {
-                return Sent::Lost("refused the connection".to_owned());
-            }
-            Err(ureq::Error::Io(error))
-                if error.kind() == std::io::ErrorKind::ConnectionRefused =>
-            {
-                return Sent::Lost("refused the connection".to_owned());
-            }
-            // It may have run: answered, not sent again; the next message looks again.
-            Err(error) => {
-                self.current = None;
-                return Sent::Answers(
-                    error_for(
-                        id,
-                        &format!("the running rBrowser did not answer ({error})"),
-                    ),
-                    None,
-                );
-            }
-        };
-        let status = response.status().as_u16();
-        if status == 401 {
-            // Another instance took the port, or the token changed: it never ran.
-            return Sent::Lost("no longer takes this token".to_owned());
-        }
-        let revision = response
-            .headers()
-            .get(TOOLS_REVISION)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        if status == 202 {
-            return Sent::Answers(Vec::new(), revision);
-        }
-        let event_stream = response
-            .headers()
-            .get("content-type")
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|value| value.starts_with("text/event-stream"));
-        let body = response
-            .body_mut()
-            .with_config()
-            .limit(MAX_ANSWER)
-            .read_to_string()
-            .map_err(|error| error.to_string());
-        if !(200..300).contains(&status) {
-            return Sent::Answers(
-                error_for(
-                    id,
-                    &format!("the running rBrowser refused the message (HTTP {status})"),
-                ),
-                None,
-            );
-        }
-        Sent::Answers(answers_of(body, event_stream, id), revision)
-    }
-}
-
-/// The messages to write for one answer `body` (a server-sent event stream or one JSON
-/// message): every one that parses. When none does - the body could not be read (larger than
-/// [`MAX_ANSWER`], cut off) or holds no JSON - the request `id`, when it is one, gets a
-/// JSON-RPC error instead of silence; the bridge goes on with the next line.
-fn answers_of(body: Result<String, String>, event_stream: bool, id: Option<&Value>) -> Vec<Value> {
-    let parsed: Vec<Value> = match &body {
-        Ok(body) if event_stream => sse_data(body)
-            .iter()
-            .filter_map(|answer| serde_json::from_str(answer).ok())
-            .collect(),
-        Ok(body) => serde_json::from_str(body).ok().into_iter().collect(),
-        Err(_) => Vec::new(),
-    };
-    if !parsed.is_empty() {
-        return parsed;
-    }
-    let why = match body {
-        Err(error) => format!("the answer of the running rBrowser could not be read ({error})"),
-        Ok(_) => {
-            "the answer of the running rBrowser could not be read (no JSON-RPC message)".to_owned()
-        }
-    };
-    error_for(id, &why)
-}
-
-/// A JSON-RPC error answering the request `id`; nothing for a notification.
-fn error_for(id: Option<&Value>, why: &str) -> Vec<Value> {
-    id.map(|id| {
-        json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "error": { "code": -32603, "message": why },
-        })
-    })
-    .into_iter()
-    .collect()
-}
-
-/// The `data:` payloads of a server-sent event stream, one per event.
-fn sse_data(body: &str) -> Vec<String> {
-    let mut events = Vec::new();
-    let mut current: Vec<&str> = Vec::new();
-    for line in body.lines().chain(std::iter::once("")) {
-        if line.is_empty() {
-            if !current.is_empty() {
-                events.push(current.join("\n"));
-                current.clear();
-            }
-        } else if let Some(data) = line.strip_prefix("data:") {
-            current.push(data.strip_prefix(' ').unwrap_or(data));
-        }
-    }
-    events
 }
 
 /// `rbrowser mcp`: forwards stdin and stdout to the instance `locator` finds.
@@ -394,9 +424,13 @@ fn sse_data(body: &str) -> Vec<String> {
 /// As [`forward`].
 pub fn run(locator: &Locator) -> Result<(), StdioError> {
     let stdin = std::io::stdin();
-    forward(|| locator.find(), stdin.lock(), std::io::stdout().lock())
+    forward(|| locator.find(), stdin.lock(), std::io::stdout())
 }
 
 #[cfg(test)]
 #[path = "stdio_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stdio/parallel_tests.rs"]
+mod parallel_tests;

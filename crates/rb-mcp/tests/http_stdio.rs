@@ -189,11 +189,13 @@ async fn the_stdio_forward_carries_a_session_and_navigate_reports_every_final_ur
     })
     .await
     .expect("the forward ran");
-    let lines: Vec<Value> = String::from_utf8(output)
+    let mut lines: Vec<Value> = String::from_utf8(output)
         .expect("UTF-8")
         .lines()
         .map(|line| serde_json::from_str(line).expect("one JSON message per line"))
         .collect();
+    // The two requests after `initialize` run at once: answered as they are ready.
+    lines.sort_by_key(|line| line["id"].as_u64());
     let ids: Vec<&Value> = lines.iter().map(|line| &line["id"]).collect();
     assert_eq!(ids, vec![&json!(1), &json!(2), &json!(3)]);
     let call = &lines[2]["result"];

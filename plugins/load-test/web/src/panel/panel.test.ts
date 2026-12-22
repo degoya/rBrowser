@@ -9,7 +9,7 @@ import { STATE } from './fixtures';
 import { HOST_NOT_CONFIRMED } from './model';
 
 type Op = { op?: string } & Record<string, unknown>;
-type Posted = { type?: string; id?: number; tool?: string; args?: { op?: Op } };
+type Posted = { type?: string; id?: number; tool?: string; args?: { op?: Op }; dirty?: boolean };
 
 const STRINGS = {
   'plugin.load-test.panels.load-test': 'Load test',
@@ -249,5 +249,94 @@ describe('without a saved request (RB-096-09)', () => {
     expect(calls('state').length).toBe(before + 1);
     await reply('state', STATE);
     expect($('#no-requests')).toBeNull();
+  });
+});
+
+// RB-100-73: the panels window keeps the frame while the panel holds unsaved work.
+describe('unsaved work', () => {
+  const dirt = (): (boolean | undefined)[] => posted.filter((m) => m.type === 'dirty').map((m) => m.dirty);
+  const rename = async (text: string): Promise<void> => {
+    const field = ($('#scenario-name input') ?? $('#scenario-name')) as HTMLInputElement;
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it('is reported while a scenario is edited and taken back once it is saved', async () => {
+    await openSmoke();
+    expect(dirt()).toEqual([]);
+    await rename('Smoke 2');
+    expect(dirt()).toEqual([true]);
+    $('#save')?.click();
+    await settle();
+    expect(dirt()).toEqual([true]);
+    await reply('save', { id: 'smoke.json' });
+    expect(dirt()).toEqual([true, false]);
+  });
+
+  it('stays when typed while the save ran', async () => {
+    await openSmoke();
+    await rename('Smoke 2');
+    $('#save')?.click();
+    await settle();
+    await rename('Smoke 3');
+    await reply('save', { id: 'smoke.json' });
+    expect(dirt()).toEqual([true]);
+  });
+
+  it('a save does not name a scenario begun meanwhile', async () => {
+    await openSmoke();
+    $('#review')?.click();
+    await settle();
+    $('#new')?.click();
+    await settle();
+    await reply('save', { id: 'smoke.json' });
+    expect(calls('preview')).toHaveLength(0);
+    expect($('#delete')).toBeNull();
+  });
+
+  it('a late answer does not replace the scenario begun meanwhile', async () => {
+    $('[data-scenario="smoke.json"]')?.click();
+    await settle();
+    $('#new')?.click();
+    await settle();
+    await reply('load', { id: 'smoke.json', scenario: SCENARIO });
+    expect($('#delete')).toBeNull();
+  });
+
+  it('is asked about before another or a new scenario replaces it', async () => {
+    await openSmoke();
+    await rename('Smoke 2');
+    const name = (): string => (($('#scenario-name input') ?? $('#scenario-name')) as HTMLInputElement).value;
+    $('#new')?.click();
+    await settle();
+    expect($('#draft-question')?.textContent).toContain('panel.replace.new');
+    $('#draft-keep')?.click();
+    await settle();
+    expect($('#draft-question')).toBeNull();
+    expect(name()).toBe('Smoke 2');
+    $('[data-scenario="smoke.json"]')?.click();
+    await settle();
+    expect($('#draft-question')?.textContent).toContain('panel.replace.open');
+    expect(calls('load')).toHaveLength(1);
+    $('#draft-replace')?.click();
+    await settle();
+    await reply('load', { id: 'smoke.json', scenario: SCENARIO });
+    expect(name()).toBe('Smoke');
+    expect(dirt()).toEqual([true, false]);
+  });
+
+  it('typed while another scenario loads is asked about before that shows', async () => {
+    $('#new')?.click();
+    await settle();
+    $('[data-scenario="smoke.json"]')?.click();
+    await settle();
+    await rename('Mine');
+    await reply('load', { id: 'smoke.json', scenario: SCENARIO });
+    expect($('#draft-question')).not.toBeNull();
+    expect($('#delete')).toBeNull();
+    $('#draft-replace')?.click();
+    await settle();
+    expect($('#delete')).not.toBeNull();
   });
 });

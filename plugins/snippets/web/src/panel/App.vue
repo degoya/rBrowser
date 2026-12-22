@@ -9,10 +9,12 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import { errorText } from '../../../../web-common/panel-ui/src/format';
+import { createReplacing } from '../../../../web-common/replace/replacing';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import { highlighter } from '../../../../web-common/panel-ui/src/code/highlight';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
+import ReplaceQuestion from '../../../../web-common/replace/ReplaceQuestion.vue';
 import SettingLink from '../../../../web-common/panel-ui/src/components/SettingLink.vue';
 import RunResults from './RunResults.vue';
 import SnippetEditor from './SnippetEditor.vue';
@@ -38,6 +40,12 @@ const target = ref<'all' | 'active'>('all');
 const list = ref<InstanceType<typeof SnippetList> | null>(null);
 const editor = ref<InstanceType<typeof SnippetEditor> | null>(null);
 let nextRun = 1;
+/** The name and code as last opened, saved or emptied: what unsaved edits are measured against. */
+const baseline = ref({ name: '', code: '' });
+/** Counts what was put into the editor: a late answer settles only what it was sent from. */
+let held = 0;
+const edited = computed(() => name.value !== baseline.value.name || code.value !== baseline.value.code);
+const { waiting, replace, answer: answerQuestion } = createReplacing(() => edited.value);
 
 const shown = computed(() => filter(catalog.value?.snippets ?? [], query.value));
 
@@ -68,13 +76,23 @@ async function refresh(): Promise<void> {
   }
 }
 
-function open(entry: SnippetEntry, run: boolean): void {
+/** Puts a snippet, or nothing, into the editor; it counts as unchanged from now on. */
+function put(entry: SnippetEntry | null): void {
+  held += 1;
+  waiting.value = null;
   selected.value = entry;
-  name.value = entry.name;
-  code.value = entry.code ?? '';
-  target.value = entry.target;
-  if (run) void nextTick(() => void runCode());
-  else editor.value?.focusCode();
+  name.value = entry?.name ?? '';
+  code.value = entry?.code ?? '';
+  baseline.value = { name: name.value, code: code.value };
+}
+
+function open(entry: SnippetEntry, run: boolean): void {
+  replace(entry.name, () => {
+    put(entry);
+    target.value = entry.target;
+    if (run) void nextTick(() => void runCode());
+    else editor.value?.focusCode();
+  });
 }
 
 function addRun(title: string, results: RunRecord['results']): void {
@@ -102,12 +120,18 @@ async function runCode(): Promise<void> {
   addRun(name.value.trim() || t('panel.code'), join(answers));
 }
 
+/** Saves the snippet; what was typed or opened while it saved stays as it is. */
 async function save(): Promise<void> {
-  const saved = name.value.trim();
+  const from = held;
+  const sent = { name: name.value, code: code.value };
+  const saved = sent.name.trim();
   try {
-    await panel.call({ tool: 'save' }, { name: saved, code: code.value });
+    await panel.call({ tool: 'save' }, { name: saved, code: sent.code });
     note.value = { tone: 'ok', text: t('panel.saved', { name: saved }) };
-    selected.value = { source: 'local', name: saved, code: code.value, description: '', world: 'isolated', target: 'all', timeoutMs: 0 };
+    if (from === held) {
+      selected.value = { source: 'local', name: saved, code: sent.code, description: '', world: 'isolated', target: 'all', timeoutMs: 0 };
+      baseline.value = sent;
+    }
     await refresh();
   } catch (error) {
     const line: StatusLine = { tone: 'error', text: panel.error(error) };
@@ -119,11 +143,10 @@ async function save(): Promise<void> {
 async function remove(): Promise<void> {
   const entry = selected.value;
   if (entry?.source !== 'local') return;
+  const from = held;
   try {
     await panel.call({ tool: 'save' }, { name: entry.name, delete: true });
-    selected.value = null;
-    name.value = '';
-    code.value = '';
+    if (from === held) put(null);
     note.value = null;
     await refresh();
   } catch (error) {
@@ -132,10 +155,10 @@ async function remove(): Promise<void> {
 }
 
 function fresh(): void {
-  selected.value = null;
-  name.value = '';
-  code.value = '';
-  editor.value?.focusName();
+  replace(null, () => {
+    put(null);
+    editor.value?.focusName();
+  });
 }
 
 function onFilterKey(event: KeyboardEvent): void {
@@ -149,6 +172,8 @@ function onFilterKey(event: KeyboardEvent): void {
   }
 }
 
+// Unsaved work keeps the panel's frame alive while another panel is shown (RB-100-73).
+watch(edited, (dirty) => panel.post({ type: 'dirty', dirty }));
 watch(query, () => list.value?.reset());
 watch(
   () => panel.settings.value,
@@ -182,6 +207,14 @@ onBeforeUnmount(stopEvents);
     </template>
 
     <div class="flex flex-col gap-3">
+      <ReplaceQuestion
+        v-if="waiting"
+        :title="waiting.name === null ? t('panel.replace.new') : t('panel.replace.open', { name: waiting.name })"
+        :description="t('panel.replace.description')"
+        :replace="t('panel.replace.yes')"
+        :keep="t('panel.replace.no')"
+        @answer="answerQuestion"
+      />
       <UInput
         id="filter"
         v-model="query"

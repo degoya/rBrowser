@@ -4,6 +4,7 @@
 //! * `no_german` - code and documentation are English-only; the job files are German.
 //! * `no_console_window` - every spawn asks for no console window on Windows.
 //! * `cef_window_frame` - every CEF window answers its frame buttons.
+//! * `cef_overlay_window` - the window that holds overlays is laid out by a box.
 //! * `cef_do_close` - every browser inside the main window answers `do_close`.
 //! * `cef_release` - every UI-thread holder of a CEF object is released before CEF shuts down.
 //! * `no_wall_clock_upper_bound` - no test asserts an upper bound on the wall clock.
@@ -15,6 +16,7 @@
 use std::path::{Path, PathBuf};
 
 mod cef_do_close;
+mod cef_overlay_window;
 mod cef_release;
 mod cef_window_frame;
 mod file_length;

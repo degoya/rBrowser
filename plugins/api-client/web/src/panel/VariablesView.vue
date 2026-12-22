@@ -6,20 +6,31 @@
 // replaces it. A new environment has one way (RB-096-13): its name and Create - or one click on
 // one of the project's rBrowser environments the file does not have yet; renaming one is its own
 // action at the environment (Rename, the new name, OK). Nothing is written until Save
-// (`saveVariables`), which the core refuses when the file changed since it was read. No form
-// element: the frame's sandbox blocks a submission.
+// (`saveVariables`), which the core refuses when the file changed since it was read. Variables
+// read again while there are unsaved edits leave the edits, and the file they were made from,
+// as they are (RB-100-73), so that check still holds; Read again takes the file anew, over
+// unsaved edits only once the person said so. No form element: the frame's sandbox blocks a
+// submission.
 import { computed, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelForm from '../../../../web-common/panel-ui/src/components/PanelForm.vue';
-import { type SaveOp, SHARED, type VarBlock, type VarRow, type VariablesAnswer, blocksOf, environmentNameProblem, saveOf } from './variables';
+import ReplaceQuestion from '../../../../web-common/replace/ReplaceQuestion.vue';
+import { createReplacing } from '../../../../web-common/replace/replacing';
+import { type SaveOp, SHARED, type VarBlock, type VarRow, type VariablesAnswer, blocksOf, environmentNameProblem, saveOf, savedFrom } from './variables';
 
 const props = defineProps<{ answer: VariablesAnswer | null; problem: string | null; known: string[] }>();
-const emit = defineEmits<{ save: [op: SaveOp]; reload: [] }>();
+const emit = defineEmits<{ save: [op: SaveOp, saved: () => void]; reload: [read: () => void] }>();
 const t = usePanel().t;
 
 const blocks = ref<VarBlock[]>([]);
-const dirty = ref(false);
+/** Edits not saved yet: the panel tells its window (RB-100-73). */
+const dirty = defineModel<boolean>('dirty', { default: false });
+/** The answer the edits were made from: what a save is computed from and checked against. */
+let read: VariablesAnswer | null = null;
+/** Counts the edits: a save settles only those made before it. */
+let edits = 0;
+const { waiting, replace, answer: answerReload } = createReplacing(() => dirty.value);
 const added = ref('');
 /** The environment being renamed and the name typed for it. */
 const renaming = ref<VarBlock | null>(null);
@@ -27,8 +38,9 @@ const renameText = ref('');
 watch(
   () => props.answer,
   (answer) => {
+    if (dirty.value) return;
+    read = answer;
     blocks.value = answer ? blocksOf(answer) : [];
-    dirty.value = false;
     renaming.value = null;
   },
   { immediate: true },
@@ -43,6 +55,7 @@ const renameProblem = computed(() =>
 );
 
 function changed(): void {
+  edits += 1;
   dirty.value = true;
 }
 
@@ -100,7 +113,25 @@ function removeBlock(block: VarBlock): void {
 }
 
 function save(): void {
-  if (props.answer) emit('save', saveOf(blocks.value, props.answer));
+  if (!read) return;
+  const sent = edits;
+  const op = saveOf(blocks.value, read);
+  const after = savedFrom(op, blocks.value, read);
+  const names = blocks.value.map((block) => [block, block.name.trim()] as const);
+  emit('save', op, () => {
+    // Edits made while the save ran go on from what it wrote, not from the file before it.
+    read = after;
+    for (const [block, name] of names) block.original = name;
+    if (edits === sent) dirty.value = false;
+  });
+}
+
+/** Takes the file anew; what is typed before it arrives stays. */
+function reload(): void {
+  const asked = edits;
+  emit('reload', () => {
+    if (edits === asked) dirty.value = false;
+  });
 }
 </script>
 
@@ -110,8 +141,17 @@ function save(): void {
     <p v-if="problem" id="variables-problem" role="alert" class="text-xs text-error">{{ problem }}</p>
     <div class="flex flex-wrap gap-1.5">
       <UButton id="variables-save" size="sm" icon="i-lucide-save" :label="t('panel.save')" :disabled="!dirty || !answer" @click="save" />
-      <UButton id="variables-reload" size="sm" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="t('panel.variables.reload')" @click="emit('reload')" />
+      <UButton id="variables-reload" size="sm" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :label="t('panel.variables.reload')" @click="replace(null, reload)" />
     </div>
+    <ReplaceQuestion
+      v-if="waiting"
+      name="variables-reload"
+      :title="t('panel.variables.reloadQuestion')"
+      :description="t('panel.replace.description')"
+      :replace="t('panel.capture.replace.yes')"
+      :keep="t('panel.capture.replace.no')"
+      @answer="answerReload"
+    />
     <section v-for="(block, at) in blocks" :key="at" :data-block="block.name" class="flex flex-col gap-1.5" :aria-label="block.name">
       <div class="flex items-center gap-1.5">
         <UIcon :name="block.name === SHARED ? 'i-lucide-layers' : 'i-lucide-globe'" class="size-4 text-muted" />

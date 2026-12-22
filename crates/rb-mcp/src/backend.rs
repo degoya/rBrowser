@@ -124,6 +124,20 @@ impl From<CommandError> for ToolFailure {
     }
 }
 
+/// The two project files inside one change ([`Backend::change_config`]): nothing else reads them
+/// to write them back until the change is done.
+pub trait ConfigFiles {
+    /// The project file `scope` as it is on disk (an empty object when it does not exist).
+    fn read(&self, scope: ConfigScope) -> Result<Value, ToolFailure>;
+
+    /// Writes `document` as the project file `scope` after the checks the settings window
+    /// runs (migrated, merged with the other file, `rb_config::check`).
+    fn write(&self, scope: ConfigScope, document: &Value) -> Result<(), ToolFailure>;
+}
+
+/// One change of the project files: reads, edits, writes and answers the tool.
+pub type ConfigChange<'a> = Box<dyn FnOnce(&dyn ConfigFiles) -> Result<Value, ToolFailure> + 'a>;
+
 /// The app behind the server. The synchronous methods may block briefly (a command that writes
 /// a file); the server calls them off the async runtime's workers.
 #[async_trait]
@@ -192,8 +206,11 @@ pub trait Backend: Send + Sync + 'static {
     /// The console, network and error buffers of the views.
     fn logs(&self) -> Arc<LogStore>;
 
-    /// The project file `scope` as it is on disk (an empty object when it does not exist).
-    fn config_document(&self, scope: ConfigScope) -> Result<Value, ToolFailure>;
+    /// Runs `change` as one change of the project files, never beside another one of the host's
+    /// (the settings window, the layout, the bookmarks, another client): of two at once, the
+    /// second reads what the first wrote (RB-100-71). What was written is in effect after it,
+    /// also when a later step of `change` failed.
+    fn change_config(&self, change: ConfigChange<'_>) -> Result<Value, ToolFailure>;
 
     /// The dotted keys of the installed plugins' settings that are protected from MCP
     /// (`x-protected`: allowed hosts, secrets), whether a plugin is loaded or not, and the whole
@@ -201,14 +218,6 @@ pub trait Backend: Send + Sync + 'static {
     /// a parent write that would remove or change one (`config_edit::set`). The core's are in
     /// `config_edit`'s own lists.
     fn mcp_protected_keys(&self) -> Vec<String>;
-
-    /// Writes `document` as the project file `scope` after the checks the settings window
-    /// runs (migrated, merged with the other file, `rb_config::check`).
-    fn write_config_document(
-        &self,
-        scope: ConfigScope,
-        document: &Value,
-    ) -> Result<(), ToolFailure>;
 
     /// The CDP proxy's endpoint (RB-030-06): its URLs with the token, the page socket of
     /// `view`, the route from WSL. Only an authenticated client reaches a tool, so the token

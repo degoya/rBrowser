@@ -33,6 +33,8 @@ const MAX_OPEN_PROMPTS: usize = 16;
 /// thread and a config change or a decision may come meanwhile; two at once would both see the
 /// trust change and reload the plugins and prompt twice. An own write holds it from before its
 /// write to after the decision moved (RB-090-06), so no check sees the project half written.
+/// Held over the folders' hashing and what follows a changed trust, so the UI thread never waits
+/// for it: the shell's trust messages are answered off it (`ipc::dispatch_to`, RB-100-71).
 static CHECKS: Mutex<()> = Mutex::new(());
 
 thread_local! {

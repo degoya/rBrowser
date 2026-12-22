@@ -127,6 +127,11 @@ async function run(deps: FlowsDeps, params: RunParams, ctx: CallContext): Promis
   const tmp = workerTmpDir(tmpDir, job.runId, deps.baseEnv, deps.platform, deps.systemTmp);
   const shots = shotsDirOf(tmp, deps.platform);
   await deps.makeDir(shots);
+  // Cancelled meanwhile: `collect` listens from here on and would never hear of it.
+  if (ctx.signal.aborted) {
+    await deps.removeDir(tmp).catch(() => undefined);
+    throw new RpcError(ErrorCode.RequestCancelled, 'cancelled');
+  }
   const child = deps.spawn(nodeArgs(deps, projectRoot, tmp, deps.platform), workerEnv(deps.baseEnv, tmp));
   try {
     const views = await collect(child, { ...job, outDir: shots }, deps, ctx);
@@ -217,6 +222,9 @@ function collect(
     };
     child.on('error', (error) => finish(null, error));
     child.on('close', (code) => finish(code));
+    // A worker that dies before it read the job: the write fails (EPIPE), and an `error` nobody
+    // hears would end the sidecar. `close` follows and names the reason.
+    child.stdin.on('error', () => {});
     child.stdin.end(`${JSON.stringify(job)}\n`);
   });
 }

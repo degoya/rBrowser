@@ -12,12 +12,13 @@ use rb_commands::CommandError;
 use rb_config::ConfigFile;
 use rb_engine::{ViewHost as _, ViewId, ViewInfo};
 use rb_ipc::CoreToShell;
-use rb_mcp::{Backend, ConfigScope, LogLimits, LogStore, McpOptions, SettingScope, ToolFailure};
+use rb_mcp::{
+    Backend, ConfigChange, ConfigScope, LogLimits, LogStore, McpOptions, SettingScope, ToolFailure,
+};
 use rb_settings::Scope;
 use serde_json::{Value, json};
 
 use crate::control::Core;
-use crate::project::read_or_empty;
 use crate::settings_window::Caller;
 
 /// The tools' window into the core; holds it weakly, so the server never keeps a closed window
@@ -111,15 +112,6 @@ pub fn check_failure(issues: &[rb_ipc::SettingIssue]) -> ToolFailure {
             problems.join("; ")
         ),
     )
-}
-
-fn no_project() -> ToolFailure {
-    ToolFailure::new("settings.rejected.no_project", "no project is open")
-}
-
-/// A config file that does not read, as the tool answers it.
-fn unreadable(error: rb_config::ConfigError) -> ToolFailure {
-    ToolFailure::new("config.error.parse", error.to_string())
 }
 
 fn closed() -> CommandError {
@@ -320,12 +312,8 @@ impl Backend for CoreBackend {
         Arc::clone(&self.logs)
     }
 
-    fn config_document(&self, scope: ConfigScope) -> Result<Value, ToolFailure> {
-        let root = self
-            .core()
-            .and_then(|core| core.host().project_root())
-            .ok_or_else(no_project)?;
-        read_or_empty(&file_of(scope).path(&root)).map_err(unreadable)
+    fn change_config(&self, change: ConfigChange<'_>) -> Result<Value, ToolFailure> {
+        super::config_files::change(self.core().as_deref(), change)
     }
 
     fn mcp_protected_keys(&self) -> Vec<String> {
@@ -347,44 +335,6 @@ impl Backend for CoreBackend {
         let mut keys = super::installed_keys::protected_keys(&installed);
         keys.extend(loaded);
         keys.into_iter().collect()
-    }
-
-    fn write_config_document(
-        &self,
-        scope: ConfigScope,
-        document: &Value,
-    ) -> Result<(), ToolFailure> {
-        let root = self
-            .core()
-            .and_then(|core| core.host().project_root())
-            .ok_or_else(no_project)?;
-        let file = file_of(scope);
-        let path = file.path(&root);
-        if !crate::settings_window::user_file::writable(&path) {
-            return Err(ToolFailure::new(
-                "settings.rejected.not_saved",
-                "the config file cannot be read, so it is not written over",
-            ));
-        }
-        let (project, local) = match file {
-            ConfigFile::Project => (
-                document.clone(),
-                Some(read_or_empty(&ConfigFile::Local.path(&root)).map_err(unreadable)?),
-            ),
-            ConfigFile::Local => (
-                read_or_empty(&ConfigFile::Project.path(&root)).map_err(unreadable)?,
-                Some(document.clone()),
-            ),
-        };
-        crate::settings_window::write::validate_project(&project, local.as_ref(), "")
-            .map_err(|issues| check_failure(&issues))?;
-        rb_config::write_config_file(&root, file, document)
-            .map_err(|error| ToolFailure::new("settings.rejected.not_saved", error.to_string()))?;
-        // In effect at once, with or without the watcher (RB-094-23).
-        if let Some(core) = self.core() {
-            crate::project_reload::after_write(&core);
-        }
-        Ok(())
     }
 
     async fn cdp_endpoint(&self, view: Option<ViewId>) -> Result<Value, ToolFailure> {

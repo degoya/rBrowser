@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VueWrapper } from '@vue/test-utils';
 import { sampleState } from '../ipc/mockState';
-import type { FlowRunState, FlowSummary, ShellToCore } from '../ipc/protocol';
+import { IpcErrorCode, type FlowRunState, type FlowSummary, type ShellToCore } from '../ipc/protocol';
+import { IpcError } from '../ipc/transport';
 import { fakeCore } from '../test/fakeCore';
 import { mountWithShell, settle } from '../test/mountShell';
 import ScopePicker from '../scope/ScopePicker.vue';
@@ -70,7 +71,12 @@ async function mounted(
   let answer = state;
   let listed = flows;
   let confirm = confirmDelete;
+  const refused = new Map<ShellToCore['type'], string>();
   const core = fakeCore((message) => {
+    const reason = refused.get(message.type);
+    if (reason !== undefined) {
+      throw new IpcError(IpcErrorCode.Internal, reason);
+    }
     switch (message.type) {
       case 'listFlows':
         return { type: 'flows', items: listed };
@@ -100,6 +106,8 @@ async function mounted(
     wrapper: result.wrapper,
     asked: core.sent,
     push: core.emit,
+    /** The requests the core refuses from now on, with the reason. */
+    refused,
     answerNext: (next: FlowRunState) => {
       answer = next;
     },
@@ -276,6 +284,69 @@ describe('the Flows panel (RB-090-60)', () => {
     push({ type: 'flowRunChanged' });
     await settle();
     expect(wrapper.find('[data-testid="flows-result"]').exists()).toBe(true);
+  });
+
+  // RB-100-74: one failed read stayed on the panel for good.
+  it('takes a failed read away once the panel reads again', async () => {
+    const running: FlowRunState = {
+      project: true,
+      running: { runId: 'r1', flow: 'login', views: [{ view: 1, status: 'running' }], startedAtMs: NOW },
+    };
+    const { wrapper, refused } = await mounted(running, FLOWS, 10);
+    refused.set('getFlowRun', 'no answer');
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="flows-error"]').text()).toContain('no answer'));
+    refused.clear();
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="flows-error"]').exists()).toBe(false));
+  });
+
+  it('follows a run to its end while the list cannot be read', async () => {
+    const running: FlowRunState = {
+      project: true,
+      running: { runId: 'r1', flow: 'login', views: [], startedAtMs: NOW },
+    };
+    const { wrapper, asked, push, refused } = await mounted(running, FLOWS, 10);
+    refused.set('listFlows', 'folder gone');
+    push({ type: 'flowRunChanged' });
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="flows-error"]').exists()).toBe(true));
+    running.running = undefined;
+    const before = asked.length;
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="flows-stop"]').exists()).toBe(false));
+    expect(asked.length).toBeGreaterThan(before);
+    expect(wrapper.get('[data-testid="flows-error"]').text()).toContain('folder gone');
+  });
+
+  it('keeps the reason of a refused command across the reads after it', async () => {
+    const { wrapper, push, refused } = await mounted({ project: true });
+    refused.set('runCommand', 'no view');
+    await wrapper.get('[data-testid="flow-login"] [data-testid="flow-run"]').trigger('click');
+    await settle();
+    push({ type: 'flowRunChanged' });
+    await settle();
+    expect(wrapper.get('[data-testid="flows-error"]').text()).toContain('no view');
+    // The next command starts afresh.
+    refused.clear();
+    await wrapper.get('[data-testid="flow-login"] [data-testid="flow-run"]').trigger('click');
+    await settle();
+    expect(wrapper.find('[data-testid="flows-error"]').exists()).toBe(false);
+  });
+
+  // The list is not read by the poll: its failure stays until the list itself came.
+  it('keeps a failed list on the panel until the list is read', async () => {
+    const running: FlowRunState = {
+      project: true,
+      running: { runId: 'r1', flow: 'login', views: [], startedAtMs: NOW },
+    };
+    const { wrapper, asked, push, refused } = await mounted(running, FLOWS, 10);
+    const polls = () => asked.filter((message) => message.type === 'getFlowRun').length;
+    refused.set('listFlows', 'folder gone');
+    push({ type: 'flowRunChanged' });
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="flows-error"]').text()).toContain('folder gone'));
+    const before = polls();
+    await vi.waitFor(() => expect(polls()).toBeGreaterThan(before + 1));
+    expect(wrapper.get('[data-testid="flows-error"]').text()).toContain('folder gone');
+    refused.clear();
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="flows-error"]').exists()).toBe(false));
+    expect(wrapper.find('[data-testid="flow-login"]').exists()).toBe(true);
   });
 
   it('says what to do without flows and without a project', async () => {

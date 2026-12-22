@@ -121,7 +121,7 @@ async fn without_the_build_the_view_says_so_and_starts_once_it_is_installed() {
     fake.fail_next(
         rpc::LAUNCH,
         rpc::NOT_INSTALLED,
-        "WebKit 2388 is not installed",
+        "WebKit 2413 is not installed",
     );
     start(&core, &fake);
     let missing = rb_i18n::t("engines.webkit.notInstalled");

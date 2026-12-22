@@ -37,6 +37,7 @@ mod limits;
 mod link;
 mod loader;
 mod loader_choice;
+mod loader_declared;
 mod log_budget;
 mod manifest;
 mod package;

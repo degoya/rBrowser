@@ -9,7 +9,7 @@ agent/package-lock.json. The build writes the name, version and full licence tex
 bundled package to panel/dist/THIRD-PARTY-LICENSES.txt, which the plugin package carries.
 
 panel/dist/react.js
-  react-devtools-inline 8.0.0 - Copyright (c) Meta Platforms, Inc. and affiliates.
+  react-devtools-inline 8.0.1 - Copyright (c) Meta Platforms, Inc. and affiliates.
     https://github.com/facebook/react/tree/main/packages/react-devtools-inline
   react 19.3.1, react-dom 19.3.1, react-is 19.3.1 - Copyright (c) Meta Platforms, Inc. and affiliates.
     https://github.com/facebook/react

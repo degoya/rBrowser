@@ -71,6 +71,13 @@
         "waiting": "Waiting for the load test's running call…",
         "new": "New scenario",
         "refresh": "Refresh",
+        "replace": {
+          "description": "The editor holds changes that are not saved. Replace drops them; Keep mine leaves the editor as it is.",
+          "new": "Replace your unsaved changes with a new scenario?",
+          "no": "Keep mine",
+          "open": "Replace your unsaved changes with {name}?",
+          "yes": "Replace"
+        },
         "ownSystems": "Only test systems you own or may test. A load test sends many requests on purpose; every one names itself as rBrowser load test.",
         "scenarios": "Scenarios",
         "noScenarios": "No scenario yet: make one with New scenario.",

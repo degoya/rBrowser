@@ -1,5 +1,5 @@
 {
-  "htmlValidateVersion": "11.28.0",
+  "htmlValidateVersion": "11.30.0",
   "preset": "html-validate:standard",
   "rules": [
     {
@@ -231,6 +231,12 @@
         }
       ],
       "url": "https://html-validate.org/rules/valid-id.html"
+    },
+    {
+      "id": "valid-table-headers",
+      "severity": "error",
+      "config": "error",
+      "url": "https://html-validate.org/rules/valid-table-headers.html"
     },
     {
       "id": "void-content",

@@ -48,7 +48,8 @@ pub enum Frame {
     Pong,
     /// App to helper: end.
     Shutdown,
-    /// A line that was not understood, for the log.
+    /// What went wrong at the sender, for the other end's log: a line that was not understood, a
+    /// connection it ended.
     Error {
         /// What went wrong.
         message: String,

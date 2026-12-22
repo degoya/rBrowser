@@ -3,6 +3,7 @@
 //! running requests with [`SidecarError::Exited`]; the next request starts a new process.
 
 use std::future::Future;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -10,7 +11,7 @@ use rb_process::ProcessJob;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::process::Child;
-use tokio::sync::{Mutex, broadcast, mpsc, watch};
+use tokio::sync::{Mutex, OwnedMutexGuard, broadcast, mpsc, watch};
 
 use crate::LOG_TARGET;
 use crate::backoff::{CrashHistory, RestartPolicy};
@@ -43,8 +44,9 @@ pub struct Launched {
     pub job: Option<ProcessJob>,
 }
 
-/// Starts one sidecar process ([`crate::process::NodeLauncher`]; a fake in tests).
-pub trait Launcher: Send + Sync {
+/// Starts one sidecar process ([`crate::process::NodeLauncher`]; a fake in tests). `'static`: a
+/// start runs on a task of its own.
+pub trait Launcher: Send + Sync + 'static {
     /// Starts it.
     fn launch(&self) -> impl Future<Output = Result<Launched, SidecarError>> + Send;
 }
@@ -171,6 +173,25 @@ impl State {
         }
     }
 
+    /// Takes the process that ended on its own and counts the crash in the same step, before
+    /// anything waits for what is left of it: the backoff, or the end of automatic starts.
+    fn take_crashed(&mut self, policy: &RestartPolicy) -> Option<Running> {
+        let crashed = self.running.take()?;
+        let died = crashed.client.closed_at().unwrap_or_else(now);
+        match self.history.crashed(policy, died) {
+            Ok(delay) => self.not_before = Some(died + delay),
+            Err(crashes) => {
+                tracing::error!(
+                    target: LOG_TARGET,
+                    crashes,
+                    "the sidecar keeps crashing; it starts again only by hand"
+                );
+                self.gave_up = Some(crashes);
+            }
+        }
+        Some(crashed)
+    }
+
     /// The client of a process that runs and answers.
     fn live(&self) -> Option<RpcClient> {
         let running = self.running.as_ref()?;
@@ -180,14 +201,21 @@ impl State {
 
 /// The one sidecar of the rBrowser process. The state lock is held only for short checks and
 /// changes, never across a backoff, a launch or a ping: `shutdown`, `is_running` and requests to
-/// a running sidecar never wait for a start. Starts take `starting`, one at a time.
+/// a running sidecar never wait for a start. Starts take `starting`, one at a time, and run on a
+/// task of their own: a caller that gives up (a plugin call's timeout) ends no start under way,
+/// and the next caller waits for it instead of beginning again (RB-100-71).
 pub struct Sidecar<L> {
-    launcher: L,
     /// `engines.nodeRpcTimeoutMs`, changeable while the sidecar runs.
     rpc_timeout_ms: AtomicU64,
+    starts: Arc<Starts<L>>,
+    starting: Arc<Mutex<()>>,
+}
+
+/// What a start works on, shared with the task it runs on.
+struct Starts<L> {
+    launcher: L,
     policy: RestartPolicy,
     state: Mutex<State>,
-    starting: Mutex<()>,
 }
 
 fn millis(duration: Duration) -> u64 {
@@ -202,26 +230,25 @@ fn now() -> Instant {
 impl<L: Launcher> Sidecar<L> {
     /// A sidecar that starts nothing yet; `rpc_timeout` is `engines.nodeRpcTimeoutMs`.
     pub fn new(launcher: L, rpc_timeout: Duration) -> Self {
-        Self {
-            launcher,
-            rpc_timeout_ms: AtomicU64::new(millis(rpc_timeout)),
-            policy: RestartPolicy::SIDECAR,
-            state: Mutex::new(State::default()),
-            starting: Mutex::new(()),
-        }
+        Self::with_policy(launcher, rpc_timeout, RestartPolicy::SIDECAR)
     }
 
-    /// Other restart rules.
-    #[must_use]
-    #[cfg(test)]
-    pub fn with_policy(mut self, policy: RestartPolicy) -> Self {
-        self.policy = policy;
-        self
+    /// [`Sidecar::new`] with other restart rules.
+    fn with_policy(launcher: L, rpc_timeout: Duration, policy: RestartPolicy) -> Self {
+        Self {
+            rpc_timeout_ms: AtomicU64::new(millis(rpc_timeout)),
+            starts: Arc::new(Starts {
+                launcher,
+                policy,
+                state: Mutex::new(State::default()),
+            }),
+            starting: Arc::new(Mutex::new(())),
+        }
     }
 
     /// The launcher.
     pub fn launcher(&self) -> &L {
-        &self.launcher
+        &self.starts.launcher
     }
 
     /// The timeout of a request.
@@ -237,7 +264,7 @@ impl<L: Launcher> Sidecar<L> {
 
     /// Whether a process runs and answers.
     pub async fn is_running(&self) -> bool {
-        self.state.lock().await.live().is_some()
+        self.starts.state.lock().await.live().is_some()
     }
 
     /// A request with the configured timeout; starts the sidecar when none runs.
@@ -264,7 +291,7 @@ impl<L: Launcher> Sidecar<L> {
 
     /// [`VERSIONS`] when a sidecar runs; `None` otherwise - the diagnostics never start Node.
     pub async fn versions_if_running(&self) -> Option<Value> {
-        let client = self.state.lock().await.live()?;
+        let client = self.starts.state.lock().await.live()?;
         client
             .request(VERSIONS, Value::Null, Some(self.rpc_timeout()))
             .await
@@ -278,7 +305,7 @@ impl<L: Launcher> Sidecar<L> {
         method: &str,
         params: Value,
     ) -> Option<Result<Value, SidecarError>> {
-        let client = self.state.lock().await.live()?;
+        let client = self.starts.state.lock().await.live()?;
         Some(
             client
                 .request(method, params, Some(self.rpc_timeout()))
@@ -299,7 +326,61 @@ impl<L: Launcher> Sidecar<L> {
     /// Stops the process if one runs and starts a new one, forgetting earlier crashes
     /// (`sidecar.restart`). Refused once rBrowser shuts down.
     pub async fn restart(&self) -> Result<(), SidecarError> {
-        let _starting = self.starting.lock().await;
+        let starting = Arc::clone(&self.starting).lock_owned().await;
+        let starts = Arc::clone(&self.starts);
+        to_its_end(starting, async move { starts.restart().await }).await
+    }
+
+    /// Stops the process (rBrowser quits); nothing starts afterwards. A start under way stops
+    /// what it started.
+    pub async fn shutdown(&self) {
+        let running = {
+            let mut state = self.starts.state.lock().await;
+            state.shut_down = true;
+            state.running.take()
+        };
+        if let Some(running) = running {
+            running.stop().await;
+            tracing::info!(target: LOG_TARGET, "the sidecar was stopped");
+        }
+    }
+
+    async fn client(&self) -> Result<RpcClient, SidecarError> {
+        {
+            let state = self.starts.state.lock().await;
+            state.may_start()?;
+            if let Some(client) = state.live() {
+                return Ok(client);
+            }
+        }
+        // A caller that gives up while it waits here starts nothing.
+        let starting = Arc::clone(&self.starting).lock_owned().await;
+        let starts = Arc::clone(&self.starts);
+        to_its_end(starting, async move { starts.client().await }).await
+    }
+}
+
+/// Runs `start` on a task of its own, which holds `starting` until it is done: it ends also when
+/// the caller stops waiting. A panic in it is the caller's; a runtime that shuts down answers as
+/// rBrowser quitting.
+async fn to_its_end<T: Send + 'static>(
+    starting: OwnedMutexGuard<()>,
+    start: impl Future<Output = Result<T, SidecarError>> + Send + 'static,
+) -> Result<T, SidecarError> {
+    let task = tokio::spawn(async move {
+        let _starting = starting;
+        start.await
+    });
+    match task.await {
+        Ok(answer) => answer,
+        Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+        Err(_) => Err(SidecarError::ShutDown),
+    }
+}
+
+impl<L: Launcher> Starts<L> {
+    /// [`Sidecar::restart`], called under `starting`.
+    async fn restart(&self) -> Result<(), SidecarError> {
         let old = {
             let mut state = self.state.lock().await;
             if state.shut_down {
@@ -316,29 +397,9 @@ impl<L: Launcher> Sidecar<L> {
         self.start().await.map(|_| ())
     }
 
-    /// Stops the process (rBrowser quits); nothing starts afterwards. A start under way stops
-    /// what it started.
-    pub async fn shutdown(&self) {
-        let running = {
-            let mut state = self.state.lock().await;
-            state.shut_down = true;
-            state.running.take()
-        };
-        if let Some(running) = running {
-            running.stop().await;
-            tracing::info!(target: LOG_TARGET, "the sidecar was stopped");
-        }
-    }
-
+    /// The client of the running process, else of a new one after the backoff; called under
+    /// `starting`.
     async fn client(&self) -> Result<RpcClient, SidecarError> {
-        {
-            let state = self.state.lock().await;
-            state.may_start()?;
-            if let Some(client) = state.live() {
-                return Ok(client);
-            }
-        }
-        let _starting = self.starting.lock().await;
         // Another request may have started one, or rBrowser quit, while this one waited.
         let crashed = {
             let mut state = self.state.lock().await;
@@ -346,28 +407,18 @@ impl<L: Launcher> Sidecar<L> {
             if let Some(client) = state.live() {
                 return Ok(client);
             }
-            state.running.take()
+            state.take_crashed(&self.policy)
         };
         if let Some(crashed) = crashed {
-            let died = crashed.client.closed_at().unwrap_or_else(now);
             let status = crashed.kill().await;
             let status = status.map_or_else(|| "unknown".to_owned(), |s| s.to_string());
             tracing::warn!(target: LOG_TARGET, %status, "the sidecar exited unexpectedly");
-            let mut state = self.state.lock().await;
-            match state.history.crashed(&self.policy, died) {
-                Ok(delay) => state.not_before = Some(died + delay),
-                Err(crashes) => {
-                    tracing::error!(
-                        target: LOG_TARGET,
-                        crashes,
-                        "the sidecar keeps crashing; it starts again only by hand"
-                    );
-                    state.gave_up = Some(crashes);
-                    return Err(SidecarError::CrashLoop { crashes });
-                }
-            }
         }
-        let not_before = self.state.lock().await.not_before;
+        let not_before = {
+            let state = self.state.lock().await;
+            state.may_start()?;
+            state.not_before
+        };
         if let Some(at) = not_before {
             tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await;
         }
@@ -442,3 +493,7 @@ impl<L: Launcher> Sidecar<L> {
 #[cfg(test)]
 #[path = "supervisor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "supervisor_give_up_tests.rs"]
+mod give_up_tests;

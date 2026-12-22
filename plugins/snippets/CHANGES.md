@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0
+
+- Fixed (RB-100-73): the panel reports an unsaved snippet, so switching panels no longer empties
+  the editor; opening another snippet or a new one over unsaved changes asks first; what is typed,
+  and a snippet opened, while Save runs stay as they are.
+
 ## 0.3.0
 
 - Fixed (RB-100-67): "the project's snippets are switched off" names its setting (Settings ›

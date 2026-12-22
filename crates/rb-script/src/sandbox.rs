@@ -15,8 +15,9 @@ use crate::{ENGINE_INTERFACE, HOST_INTERFACE, Tools};
 
 /// The native stack wasm code may use; Boa's parser and interpreter recurse.
 const MAX_WASM_STACK: usize = 2 << 20;
-/// The stack of the fiber a run executes on; larger than [`MAX_WASM_STACK`].
-const ASYNC_STACK: usize = 4 << 20;
+/// The stack of the fiber a run executes on: twice [`MAX_WASM_STACK`], as a nested entry on the
+/// fiber may get a limit of its own (RUSTSEC-2026-0691), and room for the host's frames.
+const ASYNC_STACK: usize = 6 << 20;
 /// Most elements one table may hold: the engine's function table is fixed at build time.
 const MAX_TABLE_ELEMENTS: usize = 200_000;
 

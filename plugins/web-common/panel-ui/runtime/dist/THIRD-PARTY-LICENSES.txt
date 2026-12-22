@@ -1,7 +1,7 @@
 Third-party code in the panel-runtime plugin's panel (rBrowser's panel runtime, panel-runtime.js and panel-runtime.css), RB-080-83.
 Each package below is bundled unchanged, under its licence.
 
-@floating-ui/core 1.8.0 (MIT)
+@floating-ui/core 1.8.1 (MIT)
 
 MIT License
 
@@ -26,7 +26,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@floating-ui/dom 1.8.0 (MIT)
+@floating-ui/dom 1.8.1 (MIT)
 
 MIT License
 
@@ -51,7 +51,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@floating-ui/utils 0.2.12 (MIT)
+@floating-ui/utils 0.2.13 (MIT)
 
 MIT License
 
@@ -76,7 +76,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@floating-ui/vue 2.0.1 (MIT)
+@floating-ui/vue 2.0.2 (MIT)
 
 MIT License
 
@@ -102,7 +102,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@iconify-json/lucide 1.2.165 (ISC)
+@iconify-json/lucide 1.2.169 (ISC)
 
 Lucide - ISC License
 
@@ -358,7 +358,7 @@ Apache License
 
 ------------------------------------------------------------------------
 
-@nuxt/ui 4.13.2 (MIT)
+@nuxt/ui 4.13.3 (MIT)
 
 MIT License
 
@@ -398,7 +398,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@tanstack/virtual-core 3.19.17 (MIT)
+@tanstack/virtual-core 3.22.2 (MIT)
 
 MIT License
 
@@ -450,7 +450,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@tanstack/vue-virtual 3.13.58 (MIT)
+@tanstack/vue-virtual 3.14.4 (MIT)
 
 MIT License
 
@@ -502,7 +502,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/reactivity 3.5.47 (MIT)
+@vue/reactivity 3.5.48 (MIT)
 
 The MIT License (MIT)
 
@@ -528,7 +528,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/runtime-core 3.5.47 (MIT)
+@vue/runtime-core 3.5.48 (MIT)
 
 The MIT License (MIT)
 
@@ -554,7 +554,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/runtime-dom 3.5.47 (MIT)
+@vue/runtime-dom 3.5.48 (MIT)
 
 The MIT License (MIT)
 
@@ -580,7 +580,7 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------
 
-@vue/shared 3.5.47 (MIT)
+@vue/shared 3.5.48 (MIT)
 
 The MIT License (MIT)
 
@@ -1150,7 +1150,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-vue 3.5.47 (MIT)
+vue 3.5.48 (MIT)
 
 The MIT License (MIT)
 

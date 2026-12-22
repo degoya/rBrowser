@@ -1,3 +1,6 @@
+use std::sync::mpsc;
+use std::time::Duration;
+
 use rb_ipc::{ShellToCore, TrustDecision};
 use serde_json::Value;
 
@@ -96,4 +99,39 @@ async fn restricted_tells_no_shell() {
         "{:?}",
         s.sent()
     );
+}
+
+/// RB-100-71: the shell's trust messages come in on the CEF UI thread and need the one check's
+/// lock, which an own write or a check on another thread holds: the calling thread goes on, the
+/// answer follows once the lock is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_revocation_never_holds_the_calling_thread_for_a_check() {
+    let s = setup();
+    on_start(&s.core);
+    let (held_tx, held_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        let _check = super::one_check();
+        held_tx.send(()).expect("told");
+        // The give-up deadline: a caller that waits for the lock never releases it.
+        release_rx.recv_timeout(Duration::from_secs(5)).is_ok()
+    });
+    held_rx.recv().expect("held");
+    let request = serde_json::to_string(&ShellToCore::RevokeTrust {
+        root: s.root().to_string_lossy().into_owned(),
+    })
+    .expect("json");
+    let (answer_tx, answer_rx) = mpsc::channel();
+    crate::ipc::dispatch_to(&s.core, &request, move |answer| {
+        let _ = answer_tx.send(answer);
+    });
+    let _ = release_tx.send(());
+    assert!(
+        holder.join().expect("joined"),
+        "the calling thread waited for the check"
+    );
+    answer_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("answered")
+        .expect("revoked");
 }

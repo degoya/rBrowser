@@ -10,13 +10,15 @@
 // Without a saved request the editor's hint opens the API client panel (`openApiClient`, the
 // core runs its own command); the panel reads its state again whenever it gets the focus back,
 // so a request saved there meanwhile is in the list (RB-096-09).
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { usePanel } from '../../../../web-common/panel-ui/src/mount';
 import { onPanelEvent } from '../../../../web-common/panel-ui/src/events';
 import type { CallError } from '../../../../web-common/panel-ui/src/panel';
+import { createReplacing } from '../../../../web-common/replace/replacing';
 import type { StatusLine } from '../../../../web-common/panel-ui/src/status';
 import IconAction from '../../../../web-common/panel-ui/src/components/IconAction.vue';
 import PanelFrame from '../../../../web-common/panel-ui/src/components/PanelFrame.vue';
+import ReplaceQuestion from '../../../../web-common/replace/ReplaceQuestion.vue';
 import LiveView from './LiveView.vue';
 import ReportList from './ReportList.vue';
 import ScenarioEditor from './ScenarioEditor.vue';
@@ -35,6 +37,15 @@ const note = ref<StatusLine | null>(null);
 const busy = ref(false);
 const stopping = ref(false);
 const confirming = ref(false);
+const contentOf = (what: Scenario | null): string => JSON.stringify(what);
+/** The scenario as last loaded, saved or begun: what unsaved edits are measured against. */
+const baseline = ref(contentOf(null));
+/** Counts the person's choices of what to edit: a late answer to an earlier one changes nothing. */
+let choice = 0;
+/** Counts what was put into the editor: a late save or preview belongs only to what it was sent from. */
+let held = 0;
+const edited = computed(() => contentOf(scenario.value) !== baseline.value);
+const { waiting, replace, answer: answerQuestion } = createReplacing(() => edited.value);
 
 const line = computed<StatusLine | null>(() => {
   void panel.strings.value;
@@ -65,36 +76,66 @@ async function refresh(): Promise<void> {
   }
 }
 
-async function open(which: string): Promise<void> {
+/** Puts `next` into the editor; it counts as unchanged from now on. */
+function put(next: Scenario | null, nextId: string | null): void {
+  choice += 1;
+  held += 1;
+  waiting.value = null;
+  scenario.value = next;
+  baseline.value = contentOf(next);
+  id.value = nextId;
+  summary.value = null;
+  confirming.value = false;
+}
+
+const nameOf = (which: string): string => state.value?.scenarios.find((one) => one.id === which)?.name || which;
+
+function open(which: string): void {
+  choice += 1;
+  replace(nameOf(which), () => void load(which));
+}
+
+async function load(which: string): Promise<void> {
+  const mine = ++choice;
+  const before = contentOf(scenario.value);
   try {
     const loaded = await op<{ id: string; scenario: Scenario }>({ op: 'load', id: which });
-    scenario.value = { ...emptyScenario(), ...loaded.scenario, abort: { ...emptyScenario().abort, ...loaded.scenario.abort } };
-    id.value = loaded.id;
-    summary.value = null;
-    confirming.value = false;
-    note.value = null;
+    if (mine !== choice) return;
+    const show = (): void => {
+      put({ ...emptyScenario(), ...loaded.scenario, abort: { ...emptyScenario().abort, ...loaded.scenario.abort } }, loaded.id);
+      note.value = null;
+    };
+    // Typed on while it loaded: those edits were not part of the person's word.
+    if (contentOf(scenario.value) !== before) replace(nameOf(which), show);
+    else show();
   } catch (error) {
-    fail(error);
+    if (mine === choice) fail(error);
   }
 }
 
 function fresh(): void {
-  scenario.value = emptyScenario(state.value?.requests[0]?.id);
-  id.value = null;
-  summary.value = null;
-  confirming.value = false;
-  note.value = null;
+  choice += 1;
+  replace(null, () => {
+    put(emptyScenario(state.value?.requests[0]?.id), null);
+    note.value = null;
+  });
 }
 
-/** Saves the open scenario; its id, or null when it did not save. */
+/** Saves the open scenario; its id, or null when it did not save or another one is open by then.
+ * What was typed while it saved stays unsaved. */
 async function save(): Promise<string | null> {
   if (!scenario.value) return null;
+  const from = held;
+  const sent = contentOf(scenario.value);
   try {
     const saved = await op<{ id: string }>({ op: 'save', id: id.value, scenario: cleaned(scenario.value) });
-    id.value = saved.id;
+    if (from === held) {
+      id.value = saved.id;
+      baseline.value = sent;
+    }
     note.value = { tone: 'ok', text: t('panel.saved', { id: saved.id }) };
     await refresh();
-    return saved.id;
+    return from === held ? saved.id : null;
   } catch (error) {
     fail(error);
     return null;
@@ -107,9 +148,7 @@ async function remove(): Promise<void> {
   try {
     await op({ op: 'delete', id: which });
     note.value = { tone: 'ok', text: t('panel.deleted', { id: which }) };
-    scenario.value = null;
-    id.value = null;
-    confirming.value = false;
+    if (id.value === which) put(null, null);
     await refresh();
   } catch (error) {
     fail(error);
@@ -123,7 +162,10 @@ async function review(): Promise<void> {
   try {
     const saved = await save();
     if (!saved) return;
-    summary.value = await op<Summary>({ op: 'preview', id: saved });
+    const from = held;
+    const next = await op<Summary>({ op: 'preview', id: saved });
+    if (from !== held) return;
+    summary.value = next;
     note.value = null;
   } catch (error) {
     summary.value = null;
@@ -138,9 +180,11 @@ async function confirmHost(host: string): Promise<void> {
   const which = id.value;
   if (!which || busy.value) return;
   busy.value = true;
+  const from = held;
   try {
     await op({ op: 'allow', host, confirmed: true });
-    summary.value = await op<Summary>({ op: 'preview', id: which });
+    const next = await op<Summary>({ op: 'preview', id: which });
+    if (from === held) summary.value = next;
   } catch (error) {
     fail(error);
   } finally {
@@ -154,6 +198,7 @@ async function start(): Promise<void> {
   const shown = summary.value;
   if (!which || !shown || busy.value) return;
   busy.value = true;
+  const from = held;
   try {
     await op({ op: 'start', id: which, confirm: shown.confirm });
     summary.value = null;
@@ -161,7 +206,8 @@ async function start(): Promise<void> {
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
     if (code === HOST_NOT_CONFIRMED && (error as CallError).params?.host) {
-      summary.value = await op<Summary>({ op: 'preview', id: which }).catch(() => null);
+      const next = await op<Summary>({ op: 'preview', id: which }).catch(() => null);
+      if (from === held) summary.value = next;
     }
     fail(error);
   } finally {
@@ -196,6 +242,9 @@ async function stop(): Promise<void> {
   }
 }
 
+// Unsaved work keeps the panel's frame alive while another panel is shown (RB-100-73).
+watch(edited, (dirty) => panel.post({ type: 'dirty', dirty }));
+
 const stopEvents = onPanelEvent((message) => {
   const next = snapshotOf(message);
   if (!next) return;
@@ -224,6 +273,15 @@ onBeforeUnmount(() => {
       <IconAction id="refresh" icon="i-lucide-refresh-cw" :label="t('panel.refresh')" @click="refresh" />
     </template>
 
+    <ReplaceQuestion
+      v-if="waiting"
+      class="mb-3"
+      :title="waiting.name === null ? t('panel.replace.new') : t('panel.replace.open', { name: waiting.name })"
+      :description="t('panel.replace.description')"
+      :replace="t('panel.replace.yes')"
+      :keep="t('panel.replace.no')"
+      @answer="answerQuestion"
+    />
     <p id="own-systems" class="mb-3 text-xs text-muted">{{ t('panel.ownSystems') }}</p>
 
     <div class="grid gap-3 md:grid-cols-[minmax(180px,1fr)_3fr]">

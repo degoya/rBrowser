@@ -183,6 +183,64 @@ describe('the sitemap gallery page', () => {
     expect(reads).toBe(done);
   });
 
+  /** A running capture read every 10 ms on virtual time; `fail` is thrown while it is set. */
+  async function capture() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const core = { fail: undefined as IpcError | undefined, state: 'running', reads: 0 };
+    const client = new IpcClient({
+      send: async (message) => {
+        if (message.type !== 'getSitemapGallery') return { type: 'ack' };
+        core.reads += 1;
+        if (core.fail !== undefined) throw core.fail;
+        return { type: 'sitemapGallery', ...galleryRun(), state: core.state };
+      },
+      subscribe: () => () => undefined,
+    });
+    const { wrapper } = await mountWithShell(SitemapGalleryPage, {
+      mount: { props: { client, hash: `#/sitemap-gallery?run=${RUN_ID}`, refreshMs: 10 } },
+    });
+    current = wrapper;
+    await vi.waitFor(() => expect(rows(wrapper)).toHaveLength(3));
+    return { wrapper, core };
+  }
+  const failed = '[data-testid="gallery-failure"]';
+
+  // RB-100-74: one failed read ended the refresh, and the page said "Running" for good.
+  it('goes on after a read of a running capture failed', async () => {
+    const { wrapper, core } = await capture();
+    core.fail = new IpcError(IpcErrorCode.Internal, 'x');
+    const before = core.reads;
+    await vi.waitFor(() => expect(core.reads).toBeGreaterThan(before));
+    core.fail = undefined;
+    core.state = 'finished';
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="gallery-state"]').text()).toBe('Finished'));
+    expect(wrapper.find(failed).exists()).toBe(false);
+  });
+
+  it('says so when the reads keep failing, keeps the page and recovers', async () => {
+    const { wrapper, core } = await capture();
+    core.fail = new IpcError(IpcErrorCode.Internal, 'x');
+    await vi.waitFor(() => expect(wrapper.get(failed).text()).toContain('could not be read'));
+    expect(rows(wrapper)).toHaveLength(3);
+    core.fail = undefined;
+    await vi.waitFor(() => expect(wrapper.find(failed).exists()).toBe(false));
+    expect(rows(wrapper)).toHaveLength(3);
+  });
+
+  it('says at once that a running capture is gone and asks no more', async () => {
+    const { wrapper, core } = await capture();
+    core.fail = new IpcError(IpcErrorCode.NotFound, 'x');
+    await vi.waitFor(() => expect(wrapper.get(failed).text()).toContain('was not found'));
+    expect(rows(wrapper)).toEqual([]);
+    const done = core.reads;
+    await vi.advanceTimersByTimeAsync(50);
+    await settle();
+    expect(core.reads).toBe(done);
+  });
+
   it('says when it shows only the first pages of a long run', async () => {
     const { wrapper } = await mounted({ ...galleryRun(), totalPages: 2500 });
     expect(wrapper.get('[data-testid="gallery-truncated"]').text()).toContain('first 3 of 2,500 pages');

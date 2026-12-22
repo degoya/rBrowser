@@ -49,8 +49,8 @@ fn bad_request(error: &IpcError) -> Failure {
 }
 
 /// Answers one query of the shell through `reply`: `runCommand`, `setSetting`, `getSettings`,
-/// the shortcut editor's changes, `listFlows` and the panels' queries that read the disk, a
-/// credential store or a plugin off the calling thread (the CEF UI thread; a command such as
+/// the shortcut editor's changes, the trust, `listFlows` and the panels' queries that read the
+/// disk, a credential store or a plugin off the calling thread (the CEF UI thread; a command such as
 /// `diagnostics.create` takes a while, a setting or a binding is written to a file, the settings
 /// and the flows are read from disk - RB-090-36, RB-099-19, RB-100-40, [`off_thread`]), the rest
 /// at once.
@@ -115,6 +115,22 @@ pub fn dispatch_to(
             crate::settings_window::change_off_thread(
                 core,
                 move |core| binding_change(core, message),
+                move |answer| reply(answer.and_then(|answer| encode(&answer))),
+            );
+        }
+        // The trust: a decision reads and hashes the protected folders and waits for a check or
+        // an own write on another thread (`trust::state`), so on the lane too (RB-100-71).
+        Ok(
+            message @ (ShellToCore::TrustDecision { .. }
+            | ShellToCore::GetTrust
+            | ShellToCore::RevokeTrust { .. }),
+        ) => {
+            crate::settings_window::change_off_thread(
+                core,
+                move |core| {
+                    crate::trust::ipc(core, &message)
+                        .unwrap_or_else(|| Err(not_handled_here(&message)))
+                },
                 move |answer| reply(answer.and_then(|answer| encode(&answer))),
             );
         }

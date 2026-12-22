@@ -26,13 +26,16 @@ use crate::{
     health::PluginHealths,
     loader_choice::{Candidate, Declared, choose},
     manifest::PluginManifest,
-    package::{MANIFEST_MEMBER, PACKAGE_EXTENSION, VerifiedPackage},
+    package::{PACKAGE_EXTENSION, VerifiedPackage},
     plugin::{LoadedPlugin, PluginOptions},
     refusal::refusal_failure,
     registry::Registry,
     sinks::{LocaleSink, SettingsSink, WorkspaceTrust},
     verifier::{PluginVerifier, VerifyError},
 };
+
+pub(crate) use crate::loader_declared::declared_manifest;
+pub use crate::loader_declared::{declared_capabilities, declared_grants};
 
 /// The most packages read from one folder.
 const MAX_PACKAGES_PER_FOLDER: usize = 256;
@@ -230,15 +233,13 @@ pub async fn load_all(
         })
         .collect();
     let choice = choose(candidates, sources.chosen.as_ref());
-    for path in choice.superseded {
-        tracing::debug!(path = %path.display(), "a plugin package left out for another copy");
-    }
+    let mut left_out = choice.superseded;
     for path in choice.available {
         if let Some(manifest) = manifests.remove(&path) {
             report.available.push(AvailableEntry { path, manifest });
         }
     }
-    for (source, path, fallback) in choice.load {
+    for (source, path, fallbacks) in choice.load {
         if source == PluginSource::Project && !project_trusted {
             report.refused.push(Refused {
                 source,
@@ -251,41 +252,68 @@ pub async fn load_all(
             });
             continue;
         }
-        let outcome = load_one(source, &path, context, registry).await;
-        let Some(bundled) = fallback else {
-            record(&mut report, source, path, outcome);
-            continue;
-        };
-        // A copy standing in for its bundled package (RB-091-04, review 2): verified first. A
-        // refused copy - tampered, broken, for a newer app - leaves the bundled package to load;
-        // one that loads is first-party only when it is signed (the declared key is the bundle's,
-        // the verifier held the signature to it). An unsigned development copy of a first-party
-        // id is refused (`plugins.error.first_party_id`, RB-100-17) and the bundled one loads.
-        match outcome {
-            Err(_) => {
-                tracing::warn!(
-                    path = %path.display(),
-                    "a newer copy of a bundled plugin was refused; the bundled one loads"
-                );
-                record(&mut report, source, path, outcome);
-                let outcome = load_one(PluginSource::Bundled, &bundled, context, registry).await;
-                record(&mut report, PluginSource::Bundled, bundled, outcome);
-            }
-            Ok(ref loaded) => {
-                let signed = match loaded {
-                    Outcome::Loaded(loaded) => loaded.3,
-                    Outcome::Disabled(_, signed) => *signed,
-                };
-                let shown = if signed {
-                    PluginSource::Bundled
-                } else {
-                    source
-                };
-                record(&mut report, shown, path, outcome);
-            }
-        }
+        let unused =
+            load_or_fall_back(&mut report, (source, path), fallbacks, context, registry).await;
+        left_out.extend(unused);
+    }
+    for path in left_out {
+        let version = manifests
+            .get(&path)
+            .map(|manifest| manifest.version.to_string())
+            .unwrap_or_default();
+        tracing::debug!(
+            path = %path.display(),
+            %version,
+            "a plugin package left out for another copy"
+        );
     }
     report
+}
+
+/// Loads `first`, or the first of its `fallbacks` that is not refused: the older versions of a
+/// bundled package (RB-100-70) and the package a person's copy stands in for (RB-091-04,
+/// review 2). Each is verified like any other; a refused one - tampered, broken, for a newer app -
+/// is listed and the next one is tried. A copy that loads is first-party only when it is signed
+/// (the declared key is the bundle's, the verifier held the signature to it); an unsigned
+/// development copy of a first-party id is refused (`plugins.error.first_party_id`, RB-100-17).
+/// Answers the fallbacks it did not need.
+async fn load_or_fall_back(
+    report: &mut LoadReport,
+    first: (PluginSource, PathBuf),
+    fallbacks: Vec<PathBuf>,
+    context: &LoadContext<'_>,
+    registry: &mut Registry,
+) -> Vec<PathBuf> {
+    let stands_in = !fallbacks.is_empty();
+    let mut fallbacks = fallbacks.into_iter();
+    let (mut source, mut path) = first;
+    loop {
+        let outcome = load_one(source, &path, context, registry).await;
+        if outcome.is_err()
+            && let Some(next) = fallbacks.next()
+        {
+            tracing::warn!(
+                path = %path.display(),
+                next = %next.display(),
+                "a plugin package was refused; the bundled one behind it is tried"
+            );
+            record(report, source, path, outcome);
+            (source, path) = (PluginSource::Bundled, next);
+            continue;
+        }
+        let signed = match &outcome {
+            Ok(Outcome::Loaded(loaded)) => loaded.3,
+            Ok(Outcome::Disabled(_, signed)) => *signed,
+            Err(_) => false,
+        };
+        let shown = if stands_in && signed {
+            PluginSource::Bundled
+        } else {
+            source
+        };
+        record(report, shown, path, outcome);
+        return fallbacks.collect();
+    }
 }
 
 /// Adds what became of the package at `path` from `source` to `report`.
@@ -450,40 +478,6 @@ async fn activate(
     }
     let (_, notices) = plugin_command_defs(&package.manifest);
     Ok((plugin, notices))
-}
-
-/// The capabilities a package's manifest declares, read without verifying it: shown (the trust
-/// dialog lists a project plugin's), never granted. Empty when the package does not read.
-#[must_use]
-pub fn declared_capabilities(path: &Path) -> Vec<Capability> {
-    declared_grants(path)
-        .map(|grants| grants.granted.into_iter().collect())
-        .unwrap_or_default()
-}
-
-/// The `[capabilities]` a package's manifest declares with their settings - CDP domains, globs,
-/// sidecar methods, the HTTP rate - read without verifying it: shown in the trust dialog
-/// (review finding M1 of Charge 6), never granted. `None` when the package does not read.
-#[must_use]
-pub fn declared_grants(path: &Path) -> Option<crate::manifest::Grants> {
-    declared_manifest(path).map(|manifest| manifest.grants)
-}
-
-/// A package's manifest, read without verifying it ([`Refused::claims`], the declared grants):
-/// shown, never trusted. `None` when the package does not read.
-pub(crate) fn declared_manifest(path: &Path) -> Option<PluginManifest> {
-    let read = || -> anyhow::Result<PluginManifest> {
-        let file = std::fs::File::open(path)?;
-        let mut archive = zip::ZipArchive::new(file)?;
-        let member = archive.by_name(MANIFEST_MEMBER)?;
-        let mut bytes = Vec::new();
-        std::io::Read::read_to_end(
-            &mut std::io::Read::take(member, crate::manifest::MAX_MANIFEST_BYTES as u64 + 1),
-            &mut bytes,
-        )?;
-        crate::manifest::parse_manifest(&bytes)
-    };
-    read().ok()
 }
 
 #[cfg(test)]

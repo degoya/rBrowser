@@ -20,8 +20,8 @@ function setup(options: { installed?: boolean } = {}) {
   const service = new WebkitService({
     launcher: async () => launcher,
     executablePath: () => {
-      if (options.installed === false) throw new RpcError(ErrorCode.WebkitNotInstalled, 'WebKit 2388 is not installed');
-      return 'C:/pw/webkit-2388/Playwright.exe';
+      if (options.installed === false) throw new RpcError(ErrorCode.WebkitNotInstalled, 'WebKit 2413 is not installed');
+      return 'C:/pw/webkit-2413/Playwright.exe';
     },
     notify: (method, params) => notes.push([method, params]),
     names: () => ({ binding: '__rbBINDING', agent: '__rbAGENT' }),
@@ -62,8 +62,8 @@ describe('webkit.launch', () => {
     launcher.fail = null;
     await expect(call('webkit.view.create', { view: 1, options: PHONE })).resolves.toMatchObject({ version: '27.2' });
     expect(launcher.launches).toEqual([
-      { headless: false, executablePath: 'C:/pw/webkit-2388/Playwright.exe' },
-      { headless: false, executablePath: 'C:/pw/webkit-2388/Playwright.exe' },
+      { headless: false, executablePath: 'C:/pw/webkit-2413/Playwright.exe' },
+      { headless: false, executablePath: 'C:/pw/webkit-2413/Playwright.exe' },
     ]);
   });
 });

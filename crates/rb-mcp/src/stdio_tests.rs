@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
-use super::{StdioError, answers_of, forward, sse_data};
+use super::send::{answers_of, sse_data};
+use super::{StdioError, forward};
 
 #[test]
 fn sse_data_takes_every_event() {

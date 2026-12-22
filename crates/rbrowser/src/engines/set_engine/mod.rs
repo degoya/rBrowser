@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 
 use crate::breakpoint_keys::engine_pick::{config_name, unavailable_reason};
 use crate::control::Core;
+use crate::layout::store;
 
 mod patch;
 
@@ -191,15 +192,18 @@ pub fn run_many_with(
         if let Some(reason) = unavailable_reason(core, engine) {
             return Err(CommandError::Failed(reason));
         }
-        // The computed layout holds Chromium views only: a project without cells gets them.
-        let cells = config
+        // The computed layout holds Chromium views only: a project without cells gets them - from
+        // the files as they are now, so a view added meanwhile has its cell (RB-100-71).
+        let one = store::one_change();
+        let now = store::config_now(&one, core);
+        let cells = now
             .layout
             .cells
             .is_empty()
-            .then(|| crate::host::state::layout_for(&config));
+            .then(|| crate::host::state::layout_for(&now));
         let engine_file = file.config_file();
         let local = engine_file == ConfigFile::Local;
-        crate::layout::store::write_into(core, Some(engine_file), &[], |document| {
+        store::write_held(&one, core, Some(engine_file), &[], |document| {
             for breakpoint in &to_write {
                 patch_document(document, breakpoint, engine, cells.as_ref());
                 if let (true, Some(device)) = (local, ios_device) {
@@ -209,7 +213,7 @@ pub fn run_many_with(
         })?;
         // The device is the person's own: never into the shared file.
         if let (false, Some(device)) = (local, ios_device) {
-            crate::layout::store::write_into(core, Some(ConfigFile::Local), &[], |document| {
+            store::write_held(&one, core, Some(ConfigFile::Local), &[], |document| {
                 for breakpoint in &to_write {
                     patch_ios_device(document, breakpoint, device);
                 }

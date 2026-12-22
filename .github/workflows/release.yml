@@ -284,7 +284,7 @@ jobs:
           } > "${RUNNER_TEMP}/release-notes.md"
       # A vX.Y.Z-beta.N tag is a pre-release: GitHub's `latest` stays on the newest plain release.
       - name: Publish the GitHub release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
@@ -330,7 +330,7 @@ jobs:
       # Its tag `plugins-vX.Y.Z` comes from the run's token, which starts no workflow (and the
       # trigger's `v*.*.*` would not match it).
       - name: Publish the plugin release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: plugins-${{ github.ref_name }}
           target_commitish: ${{ github.sha }}

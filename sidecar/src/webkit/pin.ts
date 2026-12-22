@@ -26,43 +26,43 @@ export interface Pin {
 
 export const WEBKIT_PIN: Pin = {
   /** The playwright-core version the pin belongs to (sidecar/package.json). */
-  playwright: '1.65.2',
+  playwright: '1.66.1',
   /** The `webkit` revision of that version's browsers.json. */
-  revision: '2388',
+  revision: '2413',
   /** The archive for Windows x64 (Playwright's `win64` download path). */
   archive: 'webkit-win64.zip',
-  /** Our SHA-256 of the archive, taken 2026-11-10 from both mirrors. */
-  sha256: '0b390661995316d8f90fe0f7a0498f3a88c451c097fc8e4047342e1fbd36548b',
+  /** Our SHA-256 of the archive, taken 2026-12-22 from both mirrors. */
+  sha256: 'f795a2955469a3f21cca805b4e9b891a88621a35a4f7a291527036dc39affa4f',
   /** Its size in bytes: the progress without a Content-Length, and the download's ceiling. */
-  bytes: 65443702,
+  bytes: 67566648,
 };
 
 /** The macOS builds (RB-097-02): Playwright names the host by its macOS version and CPU
  *  (`hostPlatform`), and macOS 14 keeps an older revision (browsers.json `revisionOverrides`).
- *  Our SHA-256s, taken 2026-11-22; cdn.playwright.dev redirects to the Microsoft mirror, which
+ *  Our SHA-256s, taken 2026-12-22; cdn.playwright.dev redirects to the Microsoft mirror, which
  *  served them. One line each: scripts/tool-versions.sh --check holds them to
  *  scripts/lib/tool-versions.sh (RB_WEBKIT_MAC_*). */
 export const MAC_PINS = {
-  mac14: { playwright: '1.65.2', revision: '2251', archive: 'webkit-mac-14.zip', sha256: '50ce5d7004274b01b106dda5ceee6703013b7bd0d0384457cd93a524ced34202', bytes: 86430592 },
-  'mac14-arm64': { playwright: '1.65.2', revision: '2251', archive: 'webkit-mac-14-arm64.zip', sha256: '2754eca5bab8773a6b1315528e7d8f342977ace799b3a91314e1be0cb324ee49', bytes: 82217310 },
-  mac15: { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-15.zip', sha256: 'c1220c739a2dbb6450059bfd678d5f5057e807d1d004464ef890ee1e6a9db727', bytes: 93121084 },
-  'mac15-arm64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-15-arm64.zip', sha256: '50b4238e145b8018e48aacefc15e9b3a43fafd18eee42ed4cb29a2e5c5a2e385', bytes: 85207540 },
-  mac26: { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-26.zip', sha256: '43603b6130fc1341e02b87dde0d635f02b6d2defb90bc4f4e4b4a2d101900872', bytes: 93747438 },
-  'mac26-arm64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-mac-26-arm64.zip', sha256: 'd3cc730027105a014d0cbf53925bd7eababbdf8dbccbb4a3a1713c5f631dbcaf', bytes: 85789503 },
+  mac14: { playwright: '1.66.1', revision: '2251', archive: 'webkit-mac-14.zip', sha256: '50ce5d7004274b01b106dda5ceee6703013b7bd0d0384457cd93a524ced34202', bytes: 86430592 },
+  'mac14-arm64': { playwright: '1.66.1', revision: '2251', archive: 'webkit-mac-14-arm64.zip', sha256: '2754eca5bab8773a6b1315528e7d8f342977ace799b3a91314e1be0cb324ee49', bytes: 82217310 },
+  mac15: { playwright: '1.66.1', revision: '2413', archive: 'webkit-mac-15.zip', sha256: '2fc8ce6c7db5b61c428028486ff1976c68174913d6ab1df33e59fc7a995148b7', bytes: 92474609 },
+  'mac15-arm64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-mac-15-arm64.zip', sha256: '2f8f07eee3a47d32d04631d8c1ee6eb45897634541bb374aedc33aff67bd770b', bytes: 84312705 },
+  mac26: { playwright: '1.66.1', revision: '2413', archive: 'webkit-mac-26.zip', sha256: 'ab42a5d279a4c283edee710c8d0211b6315ed24739e98ce62d14fc4387fc50b5', bytes: 93225312 },
+  'mac26-arm64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-mac-26-arm64.zip', sha256: '33342756fbc4a5252ba0d0ca3a8d98fd6ede82f4abad7bdef6b3196b3832cecf', bytes: 85014822 },
 } as const satisfies Record<string, Pin>;
 
 /** A macOS host with a pinned build. */
 export type MacHost = keyof typeof MAC_PINS;
 
 /** The Linux x64 builds (RB-097-05), per distribution as Playwright names them (`hostPlatform`).
- *  Our SHA-256s, taken 2026-12-08 from both mirrors. One line each: scripts/tool-versions.sh
+ *  Our SHA-256s, taken 2026-12-22 from both mirrors. One line each: scripts/tool-versions.sh
  *  --check holds them to scripts/lib/tool-versions.sh (RB_WEBKIT_UBUNTU*, RB_WEBKIT_DEBIAN*). */
 export const LINUX_PINS = {
-  'ubuntu22.04-x64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-ubuntu-22.04.zip', sha256: '1751fe258449b0ce4c8e5418d55d9a7f29fece742a847958f3daebf9717d86d1', bytes: 108946417 },
-  'ubuntu24.04-x64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-ubuntu-24.04.zip', sha256: '4375ca56620d92f4bc8710b6f0cddc8afd2f50c4cca616a50355d63d715c7803', bytes: 106098367 },
-  'ubuntu26.04-x64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-ubuntu-26.04.zip', sha256: 'cb319df755931b7206411206e297105bf234939c3d7b9772c1156d993b8d0b1f', bytes: 98794276 },
-  'debian12-x64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-debian-12.zip', sha256: 'b4bd04ad50de9b41b755e4c25112ac34e7d13a8a7d2fdb5e63fa913aa52c90ba', bytes: 106290873 },
-  'debian13-x64': { playwright: '1.65.2', revision: '2388', archive: 'webkit-debian-13.zip', sha256: '632d78dbf3d42a0575df4b8e2100cb0694c7089a204c6518d72f16fbe8a94d8c', bytes: 99317201 },
+  'ubuntu22.04-x64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-ubuntu-22.04.zip', sha256: '8f61cceba0569eae6ccf7f9df6de219c250fbbd736e458ccbc1613804d7153f1', bytes: 117956531 },
+  'ubuntu24.04-x64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-ubuntu-24.04.zip', sha256: '16c5b6a01d0208bb79e554f0d18d43099c98530ad0598f3b594e71e759c801ea', bytes: 114968517 },
+  'ubuntu26.04-x64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-ubuntu-26.04.zip', sha256: 'bc42f3981a751908be69651e9e650471298db79e4c739222f591ed04fc3fcd08', bytes: 108442060 },
+  'debian12-x64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-debian-12.zip', sha256: 'e0a35320d1aa151322f0dae2d8b950e0da40d3a73438bd58e5eda299fe677ebd', bytes: 115229751 },
+  'debian13-x64': { playwright: '1.66.1', revision: '2413', archive: 'webkit-debian-13.zip', sha256: '1a6392f1b0f3196f029d1bdb2459dedfc0604d632e33e014fd5d16676eb27346', bytes: 108959962 },
 } as const satisfies Record<string, Pin>;
 
 /** A Linux host with a pinned build. */

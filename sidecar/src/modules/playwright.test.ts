@@ -16,7 +16,7 @@ import { MAC_PINS, PIN_MARKER, WEBKIT_PIN } from '../webkit/pin.ts';
 const BROWSERS_JSON = JSON.stringify({
   browsers: [
     { name: 'chromium', revision: '1254', browserVersion: '158.0.8127.18' },
-    { name: 'webkit', revision: '2388', browserVersion: '27.2' },
+    { name: 'webkit', revision: '2413', browserVersion: '27.2' },
   ],
 });
 
@@ -38,25 +38,25 @@ function ctx() {
   return { progress, ctx: { signal: new AbortController().signal, progress: (p: Record<string, unknown>) => progress.push(p) } };
 }
 
-const WEBKIT_DIR = join('/pw', 'webkit-2388');
+const WEBKIT_DIR = join('/pw', 'webkit-2413');
 const WEBKIT_MARKER = join(WEBKIT_DIR, PIN_MARKER);
 const PLAYWRIGHT_MARKER = join(WEBKIT_DIR, 'INSTALLATION_COMPLETE');
 
 describe('parseBrowsersJson', () => {
   it('reads name, revision and version', () => {
-    expect(parseBrowsersJson(BROWSERS_JSON)[1]).toEqual({ name: 'webkit', revision: '2388', version: '27.2' });
+    expect(parseBrowsersJson(BROWSERS_JSON)[1]).toEqual({ name: 'webkit', revision: '2413', version: '27.2' });
   });
 
   it('takes the revision of the host when browsers.json overrides it (RB-097-02)', () => {
     const json = JSON.stringify({
-      browsers: [{ name: 'webkit', revision: '2388', revisionOverrides: { mac14: '2251', 'mac14-arm64': '2251' } }],
+      browsers: [{ name: 'webkit', revision: '2413', revisionOverrides: { mac14: '2251', 'mac14-arm64': '2251' } }],
     });
     expect(parseBrowsersJson(json, 'mac14-arm64')[0]?.revision).toBe('2251');
-    expect(parseBrowsersJson(json, 'mac15')[0]?.revision).toBe('2388');
-    expect(parseBrowsersJson(json, null)[0]?.revision).toBe('2388');
-    expect(parseBrowsersJson(json)[0]?.revision).toBe('2388');
-    const odd = JSON.stringify({ browsers: [{ name: 'webkit', revision: '2388', revisionOverrides: { mac14: 7 } }] });
-    expect(parseBrowsersJson(odd, 'mac14')[0]?.revision).toBe('2388');
+    expect(parseBrowsersJson(json, 'mac15')[0]?.revision).toBe('2413');
+    expect(parseBrowsersJson(json, null)[0]?.revision).toBe('2413');
+    expect(parseBrowsersJson(json)[0]?.revision).toBe('2413');
+    const odd = JSON.stringify({ browsers: [{ name: 'webkit', revision: '2413', revisionOverrides: { mac14: 7 } }] });
+    expect(parseBrowsersJson(odd, 'mac14')[0]?.revision).toBe('2413');
   });
 
   it('refuses a file without a browsers list', () => {
@@ -85,7 +85,7 @@ describe('browserStates', () => {
     d.marker.set(WEBKIT_MARKER, `${WEBKIT_PIN.sha256}\n`);
     expect(browserStates(d)).toEqual([
       { name: 'chromium', revision: '1254', version: '158.0.8127.18', installed: false, path: join('/pw', 'chromium-1254') },
-      { name: 'webkit', revision: '2388', version: '27.2', installed: true, path: WEBKIT_DIR },
+      { name: 'webkit', revision: '2413', version: '27.2', installed: true, path: WEBKIT_DIR },
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('playwright.install', () => {
     registerPlaywright(router, d);
     const { ctx: c } = ctx();
     expect(await router.call('playwright.install', {}, c)).toEqual({
-      browser: 'webkit', revision: '2388', version: '27.2', path: WEBKIT_DIR, alreadyInstalled: true,
+      browser: 'webkit', revision: '2413', version: '27.2', path: WEBKIT_DIR, alreadyInstalled: true,
     });
     expect(runs).toBe(0);
   });

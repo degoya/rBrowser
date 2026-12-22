@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rb_engine::ViewHost as _;
 use rb_ipc::{CoreToShell, SettingIssue};
-use rb_mcp::{Backend as _, ConfigScope, LogStore, SettingScope};
+use rb_mcp::{Backend as _, LogStore, SettingScope};
 use serde_json::{Value, json};
 
 use super::{CoreBackend, masked, rejection};
@@ -100,50 +100,6 @@ async fn the_views_and_the_project_come_from_the_host() {
     assert_eq!(info["root"], Value::Null);
     assert_eq!(info["trusted"], false);
     assert_eq!(backend.options().navigation_timeout.as_millis(), 15_000);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_config_write_is_checked_before_it_lands() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let core = core_with_project(dir.path());
-    let backend = CoreBackend::new(&core, Arc::new(LogStore::default()));
-    let mut document = backend
-        .config_document(ConfigScope::Project)
-        .expect("the project file");
-    document["layout"] = json!({ "gap": 6 });
-    backend
-        .write_config_document(ConfigScope::Project, &document)
-        .expect("a valid config is written");
-    let written =
-        rb_config::read_json(&rb_config::ConfigFile::Project.path(dir.path())).expect("on disk");
-    assert_eq!(written["layout"]["gap"], 6);
-    let mut twice = written.clone();
-    let first = twice["breakpoints"][0].clone();
-    twice["breakpoints"]
-        .as_array_mut()
-        .expect("a list")
-        .push(first);
-    let refused = backend
-        .write_config_document(ConfigScope::Project, &twice)
-        .expect_err("a duplicate id");
-    assert!(
-        refused.message.contains("/breakpoints"),
-        "{}",
-        refused.message
-    );
-    let still =
-        rb_config::read_json(&rb_config::ConfigFile::Project.path(dir.path())).expect("on disk");
-    assert_eq!(still, written);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn without_a_project_there_is_no_config_to_write() {
-    let core = core();
-    let backend = CoreBackend::new(&core, Arc::new(LogStore::default()));
-    let failure = backend
-        .config_document(ConfigScope::Project)
-        .expect_err("no project");
-    assert_eq!(failure.code, "settings.rejected.no_project");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

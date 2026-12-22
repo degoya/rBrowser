@@ -72,7 +72,7 @@ Playwright (playwright, @playwright/test) - the flow worker's expect
   Files: sidecar/node_modules/playwright/,
   sidecar/node_modules/@playwright/test/
 
-Lighthouse 13.7.0 and Puppeteer (puppeteer-core 26.0.0) - the sidecar's
+Lighthouse 13.9.1 and Puppeteer (puppeteer-core 26.3.0) - the sidecar's
 Lighthouse module
   https://github.com/GoogleChrome/lighthouse, https://pptr.dev
   Licence: Apache License 2.0 - the full texts are
@@ -97,7 +97,7 @@ axe-core 4.14.1 - in the a11y-axe plugin
   listed with their texts in the plugin source, plugins/a11y-axe/runner/dist/.
   Files: plugins/a11y-axe-*.rbplugin (embedded in its component)
 
-React DevTools (react-devtools-inline 8.0.0, with react 19.3.1, react-dom
+React DevTools (react-devtools-inline 8.0.1, with react 19.3.1, react-dom
 19.3.1 and react-is 19.3.1) - the React DevTools backend in rbrowser and
 the frontend in the framework-devtools plugin
   https://github.com/facebook/react
@@ -129,7 +129,7 @@ screenshot-editor plugin
   Files: plugins/screenshot-editor-*.rbplugin (in its panel and embedded in
   its component)
 
-Lucide icons (a selection, from @iconify-json/lucide 1.2.165) - the icons of
+Lucide icons (a selection, from @iconify-json/lucide 1.2.169) - the icons of
 the first-party plugin panels
   https://lucide.dev, https://github.com/lucide-icons/lucide
   Copyright (c) 2026 Lucide Icons and Contributors; the icons derived from
